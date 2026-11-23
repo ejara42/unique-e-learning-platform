@@ -9,17 +9,17 @@ import {
   Briefcase, 
   UserCheck, 
   Star, 
-  ArrowRight,
-  BookOpen,
-  ShieldCheck,
-  CheckCircle2,
-  Video,
-  FileCheck2,
-  Building2,
-  ExternalLink,
-  ChevronRight
+  ArrowRight, 
+  BookOpen, 
+  ShieldCheck, 
+  CheckCircle2, 
+  Video, 
+  FileCheck2, 
+  Building2, 
+  ExternalLink, 
+  ChevronRight 
 } from 'lucide-react';
-import { Button, ErrorState, LoadingState } from '../components/ui';
+import { Button, Input, Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui';
 import { CourseCatalog } from '../components/catalog/CourseCatalog';
 
 export const LandingPage: React.FC = () => {
@@ -72,171 +72,82 @@ export const LandingPage: React.FC = () => {
       id: 'schools', 
       label: 'Primary & High Schools', 
       subtext: 'Grades 1-12 standardized curriculum, parent progress tracking, and digital attendance', 
-      icon: <School size={20} color="var(--primary)" /> 
+      icon: <School size={20} className="text-blue-600" /> 
     },
     { 
       id: 'universities', 
       label: 'Universities & Colleges', 
       subtext: 'Accredited undergraduate and graduate degree coursework with strict multi-tenant isolation', 
-      icon: <GraduationCap size={20} color="var(--primary)" /> 
+      icon: <GraduationCap size={20} className="text-blue-600" /> 
     },
     { 
       id: 'training', 
       label: 'TVET & Technical Institutes', 
       subtext: 'Vocational certifications, hands-on lab modules, and industry career pathways', 
-      icon: <Briefcase size={20} color="var(--primary)" /> 
+      icon: <Briefcase size={20} className="text-blue-600" /> 
     },
     { 
       id: 'independent', 
       label: 'Independent Scholars', 
       subtext: 'Self-paced professional courses, open syllabus access, and verified credentials', 
-      icon: <UserCheck size={20} color="var(--primary)" /> 
+      icon: <UserCheck size={20} className="text-blue-600" /> 
     },
   ];
 
-  const educationTiers = [
-    { id: 'All', label: 'All Academic Tiers' },
-    { id: 'primary', label: 'Primary (Grades 1-8)' },
-    { id: 'secondary', label: 'High School (Grades 9-12)' },
-    { id: 'college', label: 'College & TVET' },
-    { id: 'university', label: 'University Degree' },
-    { id: 'skills', label: 'Professional Skills' },
-  ];
-
-  const filteredCourses = courses.filter(course => {
-    // 1. Audience card filter
-    if (activeAudience !== 'All') {
-      if (activeAudience === 'schools') {
-        const isSchool = course.level?.toLowerCase().includes('primary') ||
-                         course.level?.toLowerCase().includes('secondary') ||
-                         course.level?.toLowerCase().includes('school') ||
-                         course.category?.toLowerCase().includes('primary') ||
-                         course.institutionName?.toLowerCase().includes('school');
-        if (!isSchool) return false;
-      } else if (activeAudience === 'universities') {
-        const isUniv = course.level?.toLowerCase().includes('university') ||
-                       course.level?.toLowerCase().includes('undergraduate') ||
-                       course.institutionName?.toLowerCase().includes('university') ||
-                       course.institutionName?.toLowerCase().includes('college');
-        if (!isUniv) return false;
-      } else if (activeAudience === 'training') {
-        const isTraining = course.level?.toLowerCase().includes('tvet') ||
-                           course.level?.toLowerCase().includes('college') ||
-                           course.level?.toLowerCase().includes('professional') ||
-                           course.institutionName?.toLowerCase().includes('training') ||
-                           course.institutionName?.toLowerCase().includes('center');
-        if (!isTraining) return false;
-      } else if (activeAudience === 'independent') {
-        if (course.visibility !== 'PUBLIC') return false;
-      }
-    }
-
-    // 2. Education Tier tab filter
-    if (selectedTier !== 'All') {
-      if (selectedTier === 'primary' && !course.level?.toLowerCase().includes('primary') && !course.category?.toLowerCase().includes('primary')) return false;
-      if (selectedTier === 'secondary' && !course.level?.toLowerCase().includes('secondary') && !course.level?.toLowerCase().includes('high school')) return false;
-      if (selectedTier === 'college' && !course.level?.toLowerCase().includes('college') && !course.level?.toLowerCase().includes('tvet')) return false;
-      if (selectedTier === 'university' && !course.level?.toLowerCase().includes('university') && !course.level?.toLowerCase().includes('undergraduate')) return false;
-      if (selectedTier === 'skills' && !course.level?.toLowerCase().includes('professional') && !course.level?.toLowerCase().includes('all levels')) return false;
-    }
-
-    // 3. Category filter
-    if (selectedCategory !== 'All') {
-      if (!course.category?.toLowerCase().includes(selectedCategory.toLowerCase())) return false;
-    }
-
-    return true;
-  });
-
   return (
-    <div style={{ backgroundColor: 'var(--bg-main)', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div className="bg-slate-50 min-h-screen flex flex-col text-slate-900">
       
       {/* Hero Section: Clean, Authoritative, Photographic */}
-      <section style={{
-        backgroundColor: '#FFFFFF',
-        borderBottom: '1px solid var(--border-color)',
-        padding: '56px 24px 48px',
-      }}>
-        <div style={{ maxWidth: 1240, margin: '0 auto' }}>
+      <section className="bg-white border-b border-slate-200 py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-[1240px] mx-auto">
           <div className="landing-hero-grid">
             {/* Left Column: Mission & Search */}
             <div>
-              <div style={{ marginBottom: 16 }}>
-                <span style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  backgroundColor: 'var(--slate-100)',
-                  border: '1px solid var(--border-color)',
-                  color: 'var(--navy-900)',
-                  padding: '6px 14px',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  letterSpacing: '0.02em',
-                }}>
-                  <ShieldCheck size={14} color="var(--primary)" />
+              <div className="mb-4">
+                <span className="inline-flex items-center gap-2 bg-slate-100 border border-slate-200 text-slate-900 px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold tracking-wide">
+                  <ShieldCheck size={16} className="text-blue-600 flex-shrink-0" />
                   <span>Accredited Multi-Tenant Academic Platform</span>
                 </span>
               </div>
 
-              <h1 className="hero-title" style={{ fontSize: '3rem', fontWeight: 800, color: 'var(--navy-950)', lineHeight: 1.12, letterSpacing: '-0.03em', marginBottom: 20 }}>
-                Unified Learning Infrastructure for <span style={{ color: 'var(--primary)' }}>National Scale</span>
+              <h1 className="hero-title text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-950 leading-tight tracking-tight mb-5">
+                Unified Learning Infrastructure for <span className="text-blue-600">National Scale</span>
               </h1>
 
-              <p style={{
-                fontSize: '1.08rem',
-                color: 'var(--slate-600)',
-                marginBottom: 28,
-                maxWidth: 580,
-                lineHeight: 1.65,
-              }}>
+              <p className="text-base sm:text-lg text-slate-600 mb-7 max-w-xl leading-relaxed">
                 EduSphere connects primary schools, high schools, TVET institutes, and national universities into one cohesive, verifiable learning management ecosystem with live classrooms and tamper-evident credentials.
               </p>
 
               {/* Direct Course Discovery Form */}
-              <form onSubmit={handleSearch} className="hero-search-form" style={{ marginBottom: 20 }}>
-                <div style={{
-                  position: 'relative',
-                  flex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                }}>
-                  <Search size={18} color="var(--slate-400)" style={{ position: 'absolute', left: 14 }} />
+              <form onSubmit={handleSearch} className="hero-search-form flex gap-3 max-w-xl mb-6">
+                <div className="relative flex-1 flex items-center">
+                  <Search size={18} className="absolute left-3.5 text-slate-400 pointer-events-none" />
                   <input 
                     type="text" 
                     placeholder="Search by topic, faculty, course code, or syllabus..." 
                     value={searchTerm}
                     onChange={e => setSearchTerm(e.target.value)}
-                    className="input-field"
-                    style={{
-                      paddingLeft: 42,
-                      height: 48,
-                      borderRadius: 'var(--radius-md)',
-                      fontSize: '0.94rem',
-                      backgroundColor: '#FFFFFF',
-                      border: '1px solid var(--border-color)',
-                    }}
+                    className="w-full h-12 pl-11 pr-4 bg-white text-slate-900 border border-slate-300 rounded-lg text-sm sm:text-base outline-none transition-all focus:border-blue-600 focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400"
                   />
                 </div>
                 <Button 
                   type="submit" 
                   variant="primary"
-                  size="md"
+                  size="lg"
                   isLoading={isSearching}
-                  style={{ height: 48, padding: '0 24px', borderRadius: 'var(--radius-md)' }}
+                  className="h-12 px-6 flex-shrink-0"
                 >
                   {t.searchBtn}
                 </Button>
               </form>
 
               {/* Primary Call to Actions */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 24 }}>
+              <div className="flex items-center gap-3.5 flex-wrap mb-7">
                 <Button 
                   onClick={() => setCurrentPage('register')}
                   variant="primary"
                   size="md"
-                  icon={<ArrowRight size={16} />}
+                  rightIcon={<ArrowRight size={16} />}
                 >
                   Explore as Learner
                 </Button>
@@ -244,33 +155,24 @@ export const LandingPage: React.FC = () => {
                   onClick={() => setCurrentPage('institution-register')}
                   variant="secondary"
                   size="md"
-                  icon={<Building2 size={16} />}
+                  leftIcon={<Building2 size={16} />}
                 >
                   Register Institution
                 </Button>
               </div>
 
               {/* Trust Badges */}
-              <div style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 16,
-                paddingTop: 18,
-                borderTop: '1px solid var(--border-subtle)',
-                fontSize: '0.82rem',
-                color: 'var(--slate-600)',
-                fontWeight: 600,
-              }}>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <CheckCircle2 size={15} color="var(--primary)" />
+              <div className="flex flex-wrap gap-4 sm:gap-6 pt-5 border-t border-slate-100 text-xs sm:text-sm text-slate-600 font-semibold">
+                <div className="inline-flex items-center gap-2">
+                  <CheckCircle2 size={16} className="text-blue-600 flex-shrink-0" />
                   <span>Strict Data Isolation</span>
                 </div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <CheckCircle2 size={15} color="var(--primary)" />
+                <div className="inline-flex items-center gap-2">
+                  <CheckCircle2 size={16} className="text-blue-600 flex-shrink-0" />
                   <span>Live WebRTC Classrooms</span>
                 </div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <CheckCircle2 size={15} color="var(--primary)" />
+                <div className="inline-flex items-center gap-2">
+                  <CheckCircle2 size={16} className="text-blue-600 flex-shrink-0" />
                   <span>SHA-256 Verified Certificates</span>
                 </div>
               </div>
@@ -278,38 +180,23 @@ export const LandingPage: React.FC = () => {
 
             {/* Right Column: High Quality Realistic Photography */}
             <div>
-              <div style={{
-                borderRadius: 'var(--radius-lg)',
-                overflow: 'hidden',
-                border: '1px solid var(--border-color)',
-                boxShadow: 'var(--shadow-md)',
-                backgroundColor: 'var(--slate-100)',
-              }}>
-                <div style={{ width: '100%', aspectRatio: '16/10', overflow: 'hidden' }}>
+              <div className="rounded-xl overflow-hidden border border-slate-200 shadow-md bg-slate-100">
+                <div className="w-full aspect-[16/10] overflow-hidden">
                   <img 
                     src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1000&q=80" 
                     alt="University students collaborating in academic session" 
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    className="w-full h-full object-cover block"
                   />
                 </div>
 
                 {/* Sub-strip with live platform indicators */}
-                <div style={{
-                  padding: '12px 20px',
-                  backgroundColor: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  fontSize: '0.8rem',
-                  color: 'var(--slate-600)',
-                  borderTop: '1px solid var(--border-subtle)',
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Video size={14} color="var(--primary)" />
+                <div className="p-3.5 sm:p-4 bg-white flex items-center justify-between text-xs text-slate-600 border-t border-slate-100 flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <Video size={15} className="text-blue-600 flex-shrink-0" />
                     <span>Live Interactive Rooms Supported</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <FileCheck2 size={14} color="#10B981" />
+                  <div className="flex items-center gap-2">
+                    <FileCheck2 size={15} className="text-emerald-600 flex-shrink-0" />
                     <span>Instant Anti-Cheating Telemetry</span>
                   </div>
                 </div>
@@ -320,80 +207,55 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* Institutional Architecture: Audience Segments */}
-      <section style={{ backgroundColor: 'var(--slate-50)', padding: '40px 24px', borderBottom: '1px solid var(--border-color)' }}>
-        <div style={{ maxWidth: 1240, margin: '0 auto' }}>
-          <div style={{ marginBottom: 20 }}>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--navy-950)', letterSpacing: '-0.02em', margin: 0 }}>
+      <section className="bg-slate-50 py-10 sm:py-12 px-4 sm:px-6 lg:px-8 border-b border-slate-200">
+        <div className="max-w-[1240px] mx-auto">
+          <div className="mb-6">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">
               Tailored Environments for Every Educational Tier
             </h2>
-            <p style={{ color: 'var(--slate-500)', fontSize: '0.88rem', marginTop: 4 }}>
+            <p className="text-slate-500 text-xs sm:text-sm mt-1">
               Select an academic sector to filter accredited programs, curricula, and institutional portals.
             </p>
           </div>
 
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-            gap: 16,
-          }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {audienceCategories.map(cat => {
               const isActive = activeAudience === cat.id;
               return (
                 <div 
                   key={cat.id}
                   onClick={() => setActiveAudience(activeAudience === cat.id ? 'All' : cat.id)}
-                  style={{
-                    backgroundColor: isActive ? '#FFFFFF' : '#FFFFFF',
-                    borderRadius: 'var(--radius-lg)',
-                    padding: '20px',
-                    border: isActive ? '2px solid var(--primary)' : '1px solid var(--border-color)',
-                    boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    cursor: 'pointer',
-                    transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+                  tabIndex={0}
+                  role="button"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setActiveAudience(activeAudience === cat.id ? 'All' : cat.id);
+                    }
                   }}
-                  onMouseEnter={e => {
-                    if (!isActive) e.currentTarget.style.borderColor = 'var(--slate-400)';
-                  }}
-                  onMouseLeave={e => {
-                    if (!isActive) e.currentTarget.style.borderColor = 'var(--border-color)';
-                  }}
+                  className={`bg-white rounded-xl p-5 border flex flex-col justify-between cursor-pointer transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                    isActive 
+                      ? 'border-blue-600 shadow-sm ring-1 ring-blue-600' 
+                      : 'border-slate-200 hover:border-slate-300 hover:shadow-xs'
+                  }`}
                 >
                   <div>
-                    <div style={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: 'var(--radius-md)',
-                      backgroundColor: isActive ? 'var(--primary)' : 'var(--slate-100)',
-                      color: isActive ? '#FFFFFF' : 'var(--primary)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginBottom: 14,
-                    }}>
-                      {React.cloneElement(cat.icon, { color: isActive ? '#FFFFFF' : 'var(--primary)' })}
+                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center mb-3.5 transition-colors ${
+                      isActive ? 'bg-blue-600 text-white' : 'bg-slate-100 text-blue-600'
+                    }`}>
+                      {React.cloneElement(cat.icon, { className: isActive ? 'text-white' : 'text-blue-600' })}
                     </div>
-                    <div style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--navy-950)', marginBottom: 6 }}>
+                    <div className="font-extrabold text-sm sm:text-base text-slate-950 mb-1.5">
                       {cat.label}
                     </div>
-                    <div style={{ fontSize: '0.84rem', color: 'var(--slate-600)', lineHeight: 1.5 }}>
+                    <div className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                       {cat.subtext}
                     </div>
                   </div>
 
-                  <div style={{
-                    marginTop: 16,
-                    paddingTop: 12,
-                    borderTop: '1px solid var(--border-subtle)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    color: isActive ? 'var(--primary)' : 'var(--slate-500)',
-                  }}>
+                  <div className={`mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold ${
+                    isActive ? 'text-blue-600' : 'text-slate-500'
+                  }`}>
                     <span>{isActive ? 'Filtered View Active' : 'Filter by this tier'}</span>
                     <ChevronRight size={14} />
                   </div>
@@ -408,86 +270,62 @@ export const LandingPage: React.FC = () => {
       <CourseCatalog onSelectCourse={openCourse} />
 
       {/* How Institutional Learning Works: 4 Step Real Architecture */}
-      <section style={{ backgroundColor: '#FFFFFF', borderTop: '1px solid var(--border-color)', borderBottom: '1px solid var(--border-color)', padding: '56px 24px' }}>
-        <div style={{ maxWidth: 1240, margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', maxWidth: 640, margin: '0 auto 48px' }}>
-            <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy-950)', letterSpacing: '-0.025em' }}>
+      <section className="bg-white border-y border-slate-200 py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-[1240px] mx-auto">
+          <div className="text-center max-w-xl mx-auto mb-10 sm:mb-12">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight">
               How Sovereign Learning Operates on EduSphere
             </h2>
-            <p style={{ color: 'var(--slate-500)', fontSize: '0.92rem', marginTop: 8 }}>
+            <p className="text-slate-500 text-xs sm:text-sm mt-2 leading-relaxed">
               From Ministry accreditation to tamper-evident graduation, EduSphere guarantees institutional autonomy and verifiable academic records.
             </p>
           </div>
 
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-            gap: 24,
-          }}>
-            <div style={{
-              backgroundColor: 'var(--slate-50)',
-              borderRadius: 'var(--radius-lg)',
-              border: '1px solid var(--border-color)',
-              padding: '24px',
-            }}>
-              <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="bg-slate-50 rounded-xl border border-slate-200 p-6">
+              <div className="text-xs font-extrabold text-blue-600 uppercase tracking-wider mb-2.5">
                 Step 01
               </div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 8 }}>
+              <h3 className="text-base font-bold text-slate-950 mb-2">
                 Accreditation & Isolation
               </h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--slate-600)', lineHeight: 1.6, margin: 0 }}>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 Schools and universities upload official licenses for Platform Admin verification. Once approved, dedicated tenant barriers guarantee autonomous record management.
               </p>
             </div>
 
-            <div style={{
-              backgroundColor: 'var(--slate-50)',
-              borderRadius: 'var(--radius-lg)',
-              border: '1px solid var(--border-color)',
-              padding: '24px',
-            }}>
-              <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }}>
+            <div className="bg-slate-50 rounded-xl border border-slate-200 p-6">
+              <div className="text-xs font-extrabold text-blue-600 uppercase tracking-wider mb-2.5">
                 Step 02
               </div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 8 }}>
+              <h3 className="text-base font-bold text-slate-950 mb-2">
                 Curriculum Authoring
               </h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--slate-600)', lineHeight: 1.6, margin: 0 }}>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 Instructors publish modular syllabi with video lectures, reading materials, SCORM documents, and graded anti-cheating assessments with custom pass benchmarks.
               </p>
             </div>
 
-            <div style={{
-              backgroundColor: 'var(--slate-50)',
-              borderRadius: 'var(--radius-lg)',
-              border: '1px solid var(--border-color)',
-              padding: '24px',
-            }}>
-              <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }}>
+            <div className="bg-slate-50 rounded-xl border border-slate-200 p-6">
+              <div className="text-xs font-extrabold text-blue-600 uppercase tracking-wider mb-2.5">
                 Step 03
               </div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 8 }}>
+              <h3 className="text-base font-bold text-slate-950 mb-2">
                 Live Interactive Lectures
               </h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--slate-600)', lineHeight: 1.6, margin: 0 }}>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 Integrated low-latency WebRTC stages enable synchronized lectures, live screen sharing, chat discourse, and automatic participant attendance logs.
               </p>
             </div>
 
-            <div style={{
-              backgroundColor: 'var(--slate-50)',
-              borderRadius: 'var(--radius-lg)',
-              border: '1px solid var(--border-color)',
-              padding: '24px',
-            }}>
-              <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }}>
+            <div className="bg-slate-50 rounded-xl border border-slate-200 p-6">
+              <div className="text-xs font-extrabold text-blue-600 uppercase tracking-wider mb-2.5">
                 Step 04
               </div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 8 }}>
+              <h3 className="text-base font-bold text-slate-950 mb-2">
                 Cryptographic Diplomas
               </h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--slate-600)', lineHeight: 1.6, margin: 0 }}>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 Upon syllabus completion, scholars receive verifiable diplomas stamped with SHA-256 hashes, instantly verifiable by employers without login requirements.
               </p>
             </div>
@@ -496,14 +334,14 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* Partner Institutions Showcase (Data-driven from api.getTenants) */}
-      <section style={{ backgroundColor: 'var(--slate-50)', padding: '56px 24px', borderBottom: '1px solid var(--border-color)' }}>
-        <div style={{ maxWidth: 1240, margin: '0 auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 32, flexWrap: 'wrap', gap: 16 }}>
+      <section className="bg-slate-50 py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-slate-200">
+        <div className="max-w-[1240px] mx-auto">
+          <div className="flex justify-between items-end mb-8 flex-wrap gap-4">
             <div>
-              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>
+              <div className="text-xs font-bold text-blue-600 uppercase tracking-wider mb-1">
                 Accredited Institutional Partners
               </div>
-              <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy-950)', letterSpacing: '-0.025em', margin: 0 }}>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight">
                 Higher Education & Certified Academies
               </h2>
             </div>
@@ -511,85 +349,48 @@ export const LandingPage: React.FC = () => {
               variant="secondary"
               size="md"
               onClick={() => setCurrentPage('institution-register')}
-              icon={<ExternalLink size={14} />}
+              rightIcon={<ExternalLink size={14} />}
             >
               Onboard Your Institution
             </Button>
           </div>
 
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: 20,
-          }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {tenants.slice(0, 4).map(tenant => (
               <div 
                 key={tenant.id}
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: 'var(--radius-lg)',
-                  border: '1px solid var(--border-color)',
-                  padding: '20px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  boxShadow: 'var(--shadow-xs)',
-                }}
+                className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between shadow-xs hover:border-slate-300 transition-all"
               >
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                    <div style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 'var(--radius-md)',
-                      backgroundColor: 'var(--slate-100)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: 'var(--navy-800)',
-                      fontWeight: 800,
-                      fontSize: '0.9rem',
-                    }}>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-800 font-extrabold text-sm">
                       {tenant.name.slice(0, 2).toUpperCase()}
                     </div>
-                    <span style={{
-                      backgroundColor: tenant.status === 'VERIFIED' ? 'var(--success-light)' : 'var(--slate-100)',
-                      color: tenant.status === 'VERIFIED' ? 'var(--success-text)' : 'var(--slate-600)',
-                      border: `1px solid ${tenant.status === 'VERIFIED' ? 'var(--success-border)' : 'var(--slate-200)'}`,
-                      padding: '3px 8px',
-                      borderRadius: 'var(--radius-sm)',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                    }}>
+                    <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                      tenant.status === 'VERIFIED' 
+                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' 
+                        : 'bg-slate-100 text-slate-600 border border-slate-200'
+                    }`}>
                       {tenant.status === 'VERIFIED' ? 'Ministry Accredited' : tenant.status}
                     </span>
                   </div>
 
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 4 }}>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-950 mb-1 line-clamp-1">
                     {tenant.name}
                   </h3>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--slate-500)', marginBottom: 12 }}>
+                  <div className="text-xs text-slate-500 mb-3">
                     {tenant.type || 'Higher Education Institution'}
                   </div>
 
-                  <div style={{ fontSize: '0.82rem', color: 'var(--slate-600)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <div><strong>Domain:</strong> {tenant.domains?.[0] || `${tenant.slug}.edusphere.edu`}</div>
-                    <div><strong>Contact:</strong> {tenant.contactEmail}</div>
+                  <div className="text-xs text-slate-600 flex flex-col gap-1">
+                    <div className="truncate"><strong>Domain:</strong> {tenant.domains?.[0] || `${tenant.slug}.edusphere.edu`}</div>
+                    <div className="truncate"><strong>Contact:</strong> {tenant.contactEmail}</div>
                   </div>
                 </div>
 
-                <div style={{
-                  marginTop: 16,
-                  paddingTop: 12,
-                  borderTop: '1px solid var(--border-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  fontSize: '0.78rem',
-                  color: 'var(--slate-500)',
-                }}>
+                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                   <span>Autonomous Tenant</span>
-                  <span style={{ color: 'var(--primary)', fontWeight: 700 }}>Active Syllabus →</span>
+                  <span className="text-blue-600 font-bold">Active Syllabus →</span>
                 </div>
               </div>
             ))}

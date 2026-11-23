@@ -80,12 +80,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
         />
 
         {rightIcon && (
-          <span
-            className="absolute right-3 text-slate-400 flex items-center justify-center pointer-events-none transition-colors"
-            aria-hidden="true"
+          <div
+            className="absolute right-3 text-slate-400 flex items-center justify-center transition-colors"
           >
             {rightIcon}
-          </span>
+          </div>
         )}
       </div>
 

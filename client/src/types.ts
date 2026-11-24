@@ -3,7 +3,8 @@ export type UserRole =
   | 'INSTITUTION_ADMIN'
   | 'INSTRUCTOR'
   | 'STUDENT'
-  | 'INDEPENDENT_LEARNER';
+  | 'INDEPENDENT_LEARNER'
+  | 'GUARDIAN';
 
 export interface IUser {
   id: string;
@@ -14,6 +15,9 @@ export interface IUser {
   activeRole: UserRole;
   authorizedRoles?: UserRole[];
   institutionId?: string | null;
+  institutionalRole?: 'PRINCIPAL' | 'DEAN' | 'DEPARTMENT_HEAD' | 'REGISTRAR' | 'EXAMINER';
+  institutionalTitle?: string;
+  wardIds?: string[];
 }
 
 export interface ITenant {

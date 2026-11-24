@@ -28,8 +28,9 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
     STUDENT: 'Student / Learner',
     INDEPENDENT_LEARNER: 'Self-Paced Learner',
     INSTRUCTOR: 'Faculty Instructor',
-    INSTITUTION_ADMIN: 'Institution Administrator',
+    INSTITUTION_ADMIN: 'Institution Administrator / Principal',
     PLATFORM_ADMIN: 'Platform Superadmin',
+    GUARDIAN: 'Parent / Guardian',
   };
 
   // Case 1: Unauthenticated (No user session) -> Strict Authentication Wall

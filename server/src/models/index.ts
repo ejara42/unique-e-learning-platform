@@ -99,9 +99,12 @@ export interface IUserDocument extends Document {
   avatarUrl?: string;
   bio?: string;
   globalRole: 'PLATFORM_SUPERADMIN' | 'STANDARD_USER';
-  activeRole: 'PLATFORM_ADMIN' | 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'INDEPENDENT_LEARNER';
-  authorizedRoles: Array<'PLATFORM_ADMIN' | 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'INDEPENDENT_LEARNER'>;
+  activeRole: 'PLATFORM_ADMIN' | 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'INDEPENDENT_LEARNER' | 'GUARDIAN';
+  authorizedRoles: Array<'PLATFORM_ADMIN' | 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'INDEPENDENT_LEARNER' | 'GUARDIAN'>;
   institutionId?: string | null;
+  institutionalRole?: 'PRINCIPAL' | 'DEAN' | 'DEPARTMENT_HEAD' | 'REGISTRAR' | 'EXAMINER' | null;
+  institutionalTitle?: string | null;
+  wardIds?: string[];
   tokenVersion: number;
   security: {
     isEmailVerified: boolean;
@@ -125,16 +128,23 @@ export const UserSchema = new Schema<IUserDocument>({
   activeRole: {
     type: String,
     required: true,
-    enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER'],
+    enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER', 'GUARDIAN'],
     default: 'STUDENT',
     index: true
   },
   authorizedRoles: {
     type: [String],
-    enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER'],
+    enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER', 'GUARDIAN'],
     default: ['STUDENT']
   },
   institutionId: { type: String, default: null, index: true },
+  institutionalRole: {
+    type: String,
+    enum: ['PRINCIPAL', 'DEAN', 'DEPARTMENT_HEAD', 'REGISTRAR', 'EXAMINER'],
+    default: null
+  },
+  institutionalTitle: { type: String, default: null },
+  wardIds: { type: [String], default: [] },
   tokenVersion: { type: Number, default: 0, min: 0 },
   security: {
     isEmailVerified: { type: Boolean, default: true },

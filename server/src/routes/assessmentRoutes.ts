@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { repo } from '../data/dbRepository';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
 import { ISubmission, ICertificate, IAssessment } from '../types';
-import { SubmissionModel, CertificateModel } from '../models';
+import { SubmissionModel, CertificateModel, EnrollmentModel } from '../models';
 import { validateBody, validateParams } from '../middleware/validate';
 import {
   assessmentSubmissionSchema,
@@ -326,6 +326,22 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
 
         if (certificate) {
           await repo.createCertificate(certificate);
+        try {
+          await EnrollmentModel.updateOne(
+            { courseId: submission.courseId, learnerId: submission.learnerId },
+            { $set: { certificateId: certificate.certificateNumber, status: 'COMPLETED' } }
+          );
+        } catch {
+          // non-fatal
+        }
+          try {
+            await EnrollmentModel.updateOne(
+              { courseId: assessment.courseId, learnerId },
+              { $set: { certificateId: certificate.certificateNumber, status: 'COMPLETED' } }
+            );
+          } catch {
+            // non-fatal if storage unready
+          }
         }
       }
     }
@@ -461,6 +477,14 @@ router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'I
         };
 
         await repo.createCertificate(certificate);
+        try {
+          await EnrollmentModel.updateOne(
+            { courseId: submission.courseId, learnerId: submission.learnerId },
+            { $set: { certificateId: certificate.certificateNumber, status: 'COMPLETED' } }
+          );
+        } catch {
+          // non-fatal
+        }
       }
     }
 

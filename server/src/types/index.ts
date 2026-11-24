@@ -1,13 +1,14 @@
 export type GlobalRole = 'PLATFORM_SUPERADMIN' | 'STANDARD_USER';
 
-export type TenantRole = 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'TEACHING_ASSISTANT';
+export type TenantRole = 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'TEACHING_ASSISTANT' | 'GUARDIAN';
 
 export type UserRole = 
   | 'PLATFORM_ADMIN'
   | 'INSTITUTION_ADMIN'
   | 'INSTRUCTOR'
   | 'STUDENT'
-  | 'INDEPENDENT_LEARNER';
+  | 'INDEPENDENT_LEARNER'
+  | 'GUARDIAN';
 
 export type TenantType = 'UNIVERSITY' | 'K12_SCHOOL' | 'TRAINING_CENTER' | 'INDEPENDENT_PROVIDER';
 
@@ -59,6 +60,9 @@ export interface IUser {
   activeRole: UserRole;
   authorizedRoles?: UserRole[];
   institutionId?: string | null;
+  institutionalRole?: 'PRINCIPAL' | 'DEAN' | 'DEPARTMENT_HEAD' | 'REGISTRAR' | 'EXAMINER';
+  institutionalTitle?: string;
+  wardIds?: string[];
   tokenVersion?: number;
   security: {
     isEmailVerified: boolean;

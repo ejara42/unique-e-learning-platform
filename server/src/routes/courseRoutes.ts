@@ -4,7 +4,7 @@ import { repo } from '../data/dbRepository';
 import { cacheService } from '../cache/cacheService';
 import { requireAuth, requireRole, optionalAuth, AuthRequest } from '../middleware/auth';
 import { ICourse, IEnrollment } from '../types';
-import { CourseReviewModel, CourseAnnouncementModel, CourseModel, EnrollmentModel } from '../models';
+import { CourseReviewModel, CourseAnnouncementModel, CourseModel, EnrollmentModel, CertificateModel } from '../models';
 import { eventBus } from '../events/eventBus';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
 import {
@@ -72,8 +72,20 @@ router.get('/my-courses', requireAuth, validateQuery(emptyQuerySchema), async (r
     const enriched = await Promise.all(
       enrollments.map(async enr => {
         const course = await repo.getCourseById(enr.courseId);
+        let certificateId = enr.certificateId;
+        if (!certificateId && repo.isMongoActive()) {
+          try {
+            const cert: any = await CertificateModel.findOne({ courseId: enr.courseId, learnerId: userId, status: 'VALID' }).lean();
+            if (cert) {
+              certificateId = cert.certificateNumber || cert.id;
+            }
+          } catch {
+            // ignore
+          }
+        }
         return {
           ...enr,
+          certificateId,
           course,
         };
       })

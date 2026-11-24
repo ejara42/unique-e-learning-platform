@@ -21,6 +21,7 @@ import {
   Volume2,
   Award,
   WifiOff,
+  Video,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
@@ -228,24 +229,39 @@ export const LessonPlayerPage: React.FC = () => {
             <div className="relative rounded-3xl overflow-hidden bg-black border border-slate-800 shadow-2xl group">
               <div className="relative aspect-video w-full flex items-center justify-center bg-black">
                 {isVideo ? (
-                  <video
-                    key={lesson.id}
-                    controls
-                    playsInline
-                    poster={course.thumbnailUrl}
-                    className="w-full h-full max-h-[640px] object-contain focus:outline-none"
-                    onEnded={handleVideoEnded}
-                  >
-                    <source
-                      src={
-                        (lesson as any).videoUrl ||
-                        (lesson as any).hlsUrl ||
-                        'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'
-                      }
-                      type="video/mp4"
-                    />
-                    Your browser does not support HTML5 video playback.
-                  </video>
+                  (lesson as any).videoUrl || (lesson as any).hlsUrl ? (
+                    <video
+                      key={lesson.id}
+                      controls
+                      playsInline
+                      poster={course.thumbnailUrl}
+                      className="w-full h-full max-h-[640px] object-contain focus:outline-none"
+                      onEnded={handleVideoEnded}
+                    >
+                      <source
+                        src={(lesson as any).videoUrl || (lesson as any).hlsUrl}
+                        type="video/mp4"
+                      />
+                      Your browser does not support HTML5 video playback.
+                    </video>
+                  ) : (
+                    <div className="w-full h-full min-h-[380px] p-8 md:p-12 bg-slate-900/95 text-slate-200 flex flex-col items-center justify-center text-center max-w-xl mx-auto">
+                      <div className="w-14 h-14 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mb-5 ring-8 ring-indigo-500/10">
+                        <Video className="w-7 h-7" />
+                      </div>
+                      <h3 className="text-xl font-bold text-white mb-2">Curriculum Lecture Stream</h3>
+                      <p className="text-slate-400 text-sm leading-relaxed mb-6">
+                        The video lecture for <span className="text-white font-medium">{lesson.title}</span> is being prepared or available in the course reading notes below.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleVideoEnded}
+                        className="btn btn-secondary text-xs font-semibold px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition-colors"
+                      >
+                        Mark Lecture Completed & Continue
+                      </button>
+                    </div>
+                  )
                 ) : (
                   <div className="w-full h-full p-8 md:p-12 bg-slate-900/90 text-slate-200 flex flex-col justify-center max-w-2xl mx-auto">
                     <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mb-6 ring-8 ring-indigo-500/10">

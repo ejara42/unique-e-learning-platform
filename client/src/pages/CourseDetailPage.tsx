@@ -64,7 +64,7 @@ export const CourseDetailPage: React.FC = () => {
       try {
         const [courseRes, myCoursesRes, reviewsRes] = await Promise.all([
           api.getCourse(effectiveCourseId),
-          currentUser ? api.getMyCourses() : Promise.resolve({ enrollments: [] as any[] }),
+          currentUser ? api.getMyCourses().catch(() => ({ enrollments: [] as any[] })) : Promise.resolve({ enrollments: [] as any[] }),
           api.getCourseReviews(effectiveCourseId).catch(() => ({ reviews: [] }))
         ]);
 

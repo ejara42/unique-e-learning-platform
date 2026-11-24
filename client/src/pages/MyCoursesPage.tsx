@@ -23,7 +23,16 @@ export const MyCoursesPage: React.FC = () => {
       setEnrollments(response.enrollments || []);
     } catch (error: any) {
       setEnrollments([]);
-      setLoadError(error?.message || 'Unable to load your course enrollments right now.');
+      const isAuthError =
+        error?.status === 401 ||
+        error?.code === 'UNAUTHORIZED' ||
+        error?.message?.toLowerCase().includes('token') ||
+        error?.message?.toLowerCase().includes('unauthorized');
+      setLoadError(
+        isAuthError
+          ? 'Your session has expired or requires authentication. Please sign in to view your enrolled courses.'
+          : (error?.message || 'Unable to load your course enrollments right now.')
+      );
     } finally {
       setIsLoading(false);
     }
@@ -172,8 +181,8 @@ export const MyCoursesPage: React.FC = () => {
             <ErrorState
               title="Unable to load your courses"
               message={loadError}
-              onRetry={loadEnrollments}
-              retryLabel="Refresh courses"
+              onRetry={!currentUser ? () => setCurrentPage('login') : loadEnrollments}
+              retryLabel={!currentUser ? 'Sign In' : 'Refresh courses'}
             />
           ) : filteredList.length === 0 ? (
             <EmptyState

@@ -85,6 +85,9 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
     if (res.status === 401) {
       localStorage.removeItem('edusphere_token');
+      if (typeof window !== 'undefined' && !cleanEndpoint.startsWith('/auth/login') && !cleanEndpoint.startsWith('/auth/register')) {
+        window.dispatchEvent(new CustomEvent('edusphere:unauthorized'));
+      }
       throw new ApiError(data?.message || 'Your session has expired. Please sign in again.', 401, 'UNAUTHORIZED', false);
     }
 
@@ -131,6 +134,9 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
+    if (res?.token) {
+      localStorage.setItem('edusphere_token', res.token);
+    }
     return res;
   },
   async register(fullName: string, email: string, password: string, role?: string): Promise<{ token: string; user: IUser }> {
@@ -138,6 +144,9 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ fullName, email, password, role }),
     });
+    if (res?.token) {
+      localStorage.setItem('edusphere_token', res.token);
+    }
     return res;
   },
   async getMe(): Promise<{ user: IUser }> {
@@ -148,6 +157,9 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ newRole }),
     });
+    if (res?.token) {
+      localStorage.setItem('edusphere_token', res.token);
+    }
     return res;
   },
   async updateProfile(updates: { fullName?: string; bio?: string; avatarUrl?: string }): Promise<{ user: IUser; message: string }> {

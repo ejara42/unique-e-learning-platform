@@ -78,7 +78,7 @@ describe('LearnerDashboard Page', () => {
   });
 
   it('renders clean empty state when learner has zero enrollments', async () => {
-    vi.mocked(api.getMyCourses).mockResolvedValueOnce({ enrollments: [] });
+    vi.mocked(api.getMyCourses).mockResolvedValue({ enrollments: [] });
 
     renderDashboard();
 

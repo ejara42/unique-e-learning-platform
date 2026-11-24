@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Lock,
   ExternalLink,
+  Award,
 } from 'lucide-react';
 import { Button, ToastViewport, useToast } from '../components/ui';
 
@@ -122,7 +123,7 @@ const QrImage: React.FC<{ data: string; size?: number }> = ({ data, size = 100 }
 
 /* ─── Main Component ────────────────────────────────────────────────────── */
 export const CertificateVerifyPage: React.FC = () => {
-  const { verificationCode, setVerificationCode, setCurrentPage } = useApp();
+  const { verificationCode, setVerificationCode, setCurrentPage, currentUser } = useApp();
   const { toast, showToast, dismissToast } = useToast();
   const [searchInput, setSearchInput] = useState(verificationCode || '');
   const [hasSearched, setHasSearched] = useState(Boolean(verificationCode));
@@ -130,7 +131,18 @@ export const CertificateVerifyPage: React.FC = () => {
   const [isValid, setIsValid] = useState<boolean>(true);
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
-  const diplomaRef = useRef<HTMLDivElement>(null);
+  const [myCertificates, setMyCertificates] = useState<ICertificate[]>([]);
+  const certificateRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (currentUser?.id) {
+      api.getCertificates()
+        .then(res => {
+          if (res?.certificates) setMyCertificates(res.certificates);
+        })
+        .catch(() => {});
+    }
+  }, [currentUser]);
 
   const fetchVerification = async (code: string) => {
     if (!code.trim()) return;
@@ -163,7 +175,7 @@ export const CertificateVerifyPage: React.FC = () => {
   };
 
   const handlePrint = () => {
-    showToast({ title: 'Opening print dialog…', description: 'Your diploma will print in high resolution.', tone: 'info' });
+    showToast({ title: 'Opening print dialog…', description: 'Your certificate will print in high resolution.', tone: 'info' });
     window.print();
   };
 
@@ -193,9 +205,9 @@ export const CertificateVerifyPage: React.FC = () => {
   /* ── Print style injected via <style> so we don't need a CSS file edit ── */
   const printStyle = `
     @media print {
-      body > *:not(#diploma-print-root) { display: none !important; }
-      #diploma-print-root { display: block !important; position: static !important; }
-      #diploma-print-frame { box-shadow: none !important; border: 1px solid #CBD5E1 !important; }
+      body > *:not(#certificate-print-root):not(#diploma-print-root) { display: none !important; }
+      #certificate-print-root, #diploma-print-root { display: block !important; position: static !important; }
+      #certificate-print-frame, #diploma-print-frame { box-shadow: none !important; border: 1px solid #CBD5E1 !important; }
     }
   `;
 
@@ -217,9 +229,9 @@ export const CertificateVerifyPage: React.FC = () => {
         }
         .cert-result { animation: fadeInUp 0.4s ease both; }
         @media print {
-          body > *:not(#diploma-print-root) { display: none !important; }
-          #diploma-print-root { display: block !important; position: static !important; }
-          #diploma-print-frame { box-shadow: none !important; border: 2px solid #CBD5E1 !important; }
+          body > *:not(#certificate-print-root):not(#diploma-print-root) { display: none !important; }
+          #certificate-print-root, #diploma-print-root { display: block !important; position: static !important; }
+          #certificate-print-frame, #diploma-print-frame { box-shadow: none !important; border: 2px solid #CBD5E1 !important; }
         }
       `}</style>
       <style>{printStyle}</style>
@@ -227,7 +239,7 @@ export const CertificateVerifyPage: React.FC = () => {
       <ToastViewport toast={toast} onDismiss={dismissToast} />
 
       {/* ── Print-isolated wrapper ── */}
-      <div id="diploma-print-root" style={{ display: 'contents' }}>
+      <div id="certificate-print-root" style={{ display: 'contents' }}>
 
         <div
           style={{
@@ -308,7 +320,7 @@ export const CertificateVerifyPage: React.FC = () => {
                   lineHeight: 1.15,
                 }}
               >
-                Academic Diploma Verification
+                Get Certificate & Credential Verification
               </h1>
               <p
                 style={{
@@ -319,8 +331,7 @@ export const CertificateVerifyPage: React.FC = () => {
                   lineHeight: 1.6,
                 }}
               >
-                Employers, ministries, and universities can verify authentic completion diplomas issued
-                by accredited EduSphere institutions without login credentials.
+                Learners, employers, ministries, and universities can retrieve, download, and verify authentic completion and achievement certificates issued by accredited EduSphere institutions.
               </p>
             </div>
 
@@ -362,6 +373,70 @@ export const CertificateVerifyPage: React.FC = () => {
               </Button>
             </form>
 
+            {/* ── Direct Access to User's Earned Certificates (Requirement 3) ── */}
+            {!hasSearched && myCertificates.length > 0 && (
+              <div style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: 14,
+                border: '1px solid #E2E8F0',
+                padding: '20px 24px',
+                marginBottom: 36,
+                boxShadow: '0 4px 20px -2px rgba(15, 23, 42, 0.05)',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                  <Award size={18} color="var(--primary)" />
+                  <h3 style={{ fontSize: '1rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>
+                    Your Earned Certificates ({myCertificates.length})
+                  </h3>
+                </div>
+                <p style={{ fontSize: '0.82rem', color: '#64748B', margin: '0 0 16px' }}>
+                  Click "Get Certificate" below to open the official verifiable certificate with cryptographic SHA-256 seal and print or download in high resolution.
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12 }}>
+                  {myCertificates.map(c => (
+                    <div
+                      key={c.id}
+                      style={{
+                        backgroundColor: '#F8FAFC',
+                        border: '1px solid #E2E8F0',
+                        borderRadius: 10,
+                        padding: '12px 14px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0F172A' }}>
+                          {c.courseTitle}
+                        </div>
+                        <div style={{ fontSize: '0.74rem', color: '#64748B', marginTop: 4 }}>
+                          Code: <code>{c.certificateNumber}</code>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#059669', backgroundColor: '#ECFDF5', padding: '2px 8px', borderRadius: 4 }}>
+                          Grade: {c.gradePercentage}%
+                        </span>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => {
+                            setSearchInput(c.certificateNumber);
+                            fetchVerification(c.certificateNumber);
+                          }}
+                        >
+                          <Award size={13} />
+                          <span>Get Certificate</span>
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* ── Loading skeleton ── */}
             {isLoading && <CertificateSkeleton />}
 
@@ -369,8 +444,8 @@ export const CertificateVerifyPage: React.FC = () => {
             {!isLoading && certData && isValid && (
               <div
                 className="cert-result"
-                id="diploma-print-frame"
-                ref={diplomaRef}
+                id="certificate-print-frame"
+                ref={certificateRef}
                 style={{
                   backgroundColor: '#FFFFFF',
                   border: '1px solid #E2E8F0',
@@ -773,7 +848,7 @@ export const CertificateVerifyPage: React.FC = () => {
                     onClick={handlePrint}
                     icon={<Printer size={14} />}
                   >
-                    Print Diploma
+                    Print / Download Certificate
                   </Button>
 
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -852,7 +927,7 @@ export const CertificateVerifyPage: React.FC = () => {
                   }}
                 >
                   {statusMessage ||
-                    'The entered credential identifier could not be verified in the national cryptographic ledger. Ensure the code is entered exactly as printed on the diploma.'}
+                    'The entered credential identifier could not be verified in the national cryptographic ledger. Ensure the code is entered exactly as printed on the certificate.'}
                 </p>
 
                 <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>

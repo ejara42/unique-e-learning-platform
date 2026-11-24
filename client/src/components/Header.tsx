@@ -20,7 +20,8 @@ import {
   User,
   Search,
   ArrowRight,
-  WifiOff
+  WifiOff,
+  Award
 } from 'lucide-react';
 import { LanguageCode } from '../i18n';
 
@@ -31,6 +32,8 @@ export const Header: React.FC = () => {
     currentUser,
     logoutUser,
     openVerification,
+    sidebarOpen,
+    toggleSidebar,
     language,
     setLanguage,
     t,
@@ -108,11 +111,21 @@ export const Header: React.FC = () => {
 
   const currentLangObj = languages.find(l => l.code === language) || languages[0];
 
+  const isDashboardPage = [
+    'learner-dashboard',
+    'my-courses',
+    'teacher-studio',
+    'admin-dashboard',
+    'principal-console',
+    'guardian-portal',
+    'institution-register',
+  ].includes(currentPage);
+
   const navItems = [
     { key: 'home', label: t.home, icon: Home, isActive: currentPage === 'landing', action: () => setCurrentPage('landing') },
     { key: 'courses', label: t.courses, icon: BookOpen, isActive: currentPage === 'landing', action: () => setCurrentPage('landing') },
     { key: 'institutions', label: t.institutions, icon: Building2, isActive: currentPage === 'institution-register', action: () => setCurrentPage('institution-register') },
-    { key: 'verify', label: t.verifyCertificate, icon: ShieldCheck, isActive: currentPage === 'certificate-verify', action: () => openVerification('') },
+    { key: 'verify', label: t.getCertificate || 'Get Certificate', icon: Award, isActive: currentPage === 'certificate-verify', action: () => openVerification('') },
   ];
 
   const navItemClass = (isActive: boolean) => ({
@@ -623,22 +636,51 @@ export const Header: React.FC = () => {
           </div>
         </div>
 
-        {/* Mobile Hamburger Button */}
-        <button
-          className="mobile-nav-toggle btn-ghost"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          aria-expanded={mobileMenuOpen}
-          aria-controls="mobile-navigation-menu"
-          style={{ display: 'none', padding: 8, border: 'none', background: 'transparent', cursor: 'pointer' }}
-        >
-          {mobileMenuOpen ? <X size={26} color="#0F172A" /> : <Menu size={26} color="#0F172A" />}
-        </button>
+        {/* Mobile Action Controls */}
+        <div className="mobile-header-controls" style={{ display: 'none', alignItems: 'center', gap: 8 }}>
+          {isDashboardPage && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm mobile-sidebar-toggle-btn"
+              onClick={toggleSidebar}
+              aria-label="Toggle workspace sidebar"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, borderRadius: 8, padding: '7px 12px' }}
+            >
+              <Menu size={16} />
+              <span>Workspace</span>
+            </button>
+          )}
+
+          <button
+            className="mobile-nav-toggle btn-ghost"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-navigation-menu"
+            style={{ padding: 8, border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+          >
+            {mobileMenuOpen ? <X size={26} color="#0F172A" /> : <Menu size={26} color="#0F172A" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Drawer Navigation Menu */}
       {mobileMenuOpen && (
         <div ref={mobileMenuRef} id="mobile-navigation-menu" className="mobile-drawer" role="navigation" aria-label="Mobile navigation menu">
+          {isDashboardPage && (
+            <button
+              type="button"
+              onClick={() => {
+                toggleSidebar();
+                setMobileMenuOpen(false);
+              }}
+              className="btn btn-primary"
+              style={{ width: '100%', padding: '12px 16px', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}
+            >
+              <LayoutDashboard size={18} />
+              <span>Open Workspace Sidebar</span>
+            </button>
+          )}
           {navItems.map(({ key, label, icon: Icon, action }) => (
             <button
               key={`mobile-${key}`}

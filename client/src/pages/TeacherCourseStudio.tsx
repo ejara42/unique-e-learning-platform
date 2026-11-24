@@ -704,7 +704,7 @@ export const TeacherCourseStudio: React.FC = () => {
                       >
                         <option value="Primary / Elementary">Primary / Elementary (Grades 1-8)</option>
                         <option value="High School / Secondary">High School / Secondary (Grades 9-12)</option>
-                        <option value="College / TVET">College / TVET Diploma</option>
+                        <option value="College / TVET">College / TVET Certificate</option>
                         <option value="University Undergraduate">University Undergraduate Degree</option>
                         <option value="Postgraduate / Advanced">Postgraduate / Advanced</option>
                         <option value="Professional Certification">Professional Certification</option>
@@ -1722,7 +1722,7 @@ export const TeacherCourseStudio: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                    <Badge variant="verified">SHA-256 Verified Diploma</Badge>
+                    <Badge variant="verified">SHA-256 Verified Certificate</Badge>
                   </div>
                 </div>
 

@@ -242,7 +242,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
               <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
                 <CheckCircle size={14} />
               </div>
-              <span className="font-semibold text-slate-200">Cryptographically Verified SHA-256 Diplomas</span>
+              <span className="font-semibold text-slate-200">Cryptographically Verified SHA-256 Certificates</span>
             </div>
           </div>
         </div>

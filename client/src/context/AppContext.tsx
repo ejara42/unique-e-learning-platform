@@ -50,6 +50,11 @@ interface AppContextType {
   openLiveClass: (sessionId: string) => void;
   openVerification: (certCode: string) => void;
 
+  // Responsive Navigation State
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
+  toggleSidebar: () => void;
+
   // Multi-Lingual & Accessibility
   language: LanguageCode;
   setLanguage: (lang: LanguageCode) => void;
@@ -117,7 +122,7 @@ const pathToPage = (pathname: string): AppPage => {
   if (pathname === '/live-classroom') return 'live-classroom';
   if (pathname.startsWith('/lessons/')) return 'lesson-player';
   if (pathname.startsWith('/exams/')) return 'exam-player';
-  if (pathname === '/verify-certificate' || pathname.startsWith('/verify-certificate')) return 'certificate-verify';
+  if (pathname === '/verify-certificate' || pathname.startsWith('/verify-certificate') || pathname === '/get-certificate' || pathname.startsWith('/get-certificate')) return 'certificate-verify';
   if (pathname === '/guardian' || pathname.startsWith('/guardian/')) return 'guardian-portal';
   if (pathname === '/principal' || pathname.startsWith('/principal/')) return 'principal-console';
   return 'landing';
@@ -133,10 +138,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedAssessmentId, setSelectedAssessmentId] = useState<string | null>(null);
   const [verificationCode, setVerificationCode] = useState<string>('');
   const [activeLiveSessionId, setActiveLiveSessionId] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
+  const toggleSidebar = () => setSidebarOpen(prev => !prev);
 
   useEffect(() => {
     const nextPage = pathToPage(location.pathname);
     setCurrentPageState(prev => (prev !== nextPage ? nextPage : prev));
+    setSidebarOpen(false);
   }, [location.pathname]);
 
   // Multi-Lingual & Accessibility State
@@ -445,6 +453,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         startExam,
         openLiveClass,
         openVerification,
+        sidebarOpen,
+        setSidebarOpen,
+        toggleSidebar,
         language,
         setLanguage,
         t,

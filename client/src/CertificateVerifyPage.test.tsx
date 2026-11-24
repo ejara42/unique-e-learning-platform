@@ -46,7 +46,7 @@ describe('CertificateVerifyPage', () => {
   it('renders credential verification portal with clean input field and no demo codes', () => {
     renderVerifyPage();
 
-    expect(screen.getByText('Academic Diploma Verification')).toBeInTheDocument();
+    expect(screen.getByText('Get Certificate & Credential Verification')).toBeInTheDocument();
     expect(screen.getByText(/Public Cryptographic Credential Ledger/i)).toBeInTheDocument();
 
     const input = screen.getByPlaceholderText(/Enter unique Certificate Code/i);

@@ -241,7 +241,7 @@ export const AssessmentExamPlayer: React.FC = () => {
 
               <p style={{ color: 'var(--slate-600)', fontSize: '0.92rem', maxWidth: 480, margin: '0 auto 28px', lineHeight: 1.6 }}>
                 {result.passed
-                  ? 'Congratulations! You have demonstrated core mastery of this syllabus. Your verifiable digital diploma has been generated.'
+                  ? 'Congratulations! You have demonstrated core mastery of this syllabus. Your verifiable digital certificate has been generated.'
                   : `A passing benchmark of ${assessment.passingScorePct}% is required for certification. You may review module lectures and retake this exam.`}
               </p>
 
@@ -262,7 +262,7 @@ export const AssessmentExamPlayer: React.FC = () => {
                 }}>
                   <div>
                     <div style={{ fontSize: '0.74rem', color: 'var(--slate-500)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Cryptographic Diploma Issued
+                      Cryptographic Certificate Issued
                     </div>
                     <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--navy-950)', marginTop: 2, fontFamily: 'monospace' }}>
                       {result.certificate.certificateNumber}

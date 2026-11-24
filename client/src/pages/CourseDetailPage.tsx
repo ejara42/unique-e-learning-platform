@@ -367,7 +367,7 @@ export const CourseDetailPage: React.FC = () => {
 
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     <Award size={15} color="#10B981" />
-                    <span>SHA-256 Verifiable Diploma</span>
+                    <span>SHA-256 Verifiable Certificate</span>
                   </div>
                 </div>
               </div>
@@ -922,7 +922,7 @@ export const CourseDetailPage: React.FC = () => {
               <div style={{ display: 'grid', gap: 8, padding: '0 0 14px' }}>
                 {[
                   'Structured curriculum with verifiable milestones',
-                  'Cryptographic SHA-256 completion diploma',
+                  'Cryptographic SHA-256 completion certificate',
                   'Self-paced access across mobile, tablet, and desktop',
                 ].map((item) => (
                   <div

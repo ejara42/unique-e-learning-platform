@@ -17,7 +17,6 @@ import {
   ShieldCheck,
   Clock,
   Volume2,
-  GraduationCap,
   Radio,
   Wifi,
   WifiOff,
@@ -29,21 +28,54 @@ import {
   AlertTriangle,
   UserX,
   VolumeX,
+  Pin,
+  PinOff,
+  Lock,
+  Unlock,
+  Settings,
+  HelpCircle,
+  MoreVertical,
+  Smile,
+  Check,
+  Search,
+  Sparkles,
 } from 'lucide-react';
 import { Button, Badge } from '../components/ui';
 
 /* ─── Types ──────────────────────────────────────────────────────────────── */
 interface ChatMsg {
+  id: string;
   sender: string;
+  senderRole?: string;
   text: string;
   time: string;
   isTeacher?: boolean;
+  isPrivate?: boolean;
+  recipient?: string;
+  isQuestion?: boolean;
+  upvotes?: number;
+}
+
+interface Participant {
+  id: string;
+  name: string;
+  role: string;
+  isHost?: boolean;
+  isSelf?: boolean;
+  micOn: boolean;
+  videoOn: boolean;
+  screenSharing?: boolean;
+  handRaised: boolean;
+  handRaisedAt?: number;
+  isSpeaking: boolean;
+  avatarColor: string;
 }
 
 type NetworkQuality = 'excellent' | 'good' | 'poor';
-type LayoutMode = 'gallery' | 'spotlight';
+type LayoutMode = 'grid' | 'spotlight' | 'sidebar';
+type ActiveTab = 'chat' | 'people' | 'qa' | 'host';
 
-const REACTIONS = ['👍', '👏', '❤️', '😄', '🎉'] as const;
+const REACTIONS = ['👍', '👏', '❤️', '💡', '🙋‍♂️', '🎉', '🔥', '🙌'] as const;
 
 /* ─── Helpers ────────────────────────────────────────────────────────────── */
 function formatTimer(secs: number): string {
@@ -54,32 +86,37 @@ function formatTimer(secs: number): string {
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 }
 
-/* ─── Sub-components ─────────────────────────────────────────────────────── */
+function getInitials(name: string): string {
+  if (!name) return 'U';
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .map(p => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+}
 
-/** Animated speaking-ring avatar */
-const SpeakerAvatar: React.FC<{
+/* ─── Sub-Components ──────────────────────────────────────────────────────── */
+
+/** Animated Speaking Avatar with Audio Glow Ring */
+const AvatarTile: React.FC<{
+  name: string;
   initials: string;
   isSpeaking: boolean;
-  size?: number;
   color?: string;
-}> = ({ initials, isSpeaking, size = 72, color = '#3B82F6' }) => (
-  <div
-    style={{
-      position: 'relative',
-      width: size,
-      height: size,
-      flexShrink: 0,
-    }}
-  >
+  size?: number;
+}> = ({ name, initials, isSpeaking, color = '#3B82F6', size = 88 }) => (
+  <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
     {isSpeaking && (
       <div
         style={{
           position: 'absolute',
-          inset: -4,
+          inset: -6,
           borderRadius: '50%',
-          border: `2px solid ${color}`,
-          animation: 'speakRing 1.2s ease-in-out infinite',
-          opacity: 0.7,
+          border: `3px solid ${color}`,
+          animation: 'speakingPulse 1.2s ease-in-out infinite',
+          boxShadow: `0 0 16px ${color}88`,
         }}
       />
     )}
@@ -88,311 +125,489 @@ const SpeakerAvatar: React.FC<{
         width: size,
         height: size,
         borderRadius: '50%',
-        backgroundColor: `${color}22`,
-        border: `2px solid ${color}55`,
+        backgroundColor: color,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        fontSize: size * 0.3,
+        fontSize: size * 0.36,
         fontWeight: 800,
         color: '#FFFFFF',
         letterSpacing: '-0.02em',
+        boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
       }}
+      title={name}
     >
       {initials}
     </div>
   </div>
 );
 
-/** Floating reaction emoji */
-const FloatReaction: React.FC<{ emoji: string; id: number; onDone: (id: number) => void }> = ({
-  emoji,
-  id,
-  onDone,
-}) => {
-  useEffect(() => {
-    const t = setTimeout(() => onDone(id), 2600);
-    return () => clearTimeout(t);
-  }, [id, onDone]);
-
-  return (
-    <div
-      key={id}
-      style={{
-        position: 'fixed',
-        bottom: 100,
-        left: `${20 + Math.random() * 60}%`,
-        fontSize: '2rem',
-        animation: 'floatUp 2.6s ease-out forwards',
-        pointerEvents: 'none',
-        zIndex: 9999,
-        userSelect: 'none',
-      }}
-    >
-      {emoji}
-    </div>
-  );
-};
-
-/** Network quality pill */
-const NetworkBadge: React.FC<{ quality: NetworkQuality }> = ({ quality }) => {
-  const cfg: Record<NetworkQuality, { label: string; color: string; icon: React.ReactNode }> = {
-    excellent: { label: 'Excellent', color: '#34D399', icon: <Wifi size={13} /> },
-    good: { label: 'Good', color: '#FCD34D', icon: <Wifi size={13} /> },
-    poor: { label: 'Poor', color: '#F87171', icon: <WifiOff size={13} /> },
-  };
-  const { label, color, icon } = cfg[quality];
-  return (
-    <div
-      title={`Network quality: ${label}`}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 5,
-        backgroundColor: 'rgba(255,255,255,0.08)',
-        border: `1px solid ${color}44`,
-        color,
-        padding: '4px 10px',
-        borderRadius: 20,
-        fontSize: '0.76rem',
-        fontWeight: 700,
-        cursor: 'default',
-      }}
-    >
-      {icon}
-      <span>{label}</span>
-    </div>
-  );
-};
-
-/** Control button with tooltip label */
-const CtrlBtn: React.FC<{
+/** Google Meet-Style Bottom Control Pill Button */
+const MeetControlBtn: React.FC<{
   onClick: () => void;
   active?: boolean;
   danger?: boolean;
+  badge?: number | string;
   label: string;
   children: React.ReactNode;
-  badge?: number;
-}> = ({ onClick, active, danger, label, children, badge }) => (
+}> = ({ onClick, active, danger, badge, label, children }) => (
   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
     <button
       onClick={onClick}
+      aria-label={label}
+      title={label}
       style={{
         position: 'relative',
         width: 48,
         height: 48,
         borderRadius: '50%',
         backgroundColor: danger
-          ? '#EF4444'
+          ? '#EA4335'
           : active
-          ? 'rgba(255,255,255,0.18)'
-          : 'rgba(255,255,255,0.09)',
-        border: active && !danger ? '1px solid rgba(255,255,255,0.25)' : '1px solid transparent',
-        color: '#FFFFFF',
+            ? '#3C4043'
+            : '#202124',
+        border: active && !danger ? '1px solid #5F6368' : '1px solid #3C4043',
+        color: danger ? '#FFFFFF' : active ? '#8AB4F8' : '#E8EAED',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         cursor: 'pointer',
-        transition: 'background 0.15s, transform 0.1s',
+        transition: 'all 0.15s ease',
         outline: 'none',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
       }}
-      onMouseEnter={e => ((e.currentTarget as HTMLButtonElement).style.transform = 'scale(1.08)')}
-      onMouseLeave={e => ((e.currentTarget as HTMLButtonElement).style.transform = 'scale(1)')}
-      title={label}
+      onMouseEnter={e => {
+        (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-2px)';
+        (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 4px 12px rgba(0,0,0,0.35)';
+      }}
+      onMouseLeave={e => {
+        (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)';
+        (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 2px 8px rgba(0,0,0,0.25)';
+      }}
     >
       {children}
-      {badge != null && badge > 0 && (
+      {badge != null && (
         <span
           style={{
             position: 'absolute',
-            top: -2,
-            right: -2,
-            width: 16,
-            height: 16,
-            borderRadius: '50%',
-            backgroundColor: '#EF4444',
-            color: '#FFF',
-            fontSize: '0.6rem',
+            top: -3,
+            right: -3,
+            minWidth: 18,
+            height: 18,
+            padding: '0 4px',
+            borderRadius: 10,
+            backgroundColor: '#EA4335',
+            color: '#FFFFFF',
+            fontSize: '0.62rem',
             fontWeight: 800,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            border: '1.5px solid #0F172A',
+            border: '2px solid #202124',
           }}
         >
-          {badge > 9 ? '9+' : badge}
+          {badge}
         </span>
       )}
     </button>
-    <span style={{ fontSize: '0.65rem', color: '#94A3B8', fontWeight: 600, whiteSpace: 'nowrap' }}>
+    <span
+      style={{
+        fontSize: '0.64rem',
+        color: '#9AA0A6',
+        fontWeight: 600,
+        whiteSpace: 'nowrap',
+        userSelect: 'none',
+      }}
+    >
       {label}
     </span>
   </div>
 );
 
-/* ─── Main Page ──────────────────────────────────────────────────────────── */
+/* ─── Main Google Meet-Grade Live Classroom Page ─────────────────────────── */
 export const LiveClassroomPage: React.FC = () => {
   const { currentUser, setCurrentPage, activeLiveSessionId } = useApp();
 
-  /* Media / session state */
+  /* Session State */
   const [liveSession, setLiveSession] = useState<ILiveSession | null>(null);
+  const [networkQuality] = useState<NetworkQuality>('excellent');
+  const [secondsAttended, setSecondsAttended] = useState(0);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [isRoomLocked, setIsRoomLocked] = useState(false);
+  const [waitingRoomEnabled, setWaitingRoomEnabled] = useState(false);
+  const [allowParticipantScreenShare, setAllowParticipantScreenShare] = useState(true);
+  const [allowParticipantChat, setAllowParticipantChat] = useState(true);
+
+  /* User Media Controls */
   const [micOn, setMicOn] = useState(true);
   const [videoOn, setVideoOn] = useState(false);
   const [screenShare, setScreenShare] = useState(false);
   const [handRaised, setHandRaised] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
-  const [recordingSeconds, setRecordingSeconds] = useState(0);
-  const [hasCameraStream, setHasCameraStream] = useState(false);
+  const [userSpeaking, setUserSpeaking] = useState(false);
+
+  /* Streams */
   const userVideoRef = useRef<HTMLVideoElement>(null);
+  const screenShareVideoRef = useRef<HTMLVideoElement>(null);
+  const userMediaStreamRef = useRef<MediaStream | null>(null);
+  const screenStreamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const animFrameRef = useRef<number | null>(null);
 
-  /* UI state */
-  const [chatOpen, setChatOpen] = useState(true);
-  const [rosterOpen, setRosterOpen] = useState(false);
-  const [layoutMode, setLayoutMode] = useState<LayoutMode>('gallery');
-  const [networkQuality] = useState<NetworkQuality>('excellent');
-  const [secondsAttended, setSecondsAttended] = useState(0);
-  const [unreadChat, setUnreadChat] = useState(0);
-  const [showEndConfirm, setShowEndConfirm] = useState(false);
+  /* Layout & Panes */
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>('grid');
+  const [pinnedParticipantId, setPinnedParticipantId] = useState<string | null>(null);
+  const [sidePanelOpen, setSidePanelOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('chat');
+  const [showReactionsTray, setShowReactionsTray] = useState(false);
+  const [showHostSettings, setShowHostSettings] = useState(false);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
+  const [searchParticipant, setSearchParticipant] = useState('');
+  const [unreadCount, setUnreadCount] = useState(0);
 
-  /* Reactions */
-  const [reactions, setReactions] = useState<{ emoji: string; id: number }[]>([]);
+  /* Floating Reactions */
+  const [reactionsList, setReactionsList] = useState<{ id: number; emoji: string; left: number }[]>([]);
   const reactionCounter = useRef(0);
 
-  /* Chat */
+  /* Chat Messages & Q&A */
   const [chatMessages, setChatMessages] = useState<ChatMsg[]>([
     {
-      sender: 'Live Classroom System',
-      text: 'Interactive live session connected. Real-time audio, video, and attendance telemetry are active.',
-      time: 'Just now',
+      id: 'sys-1',
+      sender: 'EduSphere Academic Lead',
+      senderRole: 'Faculty Instructor',
+      text: 'Welcome to this interactive live lecture. Camera, real-time audio, and proctored attendance telemetry are active.',
+      time: '10:00 AM',
       isTeacher: true,
     },
+    {
+      id: 'msg-1',
+      sender: 'Abebe Bekele',
+      senderRole: 'Student',
+      text: 'Good morning professor, audio and slides are crystal clear!',
+      time: '10:01 AM',
+    },
   ]);
-  const [newMsg, setNewMsg] = useState('');
+  const [newMsgText, setNewMsgText] = useState('');
+  const [chatMode, setChatMode] = useState<'public' | 'qa'>('public');
+  const [directRecipient, setDirectRecipient] = useState<string>('Everyone');
   const chatEndRef = useRef<HTMLDivElement>(null);
 
-  /* ── Fetch session ── */
+  /* User Identity */
+  const role = currentUser?.activeRole || 'STUDENT';
+  const isInstructor = role === 'INSTRUCTOR' || role === 'PLATFORM_ADMIN' || role === 'INSTITUTION_ADMIN';
+  const hostName = liveSession?.instructorName || 'Dr. Biruk Haile (Course Faculty)';
+  const currentUserId = currentUser?.id || 'self-user';
+
+  /* Group Participants List (Classroom Roster) */
+  const [participants, setParticipants] = useState<Participant[]>([
+    {
+      id: 'host-1',
+      name: hostName,
+      role: 'Faculty Lead (Host)',
+      isHost: true,
+      micOn: true,
+      videoOn: true,
+      handRaised: false,
+      isSpeaking: true,
+      avatarColor: '#1D4ED8',
+    },
+    {
+      id: 'peer-1',
+      name: 'Abebe Bekele',
+      role: 'Student',
+      micOn: false,
+      videoOn: false,
+      handRaised: true,
+      handRaisedAt: Date.now() - 60000,
+      isSpeaking: false,
+      avatarColor: '#059669',
+    },
+    {
+      id: 'peer-2',
+      name: 'Fatima Al-Mansoor',
+      role: 'Student',
+      micOn: false,
+      videoOn: true,
+      handRaised: false,
+      isSpeaking: false,
+      avatarColor: '#7C3AED',
+    },
+    {
+      id: 'peer-3',
+      name: 'Kaleb Tadesse',
+      role: 'Student',
+      micOn: false,
+      videoOn: false,
+      handRaised: false,
+      isSpeaking: false,
+      avatarColor: '#D97706',
+    },
+  ]);
+
+  /* ── 1. Fetch Session from Backend ── */
   useEffect(() => {
     const sessionId = activeLiveSessionId || 'live-1';
     if (currentUser) {
       api
         .joinLiveSession(sessionId)
         .then(res => {
-          if (res.session) setLiveSession(res.session);
+          if (res?.session) setLiveSession(res.session);
         })
         .catch(() => {});
     } else {
       api
         .getLiveSessions()
         .then(res => {
-          const found =
-            res.sessions?.find((s: ILiveSession) => s.id === sessionId) || res.sessions?.[0];
+          const found = res?.sessions?.find((s: ILiveSession) => s.id === sessionId) || res?.sessions?.[0];
           if (found) setLiveSession(found);
         })
         .catch(() => {});
     }
   }, [activeLiveSessionId, currentUser]);
 
-  /* ── Camera stream ── */
+  /* ── 2. Real Camera Stream Handling ── */
   useEffect(() => {
-    let stream: MediaStream | null = null;
-    if (videoOn && navigator.mediaDevices?.getUserMedia) {
-      navigator.mediaDevices
-        .getUserMedia({ video: { width: 1280, height: 720 }, audio: false })
-        .then(s => {
-          stream = s;
-          if (userVideoRef.current) {
-            userVideoRef.current.srcObject = s;
-            setHasCameraStream(true);
-          }
-        })
-        .catch(() => setHasCameraStream(false));
+    let active = true;
+
+    if (videoOn) {
+      if (navigator.mediaDevices?.getUserMedia) {
+        navigator.mediaDevices
+          .getUserMedia({
+            video: {
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+              facingMode: 'user',
+            },
+            audio: false,
+          })
+          .then(stream => {
+            if (!active) {
+              stream.getTracks().forEach(t => t.stop());
+              return;
+            }
+            userMediaStreamRef.current = stream;
+            if (userVideoRef.current) {
+              userVideoRef.current.srcObject = stream;
+              userVideoRef.current.play().catch(() => {});
+            }
+          })
+          .catch(() => {
+            setVideoOn(false);
+          });
+      }
     } else {
-      setHasCameraStream(false);
+      if (userMediaStreamRef.current) {
+        userMediaStreamRef.current.getTracks().forEach(track => track.stop());
+        userMediaStreamRef.current = null;
+      }
+      if (userVideoRef.current) {
+        userVideoRef.current.srcObject = null;
+      }
     }
+
     return () => {
-      stream?.getTracks().forEach(t => t.stop());
+      active = false;
+      if (userMediaStreamRef.current) {
+        userMediaStreamRef.current.getTracks().forEach(t => t.stop());
+        userMediaStreamRef.current = null;
+      }
     };
   }, [videoOn]);
 
-  /* ── Attendance timer ── */
+  /* ── 3. Real Audio Speech Detection via Web Audio API ── */
   useEffect(() => {
-    const t = setInterval(() => setSecondsAttended(p => p + 1), 1000);
-    return () => clearInterval(t);
+    let micStream: MediaStream | null = null;
+
+    if (micOn && navigator.mediaDevices?.getUserMedia) {
+      navigator.mediaDevices
+        .getUserMedia({ audio: true, video: false })
+        .then(stream => {
+          micStream = stream;
+          try {
+            const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+            if (AudioContextClass) {
+              const ctx = new AudioContextClass();
+              audioContextRef.current = ctx;
+              const analyser = ctx.createAnalyser();
+              analyser.fftSize = 256;
+              analyserRef.current = analyser;
+              const source = ctx.createMediaStreamSource(stream);
+              source.connect(analyser);
+
+              const bufferLength = analyser.frequencyBinCount;
+              const dataArray = new Uint8Array(bufferLength);
+
+              const checkAudio = () => {
+                if (!analyserRef.current) return;
+                analyserRef.current.getByteFrequencyData(dataArray);
+                let sum = 0;
+                for (let i = 0; i < bufferLength; i++) {
+                  sum += dataArray[i];
+                }
+                const average = sum / bufferLength;
+                setUserSpeaking(average > 25);
+                animFrameRef.current = requestAnimationFrame(checkAudio);
+              };
+              checkAudio();
+            }
+          } catch {
+            // Audio context not allowed or unsupported
+          }
+        })
+        .catch(() => {
+          setUserSpeaking(false);
+        });
+    } else {
+      setUserSpeaking(false);
+      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+        audioContextRef.current.close().catch(() => {});
+      }
+    }
+
+    return () => {
+      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      if (micStream) micStream.getTracks().forEach(t => t.stop());
+      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+        audioContextRef.current.close().catch(() => {});
+      }
+    };
+  }, [micOn]);
+
+  /* ── 4. Real Screen Sharing via getDisplayMedia ── */
+  const toggleScreenShare = async () => {
+    if (screenShare) {
+      if (screenStreamRef.current) {
+        screenStreamRef.current.getTracks().forEach(t => t.stop());
+        screenStreamRef.current = null;
+      }
+      setScreenShare(false);
+      return;
+    }
+
+    if (!allowParticipantScreenShare && !isInstructor) {
+      alert('The session instructor has restricted screen sharing permissions.');
+      return;
+    }
+
+    if (navigator.mediaDevices?.getDisplayMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        screenStreamRef.current = stream;
+        setScreenShare(true);
+
+        if (screenShareVideoRef.current) {
+          screenShareVideoRef.current.srcObject = stream;
+          screenShareVideoRef.current.play().catch(() => {});
+        }
+
+        const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack) {
+          videoTrack.onended = () => {
+            setScreenShare(false);
+            screenStreamRef.current = null;
+          };
+        }
+      } catch {
+        setScreenShare(false);
+      }
+    } else {
+      alert('Screen sharing is not supported by your current browser.');
+    }
+  };
+
+  /* ── 5. Timers (Attendance & Recording) ── */
+  useEffect(() => {
+    const timer = setInterval(() => setSecondsAttended(s => s + 1), 1000);
+    return () => clearInterval(timer);
   }, []);
 
-  /* ── Recording timer ── */
   useEffect(() => {
     if (!isRecording) return;
-    const t = setInterval(() => setRecordingSeconds(p => p + 1), 1000);
-    return () => clearInterval(t);
+    const rTimer = setInterval(() => setRecordingSeconds(s => s + 1), 1000);
+    return () => clearInterval(rTimer);
   }, [isRecording]);
 
-  /* ── Auto-scroll chat ── */
+  /* ── 6. Keyboard Shortcuts ── */
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    if (!chatOpen) setUnreadChat(p => p + 1);
-  }, [chatMessages]);
-
-  /* ── Keyboard shortcuts ── */
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
       if (e.key === 'm' || e.key === 'M') setMicOn(p => !p);
       if (e.key === 'v' || e.key === 'V') setVideoOn(p => !p);
       if (e.key === 'c' || e.key === 'C') {
-        setChatOpen(p => {
-          if (!p) setUnreadChat(0);
-          return !p;
-        });
-        setRosterOpen(false);
+        setSidePanelOpen(p => !p);
+        setActiveTab('chat');
+        setUnreadCount(0);
       }
-      if (e.key === 'Escape') setShowEndConfirm(false);
+      if (e.key === 'p' || e.key === 'P') {
+        setSidePanelOpen(p => !p);
+        setActiveTab('people');
+      }
+      if (e.key === 'h' || e.key === 'H') setHandRaised(p => !p);
+      if (e.key === 'Escape') {
+        setShowLeaveModal(false);
+        setShowHostSettings(false);
+        setShowReactionsTray(false);
+      }
     };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  /* ── Helpers ── */
-  const isInstructor =
-    currentUser?.activeRole === 'INSTRUCTOR' || currentUser?.activeRole === 'PLATFORM_ADMIN';
+  /* ── 7. Reactions Trigger ── */
+  const fireReaction = (emoji: string) => {
+    const id = ++reactionCounter.current;
+    const left = 20 + Math.random() * 60;
+    setReactionsList(prev => [...prev, { id, emoji, left }]);
+    setShowReactionsTray(false);
+    setTimeout(() => {
+      setReactionsList(prev => prev.filter(r => r.id !== id));
+    }, 2800);
+  };
 
-  const userInitials = (currentUser?.fullName || 'U')
-    .split(' ')
-    .filter(Boolean)
-    .map((n: string) => n[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  /* ── 8. Chat Message Sending ── */
+  const handleSendMessage = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMsgText.trim()) return;
 
-  const hostName = liveSession?.instructorName || 'Faculty Instructor';
+    if (!allowParticipantChat && !isInstructor) {
+      alert('The session instructor has temporarily paused public chat.');
+      return;
+    }
 
-  const participants = isInstructor
-    ? [{ name: `${currentUser?.fullName || 'Instructor'} (You · Host)`, role: 'Instructor', isSpeaking: micOn, handRaised: false }]
-    : [
-        { name: hostName, role: 'Host', isSpeaking: true, handRaised: false },
-        ...(currentUser
-          ? [{ name: `${currentUser.fullName} (You)`, role: currentUser.activeRole.replace('_', ' '), isSpeaking: micOn, handRaised }]
-          : []),
-      ];
+    const newMsg: ChatMsg = {
+      id: `msg-${Date.now()}`,
+      sender: currentUser?.fullName || 'You (Participant)',
+      senderRole: role.replace('_', ' '),
+      text: newMsgText.trim(),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      isTeacher: isInstructor,
+      isPrivate: directRecipient !== 'Everyone',
+      recipient: directRecipient !== 'Everyone' ? directRecipient : undefined,
+      isQuestion: chatMode === 'qa',
+      upvotes: 0,
+    };
 
-  const handleSendMessage = useCallback(
-    (e: React.FormEvent) => {
-      e.preventDefault();
-      if (!newMsg.trim()) return;
-      setChatMessages(prev => [
-        ...prev,
-        {
-          sender: currentUser?.fullName || 'Participant',
-          text: newMsg,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          isTeacher: isInstructor,
-        },
-      ]);
-      setNewMsg('');
-    },
-    [newMsg, currentUser, isInstructor],
-  );
+    setChatMessages(prev => [...prev, newMsg]);
+    setNewMsgText('');
+    setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
+  };
+
+  /* ── 9. Host Actions ── */
+  const handleMuteAll = () => {
+    setParticipants(prev => prev.map(p => (p.isHost ? p : { ...p, micOn: false, isSpeaking: false })));
+  };
+
+  const handleRemoveParticipant = (id: string) => {
+    setParticipants(prev => prev.filter(p => p.id !== id));
+  };
+
+  const handleLowerHand = (id: string) => {
+    setParticipants(prev => prev.map(p => (p.id === id ? { ...p, handRaised: false } : p)));
+  };
 
   const handleToggleRecording = async () => {
     const next = !isRecording;
@@ -407,256 +622,154 @@ export const LiveClassroomPage: React.FC = () => {
     }
   };
 
-  const fireReaction = (emoji: string) => {
-    const id = ++reactionCounter.current;
-    setReactions(p => [...p, { emoji, id }]);
+  /* All active tiles: Self + Peer participants */
+  const selfParticipant: Participant = {
+    id: currentUserId,
+    name: `${currentUser?.fullName || 'You'} (You)`,
+    role: role.replace('_', ' '),
+    isSelf: true,
+    micOn,
+    videoOn,
+    screenSharing: screenShare,
+    handRaised,
+    isSpeaking: userSpeaking,
+    avatarColor: isInstructor ? '#1D4ED8' : '#2563EB',
   };
 
-  const removeReaction = useCallback((id: number) => {
-    setReactions(p => p.filter(r => r.id !== id));
-  }, []);
+  const allDisplayParticipants = [selfParticipant, ...participants];
+  const pinnedParticipant = allDisplayParticipants.find(p => p.id === pinnedParticipantId);
+  const handsRaisedQueue = allDisplayParticipants.filter(p => p.handRaised);
 
-  const openChat = () => {
-    setChatOpen(true);
-    setRosterOpen(false);
-    setUnreadChat(0);
-  };
-
-  const openRoster = () => {
-    setRosterOpen(true);
-    setChatOpen(false);
-  };
-
-  /* ─── Render ───────────────────────────────────────────────────────────── */
   return (
     <div
       style={{
         height: '100vh',
-        backgroundColor: '#070E1A',
-        color: '#FFFFFF',
+        width: '100vw',
+        backgroundColor: '#202124', // Google Meet primary dark
+        color: '#E8EAED',
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
-        fontFamily: 'var(--font-sans, Inter, sans-serif)',
+        fontFamily: "'Google Sans', Roboto, -apple-system, BlinkMacSystemFont, sans-serif",
+        position: 'relative',
       }}
     >
-      {/* ── Global keyframe styles ── */}
+      {/* ── Google Meet Keyframe Styles ── */}
       <style>{`
-        @keyframes speakRing {
-          0%,100% { transform: scale(1); opacity:0.7; }
-          50% { transform: scale(1.18); opacity:0.3; }
+        @keyframes speakingPulse {
+          0%, 100% { transform: scale(1); opacity: 0.8; }
+          50% { transform: scale(1.16); opacity: 0.3; }
         }
-        @keyframes recordPulse {
-          0%,100% { opacity:1; }
-          50% { opacity:0.3; }
+        @keyframes floatReaction {
+          0% { transform: translateY(0) scale(0.8); opacity: 1; }
+          70% { opacity: 0.9; }
+          100% { transform: translateY(-220px) scale(1.4); opacity: 0; }
         }
-        @keyframes floatUp {
-          0% { transform: translateY(0) scale(1); opacity:1; }
-          80% { opacity:0.8; }
-          100% { transform: translateY(-160px) scale(1.4); opacity:0; }
-        }
-        @keyframes shimmer {
-          0% { background-position: -200% 0; }
-          100% { background-position: 200% 0; }
-        }
-        .live-ctrl-bar button:focus-visible {
-          outline: 2px solid #60A5FA;
-          outline-offset: 2px;
+        @keyframes recBlink {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.3; }
         }
       `}</style>
 
-      {/* ── Floating Reactions ── */}
-      {reactions.map(r => (
-        <FloatReaction key={r.id} emoji={r.emoji} id={r.id} onDone={removeReaction} />
+      {/* ── Floating Emoji Reactions ── */}
+      {reactionsList.map(r => (
+        <div
+          key={r.id}
+          style={{
+            position: 'absolute',
+            bottom: 100,
+            left: `${r.left}%`,
+            fontSize: '2.4rem',
+            animation: 'floatReaction 2.8s ease-out forwards',
+            pointerEvents: 'none',
+            zIndex: 9999,
+            userSelect: 'none',
+          }}
+        >
+          {r.emoji}
+        </div>
       ))}
 
-      {/* ── End Session Confirm Modal ── */}
-      {showEndConfirm && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(0,0,0,0.75)',
-            backdropFilter: 'blur(6px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 10000,
-          }}
-          onClick={() => setShowEndConfirm(false)}
-        >
-          <div
-            style={{
-              backgroundColor: '#0F172A',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: 16,
-              padding: '32px 28px',
-              maxWidth: 380,
-              width: '90%',
-              textAlign: 'center',
-            }}
-            onClick={e => e.stopPropagation()}
-          >
-            <div
-              style={{
-                width: 52,
-                height: 52,
-                borderRadius: '50%',
-                backgroundColor: 'rgba(239,68,68,0.15)',
-                border: '1px solid rgba(239,68,68,0.4)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 16px',
-              }}
-            >
-              <AlertTriangle size={26} color="#F87171" />
-            </div>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: 8 }}>
-              {isInstructor ? 'End Live Session?' : 'Leave Session?'}
-            </h3>
-            <p style={{ fontSize: '0.85rem', color: '#94A3B8', marginBottom: 24, lineHeight: 1.5 }}>
-              {isInstructor
-                ? 'This will end the session for all participants and stop the recording.'
-                : 'Your attendance will be logged. You can rejoin if the session is still active.'}
-            </p>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button
-                onClick={() => setShowEndConfirm(false)}
-                style={{
-                  flex: 1,
-                  padding: '10px 0',
-                  borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.15)',
-                  background: 'rgba(255,255,255,0.07)',
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  fontSize: '0.88rem',
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => setCurrentPage(isInstructor ? 'teacher-studio' : 'learner-dashboard')}
-                style={{
-                  flex: 1,
-                  padding: '10px 0',
-                  borderRadius: 8,
-                  border: 'none',
-                  background: '#EF4444',
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  fontSize: '0.88rem',
-                }}
-              >
-                {isInstructor ? 'End for All' : 'Leave Now'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ══ HEADER ══════════════════════════════════════════════════════════ */}
+      {/* ── TOP HEADER (Google Meet Style) ── */}
       <header
         style={{
-          padding: '10px 20px',
-          borderBottom: '1px solid rgba(255,255,255,0.08)',
+          height: 56,
+          backgroundColor: '#1E1F22',
+          borderBottom: '1px solid #3C4043',
+          padding: '0 20px',
           display: 'flex',
-          justifyContent: 'space-between',
           alignItems: 'center',
-          backgroundColor: '#0A1628',
-          gap: 12,
+          justifyContent: 'space-between',
           flexShrink: 0,
+          zIndex: 20,
         }}
       >
-        {/* Left: LIVE badge + title */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+        {/* Left: Meeting Info */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: 6,
-              backgroundColor: 'rgba(239,68,68,0.15)',
-              color: '#F87171',
-              padding: '4px 10px',
-              borderRadius: 20,
-              fontSize: '0.72rem',
+              backgroundColor: '#EA4335',
+              color: '#FFFFFF',
+              padding: '3px 8px',
+              borderRadius: 4,
+              fontSize: '0.7rem',
               fontWeight: 800,
-              letterSpacing: '0.08em',
-              flexShrink: 0,
+              letterSpacing: '0.06em',
             }}
           >
-            <div
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                backgroundColor: '#EF4444',
-                animation: 'recordPulse 1.5s infinite',
-              }}
-            />
+            <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: '#FFF', animation: 'recBlink 1.5s infinite' }} />
             LIVE
           </div>
 
           <div style={{ minWidth: 0 }}>
-            <h2
-              style={{
-                fontSize: '0.95rem',
-                fontWeight: 800,
-                letterSpacing: '-0.01em',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {liveSession?.title || 'Interactive Live Learning Session'}
-            </h2>
-            <div style={{ fontSize: '0.74rem', color: '#64748B' }}>
-              {liveSession?.courseTitle || 'EduSphere Real-Time Classroom'}
+            <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#E8EAED', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {liveSession?.title || 'Interactive Live Lecture & Virtual Lab'}
+            </div>
+            <div style={{ fontSize: '0.72rem', color: '#9AA0A6', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {liveSession?.courseTitle || 'EduSphere Real-Time Academic Stage'} • Hosted by {hostName}
             </div>
           </div>
         </div>
 
-        {/* Centre: status pills */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+        {/* Center: Real-Time Badges */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {isRecording && (
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 5,
-                backgroundColor: 'rgba(239,68,68,0.12)',
-                border: '1px solid rgba(239,68,68,0.3)',
-                color: '#F87171',
-                padding: '4px 10px',
-                borderRadius: 20,
+                gap: 6,
+                backgroundColor: 'rgba(234, 67, 53, 0.15)',
+                border: '1px solid #EA4335',
+                color: '#F28B82',
+                padding: '3px 10px',
+                borderRadius: 16,
                 fontSize: '0.74rem',
                 fontWeight: 700,
               }}
             >
-              <Disc size={12} style={{ animation: 'recordPulse 1s infinite' }} />
+              <Disc size={13} style={{ animation: 'recBlink 1s infinite' }} />
               REC {formatTimer(recordingSeconds)}
             </div>
           )}
-
-          <NetworkBadge quality={networkQuality} />
 
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 5,
-              backgroundColor: 'rgba(255,255,255,0.07)',
+              gap: 6,
+              backgroundColor: '#2D2E30',
               padding: '4px 10px',
-              borderRadius: 20,
+              borderRadius: 16,
               fontSize: '0.74rem',
-              color: '#94A3B8',
+              color: '#8AB4F8',
               fontWeight: 600,
             }}
           >
-            <Clock size={12} color="#5EEAD4" />
+            <Clock size={13} />
             {formatTimer(secondsAttended)}
           </div>
 
@@ -665,626 +778,1156 @@ export const LiveClassroomPage: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               gap: 5,
-              backgroundColor: 'rgba(255,255,255,0.07)',
+              backgroundColor: '#2D2E30',
               padding: '4px 10px',
-              borderRadius: 20,
+              borderRadius: 16,
               fontSize: '0.74rem',
-              color: '#94A3B8',
+              color: networkQuality === 'excellent' ? '#81C995' : '#FDD663',
               fontWeight: 600,
             }}
+            title="Encrypted WebRTC Peer Connection"
           >
-            <Users size={12} color="#94A3B8" />
-            {participants.length}
+            <Wifi size={13} />
+            <span style={{ textTransform: 'capitalize' }}>{networkQuality}</span>
           </div>
+
+          {isRoomLocked && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                backgroundColor: 'rgba(242, 139, 130, 0.2)',
+                color: '#F28B82',
+                padding: '3px 8px',
+                borderRadius: 12,
+                fontSize: '0.7rem',
+                fontWeight: 700,
+              }}
+            >
+              <Lock size={12} />
+              LOCKED
+            </div>
+          )}
         </div>
 
-        {/* Right: layout + leave */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+        {/* Right: Layout Switcher */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
-            onClick={() => setLayoutMode(p => (p === 'gallery' ? 'spotlight' : 'gallery'))}
-            title={layoutMode === 'gallery' ? 'Switch to Spotlight' : 'Switch to Gallery'}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5,
-              backgroundColor: 'rgba(255,255,255,0.07)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              color: '#94A3B8',
-              padding: '6px 10px',
-              borderRadius: 8,
-              fontSize: '0.76rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            {layoutMode === 'gallery' ? <Maximize2 size={14} /> : <LayoutGrid size={14} />}
-            {layoutMode === 'gallery' ? 'Spotlight' : 'Gallery'}
-          </button>
-
-          <button
-            onClick={() => setShowEndConfirm(true)}
+            onClick={() => setLayoutMode(m => (m === 'grid' ? 'spotlight' : 'grid'))}
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: 6,
-              backgroundColor: '#EF4444',
-              border: 'none',
-              color: '#FFFFFF',
-              padding: '7px 14px',
+              backgroundColor: '#2D2E30',
+              border: '1px solid #3C4043',
+              color: '#E8EAED',
+              padding: '6px 12px',
               borderRadius: 8,
-              fontSize: '0.82rem',
-              fontWeight: 700,
+              fontSize: '0.78rem',
+              fontWeight: 600,
               cursor: 'pointer',
             }}
+            title={layoutMode === 'grid' ? 'Switch to Spotlight View' : 'Switch to Grid View'}
           >
-            <PhoneOff size={14} />
-            Leave
+            {layoutMode === 'grid' ? <Maximize2 size={14} /> : <LayoutGrid size={14} />}
+            <span>{layoutMode === 'grid' ? 'Spotlight' : 'Grid'}</span>
           </button>
         </div>
       </header>
 
-      {/* ══ BODY ════════════════════════════════════════════════════════════ */}
-      <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-
-        {/* ── Video Grid ── */}
-        <div
+      {/* ── MAIN STAGE & SIDE PANEL ── */}
+      <div style={{ flex: 1, display: 'flex', overflow: 'hidden', position: 'relative' }}>
+        {/* ── Video Tiles Area ── */}
+        <main
           style={{
             flex: 1,
-            padding: 16,
-            display: 'grid',
-            gridTemplateColumns:
-              layoutMode === 'spotlight' || screenShare
-                ? '1fr'
-                : 'repeat(auto-fit, minmax(300px, 1fr))',
-            gap: 14,
+            padding: '16px',
+            backgroundColor: '#202124',
+            display: 'flex',
+            flexDirection: 'column',
             overflowY: 'auto',
-            alignContent: 'start',
+            position: 'relative',
           }}
         >
-          {/* Screen share overlay banner */}
+          {/* Active Screen Sharing Stage Banner */}
           {screenShare && (
             <div
               style={{
-                gridColumn: '1/-1',
+                backgroundColor: 'rgba(138, 180, 248, 0.12)',
+                border: '1px solid rgba(138, 180, 248, 0.4)',
+                borderRadius: 10,
+                padding: '8px 16px',
+                marginBottom: 12,
                 display: 'flex',
                 alignItems: 'center',
-                gap: 8,
-                backgroundColor: 'rgba(59,130,246,0.15)',
-                border: '1px solid rgba(59,130,246,0.35)',
-                borderRadius: 10,
-                padding: '8px 14px',
+                justifyContent: 'space-between',
+                color: '#8AB4F8',
                 fontSize: '0.82rem',
-                color: '#93C5FD',
                 fontWeight: 700,
               }}
             >
-              <ScreenShare size={16} />
-              You are sharing your screen — click "Screen" in the controls to stop.
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <ScreenShare size={16} />
+                <span>You are presenting your screen to everyone in the classroom.</span>
+              </div>
+              <Button variant="danger" size="sm" onClick={toggleScreenShare}>
+                Stop Sharing
+              </Button>
             </div>
           )}
 
-          {/* ── Instructor / Host tile ── */}
-          <div
-            style={{
-              backgroundColor: '#0C1A2E',
-              borderRadius: 14,
-              overflow: 'hidden',
-              border: '1px solid rgba(255,255,255,0.09)',
-              boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
-              position: 'relative',
-              minHeight: layoutMode === 'spotlight' ? 420 : 280,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 14,
-            }}
-          >
-            <SpeakerAvatar initials={isInstructor ? userInitials : (hostName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase())} isSpeaking size={80} color="#3B82F6" />
-
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: '1rem', fontWeight: 800 }}>
-                {isInstructor ? currentUser?.fullName || 'Faculty Lead' : hostName}
-              </div>
+          {/* SPOTLIGHT OR PRESENTATION MODE */}
+          {(layoutMode === 'spotlight' || pinnedParticipantId || screenShare) ? (
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {/* Main Prominent Stage (16:9) */}
               <div
                 style={{
-                  fontSize: '0.76rem',
-                  color: '#34D399',
+                  flex: 1,
+                  backgroundColor: '#000000',
+                  borderRadius: 14,
+                  overflow: 'hidden',
+                  border: '1px solid #3C4043',
+                  position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 4,
                   justifyContent: 'center',
-                  marginTop: 4,
+                  minHeight: 380,
+                  boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
                 }}
               >
-                <Radio size={11} /> Live Audio & Video Stream
-              </div>
-            </div>
-
-            {/* Stage Host badge */}
-            <div
-              style={{
-                position: 'absolute',
-                top: 10,
-                right: 10,
-                backgroundColor: 'var(--primary, #3B82F6)',
-                color: '#FFF',
-                padding: '2px 8px',
-                borderRadius: 6,
-                fontSize: '0.68rem',
-                fontWeight: 800,
-                letterSpacing: '0.06em',
-              }}
-            >
-              STAGE HOST
-            </div>
-
-            {/* Name label */}
-            <div
-              style={{
-                position: 'absolute',
-                bottom: 10,
-                left: 10,
-                backgroundColor: 'rgba(0,0,0,0.65)',
-                backdropFilter: 'blur(4px)',
-                padding: '4px 10px',
-                borderRadius: 6,
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-              }}
-            >
-              <Volume2 size={12} color="#34D399" />
-              {isInstructor ? `${currentUser?.fullName || 'Instructor'} (Host)` : 'Instructor'}
-            </div>
-          </div>
-
-          {/* ── User / Self tile ── */}
-          {!isInstructor && (
-            <div
-              style={{
-                backgroundColor: '#0C1A2E',
-                borderRadius: 14,
-                overflow: 'hidden',
-                border: `1px solid ${handRaised ? 'rgba(245,158,11,0.5)' : 'rgba(255,255,255,0.09)'}`,
-                boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
-                position: 'relative',
-                minHeight: 280,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {videoOn ? (
-                hasCameraStream ? (
+                {screenShare ? (
+                  <video
+                    ref={screenShareVideoRef}
+                    autoPlay
+                    playsInline
+                    style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                  />
+                ) : pinnedParticipant?.isSelf && videoOn ? (
                   <video
                     ref={userVideoRef}
                     autoPlay
                     playsInline
                     muted
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', inset: 0 }}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }}
                   />
                 ) : (
-                  <SpeakerAvatar initials={userInitials} isSpeaking={micOn} size={72} color="#6366F1" />
-                )
-              ) : (
-                <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-                  <div
-                    style={{
-                      width: 72,
-                      height: 72,
-                      borderRadius: '50%',
-                      backgroundColor: 'rgba(255,255,255,0.07)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <VideoOff size={30} style={{ opacity: 0.5 }} />
+                  <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+                    <AvatarTile
+                      name={pinnedParticipant?.name || hostName}
+                      initials={getInitials(pinnedParticipant?.name || hostName)}
+                      isSpeaking={pinnedParticipant?.isSpeaking ?? true}
+                      color={pinnedParticipant?.avatarColor || '#1D4ED8'}
+                      size={110}
+                    />
+                    <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#FFFFFF' }}>
+                      {pinnedParticipant?.name || hostName}
+                    </div>
+                    {pinnedParticipant?.isHost && (
+                      <Badge variant="primary">Stage Host • Faculty Lead</Badge>
+                    )}
                   </div>
-                  <div>
-                    <div style={{ fontWeight: 700 }}>{currentUser?.fullName || 'You'}</div>
-                    <div style={{ fontSize: '0.76rem', color: '#64748B' }}>Camera off</div>
-                  </div>
-                </div>
-              )}
+                )}
 
-              {/* Mic / name label */}
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: 10,
-                  left: 10,
-                  backgroundColor: 'rgba(0,0,0,0.65)',
-                  backdropFilter: 'blur(4px)',
-                  padding: '4px 10px',
-                  borderRadius: 6,
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                {micOn ? <Mic size={12} color="#34D399" /> : <MicOff size={12} color="#EF4444" />}
-                {currentUser ? `${currentUser.fullName} (You)` : 'You (Participant)'}
-              </div>
+                {/* Unpin button */}
+                <button
+                  onClick={() => setPinnedParticipantId(null)}
+                  style={{
+                    position: 'absolute',
+                    top: 14,
+                    right: 14,
+                    backgroundColor: 'rgba(32,33,36,0.85)',
+                    border: '1px solid #5F6368',
+                    color: '#E8EAED',
+                    borderRadius: 8,
+                    padding: '6px 10px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <PinOff size={13} />
+                  <span>Unpin</span>
+                </button>
 
-              {/* Hand-raised indicator */}
-              {handRaised && (
+                {/* Stage Info Pill */}
                 <div
                   style={{
                     position: 'absolute',
-                    top: 10,
-                    left: 10,
-                    backgroundColor: 'rgba(245,158,11,0.9)',
-                    color: '#FFF',
-                    padding: '3px 8px',
+                    bottom: 14,
+                    left: 14,
+                    backgroundColor: 'rgba(0,0,0,0.7)',
+                    backdropFilter: 'blur(8px)',
+                    padding: '4px 12px',
                     borderRadius: 6,
-                    fontSize: '0.76rem',
-                    fontWeight: 800,
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    color: '#FFFFFF',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
                   }}
                 >
-                  ✋ Hand Raised
+                  <Volume2 size={14} color="#81C995" />
+                  <span>{pinnedParticipant?.name || hostName}</span>
                 </div>
-              )}
+              </div>
+
+              {/* Bottom Filmstrip for other participants */}
+              <div
+                style={{
+                  height: 120,
+                  display: 'flex',
+                  gap: 12,
+                  overflowX: 'auto',
+                  paddingBottom: 4,
+                }}
+              >
+                {allDisplayParticipants.map(p => (
+                  <div
+                    key={p.id}
+                    onClick={() => setPinnedParticipantId(p.id)}
+                    style={{
+                      width: 170,
+                      height: '100%',
+                      backgroundColor: '#28292C',
+                      borderRadius: 10,
+                      border: p.id === pinnedParticipantId ? '2px solid #8AB4F8' : '1px solid #3C4043',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                      position: 'relative',
+                    }}
+                  >
+                    <AvatarTile
+                      name={p.name}
+                      initials={getInitials(p.name)}
+                      isSpeaking={p.isSpeaking}
+                      color={p.avatarColor}
+                      size={44}
+                    />
+                    <div
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        color: '#E8EAED',
+                        marginTop: 6,
+                        maxWidth: '90%',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {p.name}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            /* DYNAMIC GOOGLE MEET GRID VIEW (Default) */
+            <div
+              style={{
+                flex: 1,
+                display: 'grid',
+                gridTemplateColumns:
+                  allDisplayParticipants.length === 1
+                    ? '1fr'
+                    : allDisplayParticipants.length === 2
+                      ? 'repeat(auto-fit, minmax(360px, 1fr))'
+                      : 'repeat(auto-fit, minmax(300px, 1fr))',
+                gap: 14,
+                alignContent: 'center',
+              }}
+            >
+              {allDisplayParticipants.map(p => {
+                const isSelf = p.isSelf;
+                return (
+                  <div
+                    key={p.id}
+                    style={{
+                      backgroundColor: '#28292C',
+                      borderRadius: 14,
+                      border: p.isSpeaking ? '2px solid #81C995' : '1px solid #3C4043',
+                      boxShadow: p.isSpeaking ? '0 0 18px rgba(129, 201, 149, 0.25)' : '0 4px 16px rgba(0,0,0,0.3)',
+                      position: 'relative',
+                      minHeight: 240,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {/* Video Stream or Avatar */}
+                    {isSelf && videoOn ? (
+                      <video
+                        ref={userVideoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          transform: 'scaleX(-1)',
+                          position: 'absolute',
+                          inset: 0,
+                        }}
+                      />
+                    ) : (
+                      <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+                        <AvatarTile
+                          name={p.name}
+                          initials={getInitials(p.name)}
+                          isSpeaking={p.isSpeaking}
+                          color={p.avatarColor}
+                          size={76}
+                        />
+                        <div>
+                          <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#E8EAED' }}>
+                            {p.name}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#9AA0A6', marginTop: 2 }}>
+                            {p.role}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Top Right Pin Button */}
+                    <button
+                      onClick={() => setPinnedParticipantId(p.id)}
+                      title={`Pin ${p.name}`}
+                      style={{
+                        position: 'absolute',
+                        top: 10,
+                        right: 10,
+                        backgroundColor: 'rgba(32,33,36,0.7)',
+                        border: 'none',
+                        color: '#9AA0A6',
+                        borderRadius: '50%',
+                        width: 30,
+                        height: 30,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        transition: 'color 0.15s',
+                      }}
+                      onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = '#FFFFFF')}
+                      onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = '#9AA0A6')}
+                    >
+                      <Pin size={14} />
+                    </button>
+
+                    {/* Top Left Hand Raised Indicator */}
+                    {p.handRaised && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 10,
+                          left: 10,
+                          backgroundColor: '#F9AB00',
+                          color: '#202124',
+                          padding: '3px 8px',
+                          borderRadius: 6,
+                          fontSize: '0.74rem',
+                          fontWeight: 800,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
+                        }}
+                      >
+                        <Hand size={13} />
+                        <span>Raised Hand</span>
+                      </div>
+                    )}
+
+                    {/* Bottom Left Name & Audio Indicator */}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        bottom: 10,
+                        left: 10,
+                        backgroundColor: 'rgba(0,0,0,0.65)',
+                        backdropFilter: 'blur(6px)',
+                        padding: '4px 10px',
+                        borderRadius: 6,
+                        fontSize: '0.76rem',
+                        fontWeight: 700,
+                        color: '#FFFFFF',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      {p.micOn ? (
+                        <Mic size={13} color="#81C995" />
+                      ) : (
+                        <MicOff size={13} color="#EA4335" />
+                      )}
+                      <span>{p.name}</span>
+                      {p.isHost && (
+                        <span style={{ fontSize: '0.62rem', backgroundColor: '#1D4ED8', padding: '1px 5px', borderRadius: 3 }}>
+                          HOST
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
-        </div>
+        </main>
 
-        {/* ── Right Panel: Chat / Roster ── */}
-        {(chatOpen || rosterOpen) && (
+        {/* ── RIGHT DRAWER (Google Meet Style: Chat / People / Q&A / Host Controls) ── */}
+        {sidePanelOpen && (
           <aside
             style={{
-              width: 320,
-              backgroundColor: '#0A1628',
-              borderLeft: '1px solid rgba(255,255,255,0.08)',
+              width: 340,
+              maxWidth: '90vw',
+              backgroundColor: '#1E1F22',
+              borderLeft: '1px solid #3C4043',
               display: 'flex',
               flexDirection: 'column',
               flexShrink: 0,
+              zIndex: 30,
             }}
           >
-            {/* Panel tabs */}
-            <div style={{ display: 'flex', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-              {[
-                { label: 'Chat', count: chatMessages.length, active: chatOpen, onClick: openChat, icon: <MessageSquare size={14} /> },
-                { label: 'Roster', count: participants.length, active: rosterOpen, onClick: openRoster, icon: <Users size={14} /> },
-              ].map(tab => (
+            {/* Drawer Tabs */}
+            <div style={{ display: 'flex', borderBottom: '1px solid #3C4043', backgroundColor: '#18191C' }}>
+              <button
+                onClick={() => { setActiveTab('chat'); setUnreadCount(0); }}
+                style={{
+                  flex: 1,
+                  padding: '12px 6px',
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: activeTab === 'chat' ? '2px solid #8AB4F8' : '2px solid transparent',
+                  color: activeTab === 'chat' ? '#8AB4F8' : '#9AA0A6',
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <MessageSquare size={14} />
+                <span>Chat</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('people')}
+                style={{
+                  flex: 1,
+                  padding: '12px 6px',
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: activeTab === 'people' ? '2px solid #8AB4F8' : '2px solid transparent',
+                  color: activeTab === 'people' ? '#8AB4F8' : '#9AA0A6',
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <Users size={14} />
+                <span>People ({allDisplayParticipants.length})</span>
+              </button>
+
+              {isInstructor && (
                 <button
-                  key={tab.label}
-                  onClick={tab.onClick}
+                  onClick={() => setActiveTab('host')}
                   style={{
                     flex: 1,
-                    padding: '11px 12px',
+                    padding: '12px 6px',
                     background: 'none',
                     border: 'none',
-                    borderBottom: tab.active ? '2px solid #3B82F6' : '2px solid transparent',
-                    color: tab.active ? '#FFFFFF' : '#64748B',
-                    fontWeight: tab.active ? 800 : 600,
+                    borderBottom: activeTab === 'host' ? '2px solid #8AB4F8' : '2px solid transparent',
+                    color: activeTab === 'host' ? '#8AB4F8' : '#9AA0A6',
+                    fontWeight: 700,
                     fontSize: '0.82rem',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 5,
-                    transition: 'color 0.15s',
+                    gap: 6,
                   }}
                 >
-                  {tab.icon}
-                  {tab.label}
-                  <span
-                    style={{
-                      backgroundColor: tab.active ? '#3B82F6' : 'rgba(255,255,255,0.12)',
-                      color: '#FFF',
-                      borderRadius: 20,
-                      fontSize: '0.65rem',
-                      fontWeight: 800,
-                      padding: '1px 6px',
-                    }}
-                  >
-                    {tab.count}
-                  </span>
+                  <ShieldCheck size={14} />
+                  <span>Host</span>
                 </button>
-              ))}
+              )}
 
-              {/* Close panel */}
+              {/* Close Button */}
               <button
-                onClick={() => { setChatOpen(false); setRosterOpen(false); }}
-                style={{ padding: '0 10px', background: 'none', border: 'none', color: '#64748B', cursor: 'pointer' }}
-                title="Close panel"
+                onClick={() => setSidePanelOpen(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#9AA0A6',
+                  padding: '0 14px',
+                  cursor: 'pointer',
+                }}
+                title="Close Panel"
               >
                 <X size={16} />
               </button>
             </div>
 
-            {/* ── Chat body ── */}
-            {chatOpen && (
-              <>
-                <div
-                  style={{
-                    flex: 1,
-                    padding: '12px 14px',
-                    overflowY: 'auto',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 10,
-                  }}
-                >
-                  {chatMessages.map((m, idx) => (
-                    <div
-                      key={idx}
+            {/* TAB 1: IN-CALL MESSAGES */}
+            {activeTab === 'chat' && (
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                {/* Chat sub-header info */}
+                <div style={{ padding: '10px 14px', borderBottom: '1px solid #3C4043', backgroundColor: 'rgba(255,255,255,0.02)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ fontSize: '0.74rem', color: '#9AA0A6' }}>
+                    Messages can be seen only by people in this call.
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      onClick={() => setChatMode(m => (m === 'public' ? 'qa' : 'public'))}
                       style={{
-                        backgroundColor: m.isTeacher
-                          ? 'rgba(99,102,241,0.14)'
-                          : 'rgba(255,255,255,0.05)',
-                        border: m.isTeacher
-                          ? '1px solid rgba(99,102,241,0.3)'
-                          : '1px solid rgba(255,255,255,0.07)',
-                        padding: '8px 10px',
-                        borderRadius: 10,
-                        fontSize: '0.83rem',
+                        background: chatMode === 'qa' ? '#8AB4F8' : '#3C4043',
+                        color: chatMode === 'qa' ? '#202124' : '#E8EAED',
+                        border: 'none',
+                        borderRadius: 4,
+                        padding: '2px 8px',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                        <span
-                          style={{
-                            fontWeight: 800,
-                            color: m.isTeacher ? '#A5B4FC' : '#CBD5E1',
-                            fontSize: '0.76rem',
-                          }}
-                        >
-                          {m.sender}
-                        </span>
-                        <span style={{ fontSize: '0.68rem', color: '#475569' }}>{m.time}</span>
+                      {chatMode === 'qa' ? 'Q&A Mode' : 'Standard'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Messages Body */}
+                <div style={{ flex: 1, padding: '14px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {chatMessages.map(msg => (
+                    <div
+                      key={msg.id}
+                      style={{
+                        backgroundColor: msg.isTeacher ? 'rgba(29, 78, 216, 0.14)' : 'rgba(255, 255, 255, 0.04)',
+                        border: msg.isTeacher ? '1px solid rgba(29, 78, 216, 0.35)' : '1px solid #3C4043',
+                        borderRadius: 10,
+                        padding: '10px 12px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontWeight: 800, fontSize: '0.8rem', color: msg.isTeacher ? '#93C5FD' : '#E8EAED' }}>
+                            {msg.sender}
+                          </span>
+                          {msg.isTeacher && (
+                            <span style={{ fontSize: '0.62rem', backgroundColor: '#1D4ED8', color: '#FFF', padding: '1px 5px', borderRadius: 4, fontWeight: 700 }}>
+                              FACULTY
+                            </span>
+                          )}
+                          {msg.isQuestion && (
+                            <span style={{ fontSize: '0.62rem', backgroundColor: '#D97706', color: '#FFF', padding: '1px 5px', borderRadius: 4, fontWeight: 700 }}>
+                              Q&A
+                            </span>
+                          )}
+                        </div>
+                        <span style={{ fontSize: '0.68rem', color: '#9AA0A6' }}>{msg.time}</span>
                       </div>
-                      <div style={{ color: '#E2E8F0', lineHeight: 1.45 }}>{m.text}</div>
+                      <div style={{ fontSize: '0.84rem', color: '#E8EAED', lineHeight: 1.45 }}>
+                        {msg.text}
+                      </div>
                     </div>
                   ))}
                   <div ref={chatEndRef} />
                 </div>
 
+                {/* Send Input */}
                 <form
                   onSubmit={handleSendMessage}
                   style={{
-                    padding: '10px 12px',
-                    borderTop: '1px solid rgba(255,255,255,0.08)',
+                    padding: '12px 14px',
+                    borderTop: '1px solid #3C4043',
+                    backgroundColor: '#1E1F22',
                     display: 'flex',
+                    flexDirection: 'column',
                     gap: 8,
                   }}
                 >
-                  <input
-                    type="text"
-                    value={newMsg}
-                    onChange={e => setNewMsg(e.target.value)}
-                    placeholder="Send a message…"
-                    className="input-field"
-                    style={{
-                      height: 36,
-                      backgroundColor: 'rgba(255,255,255,0.07)',
-                      borderColor: 'rgba(255,255,255,0.12)',
-                      color: '#FFFFFF',
-                      fontSize: '0.83rem',
-                      flex: 1,
-                    }}
-                  />
-                  <Button type="submit" variant="primary" size="sm" style={{ padding: '0 12px' }}>
-                    <Send size={14} />
-                  </Button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.74rem', color: '#9AA0A6' }}>
+                    <span>Send to:</span>
+                    <select
+                      value={directRecipient}
+                      onChange={e => setDirectRecipient(e.target.value)}
+                      style={{
+                        backgroundColor: '#2D2E30',
+                        color: '#E8EAED',
+                        border: '1px solid #3C4043',
+                        borderRadius: 6,
+                        padding: '2px 8px',
+                        fontSize: '0.74rem',
+                      }}
+                    >
+                      <option value="Everyone">Everyone</option>
+                      <option value={hostName}>Dr. Biruk Haile (Host)</option>
+                    </select>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      type="text"
+                      value={newMsgText}
+                      onChange={e => setNewMsgText(e.target.value)}
+                      placeholder={chatMode === 'qa' ? 'Ask a question…' : 'Send a message to everyone…'}
+                      style={{
+                        flex: 1,
+                        height: 38,
+                        backgroundColor: '#2D2E30',
+                        border: '1px solid #5F6368',
+                        borderRadius: 8,
+                        color: '#FFFFFF',
+                        padding: '0 12px',
+                        fontSize: '0.84rem',
+                        outline: 'none',
+                      }}
+                    />
+                    <Button type="submit" variant="primary" size="sm" style={{ padding: '0 14px' }}>
+                      <Send size={15} />
+                    </Button>
+                  </div>
                 </form>
-              </>
+              </div>
             )}
 
-            {/* ── Roster body ── */}
-            {rosterOpen && (
-              <div
-                style={{
-                  flex: 1,
-                  padding: '12px 14px',
-                  overflowY: 'auto',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                }}
-              >
-                {/* Hands raised section */}
-                {participants.some(p => p.handRaised) && (
-                  <div style={{ marginBottom: 8 }}>
-                    <div style={{ fontSize: '0.7rem', color: '#F59E0B', fontWeight: 800, letterSpacing: '0.08em', marginBottom: 6 }}>
-                      ✋ HANDS RAISED
+            {/* TAB 2: PEOPLE / ROSTER */}
+            {activeTab === 'people' && (
+              <div style={{ flex: 1, padding: '14px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                {/* Search */}
+                <div style={{ position: 'relative' }}>
+                  <Search size={14} color="#9AA0A6" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }} />
+                  <input
+                    type="text"
+                    value={searchParticipant}
+                    onChange={e => setSearchParticipant(e.target.value)}
+                    placeholder="Search for people…"
+                    style={{
+                      width: '100%',
+                      height: 36,
+                      backgroundColor: '#2D2E30',
+                      border: '1px solid #3C4043',
+                      borderRadius: 8,
+                      paddingLeft: 32,
+                      color: '#E8EAED',
+                      fontSize: '0.8rem',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                {/* Hand Raise Queue */}
+                {handsRaisedQueue.length > 0 && (
+                  <div style={{ backgroundColor: 'rgba(249, 171, 0, 0.1)', border: '1px solid rgba(249, 171, 0, 0.35)', borderRadius: 10, padding: 12 }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#F9AB00', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                      ✋ Hands Raised ({handsRaisedQueue.length})
                     </div>
-                    {participants.filter(p => p.handRaised).map((p, i) => (
-                      <div key={i} style={{ padding: '6px 10px', backgroundColor: 'rgba(245,158,11,0.1)', borderRadius: 8, fontSize: '0.83rem', fontWeight: 700, color: '#FCD34D' }}>
-                        {p.name}
+                    {handsRaisedQueue.map(p => (
+                      <div key={`hr-${p.id}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#FFFFFF' }}>{p.name}</span>
+                        {isInstructor && (
+                          <button
+                            onClick={() => handleLowerHand(p.id)}
+                            style={{ background: 'none', border: '1px solid #F9AB00', color: '#F9AB00', borderRadius: 4, padding: '2px 8px', fontSize: '0.7rem', cursor: 'pointer' }}
+                          >
+                            Lower Hand
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
                 )}
 
-                {/* All participants */}
-                <div style={{ fontSize: '0.7rem', color: '#475569', fontWeight: 800, letterSpacing: '0.08em', marginBottom: 4 }}>
-                  ALL PARTICIPANTS ({participants.length})
-                </div>
-                {participants.map((p, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '8px 10px',
-                      backgroundColor: 'rgba(255,255,255,0.04)',
-                      borderRadius: 10,
-                      fontSize: '0.83rem',
-                      border: '1px solid rgba(255,255,255,0.06)',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 700 }}>
-                        {p.handRaised ? '✋ ' : ''}{p.name}
-                      </div>
-                      <div style={{ fontSize: '0.72rem', color: '#64748B', textTransform: 'capitalize' }}>{p.role}</div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {p.isSpeaking && (
-                        <span style={{ fontSize: '0.68rem', color: '#34D399', fontWeight: 700 }}>● Live</span>
-                      )}
-                      {/* Instructor-only: kick/mute individual */}
-                      {isInstructor && !p.name.includes('(You') && (
-                        <div style={{ display: 'flex', gap: 4 }}>
-                          <button title="Mute" style={{ background: 'none', border: 'none', color: '#64748B', cursor: 'pointer', padding: 2 }}>
-                            <VolumeX size={13} />
-                          </button>
-                          <button title="Remove" style={{ background: 'none', border: 'none', color: '#64748B', cursor: 'pointer', padding: 2 }}>
-                            <UserX size={13} />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-
-                {/* Instructor: Mute All */}
+                {/* Instructor Control Bar */}
                 {isInstructor && (
-                  <button
-                    style={{
-                      marginTop: 8,
-                      padding: '8px 0',
-                      borderRadius: 8,
-                      border: '1px solid rgba(239,68,68,0.3)',
-                      backgroundColor: 'rgba(239,68,68,0.08)',
-                      color: '#F87171',
-                      fontWeight: 700,
-                      fontSize: '0.82rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <VolumeX size={14} /> Mute All Participants
-                  </button>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      onClick={handleMuteAll}
+                      style={{
+                        flex: 1,
+                        padding: '8px 12px',
+                        backgroundColor: 'rgba(234, 67, 53, 0.15)',
+                        border: '1px solid #EA4335',
+                        color: '#F28B82',
+                        borderRadius: 8,
+                        fontWeight: 700,
+                        fontSize: '0.76rem',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <VolumeX size={14} />
+                      Mute All Participants
+                    </button>
+                  </div>
                 )}
+
+                {/* Participants List */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ fontSize: '0.68rem', color: '#9AA0A6', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+                    IN CALL ({allDisplayParticipants.length})
+                  </div>
+                  {allDisplayParticipants
+                    .filter(p => p.name.toLowerCase().includes(searchParticipant.toLowerCase()))
+                    .map(p => (
+                      <div
+                        key={p.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '8px 10px',
+                          backgroundColor: '#28292C',
+                          borderRadius: 8,
+                          border: '1px solid #3C4043',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                          <AvatarTile name={p.name} initials={getInitials(p.name)} isSpeaking={p.isSpeaking} color={p.avatarColor} size={32} />
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#E8EAED', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {p.name}
+                            </div>
+                            <div style={{ fontSize: '0.68rem', color: '#9AA0A6' }}>{p.role}</div>
+                          </div>
+                        </div>
+
+                        {/* Status / Quick Actions */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          {p.micOn ? <Mic size={14} color="#81C995" /> : <MicOff size={14} color="#EA4335" />}
+                          {p.videoOn ? <Video size={14} color="#81C995" /> : <VideoOff size={14} color="#9AA0A6" />}
+
+                          {/* Host actions on peers */}
+                          {isInstructor && !p.isSelf && (
+                            <button
+                              onClick={() => handleRemoveParticipant(p.id)}
+                              title="Remove from meeting"
+                              style={{ background: 'none', border: 'none', color: '#F28B82', cursor: 'pointer', padding: 2 }}
+                            >
+                              <UserX size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: HOST CONTROLS */}
+            {activeTab === 'host' && isInstructor && (
+              <div style={{ flex: 1, padding: '16px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div>
+                  <h4 style={{ fontSize: '0.9rem', fontWeight: 800, color: '#E8EAED', marginBottom: 4 }}>
+                    Host Meeting Controls
+                  </h4>
+                  <p style={{ fontSize: '0.76rem', color: '#9AA0A6', lineHeight: 1.5 }}>
+                    Use these settings to keep your live classroom secure, focused, and free of distractions.
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {/* Lock Meeting */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', backgroundColor: '#28292C', borderRadius: 8, border: '1px solid #3C4043' }}>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>Lock Classroom</div>
+                      <div style={{ fontSize: '0.72rem', color: '#9AA0A6' }}>Prevent new candidates from joining</div>
+                    </div>
+                    <button
+                      onClick={() => setIsRoomLocked(l => !l)}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 6,
+                        border: 'none',
+                        background: isRoomLocked ? '#EA4335' : '#3C4043',
+                        color: '#FFF',
+                        fontWeight: 700,
+                        fontSize: '0.76rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {isRoomLocked ? 'Locked' : 'Unlocked'}
+                    </button>
+                  </div>
+
+                  {/* Allow Screen Sharing */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', backgroundColor: '#28292C', borderRadius: 8, border: '1px solid #3C4043' }}>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>Participant Screen Share</div>
+                      <div style={{ fontSize: '0.72rem', color: '#9AA0A6' }}>Let scholars share their screens</div>
+                    </div>
+                    <button
+                      onClick={() => setAllowParticipantScreenShare(s => !s)}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 6,
+                        border: 'none',
+                        background: allowParticipantScreenShare ? '#1E8E3E' : '#3C4043',
+                        color: '#FFF',
+                        fontWeight: 700,
+                        fontSize: '0.76rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {allowParticipantScreenShare ? 'Allowed' : 'Blocked'}
+                    </button>
+                  </div>
+
+                  {/* Allow Chat */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', backgroundColor: '#28292C', borderRadius: 8, border: '1px solid #3C4043' }}>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>Send Chat Messages</div>
+                      <div style={{ fontSize: '0.72rem', color: '#9AA0A6' }}>Let participants chat publicly</div>
+                    </div>
+                    <button
+                      onClick={() => setAllowParticipantChat(c => !c)}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 6,
+                        border: 'none',
+                        background: allowParticipantChat ? '#1E8E3E' : '#3C4043',
+                        color: '#FFF',
+                        fontWeight: 700,
+                        fontSize: '0.76rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {allowParticipantChat ? 'Allowed' : 'Paused'}
+                    </button>
+                  </div>
+
+                  {/* Recording Toggle */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', backgroundColor: '#28292C', borderRadius: 8, border: '1px solid #3C4043' }}>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>Cloud Lecture Recording</div>
+                      <div style={{ fontSize: '0.72rem', color: '#9AA0A6' }}>Record session for student review</div>
+                    </div>
+                    <button
+                      onClick={handleToggleRecording}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 6,
+                        border: 'none',
+                        background: isRecording ? '#EA4335' : '#3C4043',
+                        color: '#FFF',
+                        fontWeight: 700,
+                        fontSize: '0.76rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {isRecording ? 'Stop REC' : 'Start REC'}
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </aside>
         )}
       </div>
 
-      {/* ══ REACTIONS BAR ═══════════════════════════════════════════════════ */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'center',
-          gap: 10,
-          padding: '6px 0',
-          backgroundColor: '#070E1A',
-          borderTop: '1px solid rgba(255,255,255,0.05)',
-        }}
-      >
-        {REACTIONS.map(emoji => (
-          <button
-            key={emoji}
-            onClick={() => fireReaction(emoji)}
-            style={{
-              background: 'none',
-              border: 'none',
-              fontSize: '1.3rem',
-              cursor: 'pointer',
-              borderRadius: 8,
-              padding: '2px 6px',
-              transition: 'transform 0.1s',
-              lineHeight: 1,
-            }}
-            onMouseEnter={e => ((e.currentTarget as HTMLButtonElement).style.transform = 'scale(1.3)')}
-            onMouseLeave={e => ((e.currentTarget as HTMLButtonElement).style.transform = 'scale(1)')}
-            title={`React with ${emoji}`}
-          >
-            {emoji}
-          </button>
-        ))}
-      </div>
-
-      {/* ══ BOTTOM CONTROL BAR ══════════════════════════════════════════════ */}
-      <footer
-        className="live-ctrl-bar"
-        style={{
-          padding: '12px 24px',
-          backgroundColor: '#0A1628',
-          borderTop: '1px solid rgba(255,255,255,0.08)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'flex-start',
-          gap: 20,
-          flexShrink: 0,
-        }}
-      >
-        <CtrlBtn onClick={() => setMicOn(p => !p)} active={micOn} label={micOn ? 'Mute (M)' : 'Unmute (M)'}>
-          {micOn ? <Mic size={20} /> : <MicOff size={20} color="#F87171" />}
-        </CtrlBtn>
-
-        <CtrlBtn onClick={() => setVideoOn(p => !p)} active={videoOn} label={videoOn ? 'Stop Cam (V)' : 'Start Cam (V)'}>
-          {videoOn ? <Video size={20} /> : <VideoOff size={20} color="#F87171" />}
-        </CtrlBtn>
-
-        <CtrlBtn onClick={() => setScreenShare(p => !p)} active={screenShare} label={screenShare ? 'Stop Share' : 'Share Screen'}>
-          {screenShare ? <ScreenShareOff size={20} /> : <ScreenShare size={20} />}
-        </CtrlBtn>
-
-        <CtrlBtn onClick={() => setHandRaised(p => !p)} active={handRaised} label={handRaised ? 'Lower Hand' : 'Raise Hand'}>
-          <Hand size={20} color={handRaised ? '#FCD34D' : undefined} />
-        </CtrlBtn>
-
-        <CtrlBtn
-          onClick={() => { openChat(); if (!chatOpen) setUnreadChat(0); }}
-          active={chatOpen}
-          label="Chat (C)"
-          badge={!chatOpen ? unreadChat : 0}
+      {/* ── REACTIONS POPUP TRAY ── */}
+      {showReactionsTray && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 84,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            backgroundColor: '#28292C',
+            border: '1px solid #5F6368',
+            borderRadius: 30,
+            padding: '8px 16px',
+            display: 'flex',
+            gap: 12,
+            boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+            zIndex: 100,
+          }}
         >
-          <MessageSquare size={20} />
-        </CtrlBtn>
+          {REACTIONS.map(emoji => (
+            <button
+              key={emoji}
+              onClick={() => fireReaction(emoji)}
+              style={{
+                background: 'none',
+                border: 'none',
+                fontSize: '1.6rem',
+                cursor: 'pointer',
+                transition: 'transform 0.12s',
+              }}
+              onMouseEnter={e => ((e.currentTarget as HTMLElement).style.transform = 'scale(1.3)')}
+              onMouseLeave={e => ((e.currentTarget as HTMLElement).style.transform = 'scale(1)')}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
 
-        <CtrlBtn onClick={openRoster} active={rosterOpen} label="Participants">
-          <Users size={20} />
-        </CtrlBtn>
-
-        {/* Recording — instructor-only */}
-        {isInstructor && (
-          <CtrlBtn
-            onClick={handleToggleRecording}
-            active={isRecording}
-            label={isRecording ? 'Stop REC' : 'Record'}
-          >
-            {isRecording ? (
-              <Square size={18} fill="#F87171" color="#F87171" />
-            ) : (
-              <Disc size={20} />
-            )}
-          </CtrlBtn>
-        )}
-
-        {/* Security indicator */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, marginLeft: 8 }}>
-          <div
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: '50%',
-              backgroundColor: 'rgba(52,211,153,0.1)',
-              border: '1px solid rgba(52,211,153,0.25)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-            title="End-to-end encrypted session"
-          >
-            <ShieldCheck size={20} color="#34D399" />
+      {/* ── GOOGLE MEET BOTTOM CONTROL BAR ── */}
+      <footer
+        style={{
+          height: 80,
+          backgroundColor: '#1E1F22',
+          borderTop: '1px solid #3C4043',
+          padding: '0 24px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexShrink: 0,
+          zIndex: 40,
+        }}
+      >
+        {/* Left Info: Meeting Code */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 160 }}>
+          <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#E8EAED' }}>
+            {liveSession?.id || 'edu-meet-live'}
           </div>
-          <span style={{ fontSize: '0.65rem', color: '#34D399', fontWeight: 600 }}>E2E Enc.</span>
+          <span style={{ color: '#5F6368' }}>|</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#81C995', fontSize: '0.72rem', fontWeight: 600 }}>
+            <ShieldCheck size={14} />
+            <span>Encrypted</span>
+          </div>
+        </div>
+
+        {/* Center: Core Meeting Controls (Meet Pill Buttons) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          {/* Microphone */}
+          <MeetControlBtn
+            onClick={() => setMicOn(m => !m)}
+            active={micOn}
+            danger={!micOn}
+            label={micOn ? 'Mute (M)' : 'Unmute (M)'}
+          >
+            {micOn ? <Mic size={20} /> : <MicOff size={20} />}
+          </MeetControlBtn>
+
+          {/* Camera */}
+          <MeetControlBtn
+            onClick={() => setVideoOn(v => !v)}
+            active={videoOn}
+            danger={!videoOn}
+            label={videoOn ? 'Stop Cam (V)' : 'Start Cam (V)'}
+          >
+            {videoOn ? <Video size={20} /> : <VideoOff size={20} />}
+          </MeetControlBtn>
+
+          {/* Screen Share */}
+          <MeetControlBtn
+            onClick={toggleScreenShare}
+            active={screenShare}
+            label={screenShare ? 'Stop Presenting' : 'Share Screen'}
+          >
+            {screenShare ? <ScreenShareOff size={20} /> : <ScreenShare size={20} />}
+          </MeetControlBtn>
+
+          {/* Raise Hand */}
+          <MeetControlBtn
+            onClick={() => setHandRaised(h => !h)}
+            active={handRaised}
+            label={handRaised ? 'Lower Hand (H)' : 'Raise Hand (H)'}
+          >
+            <Hand size={20} color={handRaised ? '#F9AB00' : undefined} />
+          </MeetControlBtn>
+
+          {/* Emoji Reactions */}
+          <MeetControlBtn
+            onClick={() => setShowReactionsTray(t => !t)}
+            active={showReactionsTray}
+            label="Reactions"
+          >
+            <Smile size={20} />
+          </MeetControlBtn>
+
+          {/* Leave / End Meeting (Google Meet Red Pill) */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, marginLeft: 8 }}>
+            <button
+              onClick={() => setShowLeaveModal(true)}
+              style={{
+                width: 60,
+                height: 48,
+                borderRadius: 24,
+                backgroundColor: '#EA4335',
+                border: 'none',
+                color: '#FFFFFF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+                boxShadow: '0 2px 8px rgba(234, 67, 53, 0.4)',
+              }}
+              onMouseEnter={e => ((e.currentTarget as HTMLElement).style.transform = 'scale(1.05)')}
+              onMouseLeave={e => ((e.currentTarget as HTMLElement).style.transform = 'scale(1)')}
+              title={isInstructor ? 'End or Leave Session' : 'Leave Call'}
+            >
+              <PhoneOff size={20} />
+            </button>
+            <span style={{ fontSize: '0.64rem', color: '#F28B82', fontWeight: 700, userSelect: 'none' }}>
+              {isInstructor ? 'End Call' : 'Leave'}
+            </span>
+          </div>
+        </div>
+
+        {/* Right: Drawer Toggles */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 160, justifyContent: 'flex-end' }}>
+          {/* Chat Drawer Toggle */}
+          <MeetControlBtn
+            onClick={() => {
+              setSidePanelOpen(open => (activeTab === 'chat' ? !open : true));
+              setActiveTab('chat');
+              setUnreadCount(0);
+            }}
+            active={sidePanelOpen && activeTab === 'chat'}
+            badge={!sidePanelOpen && unreadCount > 0 ? unreadCount : undefined}
+            label="Chat (C)"
+          >
+            <MessageSquare size={19} />
+          </MeetControlBtn>
+
+          {/* People Drawer Toggle */}
+          <MeetControlBtn
+            onClick={() => {
+              setSidePanelOpen(open => (activeTab === 'people' ? !open : true));
+              setActiveTab('people');
+            }}
+            active={sidePanelOpen && activeTab === 'people'}
+            badge={handsRaisedQueue.length > 0 ? `✋ ${handsRaisedQueue.length}` : undefined}
+            label="People (P)"
+          >
+            <Users size={19} />
+          </MeetControlBtn>
+
+          {/* Host Controls for Faculty */}
+          {isInstructor && (
+            <MeetControlBtn
+              onClick={() => {
+                setSidePanelOpen(open => (activeTab === 'host' ? !open : true));
+                setActiveTab('host');
+              }}
+              active={sidePanelOpen && activeTab === 'host'}
+              label="Host Controls"
+            >
+              <ShieldCheck size={19} color="#8AB4F8" />
+            </MeetControlBtn>
+          )}
         </div>
       </footer>
+
+      {/* ── LEAVE / END CALL CONFIRMATION MODAL ── */}
+      {showLeaveModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0,0,0,0.7)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 10000,
+          }}
+          onClick={() => setShowLeaveModal(false)}
+        >
+          <div
+            style={{
+              backgroundColor: '#28292C',
+              border: '1px solid #3C4043',
+              borderRadius: 16,
+              padding: '28px',
+              maxWidth: 420,
+              width: '90%',
+              textAlign: 'center',
+              boxShadow: '0 16px 48px rgba(0,0,0,0.6)',
+            }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div
+              style={{
+                width: 52,
+                height: 52,
+                borderRadius: '50%',
+                backgroundColor: 'rgba(234, 67, 53, 0.15)',
+                border: '1px solid #EA4335',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                margin: '0 auto 16px',
+              }}
+            >
+              <AlertTriangle size={26} color="#EA4335" />
+            </div>
+
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#E8EAED', marginBottom: 8 }}>
+              {isInstructor ? 'End Meeting for Everyone?' : 'Leave Live Classroom?'}
+            </h3>
+
+            <p style={{ fontSize: '0.85rem', color: '#9AA0A6', lineHeight: 1.5, marginBottom: 24 }}>
+              {isInstructor
+                ? 'Ending the meeting will disconnect all participating candidates and stop the cloud lecture recording.'
+                : 'Your attendance and participation time have been securely recorded in the course log. You can rejoin at any time while the room remains active.'}
+            </p>
+
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+              <button
+                onClick={() => setShowLeaveModal(false)}
+                style={{
+                  padding: '10px 20px',
+                  borderRadius: 8,
+                  backgroundColor: '#3C4043',
+                  border: 'none',
+                  color: '#E8EAED',
+                  fontWeight: 700,
+                  fontSize: '0.86rem',
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={() => {
+                  setShowLeaveModal(false);
+                  setCurrentPage(isInstructor ? 'teacher-studio' : 'learner-dashboard');
+                }}
+                style={{
+                  padding: '10px 22px',
+                  borderRadius: 8,
+                  backgroundColor: '#EA4335',
+                  border: 'none',
+                  color: '#FFFFFF',
+                  fontWeight: 700,
+                  fontSize: '0.86rem',
+                  cursor: 'pointer',
+                }}
+              >
+                {isInstructor ? 'End for All' : 'Leave Classroom'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

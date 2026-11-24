@@ -80,7 +80,7 @@ export const LearnerDashboard: React.FC = () => {
               Welcome back, {currentUser?.fullName || 'Scholar'}
             </h1>
             <p style={{ color: 'var(--slate-500)', fontSize: '0.88rem', marginTop: 4, maxWidth: 640 }}>
-              Track courseware progress, join scheduled live lectures, and review your cryptographically verified diplomas.
+              Track courseware progress, join scheduled live lectures, and review your cryptographically verified certificates.
             </p>
           </div>
 
@@ -179,7 +179,7 @@ export const LearnerDashboard: React.FC = () => {
               {certificates.length || completedCount}
             </div>
             <div style={{ fontSize: '0.78rem', color: 'var(--slate-500)', marginTop: 4 }}>
-              SHA-256 stamped diplomas
+              SHA-256 stamped certificates
             </div>
           </div>
         </div>
@@ -554,7 +554,7 @@ export const LearnerDashboard: React.FC = () => {
                 </h3>
               </div>
               <p style={{ fontSize: '0.82rem', color: 'var(--slate-500)', lineHeight: 1.5, marginBottom: 16 }}>
-                Official diplomas granted upon passing proctored assessments, cryptographically verifiable via SHA-256 hash.
+                Official certificates granted upon passing proctored assessments, cryptographically verifiable via SHA-256 hash.
               </p>
 
               {certificates.length === 0 ? (
@@ -567,7 +567,7 @@ export const LearnerDashboard: React.FC = () => {
                   color: 'var(--slate-500)',
                   border: '1px dashed var(--border-color)',
                 }}>
-                  Complete all modules and achieve a passing score in the final assessment to earn your official diploma.
+                  Complete all modules and achieve a passing score in the final assessment to earn your official certificate.
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -600,24 +600,46 @@ export const LearnerDashboard: React.FC = () => {
                       <div style={{ fontSize: '0.75rem', color: 'var(--slate-500)', marginBottom: 8 }}>
                         Code: <code>{cert.certificateNumber}</code>
                       </div>
-                      <button
-                        onClick={() => openVerification(cert.certificateNumber)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: 'var(--primary)',
-                          fontSize: '0.76rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          padding: 0,
-                        }}
-                      >
-                        <ShieldCheck size={12} />
-                        <span>Verify Public Credential →</span>
-                      </button>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        <button
+                          onClick={() => openVerification(cert.certificateNumber)}
+                          style={{
+                            background: 'var(--primary)',
+                            border: 'none',
+                            borderRadius: 'var(--radius-sm)',
+                            color: '#FFFFFF',
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            padding: '4px 10px',
+                          }}
+                        >
+                          <Award size={13} />
+                          <span>Get Certificate</span>
+                        </button>
+                        <button
+                          onClick={() => openVerification(cert.certificateNumber)}
+                          style={{
+                            background: 'none',
+                            border: '1px solid var(--border-color)',
+                            borderRadius: 'var(--radius-sm)',
+                            color: 'var(--slate-600)',
+                            fontSize: '0.74rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            padding: '4px 8px',
+                          }}
+                        >
+                          <ShieldCheck size={12} />
+                          <span>Verify</span>
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -641,7 +663,7 @@ export const LearnerDashboard: React.FC = () => {
               <ul style={{ paddingLeft: 18, margin: 0, fontSize: '0.82rem', color: 'var(--slate-600)', lineHeight: 1.6, display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <li>Assessments monitor window focus and tab switches to ensure independent examination integrity.</li>
                 <li>Minimum syllabus passing benchmark is strictly enforced before credential generation.</li>
-                <li>All diploma records are permanently recorded in the institution's immutable ledger.</li>
+                <li>All certificate records are permanently recorded in the institution's immutable ledger.</li>
               </ul>
             </div>
 
@@ -653,10 +675,10 @@ export const LearnerDashboard: React.FC = () => {
               padding: '20px',
             }}>
               <h4 style={{ fontSize: '0.92rem', fontWeight: 800, color: '#FFFFFF', marginBottom: 6 }}>
-                Diploma Verification Portal
+                Certificate Verification Portal
               </h4>
               <p style={{ fontSize: '0.8rem', color: 'var(--slate-400)', lineHeight: 1.5, marginBottom: 14 }}>
-                Verify credentials issued to colleagues or students by entering the code.
+                Retrieve, download, or verify credentials issued to colleagues or students by entering the code.
               </p>
               <Button
                 variant="primary"
@@ -664,7 +686,7 @@ export const LearnerDashboard: React.FC = () => {
                 onClick={() => openVerification('')}
                 style={{ width: '100%' }}
               >
-                Open Verification Gateway
+                Get & Verify Certificate
               </Button>
             </div>
           </div>

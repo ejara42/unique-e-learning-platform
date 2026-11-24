@@ -218,7 +218,7 @@ export const Footer: React.FC = () => {
               3. Verifiable Digital Credentials
             </h4>
             <p style={{ fontSize: '0.86rem', color: 'var(--slate-600)', margin: 0 }}>
-              Issued digital diplomas incorporate cryptographic SHA-256 hashes for authenticity verification. Public verification lookups confirm credential validity without exposing private scholar profile records.
+              Issued digital certificates incorporate cryptographic SHA-256 hashes for authenticity verification. Public verification lookups confirm credential validity without exposing private scholar profile records.
             </p>
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
@@ -253,7 +253,7 @@ export const Footer: React.FC = () => {
               2. Course Access & Certification
             </h4>
             <p style={{ fontSize: '0.86rem', color: 'var(--slate-600)', margin: 0 }}>
-              Official verifiable diplomas are granted exclusively upon meeting or exceeding the minimum passing percentage specified in the accredited syllabus.
+              Official verifiable certificates are granted exclusively upon meeting or exceeding the minimum passing percentage specified in the accredited syllabus.
             </p>
           </div>
           <div style={{ backgroundColor: 'var(--slate-50)', padding: 16, borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
@@ -290,7 +290,7 @@ export const Footer: React.FC = () => {
             </div>
             <div style={{ backgroundColor: 'var(--slate-50)', padding: 14, borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
               <h5 style={{ fontWeight: 800, color: 'var(--navy-950)', marginBottom: 4 }}>Cryptographic Credentials</h5>
-              <p style={{ fontSize: '0.82rem', color: 'var(--slate-600)', margin: 0 }}>Diplomas and completion certificates are stamped with unique SHA-256 verification codes accessible publicly without authentication.</p>
+              <p style={{ fontSize: '0.82rem', color: 'var(--slate-600)', margin: 0 }}>Course completion and achievement certificates are stamped with unique SHA-256 verification codes accessible publicly without authentication.</p>
             </div>
             <div style={{ backgroundColor: 'var(--slate-50)', padding: 14, borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
               <h5 style={{ fontWeight: 800, color: 'var(--navy-950)', marginBottom: 4 }}>WebRTC Live Classrooms</h5>

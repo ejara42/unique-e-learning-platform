@@ -323,10 +323,10 @@ export const LandingPage: React.FC = () => {
                 Step 04
               </div>
               <h3 className="text-base font-bold text-slate-950 mb-2">
-                Cryptographic Diplomas
+                Cryptographic Certificates
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Upon syllabus completion, scholars receive verifiable diplomas stamped with SHA-256 hashes, instantly verifiable by employers without login requirements.
+                Upon syllabus completion, scholars receive verifiable certificates stamped with SHA-256 hashes, instantly verifiable by employers without login requirements.
               </p>
             </div>
           </div>

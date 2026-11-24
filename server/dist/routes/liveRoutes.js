@@ -23,6 +23,8 @@ async function mayManageSession(session, req) {
     return false;
 }
 async function mayJoinSession(session, req) {
+    if (req.user?.activeRole === 'GUARDIAN')
+        return false;
     if (await mayManageSession(session, req))
         return true;
     if (!req.user?.id)

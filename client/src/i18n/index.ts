@@ -15,6 +15,7 @@ export interface TranslationDict {
   courses: string;
   institutions: string;
   verifyCertificate: string;
+  getCertificate: string;
   helpSupport: string;
   signIn: string;
   signUp: string;
@@ -102,6 +103,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     courses: 'Academic Courses',
     institutions: 'Accredited Institutions',
     verifyCertificate: 'Verify Certificate',
+    getCertificate: 'Get Certificate',
     helpSupport: 'Help & Governance',
     signIn: 'Sign In',
     signUp: 'Sign Up',
@@ -160,7 +162,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
 
     footerAccreditation: 'Endorsed by the Federal Ministry of Education & National E-Learning Accreditation Board. All digital credentials comply with W3C Verifiable Credentials and ISO/IEC 19788 e-learning standards.',
     footerAboutTitle: 'National Infrastructure',
-    footerAboutDesc: 'EduSphere is the unified cloud education and digital diploma platform providing equal educational opportunities, verified curriculum, and standardized online classrooms nationwide.',
+    footerAboutDesc: 'EduSphere is the unified cloud education and digital certificate platform providing equal educational opportunities, verified curriculum, and standardized online classrooms nationwide.',
     footerQuickLinks: 'Academic Portals',
     footerAcademicTitle: 'Standards & Quality',
     footerSupportTitle: 'Academic Support & Helplines',
@@ -185,6 +187,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     courses: 'የትምህርት ክፍለ-ጊዜያት',
     institutions: 'እውቅና ያላቸው ተቋማት',
     verifyCertificate: 'የምስክር ወረቀት አረጋግጥ',
+    getCertificate: 'የምስክር ወረቀት ያግኙ',
     helpSupport: 'እርዳታ እና መመሪያ',
     signIn: 'ግባ (Sign In)',
     signUp: 'ተመዝገብ (Sign Up)',
@@ -268,6 +271,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     courses: 'Koorsoota Barnootaa',
     institutions: 'Dhaabbilee Beekamtii Qaban',
     verifyCertificate: 'Waraqaa Ragaa Mirkaneessi',
+    getCertificate: 'Waraqaa Ragaa Argadhaa',
     helpSupport: 'Gargaarsa & Qajeelfama',
     signIn: 'Seeni (Sign In)',
     signUp: 'Galmaa’i (Sign Up)',
@@ -351,6 +355,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     courses: 'المناهج المعتمدة',
     institutions: 'المؤسسات المعتمدة',
     verifyCertificate: 'التحقق من الشهادات',
+    getCertificate: 'الحصول على الشهادة',
     helpSupport: 'الدعم والحوكمة',
     signIn: 'تسجيل الدخول',
     signUp: 'إنشاء حساب جديد',
@@ -433,7 +438,8 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     home: 'Accueil',
     courses: 'Cours Homologués',
     institutions: 'Établissements Agréés',
-    verifyCertificate: 'Vérifier Diplôme',
+    verifyCertificate: 'Vérifier Certificat',
+    getCertificate: 'Obtenir Certificat',
     helpSupport: 'Aide & Gouvernance',
     signIn: 'Connexion',
     signUp: 'Créer un Compte',
@@ -490,9 +496,9 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     roleIndependent: 'Apprenant Indépendant',
     roleGuardian: 'Parent / Tuteur Légal',
 
-    footerAccreditation: 'Homologué par le Ministère de l\'Éducation. Tous les diplômes délivrés intègrent un scellé cryptographique vérifiable par QR code.',
+    footerAccreditation: 'Homologué par le Ministère de l\'Éducation. Tous les certificats délivrés intègrent un scellé cryptographique vérifiable par QR code.',
     footerAboutTitle: 'Infrastructure Nationale',
-    footerAboutDesc: 'EduSphere garantit un accès universel aux classes virtuelles, cours interactifs et certifications diplomantes reconnues.',
+    footerAboutDesc: 'EduSphere garantit un accès universel aux classes virtuelles, cours interactifs et certifications officielles reconnues.',
     footerQuickLinks: 'Accès Rapides',
     footerAcademicTitle: 'Normes & Qualité',
     footerSupportTitle: 'Lignes d\'Assistance',

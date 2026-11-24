@@ -670,6 +670,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                     { value: 'STUDENT', label: t.roleStudent },
                     { value: 'INSTRUCTOR', label: t.roleTeacher },
                     { value: 'INDEPENDENT_LEARNER', label: t.roleIndependent },
+                    { value: 'GUARDIAN', label: t.roleGuardian },
                   ]}
                   selectSize="md"
                 />

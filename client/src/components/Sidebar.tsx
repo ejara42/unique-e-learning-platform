@@ -12,7 +12,8 @@ import {
   Award,
   Video,
   ShieldCheck,
-  GraduationCap
+  GraduationCap,
+  Users
 } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
@@ -21,6 +22,7 @@ export const Sidebar: React.FC = () => {
 
   const isTeacher = role === 'INSTRUCTOR';
   const isAdmin = role === 'PLATFORM_ADMIN' || role === 'INSTITUTION_ADMIN';
+  const isGuardian = role === 'GUARDIAN';
 
   const navItemStyle = (isActive: boolean): React.CSSProperties => ({
     display: 'flex',
@@ -90,6 +92,13 @@ export const Sidebar: React.FC = () => {
                 <span>Admin Console</span>
               </button>
               <button
+                onClick={() => setCurrentPage('principal-console')}
+                style={navItemStyle(currentPage === 'principal-console')}
+              >
+                <GraduationCap size={18} />
+                <span>Principal Console</span>
+              </button>
+              <button
                 onClick={() => setCurrentPage('institution-register')}
                 style={navItemStyle(currentPage === 'institution-register')}
               >
@@ -102,6 +111,23 @@ export const Sidebar: React.FC = () => {
               >
                 <BookOpen size={18} />
                 <span>Course Studio</span>
+              </button>
+            </>
+          ) : isGuardian ? (
+            <>
+              <button
+                onClick={() => setCurrentPage('guardian-portal')}
+                style={navItemStyle(currentPage === 'guardian-portal')}
+              >
+                <Users size={18} />
+                <span>Parent Portal</span>
+              </button>
+              <button
+                onClick={() => setCurrentPage('landing')}
+                style={navItemStyle(false)}
+              >
+                <Compass size={18} />
+                <span>Course Catalog</span>
               </button>
             </>
           ) : isTeacher ? (

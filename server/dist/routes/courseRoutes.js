@@ -53,8 +53,21 @@ router.get('/my-courses', auth_1.requireAuth, (0, validate_1.validateQuery)(sche
         const enrollments = await dbRepository_1.repo.getEnrollmentsByLearner(userId);
         const enriched = await Promise.all(enrollments.map(async (enr) => {
             const course = await dbRepository_1.repo.getCourseById(enr.courseId);
+            let certificateId = enr.certificateId;
+            if (!certificateId && dbRepository_1.repo.isMongoActive()) {
+                try {
+                    const cert = await models_1.CertificateModel.findOne({ courseId: enr.courseId, learnerId: userId, status: 'VALID' }).lean();
+                    if (cert) {
+                        certificateId = cert.certificateNumber || cert.id;
+                    }
+                }
+                catch {
+                    // ignore
+                }
+            }
             return {
                 ...enr,
+                certificateId,
                 course,
             };
         }));
@@ -274,6 +287,10 @@ router.post('/:id/enroll', auth_1.requireAuth, (0, validate_1.validateParams)(sc
 // PATCH /api/courses/:id/progress - Mark lesson complete
 router.patch('/:id/progress', auth_1.requireAuth, (0, validate_1.validateParams)(schemas_1.identifierParamsSchema), (0, validate_1.validateBody)(schemas_1.courseProgressSchema), async (req, res) => {
     try {
+        if (req.user?.activeRole === 'GUARDIAN') {
+            res.status(403).json({ message: 'Forbidden: Guardians hold read-only oversight and cannot modify student course progress.' });
+            return;
+        }
         const { lessonId } = req.body;
         const learnerId = req.user?.id || '';
         const enrollment = await dbRepository_1.repo.updateProgress(req.params.id, learnerId, lessonId);

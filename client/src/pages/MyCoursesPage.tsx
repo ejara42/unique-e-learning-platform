@@ -13,23 +13,26 @@ export const MyCoursesPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isAuthError, setIsAuthError] = useState(false);
 
   const loadEnrollments = async () => {
     setIsLoading(true);
     setLoadError(null);
+    setIsAuthError(false);
 
     try {
       const response = await api.getMyCourses();
       setEnrollments(response.enrollments || []);
     } catch (error: any) {
       setEnrollments([]);
-      const isAuthError =
+      const authFailed =
         error?.status === 401 ||
         error?.code === 'UNAUTHORIZED' ||
         error?.message?.toLowerCase().includes('token') ||
         error?.message?.toLowerCase().includes('unauthorized');
+      setIsAuthError(authFailed);
       setLoadError(
-        isAuthError
+        authFailed
           ? 'Your session has expired or requires authentication. Please sign in to view your enrolled courses.'
           : (error?.message || 'Unable to load your course enrollments right now.')
       );
@@ -179,10 +182,10 @@ export const MyCoursesPage: React.FC = () => {
             <LoadingState message="Loading your learning path…" rows={2} />
           ) : loadError ? (
             <ErrorState
-              title="Unable to load your courses"
+              title={isAuthError ? "Session Expired" : "Unable to load your courses"}
               message={loadError}
-              onRetry={!currentUser ? () => setCurrentPage('login') : loadEnrollments}
-              retryLabel={!currentUser ? 'Sign In' : 'Refresh courses'}
+              onRetry={(!currentUser || isAuthError) ? () => setCurrentPage('login') : loadEnrollments}
+              retryLabel={(!currentUser || isAuthError) ? 'Sign In Again' : 'Refresh courses'}
             />
           ) : filteredList.length === 0 ? (
             <EmptyState

@@ -72,6 +72,7 @@ export interface TranslationDict {
   roleTeacher: string;
   roleInstitutionAdmin: string;
   roleIndependent: string;
+  roleGuardian: string;
 
   // Footer
   footerAccreditation: string;
@@ -155,6 +156,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     roleTeacher: 'Teacher / Faculty Instructor',
     roleInstitutionAdmin: 'Institution Dean / Administrator',
     roleIndependent: 'Independent Continuing Learner',
+    roleGuardian: 'Parent / Legal Guardian',
 
     footerAccreditation: 'Endorsed by the Federal Ministry of Education & National E-Learning Accreditation Board. All digital credentials comply with W3C Verifiable Credentials and ISO/IEC 19788 e-learning standards.',
     footerAboutTitle: 'National Infrastructure',
@@ -237,6 +239,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     roleTeacher: 'መምህር / አስተማሪ (Instructor)',
     roleInstitutionAdmin: 'የትምህርት ተቋም አስተዳዳሪ (Dean)',
     roleIndependent: 'የግል ተማሪ (Independent)',
+    roleGuardian: 'ወላጅ / አሳዳጊ (Parent/Guardian)',
 
     footerAccreditation: 'በትምህርት ሚኒስቴር እና በብሔራዊ የኢ-ትምህርት ቦርድ እውቅና የተሰጠው። ሁሉም ዲጂታል ምስክር ወረቀቶች በQR ኮድ የሚረጋገጡ ናቸው።',
     footerAboutTitle: 'ብሔራዊ መሠረተ-ልማት',
@@ -319,6 +322,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     roleTeacher: 'Barsiisaa (Instructor)',
     roleInstitutionAdmin: 'Bulchaa Dhaabbataa (Admin)',
     roleIndependent: 'Barataa Dhuunfaa',
+    roleGuardian: 'Warra / Guddiftuu (Parent/Guardian)',
 
     footerAccreditation: 'Ministeera Barnootaatiin beekamtii kan argate. Waraqaaleen ragaa hundi QR koodiin mirkanaa’u.',
     footerAboutTitle: 'Bu’uuraalee Biyyoolessaa',
@@ -401,6 +405,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     roleTeacher: 'عضو هيئة تدريس / معلم (Instructor)',
     roleInstitutionAdmin: 'عميد / مدير مؤسسة تعليمية (Dean)',
     roleIndependent: 'دارس مستقل (Independent Learner)',
+    roleGuardian: 'ولي أمر / وصي قانوني (Parent/Guardian)',
 
     footerAccreditation: 'بوابة معتمدة ومرخصة من وزارة التعليم والمجلس الوطني لاعتماد التعليم الرقمي. كافة الشهادات مشفرة وتدعم التحقق الفوري عبر رمز الاستجابة السريعة (QR Code).',
     footerAboutTitle: 'البنية الوطنية الموحدة',
@@ -483,6 +488,7 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     roleTeacher: 'Enseignant / Formateur',
     roleInstitutionAdmin: 'Doyen / Administrateur d\'Établissement',
     roleIndependent: 'Apprenant Indépendant',
+    roleGuardian: 'Parent / Tuteur Légal',
 
     footerAccreditation: 'Homologué par le Ministère de l\'Éducation. Tous les diplômes délivrés intègrent un scellé cryptographique vérifiable par QR code.',
     footerAboutTitle: 'Infrastructure Nationale',

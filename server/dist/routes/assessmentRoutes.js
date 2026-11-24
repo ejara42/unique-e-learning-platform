@@ -173,6 +173,10 @@ router.get('/:id/my-submission', auth_1.requireAuth, (0, validate_1.validatePara
 // POST /api/assessments/:id/submit - Submit answers and auto-grade
 router.post('/:id/submit', auth_1.requireAuth, (0, validate_1.validateParams)(schemas_1.identifierParamsSchema), (0, validate_1.validateBody)(schemas_1.assessmentSubmissionSchema), async (req, res) => {
     try {
+        if (req.user?.activeRole === 'GUARDIAN') {
+            res.status(403).json({ message: 'Forbidden: Guardians hold read-only oversight and cannot submit assessments or examinations.' });
+            return;
+        }
         let assessment = await dbRepository_1.repo.getAssessmentById(req.params.id);
         if (!assessment) {
             assessment = await dbRepository_1.repo.getAssessmentByCourseId(req.params.id);
@@ -284,6 +288,18 @@ router.post('/:id/submit', auth_1.requireAuth, (0, validate_1.validateParams)(sc
                 };
                 if (certificate) {
                     await dbRepository_1.repo.createCertificate(certificate);
+                    try {
+                        await models_1.EnrollmentModel.updateOne({ courseId: submission.courseId, learnerId: submission.learnerId }, { $set: { certificateId: certificate.certificateNumber, status: 'COMPLETED' } });
+                    }
+                    catch {
+                        // non-fatal
+                    }
+                    try {
+                        await models_1.EnrollmentModel.updateOne({ courseId: assessment.courseId, learnerId }, { $set: { certificateId: certificate.certificateNumber, status: 'COMPLETED' } });
+                    }
+                    catch {
+                        // non-fatal if storage unready
+                    }
                 }
             }
         }
@@ -408,6 +424,12 @@ router.patch('/submissions/:id/grade', auth_1.requireAuth, (0, auth_1.requireRol
                     achievementTitle: isDistinction ? 'Certificate of Academic Excellence with Distinction' : undefined,
                 };
                 await dbRepository_1.repo.createCertificate(certificate);
+                try {
+                    await models_1.EnrollmentModel.updateOne({ courseId: submission.courseId, learnerId: submission.learnerId }, { $set: { certificateId: certificate.certificateNumber, status: 'COMPLETED' } });
+                }
+                catch {
+                    // non-fatal
+                }
             }
         }
         res.json({

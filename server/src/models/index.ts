@@ -178,6 +178,10 @@ export interface ICourseDocument extends Document {
   ratingCount: number;
   enrolledCount: number;
   isPublished: boolean;
+  approvalStatus?: 'DRAFT' | 'UNDER_PRINCIPAL_REVIEW' | 'APPROVED' | 'REJECTED';
+  approvedBy?: string;
+  approvalRemarks?: string;
+  reviewedAt?: string;
   learningOutcomes: string[];
   modules: any[];
   completionCriteria: {
@@ -216,6 +220,15 @@ export const CourseSchema = new Schema<ICourseDocument>({
   ratingCount: { type: Number, default: 0 },
   enrolledCount: { type: Number, default: 0 },
   isPublished: { type: Boolean, default: true, index: true },
+  approvalStatus: {
+    type: String,
+    enum: ['DRAFT', 'UNDER_PRINCIPAL_REVIEW', 'APPROVED', 'REJECTED'],
+    default: 'APPROVED',
+    index: true,
+  },
+  approvedBy: String,
+  approvalRemarks: String,
+  reviewedAt: String,
   learningOutcomes: [{ type: String }],
   modules: [{
     id: String,
@@ -914,6 +927,148 @@ export const OutboxEventSchema = new Schema<IOutboxEventDocument>({
 OutboxEventSchema.index({ status: 1, createdAt: 1 });
 
 export const OutboxEventModel = mongoose.models.OutboxEvent || mongoose.model<IOutboxEventDocument>('OutboxEvent', OutboxEventSchema);
+
+// ============================================================================
+// 17. PARENT-TEACHER MEETING SCHEMA
+// ============================================================================
+export interface IParentTeacherMeetingDocument extends Document {
+  id: string;
+  guardianId: string;
+  guardianName: string;
+  studentId: string;
+  studentName: string;
+  teacherId: string;
+  teacherName: string;
+  courseId?: string;
+  courseTitle?: string;
+  tenantId?: string | null;
+  requestedDate: string;
+  topic: string;
+  status: 'REQUESTED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+  meetingLink?: string;
+  teacherNotes?: string;
+  createdAt: string;
+}
+
+export const ParentTeacherMeetingSchema = new Schema<IParentTeacherMeetingDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  guardianId: { type: String, required: true, index: true },
+  guardianName: { type: String, required: true },
+  studentId: { type: String, required: true, index: true },
+  studentName: { type: String, required: true },
+  teacherId: { type: String, required: true, index: true },
+  teacherName: { type: String, required: true },
+  courseId: { type: String, default: null },
+  courseTitle: { type: String, default: null },
+  tenantId: { type: String, default: null, index: true },
+  requestedDate: { type: String, required: true },
+  topic: { type: String, required: true, trim: true },
+  status: {
+    type: String,
+    enum: ['REQUESTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED'],
+    default: 'REQUESTED',
+    index: true,
+  },
+  meetingLink: String,
+  teacherNotes: String,
+  createdAt: { type: String, default: () => new Date().toISOString() },
+}, { timestamps: true });
+
+ParentTeacherMeetingSchema.index({ guardianId: 1, status: 1 });
+ParentTeacherMeetingSchema.index({ teacherId: 1, status: 1 });
+
+export const ParentTeacherMeetingModel = mongoose.models.ParentTeacherMeeting ||
+  mongoose.model<IParentTeacherMeetingDocument>('ParentTeacherMeeting', ParentTeacherMeetingSchema);
+
+// ============================================================================
+// 18. STUDENT INTERVENTION SCHEMA (Principal Academic Early-Warning)
+// ============================================================================
+export interface IStudentInterventionDocument extends Document {
+  id: string;
+  studentId: string;
+  studentName: string;
+  tenantId: string;
+  reportedBy: string;
+  reason: string;
+  interventionType: 'ACADEMIC_COUNSELING' | 'GUARDIAN_CONFERENCE' | 'PEER_TUTORING' | 'REMEDIAL_CLASS';
+  status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+  notes?: string;
+  createdAt: string;
+  resolvedAt?: string;
+}
+
+export const StudentInterventionSchema = new Schema<IStudentInterventionDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  studentId: { type: String, required: true, index: true },
+  studentName: { type: String, required: true },
+  tenantId: { type: String, required: true, index: true },
+  reportedBy: { type: String, required: true },
+  reason: { type: String, required: true, trim: true },
+  interventionType: {
+    type: String,
+    enum: ['ACADEMIC_COUNSELING', 'GUARDIAN_CONFERENCE', 'PEER_TUTORING', 'REMEDIAL_CLASS'],
+    default: 'ACADEMIC_COUNSELING',
+  },
+  status: {
+    type: String,
+    enum: ['OPEN', 'IN_PROGRESS', 'RESOLVED'],
+    default: 'OPEN',
+    index: true,
+  },
+  notes: String,
+  createdAt: { type: String, default: () => new Date().toISOString() },
+  resolvedAt: String,
+}, { timestamps: true });
+
+StudentInterventionSchema.index({ tenantId: 1, status: 1 });
+
+export const StudentInterventionModel = mongoose.models.StudentIntervention ||
+  mongoose.model<IStudentInterventionDocument>('StudentIntervention', StudentInterventionSchema);
+
+// ============================================================================
+// 19. INSTITUTIONAL ANNOUNCEMENT SCHEMA
+// ============================================================================
+export interface IInstitutionalAnnouncementDocument extends Document {
+  id: string;
+  tenantId: string;
+  authorId: string;
+  authorName: string;
+  authorTitle: string;
+  title: string;
+  content: string;
+  priority: 'LOW' | 'NORMAL' | 'URGENT';
+  targetAudience: 'ALL' | 'STUDENTS' | 'PARENTS' | 'FACULTY';
+  createdAt: string;
+}
+
+export const InstitutionalAnnouncementSchema = new Schema<IInstitutionalAnnouncementDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  tenantId: { type: String, required: true, index: true },
+  authorId: { type: String, required: true },
+  authorName: { type: String, required: true },
+  authorTitle: { type: String, default: 'Principal' },
+  title: { type: String, required: true, trim: true },
+  content: { type: String, required: true, trim: true },
+  priority: {
+    type: String,
+    enum: ['LOW', 'NORMAL', 'URGENT'],
+    default: 'NORMAL',
+    index: true,
+  },
+  targetAudience: {
+    type: String,
+    enum: ['ALL', 'STUDENTS', 'PARENTS', 'FACULTY'],
+    default: 'ALL',
+    index: true,
+  },
+  createdAt: { type: String, default: () => new Date().toISOString() },
+}, { timestamps: true });
+
+InstitutionalAnnouncementSchema.index({ tenantId: 1, createdAt: -1 });
+
+export const InstitutionalAnnouncementModel = mongoose.models.InstitutionalAnnouncement ||
+  mongoose.model<IInstitutionalAnnouncementDocument>('InstitutionalAnnouncement', InstitutionalAnnouncementSchema);
+
 
 
 

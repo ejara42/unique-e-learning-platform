@@ -201,6 +201,11 @@ router.get('/:id/my-submission', requireAuth, validateParams(identifierParamsSch
 // POST /api/assessments/:id/submit - Submit answers and auto-grade
 router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), validateBody(assessmentSubmissionSchema), async (req: AuthRequest, res: Response) => {
   try {
+    if (req.user?.activeRole === 'GUARDIAN') {
+      res.status(403).json({ message: 'Forbidden: Guardians hold read-only oversight and cannot submit assessments or examinations.' });
+      return;
+    }
+
     let assessment = await repo.getAssessmentById(req.params.id as string);
     if (!assessment) {
       assessment = await repo.getAssessmentByCourseId(req.params.id as string);

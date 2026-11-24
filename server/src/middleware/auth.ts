@@ -97,21 +97,24 @@ export async function optionalAuth(req: AuthRequest, res: Response, next: NextFu
   try {
     decoded = jwt.verify(token, config.jwtSecret) as AuthenticatedUser;
   } catch {
-    res.status(401).json({ message: 'Unauthorized: Token expired or invalid' });
+    // Graceful degradation: in optional auth, an invalid or expired token is ignored
+    next();
     return;
   }
 
   try {
     const tokenVersion = await repo.getUserTokenVersion(decoded.id);
     if (tokenVersion === null || (decoded.tokenVersion ?? 0) !== tokenVersion) {
-      res.status(401).json({ message: 'Unauthorized: Session is no longer valid' });
+      // Session has been invalidated; continue as unauthenticated guest
+      next();
       return;
     }
     req.user = decoded;
     next();
   } catch (err) {
     console.error('[Auth] failed to verify persisted optional session version:', err);
-    res.status(503).json({ message: 'Authentication service is temporarily unavailable' });
+    // Gracefully degrade to guest rather than failing public endpoints
+    next();
   }
 }
 

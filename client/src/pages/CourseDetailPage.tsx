@@ -22,7 +22,7 @@ import {
   CheckCircle2,
   Lock
 } from 'lucide-react';
-import { Button, Badge, ToastViewport, useToast } from '../components/ui';
+import { Button, Badge, ToastViewport, useToast, ErrorState } from '../components/ui';
 
 export const CourseDetailPage: React.FC = () => {
   const { courseId: routeCourseId } = useParams<{ courseId?: string }>();
@@ -120,10 +120,35 @@ export const CourseDetailPage: React.FC = () => {
           gap: 16,
           padding: 40
         }}>
-          <div className="spinner" style={{ width: 36, height: 36 }} />
-          <p style={{ color: 'var(--slate-500)', fontSize: '0.92rem' }}>
-            {loadError || 'Loading course curriculum and syllabus...'}
-          </p>
+          {loadError ? (
+            <div style={{ maxWidth: 520, width: '100%' }}>
+              <ErrorState
+                title="Unable to load course"
+                message={loadError}
+                onRetry={() => {
+                  setLoadError(null);
+                  if (effectiveCourseId) {
+                    api.getCourse(effectiveCourseId)
+                      .then(res => setCourse(res.course))
+                      .catch(err => setLoadError(err?.message || 'Failed to reload course'));
+                  }
+                }}
+                retryLabel="Retry loading course"
+              />
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: 16 }}>
+                <Button variant="secondary" onClick={() => setCurrentPage('landing')}>
+                  ← Return to Course Catalog
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="spinner" style={{ width: 36, height: 36 }} />
+              <p style={{ color: 'var(--slate-500)', fontSize: '0.92rem' }}>
+                Loading course curriculum and syllabus...
+              </p>
+            </>
+          )}
         </div>
       </>
     );

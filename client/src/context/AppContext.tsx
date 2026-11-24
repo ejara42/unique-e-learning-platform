@@ -17,7 +17,9 @@ export type AppPage =
   | 'live-classroom'
   | 'lesson-player'
   | 'exam-player'
-  | 'certificate-verify';
+  | 'certificate-verify'
+  | 'guardian-portal'
+  | 'principal-console';
 
 interface AppContextType {
   currentPage: AppPage;
@@ -94,6 +96,10 @@ const pageToPath = (page: AppPage, context: { selectedCourseId: string | null; s
       return context.selectedAssessmentId ? `/exams/${context.selectedAssessmentId}` : '/exams';
     case 'certificate-verify':
       return context.verificationCode ? `/verify-certificate?code=${encodeURIComponent(context.verificationCode)}` : '/verify-certificate';
+    case 'guardian-portal':
+      return '/guardian';
+    case 'principal-console':
+      return '/principal';
     default:
       return '/';
   }
@@ -112,6 +118,8 @@ const pathToPage = (pathname: string): AppPage => {
   if (pathname.startsWith('/lessons/')) return 'lesson-player';
   if (pathname.startsWith('/exams/')) return 'exam-player';
   if (pathname === '/verify-certificate' || pathname.startsWith('/verify-certificate')) return 'certificate-verify';
+  if (pathname === '/guardian' || pathname.startsWith('/guardian/')) return 'guardian-portal';
+  if (pathname === '/principal' || pathname.startsWith('/principal/')) return 'principal-console';
   return 'landing';
 };
 
@@ -274,9 +282,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     setCurrentUser(res.user);
     if (res.user.activeRole === 'PLATFORM_ADMIN' || res.user.activeRole === 'INSTITUTION_ADMIN') {
-      setCurrentPage('admin-dashboard');
+      if (res.user.institutionalRole === 'PRINCIPAL') {
+        setCurrentPage('principal-console');
+      } else {
+        setCurrentPage('admin-dashboard');
+      }
     } else if (res.user.activeRole === 'INSTRUCTOR') {
       setCurrentPage('teacher-studio');
+    } else if (res.user.activeRole === 'GUARDIAN') {
+      setCurrentPage('guardian-portal');
     } else {
       setCurrentPage('learner-dashboard');
     }
@@ -297,6 +311,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentUser(res.user);
     if (res.user.activeRole === 'INSTRUCTOR') {
       setCurrentPage('teacher-studio');
+    } else if (res.user.activeRole === 'GUARDIAN') {
+      setCurrentPage('guardian-portal');
     } else {
       setCurrentPage('learner-dashboard');
     }
@@ -311,9 +327,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       setCurrentUser(res.user);
       if (role === 'PLATFORM_ADMIN' || role === 'INSTITUTION_ADMIN') {
-        setCurrentPage('admin-dashboard');
+        if (res.user.institutionalRole === 'PRINCIPAL') {
+          setCurrentPage('principal-console');
+        } else {
+          setCurrentPage('admin-dashboard');
+        }
       } else if (role === 'INSTRUCTOR') {
         setCurrentPage('teacher-studio');
+      } else if (role === 'GUARDIAN') {
+        setCurrentPage('guardian-portal');
       } else {
         setCurrentPage('learner-dashboard');
       }

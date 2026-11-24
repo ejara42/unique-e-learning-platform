@@ -86,6 +86,10 @@ export interface ICourse {
   ratingCount: number;
   enrolledCount: number;
   isPublished: boolean;
+  approvalStatus?: 'DRAFT' | 'UNDER_PRINCIPAL_REVIEW' | 'APPROVED' | 'REJECTED';
+  approvedBy?: string;
+  approvalRemarks?: string;
+  reviewedAt?: string;
   learningOutcomes: string[];
   modules: IModule[];
   completionCriteria?: {
@@ -205,4 +209,74 @@ export interface IAuditLog {
   details: string;
   ipAddress: string;
   timestamp: string;
+}
+
+export interface IParentTeacherMeeting {
+  id: string;
+  guardianId: string;
+  guardianName: string;
+  studentId: string;
+  studentName: string;
+  teacherId: string;
+  teacherName: string;
+  courseId?: string;
+  courseTitle?: string;
+  tenantId?: string | null;
+  requestedDate: string;
+  topic: string;
+  status: 'REQUESTED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+  meetingLink?: string;
+  teacherNotes?: string;
+  createdAt: string;
+}
+
+export interface IStudentIntervention {
+  id: string;
+  studentId: string;
+  studentName: string;
+  tenantId: string;
+  reportedBy: string;
+  reason: string;
+  interventionType: 'ACADEMIC_COUNSELING' | 'GUARDIAN_CONFERENCE' | 'PEER_TUTORING' | 'REMEDIAL_CLASS';
+  status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+  notes?: string;
+  createdAt: string;
+  resolvedAt?: string;
+}
+
+export interface IInstitutionalAnnouncement {
+  id: string;
+  tenantId: string;
+  authorId: string;
+  authorName: string;
+  authorTitle: string;
+  title: string;
+  content: string;
+  priority: 'LOW' | 'NORMAL' | 'URGENT';
+  targetAudience: 'ALL' | 'STUDENTS' | 'PARENTS' | 'FACULTY';
+  createdAt: string;
+}
+
+export interface IReportCard {
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  institutionName: string;
+  academicTerm: string;
+  gpa: number;
+  totalCourses: number;
+  completedCourses: number;
+  attendanceRatePct: number;
+  courseGrades: Array<{
+    courseId: string;
+    courseTitle: string;
+    instructorName: string;
+    progressPercentage: number;
+    finalGrade?: number;
+    status: string;
+    letterGrade: string;
+    remarks: string;
+  }>;
+  principalRemarks: string;
+  generatedAt: string;
 }

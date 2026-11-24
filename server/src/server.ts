@@ -18,6 +18,8 @@ import storageRoutes from './routes/storageRoutes';
 import supportRoutes from './routes/supportRoutes';
 import mediaRoutes from './routes/mediaRoutes';
 import searchRoutes from './routes/searchRoutes';
+import guardianRoutes from './routes/guardianRoutes';
+import principalRoutes from './routes/principalRoutes';
 import { transcodingService } from './services/transcodingService';
 import { livekitService } from './services/livekitService';
 import { storageService } from './services/storageService';
@@ -280,6 +282,8 @@ app.use('/api/storage', storageRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/media', mediaRoutes);
 app.use('/api/search', searchRoutes);
+app.use('/api/guardian', guardianRoutes);
+app.use('/api/principal', principalRoutes);
 
 // Transcoding & HLS Streaming endpoints
 app.post('/api/transcode/enqueue', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateBody(transcodeRequestSchema), async (req: AuthRequest, res) => {

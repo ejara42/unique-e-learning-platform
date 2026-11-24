@@ -86,13 +86,15 @@ async function optionalAuth(req, res, next) {
         decoded = jsonwebtoken_1.default.verify(token, config_1.config.jwtSecret);
     }
     catch {
-        res.status(401).json({ message: 'Unauthorized: Token expired or invalid' });
+        // Graceful degradation: in optional auth, an invalid or expired token is ignored
+        next();
         return;
     }
     try {
         const tokenVersion = await dbRepository_1.repo.getUserTokenVersion(decoded.id);
         if (tokenVersion === null || (decoded.tokenVersion ?? 0) !== tokenVersion) {
-            res.status(401).json({ message: 'Unauthorized: Session is no longer valid' });
+            // Session has been invalidated; continue as unauthenticated guest
+            next();
             return;
         }
         req.user = decoded;
@@ -100,7 +102,8 @@ async function optionalAuth(req, res, next) {
     }
     catch (err) {
         console.error('[Auth] failed to verify persisted optional session version:', err);
-        res.status(503).json({ message: 'Authentication service is temporarily unavailable' });
+        // Gracefully degrade to guest rather than failing public endpoints
+        next();
     }
 }
 function requireRole(...allowedRoles) {

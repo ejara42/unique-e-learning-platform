@@ -1,4 +1,19 @@
-import { IUser, ICourse, ITenant, IEnrollment, IAssessment, IAssessmentSubmission, ICertificate, ILiveSession, IAuditLog, UserRole } from '../types';
+import {
+  IUser,
+  ICourse,
+  ITenant,
+  IEnrollment,
+  IAssessment,
+  IAssessmentSubmission,
+  ICertificate,
+  ILiveSession,
+  IAuditLog,
+  UserRole,
+  IParentTeacherMeeting,
+  IStudentIntervention,
+  IInstitutionalAnnouncement,
+  IReportCard,
+} from '../types';
 
 export class ApiError extends Error {
   status?: number;
@@ -473,6 +488,95 @@ export const api = {
     return request('/support/ticket', {
       method: 'POST',
       body: JSON.stringify(data),
+    });
+  },
+
+  // ============================================================================
+  // PARENT / GUARDIAN MODULE API
+  // ============================================================================
+  async getWards(): Promise<{ wards: any[] }> {
+    return request('/guardian/wards');
+  },
+  async linkWard(payload: { studentEmail?: string; studentId?: string }): Promise<{ message: string; ward: any }> {
+    return request('/guardian/link-ward', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  async getWardPerformance(wardId: string): Promise<any> {
+    return request(`/guardian/wards/${wardId}/performance`);
+  },
+  async getWardReportCard(wardId: string): Promise<{ reportCard: IReportCard }> {
+    return request(`/guardian/wards/${wardId}/report-card`);
+  },
+  async getMeetings(): Promise<{ meetings: IParentTeacherMeeting[] }> {
+    return request('/guardian/meetings');
+  },
+  async scheduleMeeting(payload: {
+    studentId: string;
+    teacherId: string;
+    courseId?: string;
+    requestedDate: string;
+    topic: string;
+  }): Promise<{ meeting: IParentTeacherMeeting; message: string }> {
+    return request('/guardian/meetings', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  async getGuardianAnnouncements(): Promise<{ announcements: IInstitutionalAnnouncement[] }> {
+    return request('/guardian/announcements');
+  },
+
+  // ============================================================================
+  // INSTITUTIONAL PRINCIPAL MODULE API
+  // ============================================================================
+  async getPrincipalOverview(): Promise<{ overview: any }> {
+    return request('/principal/overview');
+  },
+  async getCurriculumReviewQueue(): Promise<{ courses: ICourse[] }> {
+    return request('/principal/curriculum/review-queue');
+  },
+  async reviewCurriculum(courseId: string, action: 'APPROVE' | 'REJECT', remarks?: string): Promise<{ message: string; course: ICourse }> {
+    return request(`/principal/curriculum/${courseId}/approval`, {
+      method: 'PATCH',
+      body: JSON.stringify({ action, remarks }),
+    });
+  },
+  async getTeacherSupervision(): Promise<{ teachers: any[] }> {
+    return request('/principal/teachers/supervision');
+  },
+  async getAtRiskStudents(): Promise<{ atRiskStudents: any[] }> {
+    return request('/principal/students/at-risk');
+  },
+  async getInterventions(): Promise<{ interventions: IStudentIntervention[] }> {
+    return request('/principal/students/interventions');
+  },
+  async createIntervention(payload: {
+    studentId: string;
+    reason: string;
+    interventionType?: string;
+    notes?: string;
+  }): Promise<{ intervention: IStudentIntervention; message: string }> {
+    return request('/principal/students/interventions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  async resolveIntervention(id: string): Promise<{ message: string; intervention: IStudentIntervention }> {
+    return request(`/principal/students/interventions/${id}/resolve`, {
+      method: 'PATCH',
+    });
+  },
+  async postPrincipalAnnouncement(payload: {
+    title: string;
+    content: string;
+    priority?: string;
+    targetAudience?: string;
+  }): Promise<{ message: string; announcement: IInstitutionalAnnouncement }> {
+    return request('/principal/announcements', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     });
   },
 };

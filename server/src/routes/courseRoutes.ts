@@ -348,6 +348,10 @@ router.post('/:id/enroll', requireAuth, validateParams(identifierParamsSchema), 
 // PATCH /api/courses/:id/progress - Mark lesson complete
 router.patch('/:id/progress', requireAuth, validateParams(identifierParamsSchema), validateBody(courseProgressSchema), async (req: AuthRequest, res: Response) => {
   try {
+    if (req.user?.activeRole === 'GUARDIAN') {
+      res.status(403).json({ message: 'Forbidden: Guardians hold read-only oversight and cannot modify student course progress.' });
+      return;
+    }
     const { lessonId } = req.body;
     const learnerId = req.user?.id || '';
     const enrollment = await repo.updateProgress(req.params.id as string, learnerId, lessonId);

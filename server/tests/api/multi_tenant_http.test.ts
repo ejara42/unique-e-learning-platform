@@ -6,6 +6,7 @@ import { app } from '../../src/server';
 import { config } from '../../src/config';
 import { UserModel, CourseModel, LiveSessionModel } from '../../src/models';
 import { connectionState } from '../../src/data/mongoConnection';
+import { repo } from '../../src/data/dbRepository';
 
 /**
  * ==============================================================================
@@ -284,6 +285,43 @@ async function runMultiTenantHttpSuite() {
         role: 'INSTITUTION_ADMIN',
       });
     assert([400, 403].includes(res.status), `Privilege escalation to INSTITUTION_ADMIN must be rejected with 400 or 403, got ${res.status}`);
+  });
+
+  await test('Registration: Student, independent learner, and guardian roles remain distinct', async () => {
+    const originalGetUserByEmail = repo.getUserByEmail;
+    const originalCreateUser = repo.createUser;
+    const createdUsers: Array<{ activeRole: string; authorizedRoles?: string[] }> = [];
+    repo.getUserByEmail = async () => null;
+    repo.createUser = async user => {
+      createdUsers.push(user);
+      return user;
+    };
+
+    try {
+      for (const role of ['STUDENT', 'INDEPENDENT_LEARNER', 'GUARDIAN'] as const) {
+        const res = await request(app)
+          .post('/api/auth/register')
+          .send({
+            fullName: `${role.replace('_', ' ')} Test`,
+            email: `${role.toLowerCase()}-${Date.now()}@example.edu`,
+            password: 'ComplexPassword#2026!',
+            role,
+          });
+
+        assert.strictEqual(res.status, 201, `${role} registration must succeed: ${JSON.stringify(res.body)}`);
+        assert.strictEqual(res.body.user.activeRole, role);
+        assert.deepStrictEqual(res.body.user.authorizedRoles, [role]);
+      }
+
+      assert.deepStrictEqual(createdUsers.map(user => user.activeRole), [
+        'STUDENT',
+        'INDEPENDENT_LEARNER',
+        'GUARDIAN',
+      ]);
+    } finally {
+      repo.getUserByEmail = originalGetUserByEmail;
+      repo.createUser = originalCreateUser;
+    }
   });
 
   // 8. NoSQL Injection Neutralization

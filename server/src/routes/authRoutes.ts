@@ -114,7 +114,7 @@ router.post('/register', validateBody(registerSchema), async (req: Request, res:
 
     const salt = bcrypt.genSaltSync(12);
     const passwordHash = bcrypt.hashSync(password, salt);
-    const newUserRole: UserRole = role === 'INSTRUCTOR' ? 'INSTRUCTOR' : 'STUDENT';
+    const newUserRole: UserRole = role;
     const authorizedRoles: UserRole[] = [newUserRole];
 
     const newUser = {

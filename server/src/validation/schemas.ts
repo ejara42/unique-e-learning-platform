@@ -166,8 +166,8 @@ export const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'Name must be at least 2 characters in length').max(100).regex(/^[\p{L}\s'-]+$/u, 'Full name must contain only letters and cannot include numbers or symbols'),
   email: z.string().trim().email('A valid email address is required').max(255).toLowerCase(),
   password: strongPassword,
-  role: z.enum(['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR'], {
-    message: 'Valid registration roles are STUDENT, INDEPENDENT_LEARNER, or INSTRUCTOR',
+  role: z.enum(['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'GUARDIAN'], {
+    message: 'Valid registration roles are STUDENT, INDEPENDENT_LEARNER, INSTRUCTOR, or GUARDIAN',
   }),
   institutionName: z.string().trim().max(150).optional(),
 }).strict();

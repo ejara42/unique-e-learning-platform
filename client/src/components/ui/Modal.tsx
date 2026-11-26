@@ -1,5 +1,7 @@
 import React, { useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
+import { cn } from '../../lib/utils';
 
 export interface ModalProps {
   isOpen: boolean;
@@ -9,6 +11,7 @@ export interface ModalProps {
   icon?: React.ReactNode;
   children: React.ReactNode;
   maxWidth?: number | string;
+  className?: string;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -19,6 +22,7 @@ export const Modal: React.FC<ModalProps> = ({
   icon,
   children,
   maxWidth = 640,
+  className,
 }) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -40,72 +44,37 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.65)',
-        backdropFilter: 'blur(4px)',
-        zIndex: 1000,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 20,
-        animation: 'fadeIn 0.15s ease-out forwards',
-      }}
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
       role="dialog"
       aria-modal="true"
     >
-      <div
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: 'var(--radius-xl)',
-          width: '100%',
-          maxWidth,
-          boxShadow: 'var(--shadow-xl)',
-          border: '1px solid var(--border-color)',
-          display: 'flex',
-          flexDirection: 'column',
-          maxHeight: '90vh',
-          overflow: 'hidden',
-        }}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.97, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.16, ease: 'easeOut' }}
+        className={cn(
+          'bg-white rounded-2xl w-full shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden',
+          className
+        )}
+        style={{ maxWidth }}
       >
         {/* Header */}
-        <div
-          style={{
-            padding: '20px 24px',
-            borderBottom: '1px solid var(--border-color)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            backgroundColor: 'var(--slate-50)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-200 flex items-center justify-between gap-4 bg-slate-50/90">
+          <div className="flex items-center gap-3 min-w-0">
             {icon && (
-              <div
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 'var(--radius-md)',
-                  backgroundColor: 'var(--primary-light)',
-                  color: 'var(--primary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
                 {icon}
               </div>
             )}
-            <div>
-              <h3 style={{ fontSize: 'var(--text-lg)', fontWeight: 800, color: 'var(--navy-900)' }}>
+            <div className="min-w-0">
+              <h3 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
                 {title}
               </h3>
               {subtitle && (
-                <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginTop: 2 }}>
+                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                   {subtitle}
                 </p>
               )}
@@ -115,19 +84,17 @@ export const Modal: React.FC<ModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="btn btn-ghost"
-            style={{ width: 36, height: 36, padding: 0, borderRadius: 'var(--radius-md)' }}
+            className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-colors shrink-0 focus-visible:ring-2 focus-visible:ring-blue-500"
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Content Body */}
-        <div style={{ padding: '24px', overflowY: 'auto', flex: 1 }}>
+        {/* Body */}
+        <div className="p-5 sm:p-6 overflow-y-auto flex-1">
           {children}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };
-

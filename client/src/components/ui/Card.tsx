@@ -1,4 +1,5 @@
 import React from 'react';
+import { cn } from '../../lib/utils';
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: 'default' | 'flat' | 'elevated' | 'interactive' | 'bordered';
@@ -45,7 +46,7 @@ export const Card: React.FC<CardProps> = ({
 
   return (
     <Component
-      className={`rounded-lg transition-colors ${variantStyles} ${paddingStyles} ${className}`.trim()}
+      className={cn('rounded-xl transition-all duration-200', variantStyles, paddingStyles, className)}
       onClick={onClick}
       onKeyDown={isInteractive ? handleKeyDown : onKeyDown}
       tabIndex={isInteractive && tabIndex === undefined ? 0 : tabIndex}
@@ -62,7 +63,7 @@ export const CardHeader: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   className = '',
   ...props
 }) => (
-  <div className={`flex flex-col gap-1.5 pb-4 mb-4 border-b border-slate-100 ${className}`.trim()} {...props}>
+  <div className={cn('flex flex-col gap-1.5 pb-4 mb-4 border-b border-slate-100', className)} {...props}>
     {children}
   </div>
 );
@@ -72,7 +73,7 @@ export const CardTitle: React.FC<React.HTMLAttributes<HTMLHeadingElement>> = ({
   className = '',
   ...props
 }) => (
-  <h3 className={`text-base font-bold text-slate-900 tracking-tight ${className}`.trim()} {...props}>
+  <h3 className={cn('text-base font-bold text-slate-900 tracking-tight', className)} {...props}>
     {children}
   </h3>
 );
@@ -82,7 +83,7 @@ export const CardDescription: React.FC<React.HTMLAttributes<HTMLParagraphElement
   className = '',
   ...props
 }) => (
-  <p className={`text-xs text-slate-500 leading-relaxed ${className}`.trim()} {...props}>
+  <p className={cn('text-xs text-slate-500 leading-relaxed', className)} {...props}>
     {children}
   </p>
 );
@@ -92,7 +93,7 @@ export const CardContent: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   className = '',
   ...props
 }) => (
-  <div className={`text-sm text-slate-700 ${className}`.trim()} {...props}>
+  <div className={cn('text-sm text-slate-700', className)} {...props}>
     {children}
   </div>
 );
@@ -102,7 +103,7 @@ export const CardFooter: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   className = '',
   ...props
 }) => (
-  <div className={`flex items-center justify-between pt-4 mt-4 border-t border-slate-100 gap-3 ${className}`.trim()} {...props}>
+  <div className={cn('flex items-center justify-between pt-4 mt-4 border-t border-slate-100 gap-3', className)} {...props}>
     {children}
   </div>
 );

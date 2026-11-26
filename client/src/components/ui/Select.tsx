@@ -1,4 +1,5 @@
 import React, { forwardRef, useId } from 'react';
+import { cn } from '../../lib/utils';
 
 export interface SelectOption {
   value: string | number;
@@ -60,15 +61,15 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(({
           required={required}
           aria-invalid={!!error}
           aria-describedby={error ? errorId : helperText ? helperId : undefined}
-          className={`
-            w-full bg-white text-slate-900 border appearance-none cursor-pointer transition-all duration-150 outline-none
-            ${sizeStyles}
-            ${error
+          className={cn(
+            'w-full bg-white text-slate-900 border appearance-none cursor-pointer transition-all duration-150 outline-none',
+            sizeStyles,
+            error
               ? 'border-red-500 focus:border-red-600 focus:ring-2 focus:ring-red-100'
-              : 'border-slate-300 hover:border-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100'}
-            ${disabled ? 'bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed opacity-75' : ''}
-            ${className}
-          `.trim()}
+              : 'border-slate-300 hover:border-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100',
+            disabled && 'bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed opacity-75',
+            className
+          )}
           {...props}
         >
           {options

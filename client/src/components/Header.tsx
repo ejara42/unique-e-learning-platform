@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { Logo } from './Logo';
 import { MinistryLogo } from './MinistryLogo';
+import { cn } from '../lib/utils';
 import {
-  ShieldCheck,
   Globe,
   Eye,
   Phone,
@@ -17,8 +18,6 @@ import {
   Home,
   BookOpen,
   Sparkles,
-  User,
-  Search,
   ArrowRight,
   WifiOff,
   Award
@@ -127,32 +126,16 @@ export const Header: React.FC = () => {
     { key: 'verify', label: t.getCertificate || 'Get Certificate', icon: Award, isActive: currentPage === 'certificate-verify', action: () => openVerification('') },
   ];
 
-  const navItemClass = (isActive: boolean) => ({
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 7,
-    padding: '8px 14px',
-    borderRadius: 10,
-    fontSize: '0.92rem',
-    fontWeight: isActive ? 800 : 600,
-    color: isActive ? 'var(--primary)' : '#334155',
-    backgroundColor: isActive ? 'var(--primary-light)' : 'transparent',
-    border: isActive ? '1px solid rgba(29, 78, 216, 0.14)' : '1px solid transparent',
-    boxShadow: isActive ? '0 10px 18px -14px rgba(29, 78, 216, 0.6)' : 'none',
-    cursor: 'pointer',
-    transition: 'all 0.18s ease',
-  });
+  const navItemClass = (isActive: boolean) =>
+    cn(
+      'inline-flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl text-xs lg:text-sm transition-all duration-150 cursor-pointer border whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+      isActive
+        ? 'font-bold text-blue-700 bg-blue-50 border-blue-200 shadow-xs'
+        : 'font-semibold text-slate-700 bg-transparent border-transparent hover:bg-slate-100/80 hover:text-slate-900'
+    );
 
   return (
-    <header style={{
-      position: 'sticky',
-      top: 0,
-      zIndex: 100,
-      backgroundColor: 'rgba(255, 255, 255, 0.94)',
-      backdropFilter: 'blur(16px)',
-      borderBottom: '1px solid rgba(226, 232, 240, 0.85)',
-      boxShadow: '0 4px 20px -2px rgba(15, 23, 42, 0.05)',
-    }}>
+    <header className="sticky top-0 z-[100] bg-white/95 backdrop-blur-md border-b border-slate-200/85 shadow-xs">
       <a
         href="#main-content"
         className="skip-link"
@@ -166,79 +149,46 @@ export const Header: React.FC = () => {
       >
         Skip to content
       </a>
+
       {/* Top Tier: Official Ministry Endorsement & Accessibility Bar */}
-      <div style={{
-        backgroundColor: '#0F172A',
-        color: '#E2E8F0',
-        fontSize: '0.78rem',
-        padding: '6px 24px',
-        borderBottom: '1px solid #1E293B',
-      }}>
-        <div style={{
-          maxWidth: 1440,
-          margin: '0 auto',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 12,
-        }}>
+      <div className="bg-slate-900 text-slate-200 text-xs px-4 sm:px-6 py-1.5 border-b border-slate-800">
+        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           {/* Official Ministry Endorsement & Dynamic Seal */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              color: '#60A5FA',
-              fontWeight: 700,
-            }}>
+          <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2 text-blue-400 font-bold">
               <MinistryLogo size={22} />
-              <span>{t.ministryBadge}</span>
+              <span className="truncate max-w-[240px] sm:max-w-none">{t.ministryBadge}</span>
             </div>
-            <span style={{ color: '#475569' }}>|</span>
-            <span style={{ color: '#94A3B8' }}>{t.nationalPortal}</span>
+            <span className="hidden sm:inline text-slate-600">|</span>
+            <span className="hidden sm:inline text-slate-400">{t.nationalPortal}</span>
           </div>
 
           {/* Right: Accessibility Controls & Language Selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div className="flex items-center flex-wrap gap-2 sm:gap-3.5">
             {/* Academic Support Hotline */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#94A3B8' }}>
-              <Phone size={13} color="#60A5FA" />
+            <div className="hidden lg:flex items-center gap-1.5 text-slate-400">
+              <Phone size={13} className="text-blue-400" />
               <span>{t.hotline}</span>
             </div>
 
-            <span style={{ color: '#475569' }}>|</span>
+            <span className="hidden lg:inline text-slate-600">|</span>
 
             {/* Accessibility Font Zoom Controls: A- | A | A+ */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ color: '#94A3B8', fontSize: '0.74rem', userSelect: 'none' }}>{t.fontSize}:</span>
+            <div className="hidden sm:flex items-center gap-1.5">
+              <span className="text-slate-400 text-[11px] select-none">{t.fontSize}:</span>
 
-              <div style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                backgroundColor: '#1E293B',
-                border: '1px solid #334155',
-                borderRadius: 6,
-                padding: 2,
-                gap: 2,
-              }}>
+              <div className="inline-flex items-center bg-slate-800 border border-slate-700 rounded-md p-0.5 gap-0.5">
                 <button
                   type="button"
                   onClick={decreaseFont}
                   disabled={fontScale <= 0.8}
                   aria-label="Decrease text size"
                   title="Smaller text size (A-)"
-                  style={{
-                    background: fontScale < 1.0 ? '#2563EB' : 'transparent',
-                    border: 'none',
-                    color: fontScale <= 0.8 ? '#475569' : '#FFFFFF',
-                    padding: '3px 7px',
-                    borderRadius: 4,
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    cursor: fontScale <= 0.8 ? 'not-allowed' : 'pointer',
-                    transition: 'all 0.15s ease',
-                  }}
+                  className={cn(
+                    'px-1.5 py-0.5 rounded text-[11px] font-bold transition-colors',
+                    fontScale < 1.0 ? 'bg-blue-600 text-white' : 'text-white hover:bg-slate-700',
+                    fontScale <= 0.8 ? 'text-slate-600 cursor-not-allowed hover:bg-transparent' : 'cursor-pointer'
+                  )}
                 >
                   A-
                 </button>
@@ -248,17 +198,10 @@ export const Header: React.FC = () => {
                   onClick={resetFont}
                   aria-label="Reset text size to default"
                   title="Default text size 100% (A)"
-                  style={{
-                    background: fontScale === 1.0 ? '#2563EB' : 'transparent',
-                    border: 'none',
-                    color: '#FFFFFF',
-                    padding: '3px 8px',
-                    borderRadius: 4,
-                    fontSize: '0.74rem',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                  }}
+                  className={cn(
+                    'px-2 py-0.5 rounded text-[11px] font-extrabold transition-colors cursor-pointer',
+                    fontScale === 1.0 ? 'bg-blue-600 text-white' : 'text-white hover:bg-slate-700'
+                  )}
                 >
                   A
                 </button>
@@ -269,31 +212,21 @@ export const Header: React.FC = () => {
                   disabled={fontScale >= 1.4}
                   aria-label="Increase text size"
                   title="Larger text size (A+)"
-                  style={{
-                    background: fontScale > 1.0 ? '#2563EB' : 'transparent',
-                    border: 'none',
-                    color: fontScale >= 1.4 ? '#475569' : '#FFFFFF',
-                    padding: '3px 7px',
-                    borderRadius: 4,
-                    fontSize: '0.78rem',
-                    fontWeight: 800,
-                    cursor: fontScale >= 1.4 ? 'not-allowed' : 'pointer',
-                    transition: 'all 0.15s ease',
-                  }}
+                  className={cn(
+                    'px-1.5 py-0.5 rounded text-xs font-extrabold transition-colors',
+                    fontScale > 1.0 ? 'bg-blue-600 text-white' : 'text-white hover:bg-slate-700',
+                    fontScale >= 1.4 ? 'text-slate-600 cursor-not-allowed hover:bg-transparent' : 'cursor-pointer'
+                  )}
                 >
                   A+
                 </button>
               </div>
 
               <span
-                style={{
-                  fontSize: '0.7rem',
-                  fontWeight: 700,
-                  color: fontScale === 1.0 ? '#94A3B8' : '#60A5FA',
-                  minWidth: 32,
-                  textAlign: 'center',
-                  userSelect: 'none',
-                }}
+                className={cn(
+                  'text-[11px] font-bold min-w-[32px] text-center select-none',
+                  fontScale === 1.0 ? 'text-slate-400' : 'text-blue-400'
+                )}
               >
                 {Math.round(fontScale * 100)}%
               </span>
@@ -306,22 +239,13 @@ export const Header: React.FC = () => {
               aria-label={highContrast ? 'Disable high contrast mode' : 'Enable high contrast mode'}
               aria-pressed={highContrast}
               title="Toggle High Contrast Display"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                background: highContrast ? '#2563EB' : 'none',
-                border: '1px solid #334155',
-                color: '#FFFFFF',
-                padding: '2px 8px',
-                borderRadius: 4,
-                cursor: 'pointer',
-                fontSize: '0.72rem',
-                fontWeight: 600,
-              }}
+              className={cn(
+                'inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-slate-700 text-white text-[11px] font-semibold transition-colors cursor-pointer',
+                highContrast ? 'bg-blue-600 border-blue-500' : 'bg-transparent hover:bg-slate-800'
+              )}
             >
               <Eye size={12} />
-              <span>{t.highContrast}</span>
+              <span className="hidden sm:inline">{t.highContrast}</span>
             </button>
 
             {/* Low Bandwidth / Data Saver Toggle */}
@@ -331,230 +255,138 @@ export const Header: React.FC = () => {
               aria-label={lowBandwidthMode ? 'Disable data saver mode' : 'Enable data saver mode'}
               aria-pressed={lowBandwidthMode}
               title="Toggle Low Bandwidth / Data Saver Mode"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                background: lowBandwidthMode ? '#059669' : 'none',
-                border: '1px solid #334155',
-                color: '#FFFFFF',
-                padding: '2px 8px',
-                borderRadius: 4,
-                cursor: 'pointer',
-                fontSize: '0.72rem',
-                fontWeight: 600,
-              }}
+              className={cn(
+                'inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-slate-700 text-white text-[11px] font-semibold transition-colors cursor-pointer',
+                lowBandwidthMode ? 'bg-emerald-600 border-emerald-500' : 'bg-transparent hover:bg-slate-800'
+              )}
             >
               <WifiOff size={12} />
-              <span>{t.dataSaver}</span>
+              <span className="hidden sm:inline">{t.dataSaver}</span>
             </button>
 
-            <span style={{ color: '#475569' }}>|</span>
+            <span className="text-slate-600">|</span>
 
             {/* Multi-Lingual Language Dropdown */}
-            <div ref={langMenuRef} style={{ position: 'relative' }}>
+            <div ref={langMenuRef} className="relative">
               <button
                 type="button"
                 aria-haspopup="menu"
                 aria-expanded={langMenuOpen}
                 aria-label={`Select language. Current language is ${currentLangObj.label}`}
                 onClick={() => setLangMenuOpen(!langMenuOpen)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  background: 'rgba(255, 255, 255, 0.1)',
-                  border: '1px solid #334155',
-                  color: '#FFFFFF',
-                  padding: '3px 10px',
-                  borderRadius: 6,
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  fontSize: '0.75rem',
-                }}
+                className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/15 border border-slate-700 text-white px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors"
               >
-                <Globe size={13} color="#60A5FA" />
+                <Globe size={13} className="text-blue-400" />
                 <span>{currentLangObj.native}</span>
-                <ChevronDown size={12} />
+                <ChevronDown size={12} className={cn('transition-transform duration-150', langMenuOpen && 'rotate-180')} />
               </button>
 
-              {langMenuOpen && (
-                <div role="menu" aria-label="Language selection" style={{
-                  position: 'absolute',
-                  top: '100%',
-                  right: isRTL ? 'auto' : 0,
-                  left: isRTL ? 0 : 'auto',
-                  marginTop: 6,
-                  backgroundColor: '#1E293B',
-                  border: '1px solid #334155',
-                  borderRadius: 8,
-                  padding: 4,
-                  minWidth: 150,
-                  boxShadow: 'var(--shadow-lg)',
-                  zIndex: 200,
-                }}>
-                  {languages.map(l => (
-                    <button
-                      key={l.code}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={language === l.code}
-                      aria-label={`Switch language to ${l.label}`}
-                      onClick={() => {
-                        setLanguage(l.code);
-                        setLangMenuOpen(false);
-                      }}
-                      style={{
-                        width: '100%',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '8px 12px',
-                        background: language === l.code ? '#2563EB' : 'transparent',
-                        color: '#FFFFFF',
-                        border: 'none',
-                        borderRadius: 6,
-                        cursor: 'pointer',
-                        fontSize: '0.8rem',
-                        fontWeight: language === l.code ? 700 : 500,
-                        textAlign: isRTL ? 'right' : 'left',
-                      }}
-                    >
-                      <span>{l.native}</span>
-                      <span style={{ fontSize: '0.7rem', color: '#94A3B8' }}>{l.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              <AnimatePresence>
+                {langMenuOpen && (
+                  <motion.div
+                    role="menu"
+                    aria-label="Language selection"
+                    initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                    transition={{ duration: 0.14 }}
+                    className={cn(
+                      'absolute top-full mt-1.5 bg-slate-800 border border-slate-700 rounded-xl p-1 min-w-[165px] shadow-xl z-[200]',
+                      isRTL ? 'left-0' : 'right-0'
+                    )}
+                  >
+                    {languages.map((l) => (
+                      <button
+                        key={l.code}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={language === l.code}
+                        aria-label={`Switch language to ${l.label}`}
+                        onClick={() => {
+                          setLanguage(l.code);
+                          setLangMenuOpen(false);
+                        }}
+                        className={cn(
+                          'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer',
+                          language === l.code
+                            ? 'bg-blue-600 text-white font-bold'
+                            : 'text-slate-100 hover:bg-slate-700/70 font-medium',
+                          isRTL ? 'text-right' : 'text-left'
+                        )}
+                      >
+                        <span>{l.native}</span>
+                        <span className="text-[11px] text-slate-300">{l.label}</span>
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </div>
         </div>
       </div>
 
       {/* Main Navigation Tier */}
-      <div style={{
-        maxWidth: 1440,
-        margin: '0 auto',
-        padding: '12px 24px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 20,
-      }}>
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
         {/* Brand Logo & Title */}
         <button
           type="button"
           aria-label="Go to the home page"
           onClick={() => setCurrentPage('landing')}
-          className="header-brand"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            textDecoration: 'none',
-            background: 'transparent',
-            border: 'none',
-            padding: 0,
-            cursor: 'pointer',
-            textAlign: 'left',
-          }}
+          className="flex items-center gap-3 bg-transparent border-0 p-0 cursor-pointer text-left shrink-0 outline-none"
         >
-          <Logo size={44} />
+          <Logo size={42} />
           <div>
-            <div
-              style={{
-                color: '#0F172A',
-                fontWeight: 800,
-                fontSize: '1.45rem',
-                letterSpacing: '-0.025em',
-                lineHeight: 1.1,
-                display: 'flex',
-                alignItems: 'center',
-              }}
-            >
+            <div className="text-slate-900 font-extrabold text-xl sm:text-2xl tracking-tight leading-none flex items-center">
               <span>Edu</span>
-              <span style={{
-                color: 'var(--primary)',
-                fontWeight: 800,
-              }}>
-                Sphere
-              </span>
+              <span className="text-blue-700 font-extrabold">Sphere</span>
             </div>
-            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: 2 }}>
+            <div className="text-[10px] sm:text-[11px] text-slate-500 font-semibold uppercase tracking-wider mt-0.5">
               Unified Multi-Tenant Platform
             </div>
           </div>
         </button>
 
         {/* Desktop Navigation Links & Action Buttons */}
-        <div className="desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
-          <nav className="header-main-nav" aria-label="Main navigation" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.92rem' }}>
+        <div className="hidden md:flex items-center gap-3 lg:gap-6">
+          <nav aria-label="Main navigation" className="flex items-center gap-1 lg:gap-1.5">
             {navItems.map(({ key, label, icon: Icon, isActive, action }) => (
               <button
                 key={key}
                 type="button"
-                className="header-nav-link"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={action}
-                style={
+                className={
                   key === 'verify'
-                    ? {
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      padding: '8px 14px',
-                      borderRadius: 10,
-                      fontSize: '0.88rem',
-                      fontWeight: isActive ? 700 : 600,
-                      color: isActive ? 'var(--primary)' : 'var(--text-muted)',
-                      border: isActive ? '1px solid rgba(29, 78, 216, 0.18)' : '1px solid var(--border-color)',
-                      backgroundColor: isActive ? 'var(--primary-light)' : '#FFFFFF',
-                      boxShadow: isActive ? '0 10px 18px -14px rgba(29, 78, 216, 0.6)' : '0 1px 1px rgba(15, 23, 42, 0.02)',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease',
-                    }
+                    ? cn(
+                        'inline-flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl text-xs lg:text-sm transition-all duration-150 cursor-pointer border whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+                        isActive
+                          ? 'font-bold text-blue-700 bg-blue-50 border-blue-200 shadow-xs'
+                          : 'font-semibold text-slate-600 bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50 shadow-xs'
+                      )
                     : navItemClass(isActive)
                 }
               >
-                <Icon size={15} color={key === 'verify' ? 'var(--primary)' : undefined} />
+                <Icon size={15} className={key === 'verify' ? 'text-blue-700' : undefined} />
                 <span>{label}</span>
               </button>
             ))}
           </nav>
 
-          {/* Authentication Action Zone: Prominent Sign In and Sign Up (ONLY Sign Up text) */}
-          <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {/* Authentication Action Zone */}
+          <div className="flex items-center gap-2.5">
             {currentUser ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div className="flex items-center gap-2.5">
                 {/* User Info Chip */}
-                <div className="header-user-chip" style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  backgroundColor: '#F8FAFC',
-                  border: '1px solid var(--border-color)',
-                  padding: '5px 12px',
-                  borderRadius: 20
-                }}>
-                  <div style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: '50%',
-                    backgroundColor: 'var(--primary)',
-                    color: '#FFFFFF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '0.78rem',
-                    fontWeight: 800
-                  }}>
+                <div className="hidden xl:flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1 rounded-full">
+                  <div className="w-6 h-6 rounded-full bg-blue-700 text-white flex items-center justify-center text-xs font-extrabold">
                     {(currentUser.fullName || 'U').charAt(0)}
                   </div>
-                  <div style={{ textAlign: isRTL ? 'right' : 'left' }}>
-                    <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#0F172A', lineHeight: 1.2 }}>
+                  <div className={isRTL ? 'text-right' : 'text-left'}>
+                    <div className="font-extrabold text-xs text-slate-900 leading-tight max-w-[140px] truncate">
                       {currentUser.fullName}
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--primary)', fontWeight: 700 }}>
+                    <div className="text-[11px] text-blue-700 font-bold">
                       {currentUser.activeRole.replace('_', ' ')}
                     </div>
                   </div>
@@ -571,8 +403,7 @@ export const Header: React.FC = () => {
                       setCurrentPage('learner-dashboard');
                     }
                   }}
-                  className="btn btn-primary header-cta-btn"
-                  style={{ padding: '8px 16px', fontSize: '0.88rem', fontWeight: 700, borderRadius: 8 }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs lg:text-sm font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"
                 >
                   <LayoutDashboard size={15} />
                   <span>
@@ -588,44 +419,27 @@ export const Header: React.FC = () => {
                   type="button"
                   onClick={logoutUser}
                   title={t.logout}
-                  className="btn btn-secondary header-ghost-btn"
-                  style={{ padding: '8px 12px', fontSize: '0.85rem', borderRadius: 8 }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs lg:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap"
                 >
                   <LogOut size={15} />
-                  <span>{t.logout}</span>
+                  <span className="hidden lg:inline">{t.logout}</span>
                 </button>
               </div>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                {/* Sign In Button */}
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setCurrentPage('login')}
-                  className="btn btn-secondary header-ghost-btn"
-                  style={{
-                    padding: '9px 16px',
-                    fontSize: '0.9rem',
-                    fontWeight: 600,
-                    borderRadius: 10,
-                    borderColor: 'rgba(148, 163, 184, 0.5)',
-                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-sm font-semibold transition-all cursor-pointer whitespace-nowrap"
                 >
                   <LogIn size={15} />
                   <span>{t.signIn}</span>
                 </button>
 
-                {/* Sign Up Button */}
                 <button
                   type="button"
                   onClick={() => setCurrentPage('register')}
-                  className="btn btn-primary header-cta-btn"
-                  style={{
-                    padding: '9px 18px',
-                    fontSize: '0.9rem',
-                    fontWeight: 700,
-                    borderRadius: 10,
-                    boxShadow: '0 10px 20px -14px rgba(29, 78, 216, 0.7)',
-                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold shadow-sm shadow-blue-700/20 transition-all cursor-pointer whitespace-nowrap"
                 >
                   <span>Sign Up</span>
                   <ArrowRight size={15} />
@@ -636,14 +450,13 @@ export const Header: React.FC = () => {
         </div>
 
         {/* Mobile Action Controls */}
-        <div className="mobile-header-controls" style={{ display: 'none', alignItems: 'center', gap: 8 }}>
+        <div className="flex md:hidden items-center gap-2">
           {isDashboardPage && (
             <button
               type="button"
-              className="btn btn-primary btn-sm mobile-sidebar-toggle-btn"
               onClick={toggleSidebar}
               aria-label="Toggle workspace sidebar"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, borderRadius: 8, padding: '7px 12px' }}
+              className="inline-flex items-center gap-1.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg px-3 py-2 shadow-xs transition-colors cursor-pointer"
             >
               <Menu size={16} />
               <span>Workspace</span>
@@ -651,179 +464,180 @@ export const Header: React.FC = () => {
           )}
 
           <button
-            className="mobile-nav-toggle btn-ghost"
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation-menu"
-            style={{ padding: 8, border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+            className="p-2 rounded-lg text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer inline-flex items-center justify-center"
           >
-            {mobileMenuOpen ? <X size={26} color="#0F172A" /> : <Menu size={26} color="#0F172A" />}
+            {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
         </div>
       </div>
 
       {/* Mobile Drawer Navigation Menu */}
-      {mobileMenuOpen && (
-        <div ref={mobileMenuRef} id="mobile-navigation-menu" className="mobile-drawer" role="navigation" aria-label="Mobile navigation menu">
-          {isDashboardPage && (
-            <button
-              type="button"
-              onClick={() => {
-                toggleSidebar();
-                setMobileMenuOpen(false);
-              }}
-              className="btn btn-primary"
-              style={{ width: '100%', padding: '12px 16px', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}
-            >
-              <LayoutDashboard size={18} />
-              <span>Open Workspace Sidebar</span>
-            </button>
-          )}
-          {navItems.map(({ key, label, icon: Icon, action }) => (
-            <button
-              key={`mobile-${key}`}
-              type="button"
-              onClick={() => {
-                action();
-                setMobileMenuOpen(false);
-              }}
-              className="btn btn-secondary"
-              style={{ justifyContent: 'flex-start', padding: '14px 18px', fontSize: '1rem' }}
-            >
-              <Icon size={18} color={key === 'verify' ? 'var(--primary)' : undefined} />
-              <span>{label}</span>
-            </button>
-          ))}
-
-          <div style={{ height: 1, backgroundColor: 'var(--border-color)', margin: '8px 0' }} />
-
-          {currentUser ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ padding: '8px 12px', backgroundColor: 'var(--bg-main)', borderRadius: 8 }}>
-                <div style={{ fontWeight: 800 }}>{currentUser.fullName}</div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 700 }}>{currentUser.activeRole}</div>
-              </div>
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            ref={mobileMenuRef}
+            id="mobile-navigation-menu"
+            role="navigation"
+            aria-label="Mobile navigation menu"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.18 }}
+            className="md:hidden border-t border-slate-200 bg-white px-4 py-4 shadow-xl flex flex-col gap-2.5 overflow-hidden"
+          >
+            {isDashboardPage && (
               <button
                 type="button"
                 onClick={() => {
-                  if (currentUser.activeRole === 'PLATFORM_ADMIN' || currentUser.activeRole === 'INSTITUTION_ADMIN') {
-                    setCurrentPage('admin-dashboard');
-                  } else if (currentUser.activeRole === 'INSTRUCTOR') {
-                    setCurrentPage('teacher-studio');
-                  } else {
-                    setCurrentPage('learner-dashboard');
-                  }
+                  toggleSidebar();
                   setMobileMenuOpen(false);
                 }}
-                className="btn btn-primary"
-                style={{ width: '100%', padding: '14px' }}
+                className="w-full px-4 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm flex items-center gap-2 shadow-xs cursor-pointer"
               >
                 <LayoutDashboard size={18} />
-                <span>
-                  {currentUser.activeRole === 'INSTRUCTOR'
-                    ? 'Teacher Studio'
-                    : currentUser.activeRole === 'PLATFORM_ADMIN' || currentUser.activeRole === 'INSTITUTION_ADMIN'
-                      ? 'Admin Console'
-                      : t.myDashboard}
-                </span>
+                <span>Open Workspace Sidebar</span>
               </button>
-              <button
-                type="button"
-                onClick={() => { logoutUser(); setMobileMenuOpen(false); }}
-                className="btn btn-secondary"
-                style={{ width: '100%', padding: '14px' }}
-              >
-                <LogOut size={18} />
-                <span>{t.logout}</span>
-              </button>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <button
-                type="button"
-                onClick={() => { setCurrentPage('login'); setMobileMenuOpen(false); }}
-                className="btn btn-secondary"
-                style={{ width: '100%', padding: '14px', fontSize: '1rem' }}
-              >
-                <LogIn size={18} />
-                <span>{t.signIn}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => { setCurrentPage('register'); setMobileMenuOpen(false); }}
-                className="btn btn-primary"
-                style={{ width: '100%', padding: '14px', fontSize: '1rem' }}
-              >
-                <Sparkles size={18} />
-                <span>Sign Up</span>
-              </button>
-            </div>
-          )}
+            )}
 
-          <div style={{ height: 1, backgroundColor: 'var(--border-color)', margin: '12px 0 6px' }} />
+            {navItems.map(({ key, label, icon: Icon, action }) => (
+              <button
+                key={`mobile-${key}`}
+                type="button"
+                onClick={() => {
+                  action();
+                  setMobileMenuOpen(false);
+                }}
+                className="w-full flex items-center justify-start gap-2.5 px-4 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-base transition-colors cursor-pointer"
+              >
+                <Icon size={18} className={key === 'verify' ? 'text-blue-700' : 'text-slate-600'} />
+                <span>{label}</span>
+              </button>
+            ))}
 
-          {/* Mobile Accessibility Controls */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 4px' }}>
-            <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-muted)' }}>{t.fontSize}:</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div style={{ display: 'inline-flex', backgroundColor: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: 8, padding: 2 }}>
+            <div className="h-px bg-slate-200 my-1" />
+
+            {currentUser ? (
+              <div className="flex flex-col gap-2.5">
+                <div className="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl">
+                  <div className="font-extrabold text-sm text-slate-900">{currentUser.fullName}</div>
+                  <div className="text-xs text-blue-700 font-bold">{currentUser.activeRole}</div>
+                </div>
                 <button
                   type="button"
-                  onClick={decreaseFont}
-                  disabled={fontScale <= 0.8}
-                  aria-label="Decrease text size"
-                  style={{
-                    background: fontScale < 1.0 ? 'var(--primary)' : 'transparent',
-                    color: fontScale < 1.0 ? '#FFFFFF' : '#0F172A',
-                    border: 'none',
-                    padding: '6px 12px',
-                    borderRadius: 6,
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
+                  onClick={() => {
+                    if (currentUser.activeRole === 'PLATFORM_ADMIN' || currentUser.activeRole === 'INSTITUTION_ADMIN') {
+                      setCurrentPage('admin-dashboard');
+                    } else if (currentUser.activeRole === 'INSTRUCTOR') {
+                      setCurrentPage('teacher-studio');
+                    } else {
+                      setCurrentPage('learner-dashboard');
+                    }
+                    setMobileMenuOpen(false);
                   }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-blue-700 text-white font-bold text-sm shadow-xs cursor-pointer"
                 >
-                  A-
+                  <LayoutDashboard size={18} />
+                  <span>
+                    {currentUser.activeRole === 'INSTRUCTOR'
+                      ? 'Teacher Studio'
+                      : currentUser.activeRole === 'PLATFORM_ADMIN' || currentUser.activeRole === 'INSTITUTION_ADMIN'
+                        ? 'Admin Console'
+                        : t.myDashboard}
+                  </span>
                 </button>
                 <button
                   type="button"
-                  onClick={resetFont}
-                  aria-label="Reset text size to default"
-                  style={{
-                    background: fontScale === 1.0 ? 'var(--primary)' : 'transparent',
-                    color: fontScale === 1.0 ? '#FFFFFF' : '#0F172A',
-                    border: 'none',
-                    padding: '6px 12px',
-                    borderRadius: 6,
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
+                  onClick={() => {
+                    logoutUser();
+                    setMobileMenuOpen(false);
                   }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-sm cursor-pointer"
                 >
-                  A
-                </button>
-                <button
-                  type="button"
-                  onClick={zoomFont}
-                  disabled={fontScale >= 1.4}
-                  aria-label="Increase text size"
-                  style={{
-                    background: fontScale > 1.0 ? 'var(--primary)' : 'transparent',
-                    color: fontScale > 1.0 ? '#FFFFFF' : '#0F172A',
-                    border: 'none',
-                    padding: '6px 12px',
-                    borderRadius: 6,
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
-                  }}
-                >
-                  A+
+                  <LogOut size={18} />
+                  <span>{t.logout}</span>
                 </button>
               </div>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--primary)' }}>{Math.round(fontScale * 100)}%</span>
+            ) : (
+              <div className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage('login');
+                    setMobileMenuOpen(false);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 font-semibold text-base cursor-pointer"
+                >
+                  <LogIn size={18} />
+                  <span>{t.signIn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage('register');
+                    setMobileMenuOpen(false);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-blue-700 text-white font-bold text-base shadow-sm cursor-pointer"
+                >
+                  <Sparkles size={18} />
+                  <span>Sign Up</span>
+                </button>
+              </div>
+            )}
+
+            <div className="h-px bg-slate-200 my-1.5" />
+
+            {/* Mobile Accessibility Controls */}
+            <div className="flex items-center justify-between px-1 py-1">
+              <span className="text-sm font-semibold text-slate-500">{t.fontSize}:</span>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex bg-slate-100 border border-slate-300 rounded-lg p-0.5">
+                  <button
+                    type="button"
+                    onClick={decreaseFont}
+                    disabled={fontScale <= 0.8}
+                    aria-label="Decrease text size"
+                    className={cn(
+                      'px-3 py-1.5 rounded-md text-xs font-bold transition-colors',
+                      fontScale < 1.0 ? 'bg-blue-700 text-white' : 'text-slate-900'
+                    )}
+                  >
+                    A-
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetFont}
+                    aria-label="Reset text size to default"
+                    className={cn(
+                      'px-3 py-1.5 rounded-md text-xs font-bold transition-colors',
+                      fontScale === 1.0 ? 'bg-blue-700 text-white' : 'text-slate-900'
+                    )}
+                  >
+                    A
+                  </button>
+                  <button
+                    type="button"
+                    onClick={zoomFont}
+                    disabled={fontScale >= 1.4}
+                    aria-label="Increase text size"
+                    className={cn(
+                      'px-3 py-1.5 rounded-md text-xs font-bold transition-colors',
+                      fontScale > 1.0 ? 'bg-blue-700 text-white' : 'text-slate-900'
+                    )}
+                  >
+                    A+
+                  </button>
+                </div>
+                <span className="text-xs font-bold text-blue-700">{Math.round(fontScale * 100)}%</span>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 };

@@ -1,73 +1,49 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Button } from './Button';
+import { Skeleton } from './Skeleton';
 
-export const LoadingState: React.FC<{ rows?: number; message?: string }> = ({ rows = 3, message = 'Loading content…' }) => (
-  <div style={{ display: 'grid', gap: 16 }}>
+export const LoadingState: React.FC<{ rows?: number; message?: string }> = ({
+  rows = 3,
+  message = 'Loading content…',
+}) => (
+  <div className="grid gap-4">
     {Array.from({ length: rows }).map((_, index) => (
       <div
         key={index}
-        style={{
-          display: 'grid',
-          gap: 12,
-          padding: 18,
-          borderRadius: 'var(--radius-lg)',
-          border: '1px solid var(--border-color)',
-          backgroundColor: '#FFFFFF',
-          boxShadow: 'var(--shadow-xs)',
-        }}
+        className="grid gap-3 p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs"
       >
-        <div className="skeleton" style={{ width: '100%', height: 160, borderRadius: 'var(--radius-lg)' }} />
-        <div className="skeleton" style={{ width: '42%', height: 14, borderRadius: 999 }} />
-        <div className="skeleton" style={{ width: '74%', height: 16, borderRadius: 999 }} />
-        <div className="skeleton" style={{ width: '100%', height: 12, borderRadius: 999 }} />
+        <Skeleton className="w-full h-36 rounded-xl" />
+        <Skeleton className="w-2/5 h-3.5 rounded-full" />
+        <Skeleton className="w-3/4 h-4 rounded-full" />
+        <Skeleton className="w-full h-3 rounded-full" />
       </div>
     ))}
     {message && (
-      <div style={{ textAlign: 'center', color: 'var(--slate-500)', fontSize: '0.82rem', marginTop: 6 }}>
+      <div className="text-center text-slate-500 text-xs font-medium mt-1.5">
         {message}
       </div>
     )}
   </div>
 );
 
-export const ErrorState: React.FC<{ title?: string; message: string; onRetry?: () => void; retryLabel?: string }> = ({
-  title = 'Something went wrong',
-  message,
-  onRetry,
-  retryLabel = 'Try again',
-}) => (
-  <div
-    style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '48px 24px',
-      backgroundColor: '#FFFFFF',
-      borderRadius: 'var(--radius-lg)',
-      border: '1px solid var(--border-color)',
-      boxShadow: 'var(--shadow-xs)',
-    }}
-  >
-    <div style={{ maxWidth: 480, textAlign: 'center' }}>
-      <div
-        style={{
-          width: 56,
-          height: 56,
-          borderRadius: '50%',
-          backgroundColor: '#FEF2F2',
-          color: '#DC2626',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          margin: '0 auto 16px',
-          border: '1px solid #FECACA',
-        }}
-      >
+export const ErrorState: React.FC<{
+  title?: string;
+  message: string;
+  onRetry?: () => void;
+  retryLabel?: string;
+}> = ({ title = 'Something went wrong', message, onRetry, retryLabel = 'Try again' }) => (
+  <div className="flex items-center justify-center px-6 py-12 bg-white rounded-2xl border border-slate-200 shadow-xs">
+    <div className="max-w-md text-center">
+      <div className="w-14 h-14 rounded-full bg-red-50 text-red-600 border border-red-200 flex items-center justify-center mx-auto mb-4">
         <AlertTriangle size={24} />
       </div>
-      <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--navy-950)', marginBottom: 8 }}>{title}</h3>
-      <p style={{ fontSize: '0.9rem', color: 'var(--slate-600)', lineHeight: 1.6, marginBottom: 18 }}>{message}</p>
+      <h3 className="text-lg font-extrabold text-slate-950 mb-2 tracking-tight">
+        {title}
+      </h3>
+      <p className="text-sm text-slate-600 leading-relaxed mb-5">
+        {message}
+      </p>
       {onRetry && (
         <Button variant="primary" size="md" onClick={onRetry} leftIcon={<RefreshCw size={15} />}>
           {retryLabel}

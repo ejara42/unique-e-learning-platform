@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { ICourse } from '../types';
+import { cn } from '../lib/utils';
 import {
   Star,
   Clock,
@@ -14,13 +16,9 @@ import {
   ChevronDown,
   ChevronRight,
   ArrowLeft,
-  BookOpen,
-  Share2,
-  Bookmark,
-  Sparkles,
   Laptop,
-  CheckCircle2,
-  Lock
+  Lock,
+  Loader2
 } from 'lucide-react';
 import { Button, Badge, ToastViewport, useToast, ErrorState } from '../components/ui';
 
@@ -100,9 +98,9 @@ export const CourseDetailPage: React.FC = () => {
       return;
     }
 
-    setExpandedModule(current => {
+    setExpandedModule((current) => {
       if (current === 'all') return 'all';
-      if (current && course.modules.some(module => module.id === current)) return current;
+      if (current && course.modules.some((module) => module.id === current)) return current;
       return course.modules[0].id;
     });
   }, [course]);
@@ -111,17 +109,9 @@ export const CourseDetailPage: React.FC = () => {
     return (
       <>
         <ToastViewport toast={toast} onDismiss={dismissToast} />
-        <div style={{
-          minHeight: '70vh',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 16,
-          padding: 40
-        }}>
+        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 bg-slate-50">
           {loadError ? (
-            <div style={{ maxWidth: 520, width: '100%' }}>
+            <div className="max-w-[520px] w-full">
               <ErrorState
                 title="Unable to load course"
                 message={loadError}
@@ -129,13 +119,13 @@ export const CourseDetailPage: React.FC = () => {
                   setLoadError(null);
                   if (effectiveCourseId) {
                     api.getCourse(effectiveCourseId)
-                      .then(res => setCourse(res.course))
-                      .catch(err => setLoadError(err?.message || 'Failed to reload course'));
+                      .then((res) => setCourse(res.course))
+                      .catch((err) => setLoadError(err?.message || 'Failed to reload course'));
                   }
                 }}
                 retryLabel="Retry loading course"
               />
-              <div style={{ display: 'flex', justifyContent: 'center', marginTop: 16 }}>
+              <div className="flex justify-center mt-4">
                 <Button variant="secondary" onClick={() => setCurrentPage('landing')}>
                   ← Return to Course Catalog
                 </Button>
@@ -143,8 +133,8 @@ export const CourseDetailPage: React.FC = () => {
             </div>
           ) : (
             <>
-              <div className="spinner" style={{ width: 36, height: 36 }} />
-              <p style={{ color: 'var(--slate-500)', fontSize: '0.92rem' }}>
+              <Loader2 className="w-9 h-9 animate-spin text-blue-600" />
+              <p className="text-slate-500 text-sm font-medium">
                 Loading course curriculum and syllabus...
               </p>
             </>
@@ -237,138 +227,67 @@ export const CourseDetailPage: React.FC = () => {
   return (
     <>
       <ToastViewport toast={toast} onDismiss={dismissToast} />
-      <div style={{ backgroundColor: 'var(--bg-main)', minHeight: '100vh', paddingBottom: 80 }}>
-
+      <div className="bg-slate-50 min-h-screen pb-20 text-slate-900">
         {/* Clean Enterprise Academic Course Header */}
-        <section style={{
-          backgroundColor: '#FFFFFF',
-          borderBottom: '1px solid var(--border-color)',
-          padding: '40px 24px 36px',
-        }}>
-          <div style={{ maxWidth: 1240, margin: '0 auto' }}>
+        <section className="bg-white border-b border-slate-200 py-8 sm:py-10 px-4 sm:px-6">
+          <div className="max-w-[1240px] mx-auto">
             {/* Back Navigation Breadcrumb */}
             <button
+              type="button"
               onClick={() => setCurrentPage('landing')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                background: 'var(--slate-100)',
-                border: '1px solid var(--border-color)',
-                borderRadius: 'var(--radius-sm)',
-                padding: '6px 12px',
-                color: 'var(--navy-900)',
-                cursor: 'pointer',
-                marginBottom: 20,
-                fontSize: '0.82rem',
-                fontWeight: 600,
-                transition: 'background-color 0.15s ease',
-              }}
+              className="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-900 cursor-pointer mb-5 text-xs font-semibold transition-colors"
             >
               <ArrowLeft size={14} /> Back to Catalog
             </button>
 
-            <div className="course-detail-header-grid">
-              <div>
-                {/* Category & Level Badges */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-                  <span style={{
-                    backgroundColor: 'var(--slate-100)',
-                    color: 'var(--navy-900)',
-                    border: '1px solid var(--border-color)',
-                    padding: '3px 10px',
-                    borderRadius: 'var(--radius-sm)',
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
-                  }}>
-                    {course.category}
-                  </span>
+            <div>
+              {/* Category & Level Badges */}
+              <div className="flex items-center gap-2 flex-wrap mb-3.5">
+                <Badge variant="neutral" size="sm" className="uppercase tracking-wider">
+                  {course.category}
+                </Badge>
 
-                  <span style={{
-                    backgroundColor: 'var(--slate-100)',
-                    color: 'var(--slate-700)',
-                    border: '1px solid var(--border-color)',
-                    padding: '3px 10px',
-                    borderRadius: 'var(--radius-sm)',
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                  }}>
-                    {course.level}
-                  </span>
+                <Badge variant="neutral" size="sm">
+                  {course.level}
+                </Badge>
 
-                  <span style={{
-                    backgroundColor: '#F0FDF4',
-                    border: '1px solid #BBF7D0',
-                    color: '#166534',
-                    padding: '3px 10px',
-                    borderRadius: 'var(--radius-sm)',
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                  }}>
-                    <ShieldCheck size={13} /> Accredited Curriculum
+                <Badge variant="verified" size="sm" icon={<ShieldCheck size={13} />}>
+                  Accredited Curriculum
+                </Badge>
+              </div>
+
+              {/* Title & Tagline */}
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-950 leading-tight tracking-tight mb-3">
+                {course.title}
+              </h1>
+
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-5 max-w-3xl">
+                {course.tagline}
+              </p>
+
+              {/* Badges / Metrics Bar */}
+              <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm text-slate-600 pt-4 border-t border-slate-100">
+                <div className="inline-flex items-center gap-1.5 font-bold text-amber-600">
+                  <Star size={15} className="fill-amber-500 text-amber-500" />
+                  <span>{course.rating.toFixed(1)}</span>
+                  <span className="text-slate-400 font-medium">
+                    ({course.ratingCount} evaluations)
                   </span>
                 </div>
 
-                {/* Title & Tagline */}
-                <h1 style={{
-                  fontSize: '2.4rem',
-                  fontWeight: 800,
-                  color: 'var(--navy-950)',
-                  lineHeight: 1.2,
-                  letterSpacing: '-0.025em',
-                  marginBottom: 12,
-                }}>
-                  {course.title}
-                </h1>
+                <div className="inline-flex items-center gap-1.5">
+                  <Users size={15} className="text-blue-700" />
+                  <span>{course.enrolledCount.toLocaleString()} Enrolled</span>
+                </div>
 
-                <p style={{
-                  fontSize: '1rem',
-                  color: 'var(--slate-600)',
-                  lineHeight: 1.6,
-                  marginBottom: 20,
-                  maxWidth: 720,
-                }}>
-                  {course.tagline}
-                </p>
+                <div className="inline-flex items-center gap-1.5">
+                  <Clock size={15} className="text-blue-700" />
+                  <span>{course.durationHours} Hours Self-Paced</span>
+                </div>
 
-                {/* Badges / Metrics Bar */}
-                <div style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  gap: 16,
-                  fontSize: '0.84rem',
-                  color: 'var(--slate-600)',
-                  paddingTop: 16,
-                  borderTop: '1px solid var(--border-subtle)',
-                }}>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, color: '#D97706' }}>
-                    <Star size={15} fill="#F59E0B" color="#F59E0B" />
-                    <span>{course.rating.toFixed(1)}</span>
-                    <span style={{ color: 'var(--slate-400)', fontWeight: 500 }}>
-                      ({course.ratingCount} evaluations)
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <Users size={15} color="var(--primary)" />
-                    <span>{course.enrolledCount.toLocaleString()} Enrolled</span>
-                  </div>
-
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <Clock size={15} color="var(--primary)" />
-                    <span>{course.durationHours} Hours Self-Paced</span>
-                  </div>
-
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <Award size={15} color="#10B981" />
-                    <span>SHA-256 Verifiable Certificate</span>
-                  </div>
+                <div className="inline-flex items-center gap-1.5">
+                  <Award size={15} className="text-emerald-600" />
+                  <span>SHA-256 Verifiable Certificate</span>
                 </div>
               </div>
             </div>
@@ -376,37 +295,25 @@ export const CourseDetailPage: React.FC = () => {
         </section>
 
         {/* Main Body Layout with Responsive Columns */}
-        <div style={{ maxWidth: 1240, margin: '32px auto 0', padding: '0 24px' }}>
-          <div className="course-detail-main-grid">
+        <div className="max-w-[1240px] mx-auto mt-8 px-4 sm:px-6">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-8 items-start">
             {/* Left Column: Segmented Tabs & Content */}
-            <div>
+            <div className="min-w-0">
               {/* Tabs Navigation */}
-              <div style={{
-                display: 'flex',
-                gap: 8,
-                borderBottom: '1px solid var(--border-color)',
-                marginBottom: 28,
-                overflowX: 'auto',
-              }}>
-                {(['overview', 'curriculum', 'instructor', 'reviews'] as const).map(tab => {
+              <div className="flex gap-2 border-b border-slate-200 mb-7 overflow-x-auto">
+                {(['overview', 'curriculum', 'instructor', 'reviews'] as const).map((tab) => {
                   const isActive = activeTab === tab;
                   return (
                     <button
                       key={tab}
+                      type="button"
                       onClick={() => setActiveTab(tab)}
-                      style={{
-                        padding: '10px 16px',
-                        background: 'none',
-                        border: 'none',
-                        borderBottom: isActive ? '2px solid var(--primary)' : '2px solid transparent',
-                        color: isActive ? 'var(--primary)' : 'var(--slate-500)',
-                        fontWeight: isActive ? 700 : 500,
-                        fontSize: '0.9rem',
-                        textTransform: 'capitalize',
-                        cursor: 'pointer',
-                        marginBottom: -1,
-                        whiteSpace: 'nowrap',
-                      }}
+                      className={cn(
+                        'px-4 py-2.5 bg-transparent border-b-2 -mb-px text-sm capitalize cursor-pointer whitespace-nowrap transition-colors',
+                        isActive
+                          ? 'border-blue-700 text-blue-700 font-bold'
+                          : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+                      )}
                     >
                       {tab}
                     </button>
@@ -416,269 +323,162 @@ export const CourseDetailPage: React.FC = () => {
 
               {/* TAB 1: OVERVIEW */}
               {activeTab === 'overview' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="flex flex-col gap-6"
+                >
                   {/* Description Card */}
-                  <div style={{
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: 'var(--radius-lg)',
-                    padding: '24px',
-                    boxShadow: 'var(--shadow-xs)',
-                  }}>
-                    <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-950)', marginBottom: 10 }}>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
+                    <h3 className="text-lg font-extrabold text-slate-950 mb-2.5">
                       Course Syllabus Overview
                     </h3>
-                    <p style={{ color: 'var(--slate-700)', lineHeight: 1.65, fontSize: '0.92rem', margin: 0 }}>
+                    <p className="text-slate-700 leading-relaxed text-sm sm:text-base m-0">
                       {course.description}
                     </p>
                   </div>
 
                   {/* Key Features Chips */}
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                    gap: 14,
-                  }}>
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '14px 16px',
-                      backgroundColor: '#FFFFFF',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border-color)',
-                      boxShadow: 'var(--shadow-xs)',
-                    }}>
-                      <div style={{
-                        padding: 8,
-                        borderRadius: 'var(--radius-sm)',
-                        backgroundColor: 'var(--slate-100)',
-                        color: 'var(--primary)',
-                      }}>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div className="flex items-center gap-3 p-4 bg-white rounded-xl border border-slate-200 shadow-xs">
+                      <div className="p-2 rounded-lg bg-slate-100 text-blue-700 shrink-0">
                         <Clock size={18} />
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--navy-950)' }}>Self-Paced Learning</div>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--slate-500)' }}>Learn on your schedule</div>
+                        <div className="text-sm font-bold text-slate-950">Self-Paced Learning</div>
+                        <div className="text-xs text-slate-500">Learn on your schedule</div>
                       </div>
                     </div>
 
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '14px 16px',
-                      backgroundColor: '#FFFFFF',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border-color)',
-                      boxShadow: 'var(--shadow-xs)',
-                    }}>
-                      <div style={{
-                        padding: 8,
-                        borderRadius: 'var(--radius-sm)',
-                        backgroundColor: 'var(--slate-100)',
-                        color: '#10B981',
-                      }}>
+                    <div className="flex items-center gap-3 p-4 bg-white rounded-xl border border-slate-200 shadow-xs">
+                      <div className="p-2 rounded-lg bg-slate-100 text-emerald-600 shrink-0">
                         <Award size={18} />
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--navy-950)' }}>Verifiable Credential</div>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--slate-500)' }}>Cryptographic SHA-256 seal</div>
+                        <div className="text-sm font-bold text-slate-950">Verifiable Credential</div>
+                        <div className="text-xs text-slate-500">Cryptographic SHA-256 seal</div>
                       </div>
                     </div>
 
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '14px 16px',
-                      backgroundColor: '#FFFFFF',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border-color)',
-                      boxShadow: 'var(--shadow-xs)',
-                    }}>
-                      <div style={{
-                        padding: 8,
-                        borderRadius: 'var(--radius-sm)',
-                        backgroundColor: 'var(--slate-100)',
-                        color: 'var(--navy-900)',
-                      }}>
+                    <div className="flex items-center gap-3 p-4 bg-white rounded-xl border border-slate-200 shadow-xs">
+                      <div className="p-2 rounded-lg bg-slate-100 text-slate-900 shrink-0">
                         <Laptop size={18} />
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--navy-950)' }}>Multi-Device Access</div>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--slate-500)' }}>Mobile, desktop & tablet</div>
+                        <div className="text-sm font-bold text-slate-950">Multi-Device Access</div>
+                        <div className="text-xs text-slate-500">Mobile, desktop & tablet</div>
                       </div>
                     </div>
                   </div>
 
                   {/* What You'll Learn Grid */}
-                  <div style={{
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: 'var(--radius-lg)',
-                    padding: '24px',
-                    boxShadow: 'var(--shadow-xs)',
-                  }}>
-                    <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-950)', marginBottom: 16 }}>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
+                    <h3 className="text-lg font-extrabold text-slate-950 mb-4">
                       Target Competencies & Learning Outcomes
                     </h3>
-                    <div style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                      gap: 12,
-                    }}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {course.learningOutcomes?.map((outcome, idx) => (
-                        <div key={idx} style={{
-                          display: 'flex',
-                          alignItems: 'flex-start',
-                          gap: 10,
-                          padding: '10px 12px',
-                          backgroundColor: 'var(--slate-50)',
-                          borderRadius: 'var(--radius-sm)',
-                          border: '1px solid var(--border-color)',
-                        }}>
-                          <CheckCircle size={16} color="#10B981" style={{ flexShrink: 0, marginTop: 2 }} />
-                          <span style={{ color: 'var(--slate-700)', fontSize: '0.86rem', lineHeight: 1.5, fontWeight: 500 }}>
+                        <div
+                          key={idx}
+                          className="flex items-start gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200"
+                        >
+                          <CheckCircle size={16} className="text-emerald-500 shrink-0 mt-0.5" />
+                          <span className="text-slate-700 text-sm leading-relaxed font-medium">
                             {outcome}
                           </span>
                         </div>
                       ))}
                     </div>
                   </div>
-                </div>
+                </motion.div>
               )}
 
               {/* TAB 2: CURRICULUM */}
               {activeTab === 'curriculum' && (
                 <div>
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: 18,
-                    flexWrap: 'wrap',
-                    gap: 12,
-                  }}>
+                  <div className="flex justify-between items-center mb-4 flex-wrap gap-3">
                     <div>
-                      <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--navy-950)', margin: 0 }}>
+                      <h3 className="text-lg font-extrabold text-slate-950 m-0">
                         Structured Curriculum
                       </h3>
-                      <p style={{ color: 'var(--slate-500)', fontSize: '0.84rem', marginTop: 2, margin: 0 }}>
+                      <p className="text-slate-500 text-xs sm:text-sm mt-0.5 m-0">
                         {course.modules?.length || 0} Modules • {totalLessons} Lessons total
                       </p>
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => {
-                        setExpandedModule(current => current === 'all' ? null : 'all');
+                        setExpandedModule((current) => (current === 'all' ? null : 'all'));
                       }}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--primary)',
-                        fontWeight: 700,
-                        fontSize: '0.82rem',
-                        cursor: 'pointer',
-                      }}
+                      className="bg-transparent border-0 text-blue-700 hover:text-blue-800 font-bold text-xs sm:text-sm cursor-pointer"
                     >
                       {expandedModule === 'all' ? 'Collapse All' : 'Expand All'}
                     </button>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div className="flex flex-col gap-3.5">
                     {course.modules?.map((module, mIdx) => {
                       const isExpanded = expandedModule === 'all' || expandedModule === module.id;
                       return (
                         <div
                           key={module.id}
-                          style={{
-                            backgroundColor: '#FFFFFF',
-                            borderRadius: 'var(--radius-md)',
-                            border: '1px solid var(--border-color)',
-                            overflow: 'hidden',
-                            boxShadow: 'var(--shadow-xs)',
-                          }}
+                          className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs"
                         >
                           {/* Module Header Bar */}
                           <div
-                            onClick={() => setExpandedModule(current => {
-                              if (current === 'all') return module.id;
-                              return isExpanded ? null : module.id;
-                            })}
-                            style={{
-                              padding: '14px 18px',
-                              backgroundColor: isExpanded ? 'var(--slate-50)' : '#FFFFFF',
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              cursor: 'pointer',
-                              fontWeight: 700,
-                              userSelect: 'none',
-                            }}
+                            onClick={() =>
+                              setExpandedModule((current) => {
+                                if (current === 'all') return module.id;
+                                return isExpanded ? null : module.id;
+                              })
+                            }
+                            className={cn(
+                              'px-4 py-3.5 flex justify-between items-center cursor-pointer font-bold select-none transition-colors',
+                              isExpanded ? 'bg-slate-50' : 'bg-white hover:bg-slate-50/70'
+                            )}
                           >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                              <div style={{
-                                width: 24,
-                                height: 24,
-                                borderRadius: 'var(--radius-sm)',
-                                backgroundColor: 'var(--slate-100)',
-                                color: 'var(--navy-900)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}>
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-6 h-6 rounded-md bg-slate-100 text-slate-900 flex items-center justify-center shrink-0">
                                 {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                               </div>
-                              <span style={{ fontSize: '0.94rem', color: 'var(--navy-950)' }}>
+                              <span className="text-sm sm:text-base text-slate-950">
                                 Module {mIdx + 1}: {module.title}
                               </span>
                             </div>
 
-                            <span style={{ fontSize: '0.78rem', color: 'var(--slate-500)', fontWeight: 600 }}>
+                            <span className="text-xs text-slate-500 font-semibold">
                               {module.lessons.length} {module.lessons.length === 1 ? 'lesson' : 'lessons'}
                             </span>
                           </div>
 
                           {/* Lesson Items Accordion Body */}
                           {isExpanded && (
-                            <div style={{
-                              padding: '4px 18px 14px',
-                              backgroundColor: '#FFFFFF',
-                              borderTop: '1px solid var(--border-subtle)',
-                            }}>
-                              {module.lessons.map(lesson => (
+                            <div className="px-4 pb-3.5 pt-1 bg-white border-t border-slate-100 divide-y divide-slate-100">
+                              {module.lessons.map((lesson) => (
                                 <div
                                   key={lesson.id}
-                                  style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    padding: '12px 0',
-                                    borderBottom: '1px solid var(--border-subtle)',
-                                    fontSize: '0.86rem',
-                                    flexWrap: 'wrap',
-                                    gap: 12,
-                                  }}
+                                  className="flex justify-between items-center py-3 text-sm flex-wrap gap-3"
                                 >
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                  <div className="flex items-center gap-2.5">
                                     {lesson.contentType === 'QUIZ' ? (
-                                      <ShieldCheck size={16} color="var(--primary)" />
+                                      <ShieldCheck size={16} className="text-blue-700 shrink-0" />
                                     ) : (
-                                      <PlayCircle size={16} color="var(--primary)" />
+                                      <PlayCircle size={16} className="text-blue-700 shrink-0" />
                                     )}
-                                    <span style={{ fontWeight: 600, color: 'var(--navy-950)' }}>
+                                    <span className="font-semibold text-slate-950">
                                       {lesson.title}
                                     </span>
                                     {lesson.isFreePreview && (
-                                      <span style={{ backgroundColor: '#F0FDF4', color: '#166534', border: '1px solid #BBF7D0', padding: '1px 6px', borderRadius: 'var(--radius-sm)', fontSize: '0.7rem', fontWeight: 700 }}>
+                                      <Badge variant="verified" size="sm">
                                         Preview
-                                      </span>
+                                      </Badge>
                                     )}
                                   </div>
 
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                    <span style={{ color: 'var(--slate-500)', fontSize: '0.78rem', fontWeight: 500 }}>
+                                  <div className="flex items-center gap-3">
+                                    <span className="text-slate-500 text-xs font-medium">
                                       {lesson.durationMinutes} min
                                     </span>
 
@@ -713,20 +513,14 @@ export const CourseDetailPage: React.FC = () => {
 
               {/* TAB 3: INSTRUCTOR */}
               {activeTab === 'instructor' && (
-                <div style={{
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 'var(--radius-lg)',
-                  padding: '28px',
-                  boxShadow: 'var(--shadow-xs)',
-                }}>
-                  <div style={{ display: 'flex', gap: 20, alignItems: 'center', marginBottom: 20, flexWrap: 'wrap' }}>
+                <div className="bg-white border border-slate-200 rounded-2xl p-7 shadow-xs">
+                  <div className="flex gap-5 items-center flex-wrap">
                     <div>
-                      <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--navy-950)', margin: 0 }}>
+                      <h3 className="text-xl font-extrabold text-slate-950 m-0">
                         {course.instructorName}
                       </h3>
                       {course.institutionName && (
-                        <p style={{ color: 'var(--slate-500)', fontSize: '0.82rem', margin: '4px 0 0' }}>
+                        <p className="text-slate-500 text-sm mt-1 mb-0">
                           {course.institutionName}
                         </p>
                       )}
@@ -737,30 +531,26 @@ export const CourseDetailPage: React.FC = () => {
 
               {/* TAB 4: REVIEWS (WEB-10) */}
               {activeTab === 'reviews' && (
-                <div style={{
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 'var(--radius-lg)',
-                  padding: '28px',
-                  boxShadow: 'var(--shadow-xs)',
-                }}>
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 20,
-                    marginBottom: 24,
-                    flexWrap: 'wrap',
-                  }}>
-                    <div style={{ fontSize: '2.8rem', fontWeight: 800, color: 'var(--navy-950)', lineHeight: 1 }}>
+                <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs">
+                  <div className="flex items-center gap-5 mb-6 flex-wrap">
+                    <div className="text-4xl font-extrabold text-slate-950 leading-none">
                       {course.rating || 5.0}
                     </div>
                     <div>
-                      <div style={{ display: 'flex', gap: 3, color: '#F59E0B', marginBottom: 4 }}>
+                      <div className="flex gap-1 text-amber-500 mb-1">
                         {[...Array(5)].map((_, i) => (
-                          <Star key={i} size={18} fill={i < Math.round(course.rating || 5) ? '#F59E0B' : 'none'} color="#F59E0B" />
+                          <Star
+                            key={i}
+                            size={18}
+                            className={
+                              i < Math.round(course.rating || 5)
+                                ? 'fill-amber-500 text-amber-500'
+                                : 'text-amber-500'
+                            }
+                          />
                         ))}
                       </div>
-                      <div style={{ fontSize: '0.84rem', color: 'var(--slate-500)' }}>
+                      <div className="text-xs sm:text-sm text-slate-500">
                         Overall Course Rating • Based on {course.ratingCount || reviews.length || 1} verified evaluations
                       </div>
                     </div>
@@ -768,59 +558,57 @@ export const CourseDetailPage: React.FC = () => {
 
                   {/* Submit Review Form (Enrolled Students Only) */}
                   {isEnrolled && (
-                    <div style={{
-                      backgroundColor: 'var(--slate-50)',
-                      padding: '18px',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border-color)',
-                      marginBottom: 24,
-                    }}>
-                      <h4 style={{ fontWeight: 700, color: 'var(--navy-950)', fontSize: '0.92rem', marginBottom: 4 }}>
+                    <div className="bg-slate-50 p-4 sm:p-5 rounded-xl border border-slate-200 mb-6">
+                      <h4 className="font-bold text-slate-950 text-sm mb-1">
                         Submit Your Course Evaluation
                       </h4>
-                      <p style={{ fontSize: '0.82rem', color: 'var(--slate-500)', marginBottom: 12 }}>
+                      <p className="text-xs sm:text-sm text-slate-500 mb-3">
                         Share your feedback to assist fellow scholars in evaluating syllabus quality.
                       </p>
-                      <form onSubmit={async (e) => {
-                        e.preventDefault();
-                        if (!newComment.trim()) return;
-                        setIsSubmittingReview(true);
-                        try {
-                          const res = await api.submitCourseReview(course.id, newRating, newComment.trim());
-                          setReviews([res.review, ...reviews]);
-                          setNewComment('');
-                          showToast({ title: 'Review published', description: 'Thank you for evaluating this curriculum!', tone: 'success' });
-                        } catch (err: any) {
-                          showToast({ title: 'Submission failed', description: err.message, tone: 'error' });
-                        } finally {
-                          setIsSubmittingReview(false);
-                        }
-                      }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                          <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--navy-950)' }}>Your Rating:</span>
-                          <div style={{ display: 'flex', gap: 4 }}>
-                            {[1, 2, 3, 4, 5].map(star => (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          if (!newComment.trim()) return;
+                          setIsSubmittingReview(true);
+                          try {
+                            const res = await api.submitCourseReview(course.id, newRating, newComment.trim());
+                            setReviews([res.review, ...reviews]);
+                            setNewComment('');
+                            showToast({ title: 'Review published', description: 'Thank you for evaluating this curriculum!', tone: 'success' });
+                          } catch (err: any) {
+                            showToast({ title: 'Submission failed', description: err.message, tone: 'error' });
+                          } finally {
+                            setIsSubmittingReview(false);
+                          }
+                        }}
+                      >
+                        <div className="flex items-center gap-2.5 mb-2.5">
+                          <span className="text-xs font-semibold text-slate-950">Your Rating:</span>
+                          <div className="flex gap-1">
+                            {[1, 2, 3, 4, 5].map((star) => (
                               <button
                                 key={star}
                                 type="button"
                                 onClick={() => setNewRating(star)}
-                                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}
+                                className="bg-transparent border-0 cursor-pointer p-0.5"
                               >
-                                <Star size={18} fill={star <= newRating ? '#F59E0B' : 'none'} color="#F59E0B" />
+                                <Star
+                                  size={18}
+                                  className={star <= newRating ? 'fill-amber-500 text-amber-500' : 'text-amber-500'}
+                                />
                               </button>
                             ))}
                           </div>
-                          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#D97706' }}>{newRating} / 5 Stars</span>
+                          <span className="text-xs font-bold text-amber-600">{newRating} / 5 Stars</span>
                         </div>
 
                         <textarea
                           rows={3}
                           required
                           value={newComment}
-                          onChange={e => setNewComment(e.target.value)}
+                          onChange={(e) => setNewComment(e.target.value)}
                           placeholder="Write feedback regarding lesson quality, interactive labs, and instruction clarity..."
-                          className="input-field"
-                          style={{ fontSize: '0.86rem', marginBottom: 10, resize: 'vertical' }}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 mb-2.5 resize-y outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
                         />
 
                         <Button variant="primary" size="sm" type="submit" disabled={isSubmittingReview}>
@@ -831,38 +619,38 @@ export const CourseDetailPage: React.FC = () => {
                   )}
 
                   {/* Reviews List */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16, borderTop: '1px solid var(--border-color)', paddingTop: 18 }}>
+                  <div className="flex flex-col gap-4 border-t border-slate-200 pt-4">
                     {reviews.length === 0 ? (
                       <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                          <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--navy-950)' }}>
+                        <div className="flex justify-between items-center mb-1">
+                          <div className="font-bold text-sm text-slate-950">
                             Verified Scholar Evaluation
                           </div>
-                          <span style={{ fontSize: '0.78rem', color: 'var(--slate-500)' }}>Recent Graduate</span>
+                          <span className="text-xs text-slate-500">Recent Graduate</span>
                         </div>
-                        <p style={{ fontSize: '0.88rem', color: 'var(--slate-700)', lineHeight: 1.55, margin: 0 }}>
+                        <p className="text-sm text-slate-700 leading-relaxed m-0">
                           "The hands-on lessons, clear curriculum structure, and live coding sessions made algorithmic concepts practical and accessible. The cryptographic certificate verification is an exceptional standard."
                         </p>
                       </div>
                     ) : (
                       reviews.map((rev: any) => (
-                        <div key={rev.id || rev._id} style={{ borderBottom: '1px solid var(--border-subtle)', paddingBottom: 14 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <span style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--navy-950)' }}>
+                        <div key={rev.id || rev._id} className="border-b border-slate-100 pb-3.5 last:border-b-0 last:pb-0">
+                          <div className="flex justify-between items-center mb-1">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-sm text-slate-950">
                                 {rev.userName}
                               </span>
-                              <div style={{ display: 'flex', gap: 2 }}>
+                              <div className="flex gap-0.5">
                                 {[...Array(rev.rating || 5)].map((_, i) => (
-                                  <Star key={i} size={13} fill="#F59E0B" color="#F59E0B" />
+                                  <Star key={i} size={13} className="fill-amber-500 text-amber-500" />
                                 ))}
                               </div>
                             </div>
-                            <span style={{ fontSize: '0.76rem', color: 'var(--slate-500)' }}>
+                            <span className="text-xs text-slate-500">
                               {new Date(rev.createdAt).toLocaleDateString()}
                             </span>
                           </div>
-                          <p style={{ fontSize: '0.88rem', color: 'var(--slate-700)', lineHeight: 1.55, margin: 0 }}>
+                          <p className="text-sm text-slate-700 leading-relaxed m-0">
                             "{rev.comment}"
                           </p>
                         </div>
@@ -874,52 +662,30 @@ export const CourseDetailPage: React.FC = () => {
             </div>
 
             {/* Right Column: Sticky Enrollment Card */}
-            <div style={{
-              position: 'sticky',
-              top: 80,
-              backgroundColor: '#FFFFFF',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '20px',
-              boxShadow: 'var(--shadow-xs)',
-            }}>
-              <div style={{
-                borderRadius: 'var(--radius-md)',
-                overflow: 'hidden',
-                marginBottom: 16,
-                border: '1px solid var(--border-color)',
-                backgroundColor: 'var(--slate-100)',
-              }}>
+            <div className="lg:sticky lg:top-20 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+              <div className="rounded-xl overflow-hidden mb-4 border border-slate-200 bg-slate-100">
                 <img
                   src={course.thumbnailUrl}
                   alt={course.title}
-                  style={{ width: '100%', height: 170, objectFit: 'cover', display: 'block' }}
+                  className="w-full h-44 object-cover block"
                 />
               </div>
 
-              <div style={{ marginBottom: 14 }}>
-                <div style={{ fontSize: '0.74rem', color: 'var(--slate-500)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Offered by</div>
-                <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--navy-950)', marginTop: 2 }}>
+              <div className="mb-3.5">
+                <div className="text-xs text-slate-500 font-bold uppercase tracking-wider">Offered by</div>
+                <div className="text-base font-bold text-slate-950 mt-0.5">
                   {course.institutionName || 'Institutional Partner'}
                 </div>
               </div>
 
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'baseline',
-                padding: '12px 0 14px',
-                borderTop: '1px solid var(--border-color)',
-                borderBottom: '1px solid var(--border-color)',
-                marginBottom: 14,
-              }}>
-                <span style={{ color: 'var(--slate-600)', fontSize: '0.86rem', fontWeight: 600 }}>Tuition</span>
-                <span style={{ fontWeight: 800, color: 'var(--navy-950)', fontSize: '1.4rem', letterSpacing: '-0.02em' }}>
+              <div className="flex justify-between items-baseline py-3 border-y border-slate-200 mb-3.5">
+                <span className="text-slate-600 text-sm font-semibold">Tuition</span>
+                <span className="font-extrabold text-slate-950 text-2xl tracking-tight">
                   {course.price === 0 ? 'Free' : `$${course.price}`}
                 </span>
               </div>
 
-              <div style={{ display: 'grid', gap: 8, padding: '0 0 14px' }}>
+              <div className="grid gap-2 pb-3.5">
                 {[
                   'Structured curriculum with verifiable milestones',
                   'Cryptographic SHA-256 completion certificate',
@@ -927,36 +693,17 @@ export const CourseDetailPage: React.FC = () => {
                 ].map((item) => (
                   <div
                     key={item}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      fontSize: '0.82rem',
-                      color: 'var(--slate-600)',
-                      lineHeight: 1.45,
-                    }}
+                    className="flex items-center gap-2 text-xs text-slate-600 leading-snug"
                   >
-                    <CheckCircle size={14} color="#10B981" style={{ flexShrink: 0 }} />
+                    <CheckCircle size={14} className="text-emerald-500 shrink-0" />
                     <span>{item}</span>
                   </div>
                 ))}
               </div>
 
               {enrollMsg && (
-                <div style={{
-                  backgroundColor: '#F0FDF4',
-                  color: '#166534',
-                  border: '1px solid #BBF7D0',
-                  padding: '8px 12px',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  marginBottom: 12,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}>
-                  <CheckCircle size={15} color="#166534" />
+                <div className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-2 rounded-lg text-xs font-semibold mb-3 flex items-center gap-1.5">
+                  <CheckCircle size={15} className="text-emerald-800 shrink-0" />
                   <span>{enrollMsg}</span>
                 </div>
               )}
@@ -966,7 +713,7 @@ export const CourseDetailPage: React.FC = () => {
                 variant="primary"
                 size="md"
                 isLoading={isEnrolling}
-                style={{ width: '100%', justifyContent: 'center' }}
+                className="w-full justify-center"
               >
                 {isEnrolled ? 'Go to My Courses' : 'Enroll Now'}
               </Button>
@@ -975,21 +722,14 @@ export const CourseDetailPage: React.FC = () => {
                 onClick={handleLaunchCourseExam}
                 variant="secondary"
                 size="md"
-                style={{ width: '100%', marginTop: 8, justifyContent: 'center', gap: 6 }}
+                className="w-full mt-2 justify-center"
+                icon={<ShieldCheck size={15} />}
               >
-                <ShieldCheck size={15} /> Proctored Midterm Exam
+                Proctored Midterm Exam
               </Button>
 
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                marginTop: 14,
-                fontSize: '0.76rem',
-                color: 'var(--slate-500)',
-              }}>
-                <Lock size={12} color="var(--slate-400)" />
+              <div className="flex items-center justify-center gap-1.5 mt-3.5 text-xs text-slate-500">
+                <Lock size={12} className="text-slate-400" />
                 <span>Verified accredited learning portal</span>
               </div>
             </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { Logo } from './Logo';
+import { cn } from '../lib/utils';
 import {
   LayoutDashboard,
   BookOpen,
@@ -13,8 +14,6 @@ import {
   ShieldCheck,
   GraduationCap,
   X,
-  Sparkles,
-  CheckCircle2,
   ChevronRight
 } from 'lucide-react';
 
@@ -32,77 +31,49 @@ export const Sidebar: React.FC = () => {
     }
   };
 
-  const navItemStyle = (isActive: boolean): React.CSSProperties => ({
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-    padding: '10px 14px',
-    borderRadius: '10px',
-    color: isActive ? '#FFFFFF' : '#94A3B8',
-    backgroundColor: isActive ? 'var(--primary, #2563EB)' : 'transparent',
-    fontWeight: isActive ? 700 : 500,
-    fontSize: '0.88rem',
-    cursor: 'pointer',
-    transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
-    marginBottom: 4,
-    border: 'none',
-    textAlign: 'left',
-    outline: 'none',
-    boxShadow: isActive ? '0 4px 14px -2px rgba(37, 99, 235, 0.45)' : 'none',
-    borderLeft: isActive ? '3px solid #93C5FD' : '3px solid transparent',
-  });
+  const navItemClass = (isActive: boolean) =>
+    cn(
+      'flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 mb-1 text-left outline-none border-l-[3px] cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-400',
+      isActive
+        ? 'bg-blue-600 text-white font-bold shadow-md shadow-blue-600/30 border-blue-300'
+        : 'bg-transparent text-slate-400 font-medium border-transparent hover:bg-slate-800/80 hover:text-white'
+    );
 
-  const sectionLabelStyle: React.CSSProperties = {
-    fontSize: '0.68rem',
-    fontWeight: 800,
-    color: '#64748B',
-    textTransform: 'uppercase',
-    letterSpacing: '0.08em',
-    padding: '16px 14px 8px',
-    display: 'flex',
-    alignItems: 'center',
-    gap: 6,
-  };
+  const sectionLabelClass =
+    'text-[11px] font-extrabold text-slate-500 uppercase tracking-wider px-3.5 pt-4 pb-2 flex items-center gap-1.5';
 
   return (
     <>
       {/* Mobile Backdrop Overlay */}
-      <div
-        className={`sidebar-backdrop ${sidebarOpen ? 'active' : ''}`}
-        onClick={() => setSidebarOpen(false)}
-        aria-hidden="true"
-      />
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] z-40 md:hidden transition-opacity"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
 
-      <aside className={`app-sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
+      <aside
+        className={cn(
+          'w-[268px] shrink-0 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-white border-r border-slate-800/80 flex flex-col justify-between p-5 z-50 fixed inset-y-0 left-0 md:sticky md:top-0 md:h-screen overflow-y-auto transition-transform duration-200 ease-out',
+          sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0'
+        )}
+      >
         <div>
           {/* Brand Header & Mobile Close */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: 20,
-              padding: '4px 6px',
-            }}
-          >
+          <div className="flex items-center justify-between mb-5 px-1.5 py-1">
             <div
               onClick={() => handleNav(() => setCurrentPage('landing'))}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                cursor: 'pointer',
-                textDecoration: 'none',
-              }}
+              className="flex items-center gap-3 cursor-pointer"
               title="Go to Homepage"
             >
               <Logo size={34} />
               <div>
-                <div style={{ fontSize: '1.28rem', fontWeight: 900, letterSpacing: '-0.025em', lineHeight: 1.1, color: '#FFFFFF' }}>
-                  <span>Edu</span><span style={{ color: '#818CF8' }}>Sphere</span>
+                <div className="text-xl font-black tracking-tight leading-none text-white">
+                  <span>Edu</span>
+                  <span className="text-indigo-400">Sphere</span>
                 </div>
-                <div style={{ fontSize: '0.65rem', color: '#94A3B8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: 2 }}>
+                <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-1">
                   Unified Enterprise LMS
                 </div>
               </div>
@@ -110,18 +81,10 @@ export const Sidebar: React.FC = () => {
 
             {/* Close button visible exclusively on mobile */}
             <button
+              type="button"
               onClick={() => setSidebarOpen(false)}
-              className="mobile-sidebar-close-btn"
               aria-label="Close navigation sidebar"
-              style={{
-                display: 'none',
-                background: 'rgba(255, 255, 255, 0.08)',
-                border: '1px solid rgba(255, 255, 255, 0.12)',
-                borderRadius: '8px',
-                color: '#CBD5E1',
-                padding: '6px',
-                cursor: 'pointer',
-              }}
+              className="md:hidden inline-flex items-center justify-center p-1.5 rounded-lg bg-white/10 border border-white/15 text-slate-300 hover:text-white hover:bg-white/20 transition-colors cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -129,99 +92,77 @@ export const Sidebar: React.FC = () => {
 
           {/* Institution Tenant Pill if user belongs to an institution */}
           {(currentUser?.institutionalTitle || currentUser?.institutionId) && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                backgroundColor: 'rgba(99, 102, 241, 0.12)',
-                border: '1px solid rgba(99, 102, 241, 0.25)',
-                borderRadius: '8px',
-                padding: '6px 10px',
-                marginBottom: 16,
-                fontSize: '0.74rem',
-                color: '#C7D2FE',
-                fontWeight: 600,
-              }}
-            >
-              <Building2 size={13} color="#818CF8" />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div className="flex items-center gap-2 bg-indigo-500/15 border border-indigo-400/25 rounded-lg px-2.5 py-1.5 mb-4 text-xs text-indigo-200 font-semibold">
+              <Building2 size={13} className="text-indigo-400 shrink-0" />
+              <span className="truncate">
                 {currentUser.institutionalTitle || currentUser.institutionId}
               </span>
             </div>
           )}
 
           {/* Navigation Section */}
-          <div className="app-sidebar-nav-container" style={{ display: 'flex', flexDirection: 'column' }}>
-            <div style={sectionLabelStyle}>Main Workspace</div>
+          <div className="flex flex-col">
+            <div className={sectionLabelClass}>Main Workspace</div>
 
             {isAdmin ? (
               <>
                 <button
+                  type="button"
                   onClick={() => handleNav(() => setCurrentPage('admin-dashboard'))}
-                  style={navItemStyle(currentPage === 'admin-dashboard')}
+                  className={navItemClass(currentPage === 'admin-dashboard')}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div className="flex items-center gap-3">
                     <LayoutDashboard size={18} />
                     <span>Admin Console</span>
                   </div>
-                  {currentPage === 'admin-dashboard' && <ChevronRight size={14} color="#93C5FD" />}
+                  {currentPage === 'admin-dashboard' && <ChevronRight size={14} className="text-blue-200" />}
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleNav(() => setCurrentPage('principal-console'))}
-                  style={navItemStyle(currentPage === 'principal-console')}
+                  className={navItemClass(currentPage === 'principal-console')}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div className="flex items-center gap-3">
                     <GraduationCap size={18} />
                     <span>Principal Console</span>
                   </div>
-                  {currentPage === 'principal-console' && <ChevronRight size={14} color="#93C5FD" />}
+                  {currentPage === 'principal-console' && <ChevronRight size={14} className="text-blue-200" />}
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleNav(() => setCurrentPage('institution-register'))}
-                  style={navItemStyle(currentPage === 'institution-register')}
+                  className={navItemClass(currentPage === 'institution-register')}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div className="flex items-center gap-3">
                     <Building2 size={18} />
                     <span>Onboard Institution</span>
                   </div>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleNav(() => setCurrentPage('teacher-studio'))}
-                  style={navItemStyle(currentPage === 'teacher-studio')}
+                  className={navItemClass(currentPage === 'teacher-studio')}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div className="flex items-center gap-3">
                     <BookOpen size={18} />
                     <span>Course Studio</span>
                   </div>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleNav(() => setCurrentPage('live-classroom'))}
-                  style={navItemStyle(currentPage === 'live-classroom')}
+                  className={navItemClass(currentPage === 'live-classroom')}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <Video size={18} color={currentPage === 'live-classroom' ? '#FFFFFF' : '#38BDF8'} />
+                  <div className="flex items-center gap-3">
+                    <Video size={18} className={currentPage === 'live-classroom' ? 'text-white' : 'text-sky-400'} />
                     <span>Live Classrooms</span>
                   </div>
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      backgroundColor: 'rgba(239, 68, 68, 0.2)',
-                      color: '#F87171',
-                      border: '1px solid rgba(239, 68, 68, 0.4)',
-                      padding: '2px 6px',
-                      borderRadius: 10,
-                      fontSize: '0.62rem',
-                      fontWeight: 800,
-                    }}
-                  >
-                    <span style={{ width: 5, height: 5, borderRadius: '50%', backgroundColor: '#EF4444' }} />
+                  <span className="inline-flex items-center gap-1 bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
                     LIVE
                   </span>
                 </button>
@@ -229,59 +170,50 @@ export const Sidebar: React.FC = () => {
             ) : isTeacher ? (
               <>
                 <button
+                  type="button"
                   onClick={() => handleNav(() => setCurrentPage('teacher-studio'))}
-                  style={navItemStyle(currentPage === 'teacher-studio')}
+                  className={navItemClass(currentPage === 'teacher-studio')}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div className="flex items-center gap-3">
                     <BookOpen size={18} />
                     <span>Teacher Studio</span>
                   </div>
-                  {currentPage === 'teacher-studio' && <ChevronRight size={14} color="#93C5FD" />}
+                  {currentPage === 'teacher-studio' && <ChevronRight size={14} className="text-blue-200" />}
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleNav(() => setCurrentPage('teacher-studio'))}
-                  style={navItemStyle(false)}
+                  className={navItemClass(false)}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div className="flex items-center gap-3">
                     <PlusCircle size={18} />
                     <span>Create Course</span>
                   </div>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleNav(() => setCurrentPage('landing'))}
-                  style={navItemStyle(false)}
+                  className={navItemClass(false)}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div className="flex items-center gap-3">
                     <Compass size={18} />
                     <span>Course Catalog</span>
                   </div>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleNav(() => setCurrentPage('live-classroom'))}
-                  style={navItemStyle(currentPage === 'live-classroom')}
+                  className={navItemClass(currentPage === 'live-classroom')}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <Video size={18} color={currentPage === 'live-classroom' ? '#FFFFFF' : '#38BDF8'} />
+                  <div className="flex items-center gap-3">
+                    <Video size={18} className={currentPage === 'live-classroom' ? 'text-white' : 'text-sky-400'} />
                     <span>Live Classroom</span>
                   </div>
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      backgroundColor: 'rgba(239, 68, 68, 0.2)',
-                      color: '#F87171',
-                      border: '1px solid rgba(239, 68, 68, 0.4)',
-                      padding: '2px 6px',
-                      borderRadius: 10,
-                      fontSize: '0.62rem',
-                      fontWeight: 800,
-                    }}
-                  >
-                    <span style={{ width: 5, height: 5, borderRadius: '50%', backgroundColor: '#EF4444' }} />
+                  <span className="inline-flex items-center gap-1 bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
                     LIVE
                   </span>
                 </button>
@@ -289,103 +221,93 @@ export const Sidebar: React.FC = () => {
             ) : (
               <>
                 <button
+                  type="button"
                   onClick={() => handleNav(() => setCurrentPage('learner-dashboard'))}
-                  style={navItemStyle(currentPage === 'learner-dashboard')}
+                  className={navItemClass(currentPage === 'learner-dashboard')}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div className="flex items-center gap-3">
                     <LayoutDashboard size={18} />
                     <span>Learner Dashboard</span>
                   </div>
-                  {currentPage === 'learner-dashboard' && <ChevronRight size={14} color="#93C5FD" />}
+                  {currentPage === 'learner-dashboard' && <ChevronRight size={14} className="text-blue-200" />}
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleNav(() => setCurrentPage('my-courses'))}
-                  style={navItemStyle(currentPage === 'my-courses')}
+                  className={navItemClass(currentPage === 'my-courses')}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div className="flex items-center gap-3">
                     <BookOpen size={18} />
                     <span>My Courses</span>
                   </div>
-                  {currentPage === 'my-courses' && <ChevronRight size={14} color="#93C5FD" />}
+                  {currentPage === 'my-courses' && <ChevronRight size={14} className="text-blue-200" />}
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleNav(() => setCurrentPage('landing'))}
-                  style={navItemStyle(false)}
+                  className={navItemClass(false)}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div className="flex items-center gap-3">
                     <Compass size={18} />
                     <span>Course Catalog</span>
                   </div>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleNav(() => setCurrentPage('live-classroom'))}
-                  style={navItemStyle(currentPage === 'live-classroom')}
+                  className={navItemClass(currentPage === 'live-classroom')}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <Video size={18} color={currentPage === 'live-classroom' ? '#FFFFFF' : '#38BDF8'} />
+                  <div className="flex items-center gap-3">
+                    <Video size={18} className={currentPage === 'live-classroom' ? 'text-white' : 'text-sky-400'} />
                     <span>Live Class</span>
                   </div>
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      backgroundColor: 'rgba(239, 68, 68, 0.2)',
-                      color: '#F87171',
-                      border: '1px solid rgba(239, 68, 68, 0.4)',
-                      padding: '2px 6px',
-                      borderRadius: 10,
-                      fontSize: '0.62rem',
-                      fontWeight: 800,
-                    }}
-                  >
-                    <span style={{ width: 5, height: 5, borderRadius: '50%', backgroundColor: '#EF4444' }} />
+                  <span className="inline-flex items-center gap-1 bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
                     LIVE
                   </span>
                 </button>
               </>
             )}
 
-            {/* Credentials & Certificate Section (Replaced Academic Diploma) */}
-            <div style={sectionLabelStyle}>Credentials & Verification</div>
+            {/* Credentials & Certificate Section */}
+            <div className={sectionLabelClass}>Credentials & Verification</div>
 
             <button
+              type="button"
               onClick={() => handleNav(() => openVerification(''))}
-              style={{
-                ...navItemStyle(currentPage === 'certificate-verify'),
-                backgroundColor: currentPage === 'certificate-verify' ? 'var(--primary)' : 'rgba(20, 184, 166, 0.1)',
-                border: '1px solid rgba(20, 184, 166, 0.25)',
-                color: currentPage === 'certificate-verify' ? '#FFFFFF' : '#2DD4BF',
-              }}
+              className={cn(
+                'flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 mb-1 text-left cursor-pointer border',
+                currentPage === 'certificate-verify'
+                  ? 'bg-blue-600 text-white border-blue-500 shadow-md shadow-blue-600/30'
+                  : 'bg-teal-500/10 border-teal-500/25 text-teal-300 hover:bg-teal-500/20 hover:text-teal-200'
+              )}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <Award size={18} color={currentPage === 'certificate-verify' ? '#FFFFFF' : '#2DD4BF'} />
-                <span style={{ fontWeight: 700 }}>Get Certificate</span>
+              <div className="flex items-center gap-3">
+                <Award size={18} className={currentPage === 'certificate-verify' ? 'text-white' : 'text-teal-400'} />
+                <span className="font-bold">Get Certificate</span>
               </div>
               <span
-                style={{
-                  backgroundColor: currentPage === 'certificate-verify' ? 'rgba(255,255,255,0.2)' : 'rgba(20, 184, 166, 0.2)',
-                  color: currentPage === 'certificate-verify' ? '#FFFFFF' : '#5EEAD4',
-                  fontSize: '0.62rem',
-                  fontWeight: 800,
-                  padding: '2px 6px',
-                  borderRadius: 4,
-                  textTransform: 'uppercase',
-                }}
+                className={cn(
+                  'text-[10px] font-extrabold px-1.5 py-0.5 rounded uppercase',
+                  currentPage === 'certificate-verify'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-teal-500/20 text-teal-200'
+                )}
               >
                 Official
               </span>
             </button>
 
             <button
+              type="button"
               onClick={() => handleNav(() => setCurrentPage('certificate-verify'))}
-              style={navItemStyle(false)}
+              className={navItemClass(false)}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <ShieldCheck size={18} color="#94A3B8" />
+              <div className="flex items-center gap-3">
+                <ShieldCheck size={18} className="text-slate-400" />
                 <span>Verify Certificates</span>
               </div>
             </button>
@@ -393,78 +315,28 @@ export const Sidebar: React.FC = () => {
         </div>
 
         {/* Bottom Profile / Account Panel */}
-        <div style={{ paddingTop: 16, borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
+        <div className="pt-4 border-t border-white/10 mt-6">
           {currentUser ? (
-            <div
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                borderRadius: '12px',
-                padding: '12px 14px',
-                marginBottom: 10,
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                backdropFilter: 'blur(8px)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div
-                  style={{
-                    position: 'relative',
-                    width: 34,
-                    height: 34,
-                    borderRadius: '50%',
-                    backgroundColor: 'var(--primary, #2563EB)',
-                    color: '#FFFFFF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '0.86rem',
-                    fontWeight: 800,
-                    flexShrink: 0,
-                  }}
-                >
+            <div className="bg-white/5 border border-white/10 rounded-xl p-3 mb-2.5 backdrop-blur-md">
+              <div className="flex items-center gap-2.5">
+                <div className="relative w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center text-sm font-extrabold shrink-0">
                   {currentUser.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
-                  <div
-                    style={{
-                      position: 'absolute',
-                      bottom: -1,
-                      right: -1,
-                      width: 9,
-                      height: 9,
-                      borderRadius: '50%',
-                      backgroundColor: '#10B981',
-                      border: '2px solid #0F172A',
-                    }}
-                  />
+                  <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-slate-900" />
                 </div>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div
-                    style={{
-                      fontSize: '0.86rem',
-                      fontWeight: 700,
-                      color: '#FFFFFF',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-bold text-white truncate">
                     {currentUser.fullName}
                   </div>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 3 }}>
+                  <div className="inline-flex items-center mt-0.5">
                     <span
-                      style={{
-                        fontSize: '0.64rem',
-                        color: isTeacher ? '#6EE7B7' : isAdmin ? '#FCD34D' : '#A5B4FC',
-                        backgroundColor: isTeacher
-                          ? 'rgba(16, 185, 129, 0.15)'
+                      className={cn(
+                        'text-[10px] px-2 py-0.5 rounded font-bold tracking-wide uppercase',
+                        isTeacher
+                          ? 'text-emerald-300 bg-emerald-500/15'
                           : isAdmin
-                            ? 'rgba(245, 158, 11, 0.15)'
-                            : 'rgba(99, 102, 241, 0.15)',
-                        padding: '2px 8px',
-                        borderRadius: 4,
-                        fontWeight: 700,
-                        letterSpacing: '0.04em',
-                        textTransform: 'uppercase',
-                      }}
+                            ? 'text-amber-300 bg-amber-500/15'
+                            : 'text-indigo-300 bg-indigo-500/15'
+                      )}
                     >
                       {isTeacher ? 'Faculty Instructor' : isAdmin ? 'Administrator' : 'Student'}
                     </span>
@@ -475,19 +347,13 @@ export const Sidebar: React.FC = () => {
           ) : null}
 
           <button
+            type="button"
             onClick={() => handleNav(logoutUser)}
-            style={{
-              ...navItemStyle(false),
-              color: '#F87171',
-              padding: '8px 12px',
-              fontSize: '0.84rem',
-            }}
+            className="flex items-center gap-2.5 w-full px-3 py-2 rounded-xl text-sm font-semibold text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors cursor-pointer"
             title="Sign out of EduSphere"
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <LogOut size={16} />
-              <span>Sign Out</span>
-            </div>
+            <LogOut size={16} />
+            <span>Sign Out</span>
           </button>
         </div>
       </aside>

@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { ICertificate } from '../types';
 import { Logo } from '../components/Logo';
 import { MinistryLogo } from '../components/MinistryLogo';
+import { cn } from '../lib/utils';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -18,89 +20,35 @@ import {
   ExternalLink,
   Award,
 } from 'lucide-react';
-import { Button, ToastViewport, useToast } from '../components/ui';
+import { Button, Badge, ToastViewport, useToast } from '../components/ui';
 
 /* ─── Shimmer Skeleton ──────────────────────────────────────────────────── */
-const SkeletonLine: React.FC<{ width?: string; height?: number }> = ({
-  width = '100%',
-  height = 14,
-}) => (
-  <div
-    style={{
-      width,
-      height,
-      borderRadius: 6,
-      background:
-        'linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%)',
-      backgroundSize: '200% 100%',
-      animation: 'certShimmer 1.6s infinite',
-    }}
-  />
-);
+const SkeletonLine: React.FC<{ widthClass?: string; heightClass?: string }> = ({
+  widthClass = 'w-full',
+  heightClass = 'h-3.5',
+}) => <div className={cn('rounded-md bg-slate-200 animate-pulse', widthClass, heightClass)} />;
 
 const CertificateSkeleton: React.FC = () => (
-  <div
-    style={{
-      backgroundColor: '#FFFFFF',
-      border: '1px solid #E2E8F0',
-      borderRadius: 16,
-      overflow: 'hidden',
-      boxShadow: '0 4px 24px rgba(15,23,42,0.08)',
-    }}
-  >
-    <div
-      style={{
-        height: 48,
-        backgroundColor: '#F0FDF4',
-        borderBottom: '1px solid #BBF7D0',
-      }}
-    />
-    <div style={{ padding: '36px 32px' }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          marginBottom: 28,
-        }}
-      >
-        <SkeletonLine width="140px" height={18} />
-        <SkeletonLine width="90px" height={18} />
+  <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-md">
+    <div className="h-12 bg-emerald-50 border-b border-emerald-200" />
+    <div className="px-8 py-9">
+      <div className="flex justify-between mb-7">
+        <SkeletonLine widthClass="w-36" heightClass="h-4" />
+        <SkeletonLine widthClass="w-24" heightClass="h-4" />
       </div>
-      <div
-        style={{
-          textAlign: 'center',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 12,
-        }}
-      >
-        <SkeletonLine width="220px" height={12} />
-        <SkeletonLine width="280px" height={36} />
-        <SkeletonLine width="360px" height={12} />
-        <SkeletonLine width="240px" height={22} />
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3,1fr)',
-            gap: 12,
-            width: '100%',
-            marginTop: 16,
-          }}
-        >
-          <SkeletonLine height={48} />
-          <SkeletonLine height={48} />
-          <SkeletonLine height={48} />
+      <div className="flex flex-col items-center gap-3">
+        <SkeletonLine widthClass="w-56" heightClass="h-3" />
+        <SkeletonLine widthClass="w-72" heightClass="h-9" />
+        <SkeletonLine widthClass="w-80 max-w-full" heightClass="h-3" />
+        <SkeletonLine widthClass="w-60" heightClass="h-5" />
+        <div className="grid grid-cols-3 gap-3 w-full mt-4">
+          <SkeletonLine heightClass="h-12" />
+          <SkeletonLine heightClass="h-12" />
+          <SkeletonLine heightClass="h-12" />
         </div>
       </div>
     </div>
-    <div
-      style={{
-        height: 56,
-        backgroundColor: '#F8FAFC',
-        borderTop: '1px solid #E2E8F0',
-      }}
-    />
+    <div className="h-14 bg-slate-50 border-t border-slate-200" />
   </div>
 );
 
@@ -113,9 +61,9 @@ const QrImage: React.FC<{ data: string; size?: number }> = ({ data, size = 100 }
       alt="Scan to verify"
       width={size}
       height={size}
-      style={{ display: 'block', borderRadius: 4 }}
-      onError={e => {
-        (e.currentTarget as HTMLImageElement).style.display = 'none';
+      className="block rounded"
+      onError={(e) => {
+        (e.currentTarget as HTMLImageElement).classList.add('hidden');
       }}
     />
   );
@@ -137,7 +85,7 @@ export const CertificateVerifyPage: React.FC = () => {
   useEffect(() => {
     if (currentUser?.id) {
       api.getCertificates()
-        .then(res => {
+        .then((res) => {
           if (res?.certificates) setMyCertificates(res.certificates);
         })
         .catch(() => {});
@@ -202,135 +150,54 @@ export const CertificateVerifyPage: React.FC = () => {
     setVerificationCode?.('');
   };
 
-  /* ── Print style injected via <style> so we don't need a CSS file edit ── */
-  const printStyle = `
-    @media print {
-      body > *:not(#certificate-print-root):not(#diploma-print-root) { display: none !important; }
-      #certificate-print-root, #diploma-print-root { display: block !important; position: static !important; }
-      #certificate-print-frame, #diploma-print-frame { box-shadow: none !important; border: 1px solid #CBD5E1 !important; }
-    }
-  `;
-
   /* ── Issue date formatter ── */
   const fmtDate = (d: string) =>
     new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
 
+  const cornerClasses: Record<'topleft' | 'topright' | 'bottomleft' | 'bottomright', string> = {
+    topleft: 'top-5 left-5 border-t-[2.5px] border-l-[2.5px] rounded-tl',
+    topright: 'top-5 right-5 border-t-[2.5px] border-r-[2.5px] rounded-tr',
+    bottomleft: 'bottom-5 left-5 border-b-[2.5px] border-l-[2.5px] rounded-bl',
+    bottomright: 'bottom-5 right-5 border-b-[2.5px] border-r-[2.5px] rounded-br',
+  };
+
   /* ─── Render ─────────────────────────────────────────────────────────── */
   return (
     <>
-      <style>{`
-        @keyframes certShimmer {
-          0% { background-position: -200% 0; }
-          100% { background-position: 200% 0; }
-        }
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(16px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        .cert-result { animation: fadeInUp 0.4s ease both; }
-        @media print {
-          body > *:not(#certificate-print-root):not(#diploma-print-root) { display: none !important; }
-          #certificate-print-root, #diploma-print-root { display: block !important; position: static !important; }
-          #certificate-print-frame, #diploma-print-frame { box-shadow: none !important; border: 2px solid #CBD5E1 !important; }
-        }
-      `}</style>
-      <style>{printStyle}</style>
-
       <ToastViewport toast={toast} onDismiss={dismissToast} />
 
       {/* ── Print-isolated wrapper ── */}
-      <div id="certificate-print-root" style={{ display: 'contents' }}>
-
-        <div
-          style={{
-            backgroundColor: 'var(--bg-main, #F8FAFC)',
-            minHeight: '100vh',
-            padding: '40px 24px 100px',
-          }}
-        >
-          <div style={{ maxWidth: 860, margin: '0 auto' }}>
-
+      <div id="certificate-print-root" className="contents">
+        <div className="bg-slate-50 min-h-screen px-4 sm:px-6 pt-8 sm:pt-10 pb-24 print:bg-white print:p-0 text-slate-900">
+          <div className="max-w-[860px] mx-auto">
             {/* ── Back button ── */}
-            <div style={{ marginBottom: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div className="mb-6 flex items-center justify-between gap-3 print:hidden">
               <button
+                type="button"
                 onClick={() => setCurrentPage('landing')}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  background: '#FFFFFF',
-                  color: 'var(--navy-900, #1E293B)',
-                  border: '1px solid #E2E8F0',
-                  borderRadius: 8,
-                  padding: '7px 14px',
-                  fontWeight: 600,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
-                }}
+                className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-100 text-slate-900 border border-slate-200 rounded-lg px-3.5 py-2 font-semibold text-xs sm:text-sm cursor-pointer shadow-xs transition-colors"
               >
                 <ArrowLeft size={14} /> Back to Catalog
               </button>
 
               {certData && (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    fontSize: '0.76rem',
-                    color: '#059669',
-                    fontWeight: 700,
-                  }}
-                >
+                <div className="flex items-center gap-1.5 text-xs text-emerald-600 font-bold">
                   <Lock size={12} /> SHA-256 Tamper-Evident
                 </div>
               )}
             </div>
 
             {/* ── Page header ── */}
-            <div style={{ textAlign: 'center', marginBottom: 36 }}>
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  backgroundColor: '#EFF6FF',
-                  border: '1px solid #BFDBFE',
-                  color: '#1E40AF',
-                  padding: '5px 14px',
-                  borderRadius: 20,
-                  fontWeight: 700,
-                  fontSize: '0.76rem',
-                  letterSpacing: '0.04em',
-                  marginBottom: 14,
-                }}
-              >
-                <ShieldCheck size={13} color="#3B82F6" />
+            <div className="text-center mb-9 print:hidden">
+              <div className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-800 px-3.5 py-1.5 rounded-full font-bold text-xs tracking-wide mb-3.5">
+                <ShieldCheck size={13} className="text-blue-600" />
                 <span>Public Cryptographic Credential Ledger</span>
               </div>
 
-              <h1
-                style={{
-                  fontSize: '2.2rem',
-                  fontWeight: 800,
-                  color: 'var(--navy-950, #0F172A)',
-                  letterSpacing: '-0.028em',
-                  margin: '0 0 10px',
-                  lineHeight: 1.15,
-                }}
-              >
+              <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-950 tracking-tight m-0 mb-2.5 leading-tight">
                 Get Certificate & Credential Verification
               </h1>
-              <p
-                style={{
-                  color: '#64748B',
-                  fontSize: '0.92rem',
-                  maxWidth: 560,
-                  margin: '0 auto',
-                  lineHeight: 1.6,
-                }}
-              >
+              <p className="text-slate-500 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
                 Learners, employers, ministries, and universities can retrieve, download, and verify authentic completion and achievement certificates issued by accredited EduSphere institutions.
               </p>
             </div>
@@ -338,28 +205,19 @@ export const CertificateVerifyPage: React.FC = () => {
             {/* ── Search form ── */}
             <form
               onSubmit={handleSearch}
-              style={{ display: 'flex', gap: 10, maxWidth: 620, margin: '0 auto 40px' }}
+              className="flex flex-col sm:flex-row gap-2.5 max-w-[620px] mx-auto mb-10 print:hidden"
             >
-              <div style={{ position: 'relative', flex: 1 }}>
+              <div className="relative flex-1">
                 <Search
                   size={16}
-                  color="#94A3B8"
-                  style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+                  className="text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 />
                 <input
                   type="text"
                   value={searchInput}
-                  onChange={e => setSearchInput(e.target.value)}
+                  onChange={(e) => setSearchInput(e.target.value)}
                   placeholder="Enter unique Certificate Code (e.g. EDU-XXXX-XXXX-XXXX)"
-                  className="input-field"
-                  style={{
-                    paddingLeft: 42,
-                    height: 48,
-                    fontSize: '0.92rem',
-                    borderRadius: 10,
-                    width: '100%',
-                    boxSizing: 'border-box',
-                  }}
+                  className="w-full h-12 pl-10 pr-4 rounded-xl border border-slate-300 bg-white text-sm sm:text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400"
                 />
               </div>
               <Button
@@ -367,56 +225,40 @@ export const CertificateVerifyPage: React.FC = () => {
                 variant="primary"
                 size="md"
                 isLoading={isLoading}
-                style={{ height: 48, padding: '0 28px', borderRadius: 10, fontWeight: 700 }}
+                className="h-12 px-7 rounded-xl font-bold shrink-0"
               >
                 {isLoading ? 'Verifying…' : 'Verify Credential'}
               </Button>
             </form>
 
-            {/* ── Direct Access to User's Earned Certificates (Requirement 3) ── */}
+            {/* ── Direct Access to User's Earned Certificates ── */}
             {!hasSearched && myCertificates.length > 0 && (
-              <div style={{
-                backgroundColor: '#FFFFFF',
-                borderRadius: 14,
-                border: '1px solid #E2E8F0',
-                padding: '20px 24px',
-                marginBottom: 36,
-                boxShadow: '0 4px 20px -2px rgba(15, 23, 42, 0.05)',
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                  <Award size={18} color="var(--primary)" />
-                  <h3 style={{ fontSize: '1rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>
+              <div className="bg-white rounded-2xl border border-slate-200 px-6 py-5 mb-9 shadow-sm print:hidden">
+                <div className="flex items-center gap-2 mb-2">
+                  <Award size={18} className="text-blue-700" />
+                  <h3 className="text-base font-extrabold text-slate-950 m-0">
                     Your Earned Certificates ({myCertificates.length})
                   </h3>
                 </div>
-                <p style={{ fontSize: '0.82rem', color: '#64748B', margin: '0 0 16px' }}>
+                <p className="text-xs sm:text-sm text-slate-500 mt-0 mb-4">
                   Click "Get Certificate" below to open the official verifiable certificate with cryptographic SHA-256 seal and print or download in high resolution.
                 </p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12 }}>
-                  {myCertificates.map(c => (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {myCertificates.map((c) => (
                     <div
                       key={c.id}
-                      style={{
-                        backgroundColor: '#F8FAFC',
-                        border: '1px solid #E2E8F0',
-                        borderRadius: 10,
-                        padding: '12px 14px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        gap: 10,
-                      }}
+                      className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between gap-2.5"
                     >
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0F172A' }}>
+                        <div className="font-bold text-sm text-slate-950">
                           {c.courseTitle}
                         </div>
-                        <div style={{ fontSize: '0.74rem', color: '#64748B', marginTop: 4 }}>
-                          Code: <code>{c.certificateNumber}</code>
+                        <div className="text-xs text-slate-500 mt-1">
+                          Code: <code className="font-mono text-slate-700">{c.certificateNumber}</code>
                         </div>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#059669', backgroundColor: '#ECFDF5', padding: '2px 8px', borderRadius: 4 }}>
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
                           Grade: {c.gradePercentage}%
                         </span>
                         <Button
@@ -442,216 +284,101 @@ export const CertificateVerifyPage: React.FC = () => {
 
             {/* ── Valid certificate ── */}
             {!isLoading && certData && isValid && (
-              <div
-                className="cert-result"
+              <motion.div
                 id="certificate-print-frame"
                 ref={certificateRef}
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid #E2E8F0',
-                  borderRadius: 16,
-                  overflow: 'hidden',
-                  boxShadow: '0 8px 40px rgba(15,23,42,0.1)',
-                }}
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3 }}
+                className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xl print:shadow-none print:border-slate-300"
               >
                 {/* Authenticated banner */}
-                <div
-                  style={{
-                    backgroundColor: '#F0FDF4',
-                    borderBottom: '1px solid #BBF7D0',
-                    padding: '12px 24px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: 10,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      color: '#166534',
-                      fontWeight: 700,
-                      fontSize: '0.86rem',
-                    }}
-                  >
-                    <CheckCircle2 size={17} color="#16A34A" />
+                <div className="bg-emerald-50 border-b border-emerald-200 px-6 py-3 flex items-center justify-between flex-wrap gap-2.5">
+                  <div className="flex items-center gap-2 text-emerald-800 font-bold text-xs sm:text-sm">
+                    <CheckCircle2 size={17} className="text-emerald-600 shrink-0" />
                     Verified Official Credential • Cryptographically Authenticated
                   </div>
-                  <span
-                    style={{
-                      fontSize: '0.72rem',
-                      color: '#166534',
-                      fontWeight: 800,
-                      fontFamily: 'JetBrains Mono, monospace',
-                      letterSpacing: '0.04em',
-                    }}
-                  >
+                  <span className="text-[11px] text-emerald-800 font-extrabold font-mono tracking-wider">
                     STATUS: RECORD VALID &amp; ACTIVE
                   </span>
                 </div>
 
                 {/* ── Diploma canvas ── */}
-                <div
-                  style={{
-                    padding: '44px 40px 36px',
-                    position: 'relative',
-                    overflow: 'hidden',
-                  }}
-                >
+                <div className="px-6 sm:px-10 pt-11 pb-9 relative overflow-hidden">
                   {/* Watermark */}
                   <div
                     aria-hidden
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      pointerEvents: 'none',
-                      zIndex: 0,
-                      opacity: 0.028,
-                    }}
+                    className="absolute inset-0 flex items-center justify-center pointer-events-none z-0 opacity-[0.03]"
                   >
-                    <ShieldCheck size={340} color="#1E3A5F" strokeWidth={0.6} />
+                    <ShieldCheck size={340} className="text-slate-800" strokeWidth={0.6} />
                   </div>
 
                   {/* Decorative corner borders */}
-                  {(['topleft','topright','bottomleft','bottomright'] as const).map(pos => (
+                  {(['topleft', 'topright', 'bottomleft', 'bottomright'] as const).map((pos) => (
                     <div
                       key={pos}
                       aria-hidden
-                      style={{
-                        position: 'absolute',
-                        width: 36,
-                        height: 36,
-                        ...(pos.includes('top') ? { top: 20 } : { bottom: 20 }),
-                        ...(pos.includes('left') ? { left: 20 } : { right: 20 }),
-                        borderTop: pos.includes('top') ? '2.5px solid #BFDBFE' : 'none',
-                        borderBottom: pos.includes('bottom') ? '2.5px solid #BFDBFE' : 'none',
-                        borderLeft: pos.includes('left') ? '2.5px solid #BFDBFE' : 'none',
-                        borderRight: pos.includes('right') ? '2.5px solid #BFDBFE' : 'none',
-                        borderRadius: pos === 'topleft' ? '4px 0 0 0' : pos === 'topright' ? '0 4px 0 0' : pos === 'bottomleft' ? '0 0 0 4px' : '0 0 4px 0',
-                      }}
+                      className={cn('absolute w-9 h-9 border-blue-200 pointer-events-none', cornerClasses[pos])}
                     />
                   ))}
 
-                  <div style={{ position: 'relative', zIndex: 1 }}>
+                  <div className="relative z-10">
                     {/* Header: seals row */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: 32,
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div className="flex justify-between items-center mb-8">
+                      <div className="flex items-center gap-2.5">
                         <MinistryLogo size={34} />
                         <div>
-                          <div
-                            style={{ fontSize: '0.72rem', fontWeight: 800, color: '#0F172A', letterSpacing: '0.06em' }}
-                          >
+                          <div className="text-[11px] font-extrabold text-slate-950 tracking-wider">
                             MINISTRY OF EDUCATION
                           </div>
-                          <div style={{ fontSize: '0.66rem', color: '#64748B' }}>
+                          <div className="text-[11px] text-slate-500">
                             National Higher Education Board
                           </div>
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div className="flex items-center gap-2">
                         <Logo size={26} />
-                        <span style={{ fontWeight: 800, fontSize: '1rem', color: '#0F172A' }}>
+                        <span className="font-extrabold text-base text-slate-950">
                           EduSphere
                         </span>
                       </div>
                     </div>
 
                     {/* Title row */}
-                    <div style={{ textAlign: 'center', marginBottom: 28 }}>
+                    <div className="text-center mb-7">
                       <div
-                        style={{
-                          fontSize: '0.72rem',
-                          letterSpacing: '0.18em',
-                          textTransform: 'uppercase',
-                          color: certData.type === 'ACHIEVEMENT' ? '#D97706' : '#3B82F6',
-                          fontWeight: 800,
-                          marginBottom: 6,
-                        }}
+                        className={cn(
+                          'text-xs tracking-[0.18em] uppercase font-extrabold mb-1.5',
+                          certData.type === 'ACHIEVEMENT' ? 'text-amber-600' : 'text-blue-600'
+                        )}
                       >
                         {certData.type === 'ACHIEVEMENT'
-                          ? (certData.achievementTitle || 'Certificate of Academic Excellence with Distinction')
+                          ? certData.achievementTitle || 'Certificate of Academic Excellence with Distinction'
                           : 'Certificate of Course Completion'}
                       </div>
-                      <div
-                        style={{
-                          fontSize: '0.84rem',
-                          color: '#64748B',
-                          marginBottom: 14,
-                          fontStyle: 'italic',
-                        }}
-                      >
+                      <div className="text-xs sm:text-sm text-slate-500 mb-3.5 italic">
                         This is to officially certify that
                       </div>
 
                       {/* Scholar name */}
-                      <h2
-                        style={{
-                          fontSize: '2.4rem',
-                          fontWeight: 800,
-                          color: '#0F172A',
-                          letterSpacing: '-0.025em',
-                          lineHeight: 1.1,
-                          margin: '0 0 10px',
-                          fontFamily: 'Georgia, serif',
-                        }}
-                      >
+                      <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight leading-tight mt-0 mb-2.5 font-serif">
                         {certData.learnerName || (certData as any).studentName}
                       </h2>
 
-                      <p
-                        style={{
-                          fontSize: '0.88rem',
-                          color: '#64748B',
-                          maxWidth: 500,
-                          margin: '0 auto 16px',
-                          lineHeight: 1.6,
-                        }}
-                      >
+                      <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto mb-4 leading-relaxed">
                         has successfully fulfilled all prescribed coursework, laboratory requirements,
                         and proctored examinations for
                       </p>
 
                       {/* Course title */}
-                      <div
-                        style={{
-                          fontSize: '1.35rem',
-                          fontWeight: 800,
-                          color: '#1E293B',
-                          marginBottom: 4,
-                        }}
-                      >
+                      <div className="text-lg sm:text-xl font-extrabold text-slate-800 mb-1">
                         {certData.courseTitle}
                       </div>
                     </div>
 
                     {/* Metadata grid */}
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-                        gap: 12,
-                        padding: '14px 18px',
-                        backgroundColor: '#F8FAFC',
-                        borderRadius: 10,
-                        border: '1px solid #E2E8F0',
-                        fontSize: '0.8rem',
-                        marginBottom: 32,
-                      }}
-                    >
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 px-4 py-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs sm:text-sm mb-8">
                       {[
                         { label: 'ISSUING INSTITUTION', value: certData.institutionName || 'Institutional Partner' },
                         { label: 'CREDENTIAL TYPE', value: certData.type === 'ACHIEVEMENT' ? 'Academic Distinction' : 'Course Completion' },
@@ -662,27 +389,17 @@ export const CertificateVerifyPage: React.FC = () => {
                           mono: true,
                           primary: true,
                         },
-                      ].map(item => (
+                      ].map((item) => (
                         <div key={item.label}>
-                          <div
-                            style={{
-                              color: '#94A3B8',
-                              fontSize: '0.68rem',
-                              fontWeight: 700,
-                              letterSpacing: '0.08em',
-                              marginBottom: 3,
-                            }}
-                          >
+                          <div className="text-slate-400 text-[10px] font-bold tracking-wider mb-0.5">
                             {item.label}
                           </div>
                           <div
-                            style={{
-                              fontWeight: 700,
-                              color: item.primary ? '#3B82F6' : '#0F172A',
-                              fontFamily: item.mono ? 'JetBrains Mono, monospace' : 'inherit',
-                              fontSize: item.mono ? '0.78rem' : '0.84rem',
-                              wordBreak: 'break-all',
-                            }}
+                            className={cn(
+                              'font-bold break-all',
+                              item.primary ? 'text-blue-600' : 'text-slate-950',
+                              item.mono ? 'font-mono text-xs' : 'text-xs sm:text-sm'
+                            )}
                           >
                             {item.value}
                           </div>
@@ -691,109 +408,39 @@ export const CertificateVerifyPage: React.FC = () => {
                     </div>
 
                     {/* Signatures + QR row */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'flex-end',
-                        paddingTop: 20,
-                        borderTop: '1px solid #E2E8F0',
-                        flexWrap: 'wrap',
-                        gap: 20,
-                      }}
-                    >
+                    <div className="flex justify-between items-end pt-5 border-t border-slate-200 flex-wrap gap-5">
                       {/* Signatory 1 */}
-                      <div style={{ textAlign: 'left' }}>
-                        <div
-                          style={{
-                            fontFamily: 'Georgia, serif',
-                            fontSize: '1.05rem',
-                            color: '#1E293B',
-                            fontWeight: 700,
-                            fontStyle: 'italic',
-                            marginBottom: 6,
-                          }}
-                        >
+                      <div className="text-left">
+                        <div className="font-serif text-base sm:text-lg text-slate-800 font-bold italic mb-1.5">
                           Authorized Signatory
                         </div>
-                        <div
-                          style={{
-                            fontSize: '0.7rem',
-                            color: '#94A3B8',
-                            borderTop: '1px solid #CBD5E1',
-                            paddingTop: 4,
-                            minWidth: 150,
-                          }}
-                        >
+                        <div className="text-[11px] text-slate-400 border-t border-slate-300 pt-1 min-w-[150px]">
                           Academic Director, EduSphere
                         </div>
                       </div>
 
                       {/* QR code */}
-                      <div style={{ textAlign: 'center' }}>
-                        <div
-                          style={{
-                            border: '1px solid #E2E8F0',
-                            borderRadius: 8,
-                            padding: 6,
-                            display: 'inline-block',
-                            backgroundColor: '#FFFFFF',
-                          }}
-                        >
+                      <div className="text-center">
+                        <div className="border border-slate-200 rounded-lg p-1.5 inline-block bg-white">
                           {certData.qrCodeData ? (
                             <QrImage data={certData.qrCodeData} size={96} />
                           ) : (
-                            <div
-                              style={{
-                                width: 96,
-                                height: 96,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                backgroundColor: '#F1F5F9',
-                                borderRadius: 4,
-                              }}
-                            >
-                              <ShieldCheck size={36} color="#CBD5E1" />
+                            <div className="w-24 h-24 flex items-center justify-center bg-slate-100 rounded">
+                              <ShieldCheck size={36} className="text-slate-300" />
                             </div>
                           )}
                         </div>
-                        <div
-                          style={{
-                            fontSize: '0.62rem',
-                            color: '#94A3B8',
-                            fontFamily: 'JetBrains Mono, monospace',
-                            marginTop: 5,
-                            letterSpacing: '0.06em',
-                          }}
-                        >
+                        <div className="text-[10px] text-slate-400 font-mono mt-1.5 tracking-wider">
                           SCAN TO VERIFY
                         </div>
                       </div>
 
                       {/* Signatory 2 */}
-                      <div style={{ textAlign: 'right' }}>
-                        <div
-                          style={{
-                            fontFamily: 'Georgia, serif',
-                            fontSize: '1.05rem',
-                            color: '#1E293B',
-                            fontWeight: 700,
-                            fontStyle: 'italic',
-                            marginBottom: 6,
-                          }}
-                        >
+                      <div className="text-right">
+                        <div className="font-serif text-base sm:text-lg text-slate-800 font-bold italic mb-1.5">
                           National Board
                         </div>
-                        <div
-                          style={{
-                            fontSize: '0.7rem',
-                            color: '#94A3B8',
-                            borderTop: '1px solid #CBD5E1',
-                            paddingTop: 4,
-                            minWidth: 150,
-                          }}
-                        >
+                        <div className="text-[11px] text-slate-400 border-t border-slate-300 pt-1 min-w-[150px]">
                           Accreditation Authority
                         </div>
                       </div>
@@ -801,27 +448,9 @@ export const CertificateVerifyPage: React.FC = () => {
 
                     {/* SHA-256 hash strip */}
                     {(certData as any).hashStamp && (
-                      <div
-                        style={{
-                          marginTop: 20,
-                          padding: '8px 14px',
-                          backgroundColor: '#F1F5F9',
-                          borderRadius: 8,
-                          border: '1px solid #E2E8F0',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                        }}
-                      >
-                        <Lock size={12} color="#64748B" />
-                        <span
-                          style={{
-                            fontSize: '0.68rem',
-                            color: '#64748B',
-                            fontFamily: 'JetBrains Mono, monospace',
-                            wordBreak: 'break-all',
-                          }}
-                        >
+                      <div className="mt-5 px-3.5 py-2 bg-slate-100 rounded-lg border border-slate-200 flex items-center gap-2">
+                        <Lock size={12} className="text-slate-500 shrink-0" />
+                        <span className="text-[11px] text-slate-500 font-mono break-all">
                           SHA-256: {(certData as any).hashStamp}
                         </span>
                       </div>
@@ -830,18 +459,7 @@ export const CertificateVerifyPage: React.FC = () => {
                 </div>
 
                 {/* ── Actions bar ── */}
-                <div
-                  style={{
-                    padding: '14px 24px',
-                    backgroundColor: '#F8FAFC',
-                    borderTop: '1px solid #E2E8F0',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: 10,
-                  }}
-                >
+                <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-between items-center flex-wrap gap-2.5 print:hidden">
                   <Button
                     variant="secondary"
                     size="sm"
@@ -851,7 +469,7 @@ export const CertificateVerifyPage: React.FC = () => {
                     Print / Download Certificate
                   </Button>
 
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div className="flex gap-2">
                     <Button
                       variant="secondary"
                       size="sm"
@@ -873,64 +491,31 @@ export const CertificateVerifyPage: React.FC = () => {
                     </Button>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             )}
 
             {/* ── Not found state ── */}
             {!isLoading && hasSearched && !certData && (
-              <div
-                className="cert-result"
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid #FEE2E2',
-                  borderRadius: 16,
-                  padding: '52px 32px',
-                  textAlign: 'center',
-                  boxShadow: '0 4px 20px rgba(239,68,68,0.06)',
-                }}
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25 }}
+                className="bg-white border border-red-200 rounded-2xl px-6 sm:px-8 py-12 text-center shadow-sm"
               >
-                {/* Icon */}
-                <div
-                  style={{
-                    width: 64,
-                    height: 64,
-                    borderRadius: '50%',
-                    backgroundColor: '#FEF2F2',
-                    border: '1px solid #FECACA',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    margin: '0 auto 20px',
-                  }}
-                >
-                  <AlertCircle size={30} color="#EF4444" />
+                <div className="w-16 h-16 rounded-full bg-red-50 border border-red-200 flex items-center justify-center mx-auto mb-5">
+                  <AlertCircle size={30} className="text-red-500" />
                 </div>
 
-                <h3
-                  style={{
-                    fontSize: '1.3rem',
-                    fontWeight: 800,
-                    color: '#0F172A',
-                    marginBottom: 8,
-                  }}
-                >
+                <h3 className="text-xl font-extrabold text-slate-950 mb-2">
                   Credential Verification Failed
                 </h3>
 
-                <p
-                  style={{
-                    color: '#64748B',
-                    fontSize: '0.9rem',
-                    maxWidth: 480,
-                    margin: '0 auto 28px',
-                    lineHeight: 1.6,
-                  }}
-                >
+                <p className="text-slate-500 text-sm max-w-md mx-auto mb-7 leading-relaxed">
                   {statusMessage ||
                     'The entered credential identifier could not be verified in the national cryptographic ledger. Ensure the code is entered exactly as printed on the certificate.'}
                 </p>
 
-                <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+                <div className="flex gap-2.5 justify-center flex-wrap">
                   <Button
                     variant="secondary"
                     size="sm"
@@ -948,36 +533,21 @@ export const CertificateVerifyPage: React.FC = () => {
                     Back to Platform
                   </Button>
                 </div>
-              </div>
+              </motion.div>
             )}
 
             {/* ── Trust footer ── */}
-            <div
-              style={{
-                marginTop: 48,
-                display: 'flex',
-                justifyContent: 'center',
-                flexWrap: 'wrap',
-                gap: 20,
-              }}
-            >
+            <div className="mt-12 flex justify-center flex-wrap gap-5 print:hidden">
               {[
                 { icon: <ShieldCheck size={13} />, text: 'Cryptographically signed with SHA-256' },
                 { icon: <Lock size={13} />, text: 'Zero private data exposed' },
                 { icon: <CheckCircle2 size={13} />, text: 'WCAG 2.1 AA Compliant' },
-              ].map(item => (
+              ].map((item) => (
                 <div
                   key={item.text}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    fontSize: '0.76rem',
-                    color: '#94A3B8',
-                    fontWeight: 600,
-                  }}
+                  className="flex items-center gap-1.5 text-xs text-slate-400 font-semibold"
                 >
-                  <span style={{ color: '#CBD5E1' }}>{item.icon}</span>
+                  <span className="text-slate-300">{item.icon}</span>
                   {item.text}
                 </div>
               ))}

@@ -100,9 +100,9 @@ export const LandingPage: React.FC = () => {
       {/* Hero Section: Clean, Authoritative, Photographic */}
       <section className="bg-white border-b border-slate-200 py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-[1240px] mx-auto">
-          <div className="landing-hero-grid">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left Column: Mission & Search */}
-            <div>
+            <div className="lg:col-span-7">
               <div className="mb-4">
                 <span className="inline-flex items-center gap-2 bg-slate-100 border border-slate-200 text-slate-900 px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold tracking-wide">
                   <ShieldCheck size={16} className="text-blue-600 flex-shrink-0" />
@@ -110,7 +110,7 @@ export const LandingPage: React.FC = () => {
                 </span>
               </div>
 
-              <h1 className="hero-title text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-950 leading-tight tracking-tight mb-5">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-950 leading-tight tracking-tight mb-5">
                 Unified Learning Infrastructure for <span className="text-blue-600">National Scale</span>
               </h1>
 
@@ -119,7 +119,7 @@ export const LandingPage: React.FC = () => {
               </p>
 
               {/* Direct Course Discovery Form */}
-              <form onSubmit={handleSearch} className="hero-search-form flex gap-3 max-w-xl mb-6">
+              <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-3 max-w-xl mb-6">
                 <div className="relative flex-1 flex items-center">
                   <Search size={18} className="absolute left-3.5 text-slate-400 pointer-events-none" />
                   <input 
@@ -179,8 +179,8 @@ export const LandingPage: React.FC = () => {
             </div>
 
             {/* Right Column: High Quality Realistic Photography */}
-            <div>
-              <div className="rounded-xl overflow-hidden border border-slate-200 shadow-md bg-slate-100">
+            <div className="lg:col-span-5">
+              <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-lg bg-slate-100">
                 <div className="w-full aspect-[16/10] overflow-hidden">
                   <img 
                     src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1000&q=80" 

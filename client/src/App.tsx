@@ -30,9 +30,11 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{ padding: '48px 24px', textAlign: 'center' }}>
-          <h2>Something went wrong.</h2>
-          <p>Please refresh the page or return to the homepage.</p>
+        <div className="min-h-[50vh] flex flex-col items-center justify-center px-6 py-12 text-center">
+          <div className="max-w-md rounded-2xl border border-red-200 bg-white p-8 shadow-sm">
+            <h2 className="text-lg font-extrabold text-slate-900 mb-2">Something went wrong.</h2>
+            <p className="text-sm text-slate-600">Please refresh the page or return to the homepage.</p>
+          </div>
         </div>
       );
     }
@@ -45,12 +47,23 @@ const NotFoundPage: React.FC = () => {
   const { setCurrentPage } = useApp();
 
   return (
-    <div style={{ padding: '72px 20px', textAlign: 'center' }}>
-      <h2 style={{ marginBottom: 12 }}>Page not found</h2>
-      <p style={{ marginBottom: 18, color: '#64748B' }}>The route you requested does not exist.</p>
-      <button className="btn btn-primary" type="button" onClick={() => setCurrentPage('landing')}>
-        Return home
-      </button>
+    <div className="min-h-[60vh] flex flex-col items-center justify-center px-5 py-16 text-center">
+      <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 mb-4">
+          404 • Route Unavailable
+        </span>
+        <h2 className="text-2xl font-extrabold text-slate-900 mb-3 tracking-tight">Page not found</h2>
+        <p className="text-sm text-slate-500 mb-6 leading-relaxed">
+          The route you requested does not exist.
+        </p>
+        <button
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer"
+          type="button"
+          onClick={() => setCurrentPage('landing')}
+        >
+          Return home
+        </button>
+      </div>
     </div>
   );
 };
@@ -66,13 +79,19 @@ export const App: React.FC = () => {
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <Toaster richColors position="top-right" closeButton />
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased">
+      <Toaster richColors position="top-right" closeButton toastOptions={{ className: 'font-sans' }} />
       {!isDistractionFree && !isAuthPage && <Header />}
 
-      <div id="main-content" tabIndex={-1} style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <div id="main-content" tabIndex={-1} className="flex-1 flex flex-col outline-none">
         <AppErrorBoundary>
-          <React.Suspense fallback={<div style={{ padding: '48px 20px', textAlign: 'center', color: '#475569' }}>Loading EduSphere…</div>}>
+          <React.Suspense
+            fallback={
+              <div className="flex items-center justify-center py-20 px-5 text-sm font-medium text-slate-500">
+                Loading EduSphere…
+              </div>
+            }
+          >
             <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<AuthPage initialMode="signin" />} />

@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { cn } from '../../lib/utils';
 
 export interface TabItem {
   id: string;
@@ -70,7 +71,10 @@ export const Tabs: React.FC<TabsProps> = ({
         ref={tabListRef}
         role="tablist"
         aria-label={ariaLabel}
-        className={`inline-flex items-center p-1 bg-slate-100 rounded-lg border border-slate-200 select-none overflow-x-auto max-w-full ${className}`.trim()}
+        className={cn(
+          'inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200 select-none overflow-x-auto max-w-full',
+          className
+        )}
       >
         {tabs.map((tab, idx) => {
           const isActive = tab.id === activeTab;
@@ -87,21 +91,24 @@ export const Tabs: React.FC<TabsProps> = ({
               disabled={tab.disabled}
               onClick={() => onChange(tab.id)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`
-                inline-flex items-center justify-center font-semibold rounded-md transition-all duration-150 whitespace-nowrap outline-none
-                ${sizeStyles}
-                ${isActive
+              className={cn(
+                'inline-flex items-center justify-center font-semibold rounded-lg transition-all duration-150 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+                sizeStyles,
+                isActive
                   ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'}
-                ${tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}
-              `.trim()}
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60',
+                tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+              )}
             >
-              {tab.icon && <span aria-hidden="true" className="flex-shrink-0">{tab.icon}</span>}
+              {tab.icon && <span aria-hidden="true" className="shrink-0">{tab.icon}</span>}
               <span>{tab.label}</span>
               {typeof tab.count === 'number' && (
-                <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
-                  isActive ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-600'
-                }`}>
+                <span
+                  className={cn(
+                    'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
+                    isActive ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-600'
+                  )}
+                >
                   {tab.count}
                 </span>
               )}
@@ -119,7 +126,7 @@ export const Tabs: React.FC<TabsProps> = ({
         ref={tabListRef}
         role="tablist"
         aria-label={ariaLabel}
-        className={`flex items-center gap-2 select-none overflow-x-auto max-w-full pb-1 ${className}`.trim()}
+        className={cn('flex items-center gap-2 select-none overflow-x-auto max-w-full pb-1', className)}
       >
         {tabs.map((tab, idx) => {
           const isActive = tab.id === activeTab;
@@ -136,21 +143,24 @@ export const Tabs: React.FC<TabsProps> = ({
               disabled={tab.disabled}
               onClick={() => onChange(tab.id)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`
-                inline-flex items-center justify-center font-semibold rounded-full border transition-all duration-150 whitespace-nowrap outline-none
-                ${sizeStyles}
-                ${isActive
-                  ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'}
-                ${tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}
-              `.trim()}
+              className={cn(
+                'inline-flex items-center justify-center font-semibold rounded-full border transition-all duration-150 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+                sizeStyles,
+                isActive
+                  ? 'bg-blue-700 text-white border-blue-700 shadow-xs'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50',
+                tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+              )}
             >
-              {tab.icon && <span aria-hidden="true" className="flex-shrink-0">{tab.icon}</span>}
+              {tab.icon && <span aria-hidden="true" className="shrink-0">{tab.icon}</span>}
               <span>{tab.label}</span>
               {typeof tab.count === 'number' && (
-                <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
-                  isActive ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'
-                }`}>
+                <span
+                  className={cn(
+                    'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
+                    isActive ? 'bg-blue-800 text-white' : 'bg-slate-100 text-slate-600'
+                  )}
+                >
                   {tab.count}
                 </span>
               )}
@@ -168,7 +178,7 @@ export const Tabs: React.FC<TabsProps> = ({
       ref={tabListRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={`flex items-center border-b border-slate-200 select-none overflow-x-auto max-w-full ${className}`.trim()}
+      className={cn('flex items-center border-b border-slate-200 select-none overflow-x-auto max-w-full', className)}
     >
       {tabs.map((tab, idx) => {
         const isActive = tab.id === activeTab;
@@ -185,21 +195,24 @@ export const Tabs: React.FC<TabsProps> = ({
             disabled={tab.disabled}
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
-            className={`
-              inline-flex items-center justify-center font-semibold border-b-2 -mb-px transition-all duration-150 whitespace-nowrap outline-none
-              ${sizeStyles}
-              ${isActive
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'}
-              ${tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}
-            `.trim()}
+            className={cn(
+              'inline-flex items-center justify-center font-semibold border-b-2 -mb-px transition-all duration-150 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+              sizeStyles,
+              isActive
+                ? 'border-blue-700 text-blue-700'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300',
+              tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+            )}
           >
-            {tab.icon && <span aria-hidden="true" className="flex-shrink-0">{tab.icon}</span>}
+            {tab.icon && <span aria-hidden="true" className="shrink-0">{tab.icon}</span>}
             <span>{tab.label}</span>
             {typeof tab.count === 'number' && (
-              <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
-                isActive ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'
-              }`}>
+              <span
+                className={cn(
+                  'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
+                  isActive ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'
+                )}
+              >
                 {tab.count}
               </span>
             )}

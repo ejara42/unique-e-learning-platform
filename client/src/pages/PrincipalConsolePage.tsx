@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { useApp } from '../context/AppContext';
+import { motion } from 'framer-motion';
 import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
-import { ICourse, IStudentIntervention, IInstitutionalAnnouncement } from '../types';
+import { ICourse, IStudentIntervention } from '../types';
+import { cn } from '../lib/utils';
 import {
   GraduationCap,
   Users,
-  BookOpen,
   CheckCircle,
   XCircle,
   AlertTriangle,
@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   Star,
   Plus,
-  Eye,
   CheckCircle2,
   FileCheck,
   UserCheck,
@@ -22,8 +21,6 @@ import {
 import { Button, StatCard, Badge, Modal, Input, EmptyState, LoadingState, ErrorState } from '../components/ui';
 
 export const PrincipalConsolePage: React.FC = () => {
-  const { currentUser, setCurrentPage } = useApp();
-
   const [overview, setOverview] = useState<any | null>(null);
   const [coursesQueue, setCoursesQueue] = useState<ICourse[]>([]);
   const [teachers, setTeachers] = useState<any[]>([]);
@@ -49,8 +46,8 @@ export const PrincipalConsolePage: React.FC = () => {
   const [interventionNotes, setInterventionNotes] = useState('');
   const [isSubmittingIntervention, setIsSubmittingIntervention] = useState(false);
 
-  // Announcement Modal State
-  const [isAnnounceModalOpen, setIsAnnounceModalOpen] = useState(false);
+  // Announcement Form State
+  const [, setIsAnnounceModalOpen] = useState(false);
   const [annTitle, setAnnTitle] = useState('');
   const [annContent, setAnnContent] = useState('');
   const [annPriority, setAnnPriority] = useState<'NORMAL' | 'URGENT'>('NORMAL');
@@ -93,7 +90,7 @@ export const PrincipalConsolePage: React.FC = () => {
     setIsSubmittingReview(true);
     try {
       const res = await api.reviewCurriculum(selectedCourse.id, reviewAction, reviewRemarks);
-      setCoursesQueue(prev => prev.map(c => c.id === selectedCourse.id ? res.course : c));
+      setCoursesQueue((prev) => prev.map((c) => (c.id === selectedCourse.id ? res.course : c)));
       setIsReviewModalOpen(false);
       setSelectedCourse(null);
       setReviewRemarks('');
@@ -117,7 +114,7 @@ export const PrincipalConsolePage: React.FC = () => {
         interventionType,
         notes: interventionNotes.trim(),
       });
-      setInterventions(prev => [res.intervention, ...prev]);
+      setInterventions((prev) => [res.intervention, ...prev]);
       setIsInterventionModalOpen(false);
       setSelectedStudentId('');
       setInterventionReason('');
@@ -132,7 +129,7 @@ export const PrincipalConsolePage: React.FC = () => {
   const handleResolveIntervention = async (id: string) => {
     try {
       const res = await api.resolveIntervention(id);
-      setInterventions(prev => prev.map(item => item.id === id ? res.intervention : item));
+      setInterventions((prev) => prev.map((item) => (item.id === id ? res.intervention : item)));
     } catch (err: any) {
       alert(err.message || 'Failed to resolve intervention');
     }
@@ -161,60 +158,52 @@ export const PrincipalConsolePage: React.FC = () => {
     }
   };
 
+  const selectCls =
+    'w-full h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20';
+
   return (
-    <div className="dashboard-layout">
+    <div className="flex flex-col md:flex-row min-h-screen bg-slate-50 text-slate-900">
       <Sidebar />
 
-      <main className="dashboard-main">
+      <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
         {/* Principal Header */}
-        <div style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: 'var(--radius-lg)',
-          border: '1px solid var(--border-color)',
-          padding: '24px 28px',
-          marginBottom: 24,
-          boxShadow: 'var(--shadow-xs)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 16,
-        }}>
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24 }}
+          className="bg-white rounded-2xl border border-slate-200 px-5 py-5 sm:px-7 sm:py-6 mb-6 shadow-xs flex flex-wrap justify-between items-center gap-4"
+        >
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-              <span style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                backgroundColor: 'rgba(79, 70, 229, 0.08)',
-                color: 'var(--primary)',
-                padding: '3px 10px',
-                borderRadius: 999,
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-              }}>
+            <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
+              <span className="inline-flex items-center gap-1.5 bg-indigo-50 text-blue-700 px-2.5 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
                 <GraduationCap size={14} /> Institutional Principal
               </span>
-              <span style={{ fontSize: '0.8rem', color: 'var(--slate-500)' }}>
+              <span className="text-xs text-slate-500 font-medium">
                 {overview?.academicTerm || 'Academic Year 2026/2027'}
               </span>
             </div>
-            <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--slate-900)', letterSpacing: '-0.02em', margin: 0 }}>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight m-0">
               Academic Governance & Leadership Console
             </h1>
-            <p style={{ color: 'var(--slate-600)', fontSize: '0.88rem', margin: '4px 0 0' }}>
+            <p className="text-slate-600 text-xs sm:text-sm mt-1 mb-0">
               Supervise instructional quality, approve course curricula, audit faculty workload, and lead early academic interventions.
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: 10 }}>
-            <Button variant="primary" size="md" onClick={() => setIsAnnounceModalOpen(true)}>
-              <Megaphone size={16} /> Broadcast School Announcement
+          <div className="flex gap-2.5">
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => {
+                setActiveTab('broadcast');
+                setIsAnnounceModalOpen(true);
+              }}
+              leftIcon={<Megaphone size={16} />}
+            >
+              Broadcast School Announcement
             </Button>
           </div>
-        </div>
+        </motion.div>
 
         {/* Executive Stat Cards */}
         {isLoading ? (
@@ -223,17 +212,12 @@ export const PrincipalConsolePage: React.FC = () => {
           <ErrorState title="Console Error" message={errorMsg} onRetry={loadData} />
         ) : (
           <>
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-              gap: 16,
-              marginBottom: 24,
-            }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
               <StatCard
                 label="Curriculum Approvals"
-                value={overview?.pendingApprovals ?? coursesQueue.filter(c => c.approvalStatus !== 'APPROVED').length}
+                value={overview?.pendingApprovals ?? coursesQueue.filter((c) => c.approvalStatus !== 'APPROVED').length}
                 subtext="Pending Principal Review"
-                icon={<FileCheck size={20} color="#6366F1" />}
+                icon={<FileCheck size={20} />}
                 trendText="Quality Gate Active"
                 color="indigo"
               />
@@ -241,7 +225,7 @@ export const PrincipalConsolePage: React.FC = () => {
                 label="Faculty Instructors"
                 value={overview?.totalTeachers ?? teachers.length}
                 subtext="Supervised Faculty Members"
-                icon={<UserCheck size={20} color="#10B981" />}
+                icon={<UserCheck size={20} />}
                 trendText="100% Accredited"
                 color="teal"
               />
@@ -249,96 +233,67 @@ export const PrincipalConsolePage: React.FC = () => {
                 label="At-Risk Alerts"
                 value={atRiskStudents.length}
                 subtext="Students Needing Guidance"
-                icon={<AlertTriangle size={20} color="#EF4444" />}
+                icon={<AlertTriangle size={20} />}
                 trendText="Early Warning Telemetry"
                 color="warning"
               />
               <StatCard
                 label="Active Interventions"
-                value={interventions.filter(i => i.status !== 'RESOLVED').length}
+                value={interventions.filter((i) => i.status !== 'RESOLVED').length}
                 subtext="Counseling Cases Open"
-                icon={<ShieldCheck size={20} color="#F59E0B" />}
+                icon={<ShieldCheck size={20} />}
                 trendText="Academic Safety Net"
                 color="teal"
               />
             </div>
 
             {/* Navigation Tabs */}
-            <div style={{
-              display: 'flex',
-              gap: 8,
-              borderBottom: '1px solid var(--border-color)',
-              marginBottom: 20,
-            }}>
+            <div className="flex gap-2 border-b border-slate-200 mb-5 overflow-x-auto whitespace-nowrap">
               <button
+                type="button"
                 onClick={() => setActiveTab('curriculum')}
-                style={{
-                  padding: '10px 18px',
-                  border: 'none',
-                  background: 'none',
-                  borderBottom: activeTab === 'curriculum' ? '3px solid var(--primary)' : '3px solid transparent',
-                  color: activeTab === 'curriculum' ? 'var(--primary)' : 'var(--slate-600)',
-                  fontWeight: activeTab === 'curriculum' ? 700 : 500,
-                  fontSize: '0.92rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
+                className={cn(
+                  'px-4 py-2.5 bg-transparent border-b-[3px] -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+                  activeTab === 'curriculum'
+                    ? 'border-blue-700 text-blue-700 font-bold'
+                    : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
+                )}
               >
                 <FileCheck size={16} /> Curriculum Approval ({coursesQueue.length})
               </button>
               <button
+                type="button"
                 onClick={() => setActiveTab('faculty')}
-                style={{
-                  padding: '10px 18px',
-                  border: 'none',
-                  background: 'none',
-                  borderBottom: activeTab === 'faculty' ? '3px solid var(--primary)' : '3px solid transparent',
-                  color: activeTab === 'faculty' ? 'var(--primary)' : 'var(--slate-600)',
-                  fontWeight: activeTab === 'faculty' ? 700 : 500,
-                  fontSize: '0.92rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
+                className={cn(
+                  'px-4 py-2.5 bg-transparent border-b-[3px] -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+                  activeTab === 'faculty'
+                    ? 'border-blue-700 text-blue-700 font-bold'
+                    : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
+                )}
               >
                 <Users size={16} /> Faculty Supervision ({teachers.length})
               </button>
               <button
+                type="button"
                 onClick={() => setActiveTab('interventions')}
-                style={{
-                  padding: '10px 18px',
-                  border: 'none',
-                  background: 'none',
-                  borderBottom: activeTab === 'interventions' ? '3px solid var(--primary)' : '3px solid transparent',
-                  color: activeTab === 'interventions' ? 'var(--primary)' : 'var(--slate-600)',
-                  fontWeight: activeTab === 'interventions' ? 700 : 500,
-                  fontSize: '0.92rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
+                className={cn(
+                  'px-4 py-2.5 bg-transparent border-b-[3px] -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+                  activeTab === 'interventions'
+                    ? 'border-blue-700 text-blue-700 font-bold'
+                    : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
+                )}
               >
                 <AlertTriangle size={16} /> At-Risk Early Warning ({atRiskStudents.length})
               </button>
               <button
+                type="button"
                 onClick={() => setActiveTab('broadcast')}
-                style={{
-                  padding: '10px 18px',
-                  border: 'none',
-                  background: 'none',
-                  borderBottom: activeTab === 'broadcast' ? '3px solid var(--primary)' : '3px solid transparent',
-                  color: activeTab === 'broadcast' ? 'var(--primary)' : 'var(--slate-600)',
-                  fontWeight: activeTab === 'broadcast' ? 700 : 500,
-                  fontSize: '0.92rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
+                className={cn(
+                  'px-4 py-2.5 bg-transparent border-b-[3px] -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+                  activeTab === 'broadcast'
+                    ? 'border-blue-700 text-blue-700 font-bold'
+                    : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
+                )}
               >
                 <Megaphone size={16} /> School Announcements
               </button>
@@ -346,7 +301,7 @@ export const PrincipalConsolePage: React.FC = () => {
 
             {/* TAB 1: Curriculum Approval Gate */}
             {activeTab === 'curriculum' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="flex flex-col gap-3.5">
                 {coursesQueue.length === 0 ? (
                   <EmptyState
                     icon={<FileCheck size={32} />}
@@ -354,45 +309,43 @@ export const PrincipalConsolePage: React.FC = () => {
                     description="All curriculum offerings have been inspected or no new drafts are awaiting principal sign-off."
                   />
                 ) : (
-                  coursesQueue.map(course => (
+                  coursesQueue.map((course) => (
                     <div
                       key={course.id}
-                      style={{
-                        backgroundColor: '#FFFFFF',
-                        borderRadius: 'var(--radius-lg)',
-                        border: '1px solid var(--border-color)',
-                        padding: '20px 24px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        flexWrap: 'wrap',
-                        gap: 16,
-                      }}
+                      className="bg-white rounded-2xl border border-slate-200 px-5 py-5 sm:px-6 flex items-center justify-between flex-wrap gap-4 shadow-xs"
                     >
-                      <div style={{ minWidth: 280 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase' }}>
+                      <div className="min-w-[260px]">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-xs font-bold text-blue-700 uppercase">
                             {course.category}
                           </span>
-                          <Badge variant={course.approvalStatus === 'APPROVED' ? 'verified' : course.approvalStatus === 'REJECTED' ? 'danger' : 'pending'}>
+                          <Badge
+                            variant={
+                              course.approvalStatus === 'APPROVED'
+                                ? 'verified'
+                                : course.approvalStatus === 'REJECTED'
+                                  ? 'danger'
+                                  : 'pending'
+                            }
+                          >
                             {course.approvalStatus || 'APPROVED'}
                           </Badge>
                           {course.isPublished && <Badge variant="primary">Live in Catalog</Badge>}
                         </div>
-                        <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--slate-900)', margin: '0 0 4px' }}>
+                        <h3 className="text-base font-bold text-slate-900 mt-0 mb-1">
                           {course.title}
                         </h3>
-                        <div style={{ fontSize: '0.82rem', color: 'var(--slate-500)' }}>
+                        <div className="text-xs sm:text-sm text-slate-500">
                           Author: {course.instructorName} • Modules: {course.modules?.length || 0} • Duration: {course.durationHours || 0} hrs
                         </div>
                         {course.approvalRemarks && (
-                          <div style={{ fontSize: '0.8rem', color: 'var(--slate-600)', fontStyle: 'italic', marginTop: 4 }}>
+                          <div className="text-xs text-slate-600 italic mt-1">
                             Principal Note: "{course.approvalRemarks}"
                           </div>
                         )}
                       </div>
 
-                      <div style={{ display: 'flex', gap: 10 }}>
+                      <div className="flex flex-wrap gap-2.5">
                         <Button
                           variant="secondary"
                           size="sm"
@@ -401,8 +354,9 @@ export const PrincipalConsolePage: React.FC = () => {
                             setReviewAction('APPROVE');
                             setIsReviewModalOpen(true);
                           }}
+                          leftIcon={<CheckCircle size={14} className="text-emerald-600" />}
                         >
-                          <CheckCircle size={14} color="#10B981" /> Approve & Publish
+                          Approve & Publish
                         </Button>
                         <Button
                           variant="secondary"
@@ -412,8 +366,9 @@ export const PrincipalConsolePage: React.FC = () => {
                             setReviewAction('REJECT');
                             setIsReviewModalOpen(true);
                           }}
+                          leftIcon={<XCircle size={14} className="text-red-500" />}
                         >
-                          <XCircle size={14} color="#EF4444" /> Request Revisions
+                          Request Revisions
                         </Button>
                       </div>
                     </div>
@@ -424,7 +379,7 @@ export const PrincipalConsolePage: React.FC = () => {
 
             {/* TAB 2: Faculty Supervision */}
             {activeTab === 'faculty' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="flex flex-col gap-3.5">
                 {teachers.length === 0 ? (
                   <EmptyState
                     icon={<Users size={32} />}
@@ -432,62 +387,41 @@ export const PrincipalConsolePage: React.FC = () => {
                     description="No instructors are currently assigned to this institution."
                   />
                 ) : (
-                  teachers.map(t => (
+                  teachers.map((t) => (
                     <div
                       key={t.id}
-                      style={{
-                        backgroundColor: '#FFFFFF',
-                        borderRadius: 'var(--radius-lg)',
-                        border: '1px solid var(--border-color)',
-                        padding: '20px 24px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        flexWrap: 'wrap',
-                        gap: 16,
-                      }}
+                      className="bg-white rounded-2xl border border-slate-200 px-5 py-5 sm:px-6 flex items-center justify-between flex-wrap gap-4 shadow-xs"
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                        <div style={{
-                          width: 44,
-                          height: 44,
-                          borderRadius: '50%',
-                          backgroundColor: 'var(--primary)',
-                          color: '#FFFFFF',
-                          fontSize: '1rem',
-                          fontWeight: 700,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}>
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-11 h-11 rounded-full bg-blue-700 text-white text-base font-bold flex items-center justify-center shrink-0">
                           {t.fullName?.charAt(0) || 'T'}
                         </div>
                         <div>
-                          <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--slate-900)', margin: '0 0 2px' }}>
+                          <h4 className="text-base font-bold text-slate-900 mt-0 mb-0.5">
                             {t.fullName}
                           </h4>
-                          <span style={{ fontSize: '0.82rem', color: 'var(--slate-500)' }}>
+                          <span className="text-xs sm:text-sm text-slate-500">
                             {t.email} • Assigned Courses: {t.coursesCount}
                           </span>
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-                        <div style={{ textAlign: 'right' }}>
-                          <span style={{ fontSize: '0.72rem', color: 'var(--slate-500)', textTransform: 'uppercase', fontWeight: 700 }}>
+                      <div className="flex items-center gap-6">
+                        <div className="text-right">
+                          <span className="text-[11px] text-slate-500 uppercase font-bold block">
                             Active Learners
                           </span>
-                          <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--slate-900)' }}>
+                          <div className="text-lg font-extrabold text-slate-900">
                             {t.totalEnrolledStudents}
                           </div>
                         </div>
 
-                        <div style={{ textAlign: 'right' }}>
-                          <span style={{ fontSize: '0.72rem', color: 'var(--slate-500)', textTransform: 'uppercase', fontWeight: 700 }}>
+                        <div className="text-right">
+                          <span className="text-[11px] text-slate-500 uppercase font-bold block">
                             Student Rating
                           </span>
-                          <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#F59E0B', display: 'flex', alignItems: 'center', gap: 4 }}>
-                            <Star size={16} fill="#F59E0B" color="#F59E0B" /> {t.averageRating}
+                          <div className="text-lg font-extrabold text-amber-500 flex items-center justify-end gap-1">
+                            <Star size={16} className="fill-amber-500 text-amber-500" /> {t.averageRating}
                           </div>
                         </div>
 
@@ -502,64 +436,63 @@ export const PrincipalConsolePage: React.FC = () => {
             {/* TAB 3: Academic Interventions & Early Warning */}
             {activeTab === 'interventions' && (
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
                   <div>
-                    <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--slate-900)', margin: 0 }}>
+                    <h3 className="text-lg font-bold text-slate-900 m-0">
                       At-Risk Student Early-Warning System
                     </h3>
-                    <p style={{ fontSize: '0.84rem', color: 'var(--slate-600)', margin: '2px 0 0' }}>
+                    <p className="text-xs sm:text-sm text-slate-600 mt-0.5 mb-0">
                       Automated telemetry flags students with low attendance or failing test marks for proactive intervention.
                     </p>
                   </div>
-                  <Button variant="primary" size="sm" onClick={() => setIsInterventionModalOpen(true)}>
-                    <Plus size={14} /> Log Custom Intervention
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => setIsInterventionModalOpen(true)}
+                    leftIcon={<Plus size={14} />}
+                  >
+                    Log Custom Intervention
                   </Button>
                 </div>
 
                 {/* At-Risk Table */}
-                <div style={{
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: 'var(--radius-lg)',
-                  border: '1px solid var(--border-color)',
-                  overflow: 'hidden',
-                  marginBottom: 24,
-                }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto mb-6 shadow-xs">
+                  <table className="w-full border-collapse">
                     <thead>
-                      <tr style={{ backgroundColor: 'var(--slate-50)', textAlign: 'left', fontSize: '0.75rem', color: 'var(--slate-600)', textTransform: 'uppercase' }}>
-                        <th style={{ padding: '12px 16px' }}>Student Name</th>
-                        <th style={{ padding: '12px 16px' }}>Course</th>
-                        <th style={{ padding: '12px 16px', textAlign: 'center' }}>Progress</th>
-                        <th style={{ padding: '12px 16px', textAlign: 'center' }}>Risk Level</th>
-                        <th style={{ padding: '12px 16px' }}>Primary Concern</th>
-                        <th style={{ padding: '12px 16px', textAlign: 'right' }}>Action</th>
+                      <tr className="bg-slate-50 text-left text-xs text-slate-600 uppercase border-b border-slate-200">
+                        <th className="py-3 px-4">Student Name</th>
+                        <th className="py-3 px-4">Course</th>
+                        <th className="py-3 px-4 text-center">Progress</th>
+                        <th className="py-3 px-4 text-center">Risk Level</th>
+                        <th className="py-3 px-4">Primary Concern</th>
+                        <th className="py-3 px-4 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="divide-y divide-slate-100">
                       {atRiskStudents.length === 0 ? (
                         <tr>
-                          <td colSpan={6} style={{ padding: '24px', textAlign: 'center', color: 'var(--slate-500)', fontSize: '0.88rem' }}>
+                          <td colSpan={6} className="p-6 text-center text-slate-500 text-sm">
                             No at-risk indicators detected. Academic performance across all cohorts is within passing tolerances.
                           </td>
                         </tr>
                       ) : (
                         atRiskStudents.map((ars, idx) => (
-                          <tr key={idx} style={{ borderTop: '1px solid var(--slate-100)', fontSize: '0.88rem' }}>
-                            <td style={{ padding: '14px 16px', fontWeight: 600, color: 'var(--slate-900)' }}>
+                          <tr key={idx} className="text-sm hover:bg-slate-50/70 transition-colors">
+                            <td className="py-3.5 px-4 font-semibold text-slate-900">
                               {ars.studentName}
-                              <div style={{ fontSize: '0.75rem', color: 'var(--slate-500)', fontWeight: 400 }}>{ars.studentEmail}</div>
+                              <div className="text-xs text-slate-500 font-normal">{ars.studentEmail}</div>
                             </td>
-                            <td style={{ padding: '14px 16px', color: 'var(--slate-600)' }}>{ars.courseId}</td>
-                            <td style={{ padding: '14px 16px', textAlign: 'center' }}>{ars.progressPercentage}%</td>
-                            <td style={{ padding: '14px 16px', textAlign: 'center' }}>
+                            <td className="py-3.5 px-4 text-slate-600">{ars.courseId}</td>
+                            <td className="py-3.5 px-4 text-center">{ars.progressPercentage}%</td>
+                            <td className="py-3.5 px-4 text-center">
                               <Badge variant={ars.riskLevel === 'HIGH' ? 'danger' : 'pending'}>
                                 {ars.riskLevel}
                               </Badge>
                             </td>
-                            <td style={{ padding: '14px 16px', color: 'var(--slate-700)', fontSize: '0.82rem' }}>
+                            <td className="py-3.5 px-4 text-slate-700 text-xs sm:text-sm">
                               {ars.primaryReason}
                             </td>
-                            <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+                            <td className="py-3.5 px-4 text-right">
                               <Button
                                 variant="secondary"
                                 size="sm"
@@ -580,52 +513,43 @@ export const PrincipalConsolePage: React.FC = () => {
                 </div>
 
                 {/* Existing Interventions Case List */}
-                <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--slate-900)', marginBottom: 12 }}>
+                <h4 className="text-base font-bold text-slate-900 mb-3">
                   Active Academic Intervention Cases ({interventions.length})
                 </h4>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {interventions.map(int => (
+                <div className="flex flex-col gap-2.5">
+                  {interventions.map((item) => (
                     <div
-                      key={int.id}
-                      style={{
-                        backgroundColor: '#FFFFFF',
-                        borderRadius: 'var(--radius-lg)',
-                        border: '1px solid var(--border-color)',
-                        padding: '16px 20px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        flexWrap: 'wrap',
-                        gap: 12,
-                      }}
+                      key={item.id}
+                      className="bg-white rounded-2xl border border-slate-200 px-5 py-4 flex items-center justify-between flex-wrap gap-3 shadow-xs"
                     >
                       <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                          <Badge variant={int.status === 'RESOLVED' ? 'verified' : 'pending'}>
-                            {int.status}
+                        <div className="flex items-center gap-2 mb-1">
+                          <Badge variant={item.status === 'RESOLVED' ? 'verified' : 'pending'}>
+                            {item.status}
                           </Badge>
-                          <span style={{ fontSize: '0.78rem', color: 'var(--slate-500)' }}>
-                            Type: <strong>{int.interventionType.replace('_', ' ')}</strong> • Logged {new Date(int.createdAt).toLocaleDateString()}
+                          <span className="text-xs text-slate-500">
+                            Type: <strong>{item.interventionType.replace('_', ' ')}</strong> • Logged {new Date(item.createdAt).toLocaleDateString()}
                           </span>
                         </div>
-                        <div style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--slate-900)' }}>
-                          Student: {int.studentName} — Reason: {int.reason}
+                        <div className="text-sm font-bold text-slate-900">
+                          Student: {item.studentName} — Reason: {item.reason}
                         </div>
-                        {int.notes && (
-                          <div style={{ fontSize: '0.82rem', color: 'var(--slate-600)', marginTop: 2 }}>
-                            Counselor Notes: {int.notes}
+                        {item.notes && (
+                          <div className="text-xs text-slate-600 mt-0.5">
+                            Counselor Notes: {item.notes}
                           </div>
                         )}
                       </div>
 
-                      {int.status !== 'RESOLVED' && (
+                      {item.status !== 'RESOLVED' && (
                         <Button
                           variant="secondary"
                           size="sm"
-                          onClick={() => handleResolveIntervention(int.id)}
+                          onClick={() => handleResolveIntervention(item.id)}
+                          leftIcon={<CheckCircle2 size={14} className="text-emerald-600" />}
                         >
-                          <CheckCircle2 size={14} color="#10B981" /> Mark Resolved
+                          Mark Resolved
                         </Button>
                       )}
                     </div>
@@ -636,38 +560,31 @@ export const PrincipalConsolePage: React.FC = () => {
 
             {/* TAB 4: Broadcast Announcement */}
             {activeTab === 'broadcast' && (
-              <div style={{
-                backgroundColor: '#FFFFFF',
-                borderRadius: 'var(--radius-lg)',
-                border: '1px solid var(--border-color)',
-                padding: '28px',
-                maxWidth: 720,
-              }}>
-                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--slate-900)', marginBottom: 8 }}>
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 max-w-2xl shadow-xs">
+                <h3 className="text-xl font-extrabold text-slate-900 mb-2">
                   Publish Official Institutional Bulletin
                 </h3>
-                <p style={{ color: 'var(--slate-600)', fontSize: '0.88rem', marginBottom: 24 }}>
+                <p className="text-slate-600 text-sm mb-6">
                   Broadcasting as Principal. This bulletin will be pushed directly to the dashboards and notifications of the selected audience.
                 </p>
 
-                <form onSubmit={handlePostAnnouncement} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <form onSubmit={handlePostAnnouncement} className="flex flex-col gap-4">
                   <Input
                     label="Bulletin Title *"
                     placeholder="e.g., End-of-Term Examination Schedule & Academic Policy Updates"
                     value={annTitle}
-                    onChange={e => setAnnTitle(e.target.value)}
+                    onChange={(e) => setAnnTitle(e.target.value)}
                     required
                   />
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 600, color: 'var(--slate-700)', marginBottom: 6 }}>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                       Target Audience *
                     </label>
                     <select
-                      className="input-field"
+                      className={selectCls}
                       value={annAudience}
-                      onChange={e => setAnnAudience(e.target.value as any)}
-                      style={{ width: '100%' }}
+                      onChange={(e) => setAnnAudience(e.target.value as any)}
                     >
                       <option value="ALL">All Campus Community (Students & Faculty)</option>
                       <option value="STUDENTS">Students & Learners Only</option>
@@ -676,14 +593,13 @@ export const PrincipalConsolePage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 600, color: 'var(--slate-700)', marginBottom: 6 }}>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                       Priority Level *
                     </label>
                     <select
-                      className="input-field"
+                      className={selectCls}
                       value={annPriority}
-                      onChange={e => setAnnPriority(e.target.value as any)}
-                      style={{ width: '100%' }}
+                      onChange={(e) => setAnnPriority(e.target.value as any)}
                     >
                       <option value="NORMAL">Normal Priority</option>
                       <option value="URGENT">Urgent Action Required</option>
@@ -691,21 +607,20 @@ export const PrincipalConsolePage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 600, color: 'var(--slate-700)', marginBottom: 6 }}>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                       Bulletin Content *
                     </label>
                     <textarea
-                      className="input-field"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 resize-y"
                       rows={5}
                       placeholder="Write the institutional communication details here…"
                       value={annContent}
-                      onChange={e => setAnnContent(e.target.value)}
+                      onChange={(e) => setAnnContent(e.target.value)}
                       required
-                      style={{ width: '100%', resize: 'vertical' }}
                     />
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+                  <div className="flex justify-end mt-2">
                     <Button variant="primary" type="submit" disabled={isSubmittingAnn}>
                       {isSubmittingAnn ? 'Publishing…' : 'Publish Institutional Announcement'}
                     </Button>
@@ -724,16 +639,15 @@ export const PrincipalConsolePage: React.FC = () => {
           subtitle={`Inspect and govern curriculum quality for "${selectedCourse?.title}".`}
           maxWidth={560}
         >
-          <form onSubmit={handleReviewSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <form onSubmit={handleReviewSubmit} className="flex flex-col gap-4">
             <div>
-              <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 600, color: 'var(--slate-700)', marginBottom: 6 }}>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Principal Decision
               </label>
               <select
-                className="input-field"
+                className={selectCls}
                 value={reviewAction}
-                onChange={e => setReviewAction(e.target.value as any)}
-                style={{ width: '100%' }}
+                onChange={(e) => setReviewAction(e.target.value as any)}
               >
                 <option value="APPROVE">Approve & Publish (Authorized for institutional catalog)</option>
                 <option value="REJECT">Reject / Request Changes (Return to instructor)</option>
@@ -742,12 +656,16 @@ export const PrincipalConsolePage: React.FC = () => {
 
             <Input
               label="Evaluation Notes & Remarks"
-              placeholder={reviewAction === 'APPROVE' ? 'e.g., Curriculum meets all rigorous accreditation standards.' : 'e.g., Module 3 requires additional assessment rubrics.'}
+              placeholder={
+                reviewAction === 'APPROVE'
+                  ? 'e.g., Curriculum meets all rigorous accreditation standards.'
+                  : 'e.g., Module 3 requires additional assessment rubrics.'
+              }
               value={reviewRemarks}
-              onChange={e => setReviewRemarks(e.target.value)}
+              onChange={(e) => setReviewRemarks(e.target.value)}
             />
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
+            <div className="flex justify-end gap-2.5 mt-2">
               <Button variant="secondary" type="button" onClick={() => setIsReviewModalOpen(false)}>
                 Cancel
               </Button>
@@ -766,24 +684,23 @@ export const PrincipalConsolePage: React.FC = () => {
           subtitle="Log proactive educational intervention to support an at-risk learner."
           maxWidth={560}
         >
-          <form onSubmit={handleCreateIntervention} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <form onSubmit={handleCreateIntervention} className="flex flex-col gap-4">
             <Input
               label="Student ID *"
               placeholder="e.g. user-123"
               value={selectedStudentId}
-              onChange={e => setSelectedStudentId(e.target.value)}
+              onChange={(e) => setSelectedStudentId(e.target.value)}
               required
             />
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 600, color: 'var(--slate-700)', marginBottom: 6 }}>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Intervention Strategy *
               </label>
               <select
-                className="input-field"
+                className={selectCls}
                 value={interventionType}
-                onChange={e => setInterventionType(e.target.value)}
-                style={{ width: '100%' }}
+                onChange={(e) => setInterventionType(e.target.value)}
               >
                 <option value="ACADEMIC_COUNSELING">1-on-1 Academic Counseling</option>
                 <option value="PEER_TUTORING">Peer Tutoring & Study Group Assignment</option>
@@ -795,7 +712,7 @@ export const PrincipalConsolePage: React.FC = () => {
               label="Reason for Intervention *"
               placeholder="e.g., Course progress below 20% and missed 3 consecutive lectures"
               value={interventionReason}
-              onChange={e => setInterventionReason(e.target.value)}
+              onChange={(e) => setInterventionReason(e.target.value)}
               required
             />
 
@@ -803,10 +720,10 @@ export const PrincipalConsolePage: React.FC = () => {
               label="Action Plan & Notes"
               placeholder="e.g., Assigned tutor Dr. Worku; weekly progress review on Fridays."
               value={interventionNotes}
-              onChange={e => setInterventionNotes(e.target.value)}
+              onChange={(e) => setInterventionNotes(e.target.value)}
             />
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
+            <div className="flex justify-end gap-2.5 mt-2">
               <Button variant="secondary" type="button" onClick={() => setIsInterventionModalOpen(false)}>
                 Cancel
               </Button>

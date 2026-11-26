@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
@@ -15,10 +16,9 @@ import {
   ShieldCheck,
   Calendar,
   Lock,
-  Compass,
-  AlertCircle
+  Compass
 } from 'lucide-react';
-import { Button } from '../components/ui';
+import { Button, StatCard, Badge } from '../components/ui';
 
 export const LearnerDashboard: React.FC = () => {
   const { currentUser, openCourse, setCurrentPage, openVerification, openLiveClass } = useApp();
@@ -39,52 +39,45 @@ export const LearnerDashboard: React.FC = () => {
     }
 
     Promise.all([
-      api.getMyCourses().then(res => setEnrollments(res.enrollments || [])).catch(() => setEnrollments([])),
-      api.getLiveSessions().then(res => setLiveSessions(res.sessions || [])).catch(() => setLiveSessions([])),
-      api.getCertificates().then(res => setCertificates(res.certificates || [])).catch(() => setCertificates([])),
-      api.getCourses().then(res => setRecommended((res.courses || []).slice(0, 3))).catch(() => setRecommended([])),
+      api.getMyCourses().then((res) => setEnrollments(res.enrollments || [])).catch(() => setEnrollments([])),
+      api.getLiveSessions().then((res) => setLiveSessions(res.sessions || [])).catch(() => setLiveSessions([])),
+      api.getCertificates().then((res) => setCertificates(res.certificates || [])).catch(() => setCertificates([])),
+      api.getCourses().then((res) => setRecommended((res.courses || []).slice(0, 3))).catch(() => setRecommended([])),
     ]).finally(() => setIsLoading(false));
   }, [currentUser, setCurrentPage]);
 
   const enrolledCount = enrollments.length;
-  const completedCount = enrollments.filter(e => e.status === 'COMPLETED' || (e.progressPercentage || 0) >= 100).length;
+  const completedCount = enrollments.filter((e) => e.status === 'COMPLETED' || (e.progressPercentage || 0) >= 100).length;
   const inProgressCount = enrolledCount - completedCount;
 
   return (
-    <div className="dashboard-layout">
+    <div className="flex flex-col md:flex-row min-h-screen bg-slate-50 text-slate-900">
       {/* Sidebar Navigation */}
       <Sidebar />
 
       {/* Main Content Area */}
-      <main className="dashboard-main">
+      <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
         {/* Professional Header */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          flexWrap: 'wrap',
-          gap: 16,
-          marginBottom: 28,
-          padding: '24px',
-          borderRadius: 'var(--radius-lg)',
-          border: '1px solid var(--border-color)',
-          backgroundColor: '#FFFFFF',
-          boxShadow: 'var(--shadow-xs)',
-        }}>
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+          className="flex flex-wrap justify-between items-start gap-4 mb-7 p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs"
+        >
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--primary)', fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
+            <div className="flex items-center gap-2 text-blue-700 text-xs font-bold uppercase tracking-wider mb-1.5">
               <ShieldCheck size={14} />
               <span>Learner Workspace</span>
             </div>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy-950)', letterSpacing: '-0.025em', margin: 0 }}>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
               Welcome back, {currentUser?.fullName || 'Scholar'}
             </h1>
-            <p style={{ color: 'var(--slate-500)', fontSize: '0.88rem', marginTop: 4, maxWidth: 640 }}>
+            <p className="text-slate-500 text-sm mt-1 max-w-2xl">
               Track courseware progress, join scheduled live lectures, and review your cryptographically verified certificates.
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <div className="flex flex-wrap gap-2.5">
             <Button
               variant="secondary"
               size="md"
@@ -102,129 +95,60 @@ export const LearnerDashboard: React.FC = () => {
               Verify Certificate
             </Button>
           </div>
-        </div>
+        </motion.div>
 
         {/* 4 Metric Summary Cards */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: 16,
-          marginBottom: 32,
-        }}>
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '18px 20px',
-            boxShadow: 'var(--shadow-xs)',
-          }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--slate-500)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Enrolled Courses
-            </div>
-            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--navy-950)', marginTop: 4, letterSpacing: '-0.02em' }}>
-              {enrolledCount}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--slate-500)', marginTop: 4 }}>
-              Active in portfolio
-            </div>
-          </div>
-
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '18px 20px',
-            boxShadow: 'var(--shadow-xs)',
-          }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--slate-500)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              In Progress
-            </div>
-            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--primary)', marginTop: 4, letterSpacing: '-0.02em' }}>
-              {inProgressCount}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--slate-500)', marginTop: 4 }}>
-              Ongoing lessons
-            </div>
-          </div>
-
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '18px 20px',
-            boxShadow: 'var(--shadow-xs)',
-          }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--slate-500)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Completed Curricula
-            </div>
-            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#10B981', marginTop: 4, letterSpacing: '-0.02em' }}>
-              {completedCount}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--slate-500)', marginTop: 4 }}>
-              Graduated programs
-            </div>
-          </div>
-
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '18px 20px',
-            boxShadow: 'var(--shadow-xs)',
-          }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--slate-500)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Verified Credentials
-            </div>
-            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--navy-950)', marginTop: 4, letterSpacing: '-0.02em' }}>
-              {certificates.length || completedCount}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--slate-500)', marginTop: 4 }}>
-              SHA-256 stamped certificates
-            </div>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
+          <StatCard
+            label="Enrolled Courses"
+            value={enrolledCount}
+            subtext="Active in portfolio"
+            icon={<BookOpen size={20} />}
+            color="indigo"
+          />
+          <StatCard
+            label="In Progress"
+            value={inProgressCount}
+            subtext="Ongoing lessons"
+            icon={<Clock size={20} />}
+            color="primary"
+          />
+          <StatCard
+            label="Completed Curricula"
+            value={completedCount}
+            subtext="Graduated programs"
+            icon={<CheckCircle2 size={20} />}
+            color="teal"
+          />
+          <StatCard
+            label="Verified Credentials"
+            value={certificates.length || completedCount}
+            subtext="SHA-256 stamped certificates"
+            icon={<Award size={20} />}
+            color="purple"
+          />
         </div>
 
         {/* 2-Column Responsive Workspace Grid */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1.4fr) minmax(320px, 0.6fr)',
-          gap: 24,
-          alignItems: 'start',
-        }}>
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.6fr)] gap-6 items-start">
           {/* Main Learning Track Column */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-
+          <div className="flex flex-col gap-7 min-w-0">
             {/* Continue Learning Section */}
-            <section style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '24px',
-              boxShadow: 'var(--shadow-xs)',
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+            <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs">
+              <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
                 <div>
-                  <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-950)', margin: 0 }}>
+                  <h2 className="text-lg font-extrabold text-slate-950 m-0">
                     Continue Learning
                   </h2>
-                  <p style={{ color: 'var(--slate-500)', fontSize: '0.82rem', marginTop: 2, margin: 0 }}>
+                  <p className="text-slate-500 text-xs sm:text-sm mt-0.5 m-0">
                     Resume your current active courses and completed assignments.
                   </p>
                 </div>
                 {enrollments.length > 0 && (
                   <button
+                    type="button"
                     onClick={() => setCurrentPage('my-courses')}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--primary)',
-                      fontWeight: 700,
-                      fontSize: '0.82rem',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      cursor: 'pointer',
-                    }}
+                    className="inline-flex items-center gap-1 text-blue-700 hover:text-blue-800 font-bold text-xs sm:text-sm bg-transparent border-0 cursor-pointer"
                   >
                     <span>View all enrollments</span>
                     <ArrowRight size={13} />
@@ -233,44 +157,29 @@ export const LearnerDashboard: React.FC = () => {
               </div>
 
               {isLoading ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  {[1, 2].map(i => (
+                <div className="flex flex-col gap-4">
+                  {[1, 2].map((i) => (
                     <div
                       key={i}
                       data-testid="enrollment-skeleton"
-                      style={{
-                        border: '1px solid var(--border-color)',
-                        borderRadius: 'var(--radius-md)',
-                        padding: '16px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 16,
-                        backgroundColor: '#FFFFFF',
-                      }}
-                      className="animate-pulse"
+                      className="border border-slate-200 rounded-xl p-4 flex items-center gap-4 bg-white animate-pulse"
                     >
-                      <div style={{ width: 64, height: 64, borderRadius: 'var(--radius-md)', backgroundColor: '#E2E8F0' }} />
-                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        <div style={{ width: '30%', height: 14, backgroundColor: '#E2E8F0', borderRadius: 4 }} />
-                        <div style={{ width: '60%', height: 18, backgroundColor: '#E2E8F0', borderRadius: 4 }} />
-                        <div style={{ width: '40%', height: 12, backgroundColor: '#E2E8F0', borderRadius: 4 }} />
+                      <div className="w-16 h-16 rounded-xl bg-slate-200 shrink-0" />
+                      <div className="flex-1 flex flex-col gap-2">
+                        <div className="w-[30%] h-3.5 bg-slate-200 rounded" />
+                        <div className="w-[60%] h-4 bg-slate-200 rounded" />
+                        <div className="w-[40%] h-3 bg-slate-200 rounded" />
                       </div>
                     </div>
                   ))}
                 </div>
               ) : enrollments.length === 0 ? (
-                <div style={{
-                  padding: '40px 20px',
-                  textAlign: 'center',
-                  backgroundColor: 'var(--slate-50)',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px dashed var(--border-color)',
-                }}>
-                  <BookOpen size={36} color="var(--slate-400)" style={{ margin: '0 auto 12px' }} />
-                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 4 }}>
+                <div className="py-10 px-5 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                  <BookOpen size={36} className="text-slate-400 mx-auto mb-3" />
+                  <h3 className="text-base font-bold text-slate-950 mb-1">
                     No active enrollments found
                   </h3>
-                  <p style={{ fontSize: '0.84rem', color: 'var(--slate-500)', maxWidth: 400, margin: '0 auto 16px' }}>
+                  <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mb-4">
                     Browse our multi-tier course catalog to register for primary, secondary, college, or university coursework.
                   </p>
                   <Button
@@ -283,8 +192,8 @@ export const LearnerDashboard: React.FC = () => {
                   </Button>
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  {enrollments.map(enr => {
+                <div className="flex flex-col gap-4">
+                  {enrollments.map((enr) => {
                     const course = enr.course;
                     if (!course) return null;
                     const isCompleted = enr.status === 'COMPLETED' || (enr.progressPercentage || 0) >= 100;
@@ -293,52 +202,50 @@ export const LearnerDashboard: React.FC = () => {
                     return (
                       <div
                         key={enr.id}
-                        style={{
-                          border: '1px solid var(--border-color)',
-                          borderRadius: 'var(--radius-md)',
-                          padding: '16px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 16,
-                          flexWrap: 'wrap',
-                          backgroundColor: '#FFFFFF',
-                          transition: 'border-color 0.15s ease',
-                        }}
+                        className="border border-slate-200 hover:border-slate-300 rounded-xl p-4 flex items-center justify-between gap-4 flex-wrap bg-white transition-all"
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 240, flex: 1 }}>
+                        <div className="flex items-center gap-3.5 min-w-[220px] flex-1">
                           {course.thumbnailUrl && (
                             <img
                               src={course.thumbnailUrl}
                               alt=""
-                              style={{ width: 64, height: 64, borderRadius: 'var(--radius-md)', objectFit: 'cover', flexShrink: 0, border: '1px solid var(--border-subtle)' }}
+                              className="w-16 h-16 rounded-xl object-cover shrink-0 border border-slate-200"
                             />
                           )}
-                          <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
                               {course.category}
                             </div>
-                            <h3 style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--navy-950)', margin: '2px 0 6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <h3 className="text-sm sm:text-base font-bold text-slate-950 mt-0.5 mb-1.5 truncate">
                               {course.title}
                             </h3>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.78rem', color: 'var(--slate-500)' }}>
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                               <Clock size={12} />
                               <span>{isCompleted ? 'Curriculum Completed' : `${pct}% completed`}</span>
-                              <span>•</span>
-                              {course.institutionName && <span>{course.institutionName}</span>}
+                              {course.institutionName && (
+                                <>
+                                  <span>•</span>
+                                  <span>{course.institutionName}</span>
+                                </>
+                              )}
                             </div>
                           </div>
                         </div>
 
                         {/* Progress Meter & Action */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 200, justifyContent: 'flex-end' }}>
-                          <div style={{ width: 100 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, color: 'var(--slate-500)', marginBottom: 4 }}>
+                        <div className="flex items-center gap-4 min-w-[200px] justify-end ml-auto">
+                          <div className="w-24">
+                            <div className="flex justify-between text-xs font-semibold text-slate-500 mb-1">
                               <span>Progress</span>
                               <span>{pct}%</span>
                             </div>
-                            <div style={{ width: '100%', height: 6, backgroundColor: 'var(--slate-100)', borderRadius: 999, overflow: 'hidden' }}>
-                              <div style={{ width: `${pct}%`, height: '100%', backgroundColor: isCompleted ? '#10B981' : 'var(--primary)' }} />
+                            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                              <div
+                                style={{ width: `${pct}%` }}
+                                className={`h-full transition-all duration-300 ${
+                                  isCompleted ? 'bg-emerald-500' : 'bg-blue-600'
+                                }`}
+                              />
                             </div>
                           </div>
 
@@ -359,19 +266,13 @@ export const LearnerDashboard: React.FC = () => {
             </section>
 
             {/* Upcoming Live Sessions & Lectures */}
-            <section style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '24px',
-              boxShadow: 'var(--shadow-xs)',
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs">
+              <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
                 <div>
-                  <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-950)', margin: 0 }}>
+                  <h2 className="text-lg font-extrabold text-slate-950 m-0">
                     Live Synchronous Classrooms
                   </h2>
-                  <p style={{ color: 'var(--slate-500)', fontSize: '0.82rem', marginTop: 2, margin: 0 }}>
+                  <p className="text-slate-500 text-xs sm:text-sm mt-0.5 m-0">
                     Interactive WebRTC cloud lectures scheduled with your faculty.
                   </p>
                 </div>
@@ -386,50 +287,31 @@ export const LearnerDashboard: React.FC = () => {
               </div>
 
               {liveSessions.length === 0 ? (
-                <div style={{
-                  padding: '28px 20px',
-                  textAlign: 'center',
-                  backgroundColor: 'var(--slate-50)',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px dashed var(--border-color)',
-                  fontSize: '0.86rem',
-                  color: 'var(--slate-500)',
-                }}>
+                <div className="py-7 px-5 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300 text-xs sm:text-sm text-slate-500">
                   No live sessions currently scheduled. You will be notified when your instructor begins a broadcast.
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {liveSessions.map(sess => (
+                <div className="flex flex-col gap-3">
+                  {liveSessions.map((sess) => (
                     <div
                       key={sess.id}
-                      style={{
-                        border: '1px solid var(--border-color)',
-                        borderRadius: 'var(--radius-md)',
-                        padding: '14px 18px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 16,
-                      }}
+                      className="border border-slate-200 rounded-xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-4 hover:border-slate-300 transition-colors"
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <div style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 'var(--radius-md)',
-                          backgroundColor: sess.status === 'LIVE' ? 'rgba(239, 68, 68, 0.1)' : 'var(--slate-100)',
-                          color: sess.status === 'LIVE' ? '#EF4444' : 'var(--navy-800)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}>
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                            sess.status === 'LIVE'
+                              ? 'bg-red-500/10 text-red-500'
+                              : 'bg-slate-100 text-slate-800'
+                          }`}
+                        >
                           <Video size={18} />
                         </div>
                         <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--navy-950)' }}>
+                          <div className="font-bold text-sm text-slate-950">
                             {sess.title}
                           </div>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--slate-500)', display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
+                          <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
                             <Calendar size={12} />
                             <span>{new Date(sess.scheduledStartTime).toLocaleString()}</span>
                             <span>•</span>
@@ -453,78 +335,59 @@ export const LearnerDashboard: React.FC = () => {
 
             {/* Recommended Programs */}
             {recommended.length > 0 && (
-              <section style={{
-                backgroundColor: '#FFFFFF',
-                border: '1px solid var(--border-color)',
-                borderRadius: 'var(--radius-lg)',
-                padding: '24px',
-                boxShadow: 'var(--shadow-xs)',
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs">
+                <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
                   <div>
-                    <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-950)', margin: 0 }}>
+                    <h2 className="text-lg font-extrabold text-slate-950 m-0">
                       Recommended Curricula
                     </h2>
-                    <p style={{ color: 'var(--slate-500)', fontSize: '0.82rem', marginTop: 2, margin: 0 }}>
+                    <p className="text-slate-500 text-xs sm:text-sm mt-0.5 m-0">
                       Accredited coursework relevant to your learning path.
                     </p>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setCurrentPage('landing')}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--primary)',
-                      fontWeight: 700,
-                      fontSize: '0.82rem',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      cursor: 'pointer',
-                    }}
+                    className="inline-flex items-center gap-1 text-blue-700 hover:text-blue-800 font-bold text-xs sm:text-sm bg-transparent border-0 cursor-pointer"
                   >
                     <span>Browse catalog</span>
                     <ArrowRight size={13} />
                   </button>
                 </div>
 
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                  gap: 16,
-                }}>
-                  {recommended.map(course => (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {recommended.map((course) => (
                     <div
                       key={course.id}
                       onClick={() => openCourse(course.id)}
-                      style={{
-                        border: '1px solid var(--border-color)',
-                        borderRadius: 'var(--radius-md)',
-                        overflow: 'hidden',
-                        cursor: 'pointer',
-                        transition: 'border-color 0.15s ease',
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openCourse(course.id);
+                        }
                       }}
-                      onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--slate-400)')}
-                      onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--border-color)')}
+                      className="border border-slate-200 hover:border-slate-400 hover:shadow-sm rounded-xl overflow-hidden cursor-pointer transition-all bg-white group"
                     >
                       <img
                         src={course.thumbnailUrl}
                         alt={course.title}
-                        style={{ width: '100%', height: 110, objectFit: 'cover' }}
+                        className="w-full h-28 object-cover group-hover:scale-[1.02] transition-transform duration-200"
                       />
-                      <div style={{ padding: '12px' }}>
-                        <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase' }}>
+                      <div className="p-3">
+                        <div className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
                           {course.category}
                         </div>
-                        <h4 style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--navy-950)', margin: '4px 0 8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <h4 className="text-sm font-bold text-slate-950 mt-1 mb-2 truncate">
                           {course.title}
                         </h4>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.78rem' }}>
-                          <span style={{ display: 'flex', alignItems: 'center', gap: 3, fontWeight: 700, color: '#D97706' }}>
-                            <Star size={12} fill="#F59E0B" color="#F59E0B" />
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="inline-flex items-center gap-1 font-bold text-amber-600">
+                            <Star size={12} className="fill-amber-500 text-amber-500" />
                             <span>{course.rating.toFixed(1)}</span>
                           </span>
-                          <span style={{ fontWeight: 800, color: 'var(--navy-950)' }}>
+                          <span className="font-extrabold text-slate-950">
                             {course.price === 0 ? 'Free' : `$${course.price}`}
                           </span>
                         </div>
@@ -537,104 +400,54 @@ export const LearnerDashboard: React.FC = () => {
           </div>
 
           {/* Right Rail: Credentials & Compliance Dossier */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-
+          <div className="flex flex-col gap-6 min-w-0">
             {/* Verifiable Credentials Dossier */}
-            <div style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '22px',
-              boxShadow: 'var(--shadow-xs)',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                <Award size={18} color="var(--primary)" />
-                <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--navy-950)', margin: 0 }}>
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs">
+              <div className="flex items-center gap-2 mb-3">
+                <Award size={18} className="text-blue-700" />
+                <h3 className="text-base font-extrabold text-slate-950 m-0">
                   Earned Credentials
                 </h3>
               </div>
-              <p style={{ fontSize: '0.82rem', color: 'var(--slate-500)', lineHeight: 1.5, marginBottom: 16 }}>
+              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed mb-4">
                 Official certificates granted upon passing proctored assessments, cryptographically verifiable via SHA-256 hash.
               </p>
 
               {certificates.length === 0 ? (
-                <div style={{
-                  padding: '24px 16px',
-                  textAlign: 'center',
-                  backgroundColor: 'var(--slate-50)',
-                  borderRadius: 'var(--radius-md)',
-                  fontSize: '0.82rem',
-                  color: 'var(--slate-500)',
-                  border: '1px dashed var(--border-color)',
-                }}>
+                <div className="py-6 px-4 text-center bg-slate-50 rounded-xl text-xs sm:text-sm text-slate-500 border border-dashed border-slate-300">
                   Complete all modules and achieve a passing score in the final assessment to earn your official certificate.
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {certificates.map(cert => (
+                <div className="flex flex-col gap-3">
+                  {certificates.map((cert) => (
                     <div
                       key={cert.id}
-                      style={{
-                        backgroundColor: 'var(--slate-50)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: 'var(--radius-md)',
-                        padding: '12px 14px',
-                      }}
+                      className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3"
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
-                        <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--navy-950)' }}>
+                      <div className="flex justify-between items-start gap-2 mb-1">
+                        <div className="font-bold text-sm text-slate-950">
                           {cert.courseTitle}
                         </div>
-                        <span style={{
-                          backgroundColor: '#F0FDF4',
-                          color: '#166534',
-                          border: '1px solid #BBF7D0',
-                          padding: '2px 6px',
-                          borderRadius: 'var(--radius-sm)',
-                          fontSize: '0.7rem',
-                          fontWeight: 700,
-                        }}>
+                        <Badge variant="verified" size="sm">
                           Score: {cert.gradePercentage}%
-                        </span>
+                        </Badge>
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--slate-500)', marginBottom: 8 }}>
-                        Code: <code>{cert.certificateNumber}</code>
+                      <div className="text-xs text-slate-500 mb-2.5">
+                        Code: <code className="font-mono text-slate-700">{cert.certificateNumber}</code>
                       </div>
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <div className="flex gap-2 items-center">
                         <button
+                          type="button"
                           onClick={() => openVerification(cert.certificateNumber)}
-                          style={{
-                            background: 'var(--primary)',
-                            border: 'none',
-                            borderRadius: 'var(--radius-sm)',
-                            color: '#FFFFFF',
-                            fontSize: '0.76rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            padding: '4px 10px',
-                          }}
+                          className="bg-blue-700 hover:bg-blue-800 border-0 rounded-lg text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1 px-2.5 py-1.5 transition-colors"
                         >
                           <Award size={13} />
                           <span>Get Certificate</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => openVerification(cert.certificateNumber)}
-                          style={{
-                            background: 'none',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: 'var(--radius-sm)',
-                            color: 'var(--slate-600)',
-                            fontSize: '0.74rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            padding: '4px 8px',
-                          }}
+                          className="bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-slate-600 text-xs font-semibold cursor-pointer inline-flex items-center gap-1 px-2.5 py-1.5 transition-colors"
                         >
                           <ShieldCheck size={12} />
                           <span>Verify</span>
@@ -647,20 +460,14 @@ export const LearnerDashboard: React.FC = () => {
             </div>
 
             {/* Academic Integrity & Proctoring Telemetry Card */}
-            <div style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '22px',
-              boxShadow: 'var(--shadow-xs)',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                <Lock size={16} color="var(--primary)" />
-                <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: 'var(--navy-950)', margin: 0 }}>
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs">
+              <div className="flex items-center gap-2 mb-3">
+                <Lock size={16} className="text-blue-700" />
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-950 m-0">
                   Academic Integrity Standards
                 </h3>
               </div>
-              <ul style={{ paddingLeft: 18, margin: 0, fontSize: '0.82rem', color: 'var(--slate-600)', lineHeight: 1.6, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <ul className="pl-4 m-0 text-xs sm:text-sm text-slate-600 leading-relaxed flex flex-col gap-2 list-disc">
                 <li>Assessments monitor window focus and tab switches to ensure independent examination integrity.</li>
                 <li>Minimum syllabus passing benchmark is strictly enforced before credential generation.</li>
                 <li>All certificate records are permanently recorded in the institution's immutable ledger.</li>
@@ -668,23 +475,18 @@ export const LearnerDashboard: React.FC = () => {
             </div>
 
             {/* Quick Verification Lookup */}
-            <div style={{
-              backgroundColor: 'var(--slate-900)',
-              color: '#FFFFFF',
-              borderRadius: 'var(--radius-lg)',
-              padding: '20px',
-            }}>
-              <h4 style={{ fontSize: '0.92rem', fontWeight: 800, color: '#FFFFFF', marginBottom: 6 }}>
+            <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-md">
+              <h4 className="text-sm sm:text-base font-extrabold text-white mb-1.5">
                 Certificate Verification Portal
               </h4>
-              <p style={{ fontSize: '0.8rem', color: 'var(--slate-400)', lineHeight: 1.5, marginBottom: 14 }}>
+              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed mb-4">
                 Retrieve, download, or verify credentials issued to colleagues or students by entering the code.
               </p>
               <Button
                 variant="primary"
                 size="md"
                 onClick={() => openVerification('')}
-                style={{ width: '100%' }}
+                className="w-full"
               >
                 Get & Verify Certificate
               </Button>

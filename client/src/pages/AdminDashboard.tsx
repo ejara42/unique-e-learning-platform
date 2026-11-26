@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
 import { MinistryLogo } from '../components/MinistryLogo';
 import { ITenant, IAuditLog } from '../types';
+import { cn } from '../lib/utils';
 import {
   Building2,
   Users,
   BookOpen,
-  Activity,
   ShieldCheck,
   RefreshCw,
   PlusCircle,
@@ -18,14 +19,11 @@ import {
   Search,
   Check,
   X,
-  Clock,
-  Lock,
-  ExternalLink
+  Clock
 } from 'lucide-react';
-import { Button, Badge, Modal, EmptyState, ToastViewport, useToast } from '../components/ui';
+import { Button, Badge, Modal, EmptyState, StatCard, ToastViewport, useToast } from '../components/ui';
 
 export const AdminDashboard: React.FC = () => {
-  const { currentUser, setCurrentPage } = useApp();
   const { toast, showToast, dismissToast } = useToast();
   const [tenants, setTenants] = useState<ITenant[]>([]);
   const [admissions, setAdmissions] = useState<any[]>([]);
@@ -60,21 +58,21 @@ export const AdminDashboard: React.FC = () => {
   const loadData = () => {
     setIsLoadingData(true);
     api.getAdminMetrics()
-      .then(res => {
+      .then((res) => {
         setMetrics(res.metrics as any);
         setTenants(res.allInstitutions || res.recentInstitutions || []);
         setActivities(res.recentActivities || []);
       })
       .catch(() => {
-        api.getTenants().then(res => setTenants(res.tenants));
+        api.getTenants().then((res) => setTenants(res.tenants));
       })
       .finally(() => {
         setIsLoadingData(false);
       });
 
     api.getAdmissions()
-      .then(res => setAdmissions(res.admissions || []))
-      .catch(() => { });
+      .then((res) => setAdmissions(res.admissions || []))
+      .catch(() => {});
   };
 
   useEffect(() => {
@@ -172,64 +170,50 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  const filteredTenants = tenants.filter(t => {
+  const filteredTenants = tenants.filter((t) => {
     const matchesStatus = statusFilter === 'ALL' || t.status === statusFilter;
-    const matchesSearch = !searchQuery ||
+    const matchesSearch =
+      !searchQuery ||
       t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       t.type.toLowerCase().includes(searchQuery.toLowerCase()) ||
       t.contactEmail.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesStatus && matchesSearch;
   });
 
+  const inputCls =
+    'w-full h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400';
+
   return (
-    <div className="dashboard-layout" style={{ backgroundColor: 'var(--bg-main)' }}>
+    <div className="flex flex-col md:flex-row min-h-screen bg-slate-50 text-slate-900">
       <Sidebar />
 
-      <main className="dashboard-main">
+      <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
         <ToastViewport toast={toast} onDismiss={dismissToast} />
 
         {/* Console Header Bar */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 16,
-          marginBottom: 28,
-          padding: '24px',
-          borderRadius: 'var(--radius-lg)',
-          border: '1px solid var(--border-color)',
-          backgroundColor: '#FFFFFF',
-          boxShadow: 'var(--shadow-xs)',
-        }}>
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24 }}
+          className="flex flex-wrap justify-between items-center gap-4 mb-7 p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs"
+        >
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-              <span style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                backgroundColor: 'var(--slate-100)',
-                border: '1px solid var(--border-color)',
-                color: 'var(--navy-900)',
-                padding: '3px 10px',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-              }}>
+            <div className="flex flex-wrap items-center gap-2.5 mb-2">
+              <span className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 text-slate-900 px-2.5 py-1 rounded-lg text-xs font-bold">
                 <MinistryLogo size={14} />
                 <span>Ministry Accredited Control Plane</span>
               </span>
-              <span style={{ fontSize: '0.8rem', color: 'var(--slate-500)' }}>Multi-Tenant Architecture</span>
+              <span className="text-xs text-slate-500 font-medium">Multi-Tenant Architecture</span>
             </div>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy-950)', letterSpacing: '-0.025em', margin: 0 }}>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
               Institution & Governance Console
             </h1>
-            <p style={{ color: 'var(--slate-500)', fontSize: '0.88rem', marginTop: 4, margin: 0 }}>
+            <p className="text-slate-500 text-sm mt-1 m-0">
               Review accreditation dossiers, onboard universities and academies, and oversee multi-tenant isolation.
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button
               variant="primary"
               size="md"
@@ -249,176 +233,92 @@ export const AdminDashboard: React.FC = () => {
               Refresh
             </Button>
           </div>
-        </div>
+        </motion.div>
 
         {/* 4 Standardized Metric Cards */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: 16,
-          marginBottom: 28,
-        }}>
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '18px 20px',
-            boxShadow: 'var(--shadow-xs)',
-          }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--slate-500)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Accredited Institutions
-            </div>
-            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--navy-950)', marginTop: 4, letterSpacing: '-0.02em' }}>
-              {tenants.length || metrics.totalInstitutions}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--slate-500)', marginTop: 4 }}>
-              {tenants.filter(t => t.status === 'PENDING_VERIFICATION').length} awaiting acceptance
-            </div>
-          </div>
-
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '18px 20px',
-            boxShadow: 'var(--shadow-xs)',
-          }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--slate-500)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Admissions Queue
-            </div>
-            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--primary)', marginTop: 4, letterSpacing: '-0.02em' }}>
-              {admissions.length}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--slate-500)', marginTop: 4 }}>
-              {admissions.filter(a => a.status === 'PENDING').length} pending intake
-            </div>
-          </div>
-
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '18px 20px',
-            boxShadow: 'var(--shadow-xs)',
-          }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--slate-500)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Platform Users
-            </div>
-            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--navy-950)', marginTop: 4, letterSpacing: '-0.02em' }}>
-              {metrics.totalUsers.toLocaleString()}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--slate-500)', marginTop: 4 }}>
-              Multi-tenant isolated
-            </div>
-          </div>
-
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '18px 20px',
-            boxShadow: 'var(--shadow-xs)',
-          }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--slate-500)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Accredited Courses
-            </div>
-            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#10B981', marginTop: 4, letterSpacing: '-0.02em' }}>
-              {metrics.totalCourses}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--slate-500)', marginTop: 4 }}>
-              Active syllabi
-            </div>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-7">
+          <StatCard
+            label="Accredited Institutions"
+            value={tenants.length || metrics.totalInstitutions}
+            subtext={`${tenants.filter((t) => t.status === 'PENDING_VERIFICATION').length} awaiting acceptance`}
+            icon={<Building2 size={20} />}
+            color="indigo"
+          />
+          <StatCard
+            label="Admissions Queue"
+            value={admissions.length}
+            subtext={`${admissions.filter((a) => a.status === 'PENDING').length} pending intake`}
+            icon={<UserCheck size={20} />}
+            color="primary"
+          />
+          <StatCard
+            label="Platform Users"
+            value={metrics.totalUsers.toLocaleString()}
+            subtext="Multi-tenant isolated"
+            icon={<Users size={20} />}
+            color="purple"
+          />
+          <StatCard
+            label="Accredited Courses"
+            value={metrics.totalCourses}
+            subtext="Active syllabi"
+            icon={<BookOpen size={20} />}
+            color="teal"
+          />
         </div>
 
         {/* Segmented Tab Navigation Bar */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          borderBottom: '1px solid var(--border-color)',
-          marginBottom: 24,
-          overflowX: 'auto',
-          whiteSpace: 'nowrap',
-        }}>
+        <div className="flex items-center gap-2 border-b border-slate-200 mb-6 overflow-x-auto whitespace-nowrap">
           <button
+            type="button"
             onClick={() => setActiveTab('institutions')}
-            style={{
-              padding: '10px 16px',
-              border: 'none',
-              background: 'transparent',
-              fontSize: '0.88rem',
-              fontWeight: activeTab === 'institutions' ? 700 : 500,
-              color: activeTab === 'institutions' ? 'var(--primary)' : 'var(--slate-500)',
-              borderBottom: activeTab === 'institutions' ? '2px solid var(--primary)' : '2px solid transparent',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              marginBottom: -1,
-            }}
+            className={cn(
+              'px-4 py-2.5 bg-transparent border-b-2 -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+              activeTab === 'institutions'
+                ? 'border-blue-700 text-blue-700 font-bold'
+                : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+            )}
           >
             <Building2 size={16} />
             <span>Institution Accreditation & Onboarding</span>
-            <span style={{
-              backgroundColor: 'var(--slate-100)',
-              color: 'var(--navy-800)',
-              padding: '2px 6px',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '0.72rem',
-              fontWeight: 700,
-            }}>
+            <span className="bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded-md text-xs font-bold">
               {tenants.length}
             </span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('admissions')}
-            style={{
-              padding: '10px 16px',
-              border: 'none',
-              background: 'transparent',
-              fontSize: '0.88rem',
-              fontWeight: activeTab === 'admissions' ? 700 : 500,
-              color: activeTab === 'admissions' ? 'var(--primary)' : 'var(--slate-500)',
-              borderBottom: activeTab === 'admissions' ? '2px solid var(--primary)' : '2px solid transparent',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              marginBottom: -1,
-            }}
+            className={cn(
+              'px-4 py-2.5 bg-transparent border-b-2 -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+              activeTab === 'admissions'
+                ? 'border-blue-700 text-blue-700 font-bold'
+                : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+            )}
           >
             <UserCheck size={16} />
             <span>Student Admissions Queue</span>
-            <span style={{
-              backgroundColor: admissions.filter(a => a.status === 'PENDING').length > 0 ? '#FEF3C7' : 'var(--slate-100)',
-              color: admissions.filter(a => a.status === 'PENDING').length > 0 ? '#D97706' : 'var(--slate-700)',
-              padding: '2px 6px',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '0.72rem',
-              fontWeight: 700,
-            }}>
+            <span
+              className={cn(
+                'px-1.5 py-0.5 rounded-md text-xs font-bold',
+                admissions.filter((a) => a.status === 'PENDING').length > 0
+                  ? 'bg-amber-100 text-amber-700'
+                  : 'bg-slate-100 text-slate-700'
+              )}
+            >
               {admissions.length}
             </span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('audit')}
-            style={{
-              padding: '10px 16px',
-              border: 'none',
-              background: 'transparent',
-              fontSize: '0.88rem',
-              fontWeight: activeTab === 'audit' ? 700 : 500,
-              color: activeTab === 'audit' ? 'var(--primary)' : 'var(--slate-500)',
-              borderBottom: activeTab === 'audit' ? '2px solid var(--primary)' : '2px solid transparent',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              marginBottom: -1,
-            }}
+            className={cn(
+              'px-4 py-2.5 bg-transparent border-b-2 -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+              activeTab === 'audit'
+                ? 'border-blue-700 text-blue-700 font-bold'
+                : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+            )}
           >
             <Clock size={16} />
             <span>System Audit & Compliance Log</span>
@@ -427,54 +327,35 @@ export const AdminDashboard: React.FC = () => {
 
         {/* TAB 1: INSTITUTION ACCREDITATION */}
         {activeTab === 'institutions' && (
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '20px',
-            boxShadow: 'var(--shadow-xs)',
-          }}>
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
             {/* Search and Filters */}
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 16,
-              marginBottom: 20,
-            }}>
-              <div style={{ position: 'relative', minWidth: 260, flex: 1, maxWidth: 360 }}>
-                <Search size={15} color="var(--slate-400)" style={{ position: 'absolute', left: 12, top: 12 }} />
+            <div className="flex flex-wrap justify-between items-center gap-4 mb-5">
+              <div className="relative min-w-[240px] flex-1 max-w-sm">
+                <Search size={15} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
+                  onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search institutions by name or email..."
-                  className="input-field"
-                  style={{ paddingLeft: 36, height: 38, fontSize: '0.86rem' }}
+                  className={cn(inputCls, 'pl-9')}
                 />
               </div>
 
               {/* Status Filter Chips */}
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {(['ALL', 'PENDING_VERIFICATION', 'VERIFIED', 'REJECTED'] as const).map(st => {
+              <div className="flex gap-1.5 flex-wrap">
+                {(['ALL', 'PENDING_VERIFICATION', 'VERIFIED', 'REJECTED'] as const).map((st) => {
                   const isSelected = statusFilter === st;
                   return (
                     <button
                       key={st}
+                      type="button"
                       onClick={() => setStatusFilter(st)}
-                      style={{
-                        padding: '6px 12px',
-                        fontSize: '0.8rem',
-                        fontWeight: isSelected ? 700 : 500,
-                        borderRadius: 'var(--radius-sm)',
-                        border: '1px solid',
-                        borderColor: isSelected ? 'var(--primary)' : 'var(--border-color)',
-                        backgroundColor: isSelected ? 'var(--primary)' : '#FFFFFF',
-                        color: isSelected ? '#FFFFFF' : 'var(--navy-900)',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease',
-                      }}
+                      className={cn(
+                        'px-3 py-1.5 text-xs rounded-lg border transition-all cursor-pointer',
+                        isSelected
+                          ? 'border-blue-700 bg-blue-700 text-white font-bold shadow-xs'
+                          : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 font-medium'
+                      )}
                     >
                       {st === 'ALL' && 'All Statuses'}
                       {st === 'PENDING_VERIFICATION' && 'Pending Verification'}
@@ -487,100 +368,66 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             {/* Institutions Table */}
-            <div className="table-responsive">
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full border-collapse text-sm">
                 <thead>
-                  <tr style={{
-                    borderBottom: '1px solid var(--border-color)',
-                    textAlign: 'left',
-                    color: 'var(--slate-500)',
-                    fontSize: '0.76rem',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
-                    backgroundColor: 'var(--slate-50)',
-                  }}>
-                    <th style={{ padding: '10px 14px' }}>Institution</th>
-                    <th style={{ padding: '10px 14px' }}>Type</th>
-                    <th style={{ padding: '10px 14px' }}>Domain Slug</th>
-                    <th style={{ padding: '10px 14px' }}>Accreditation</th>
-                    <th style={{ padding: '10px 14px' }}>Status</th>
-                    <th style={{ padding: '10px 14px', textAlign: 'right' }}>Actions</th>
+                  <tr className="border-b border-slate-200 text-left text-slate-500 text-xs font-bold uppercase tracking-wider bg-slate-50">
+                    <th className="py-3 px-3.5">Institution</th>
+                    <th className="py-3 px-3.5">Type</th>
+                    <th className="py-3 px-3.5">Domain Slug</th>
+                    <th className="py-3 px-3.5">Accreditation</th>
+                    <th className="py-3 px-3.5">Status</th>
+                    <th className="py-3 px-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100">
                   {filteredTenants.length > 0 ? (
-                    filteredTenants.map(t => {
+                    filteredTenants.map((t) => {
                       const isPending = t.status === 'PENDING_VERIFICATION';
                       const isVerified = t.status === 'VERIFIED';
-                      const isRejected = t.status === 'REJECTED';
 
                       return (
-                        <tr key={t.id} style={{
-                          borderBottom: '1px solid var(--border-subtle)',
-                        }}>
+                        <tr key={t.id} className="hover:bg-slate-50/70 transition-colors">
                           {/* Name & Contact */}
-                          <td style={{ padding: '12px 14px' }}>
-                            <div style={{ fontWeight: 700, color: 'var(--navy-950)' }}>{t.name}</div>
-                            <div style={{ fontSize: '0.78rem', color: 'var(--slate-500)' }}>{t.contactEmail}</div>
+                          <td className="py-3 px-3.5">
+                            <div className="font-bold text-slate-950">{t.name}</div>
+                            <div className="text-xs text-slate-500">{t.contactEmail}</div>
                           </td>
 
                           {/* Type */}
-                          <td style={{ padding: '12px 14px' }}>
-                            <span style={{ fontSize: '0.78rem', color: 'var(--slate-600)', backgroundColor: 'var(--slate-100)', padding: '2px 6px', borderRadius: 'var(--radius-sm)' }}>
+                          <td className="py-3 px-3.5">
+                            <span className="text-xs text-slate-600 bg-slate-100 px-2 py-0.5 rounded font-medium">
                               {t.type.replace('_', ' ')}
                             </span>
                           </td>
 
                           {/* Domain */}
-                          <td style={{ padding: '12px 14px', fontSize: '0.8rem', fontFamily: 'monospace', color: 'var(--primary)' }}>
+                          <td className="py-3 px-3.5 text-xs font-mono text-blue-700">
                             {t.domains[0] || `${t.slug}.edusphere.io`}
                           </td>
 
                           {/* Dossier Documents */}
-                          <td style={{ padding: '12px 14px' }}>
+                          <td className="py-3 px-3.5">
                             <button
+                              type="button"
                               onClick={() => setSelectedTenantDossier(t)}
-                              style={{
-                                background: 'none',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: 'var(--radius-sm)',
-                                padding: '4px 8px',
-                                fontSize: '0.76rem',
-                                color: 'var(--navy-900)',
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 4,
-                              }}
+                              className="bg-white hover:bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-900 cursor-pointer inline-flex items-center gap-1.5 font-medium transition-colors"
                             >
-                              <FileText size={13} color="var(--primary)" />
+                              <FileText size={13} className="text-blue-700" />
                               <span>{t.verificationDocuments?.length || 1} doc(s)</span>
                             </button>
                           </td>
 
                           {/* Status */}
-                          <td style={{ padding: '12px 14px' }}>
-                            {isVerified && (
-                              <span style={{ backgroundColor: '#F0FDF4', color: '#166534', border: '1px solid #BBF7D0', padding: '2px 8px', borderRadius: 'var(--radius-sm)', fontSize: '0.74rem', fontWeight: 700 }}>
-                                Verified
-                              </span>
-                            )}
-                            {isPending && (
-                              <span style={{ backgroundColor: '#FEF3C7', color: '#B45309', border: '1px solid #FDE68A', padding: '2px 8px', borderRadius: 'var(--radius-sm)', fontSize: '0.74rem', fontWeight: 700 }}>
-                                Pending
-                              </span>
-                            )}
-                            {isRejected && (
-                              <span style={{ backgroundColor: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA', padding: '2px 8px', borderRadius: 'var(--radius-sm)', fontSize: '0.74rem', fontWeight: 700 }}>
-                                Rejected
-                              </span>
-                            )}
+                          <td className="py-3 px-3.5">
+                            {isVerified && <Badge variant="verified" size="sm">Verified</Badge>}
+                            {isPending && <Badge variant="pending" size="sm">Pending</Badge>}
+                            {t.status === 'REJECTED' && <Badge variant="danger" size="sm">Rejected</Badge>}
                           </td>
 
-                          {/* Actions: ACCEPT / TAKE or REJECT */}
-                          <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                            <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                          {/* Actions */}
+                          <td className="py-3 px-3.5 text-right">
+                            <div className="inline-flex gap-1.5 items-center">
                               {isPending ? (
                                 <>
                                   <Button
@@ -627,12 +474,15 @@ export const AdminDashboard: React.FC = () => {
                     })
                   ) : (
                     <tr>
-                      <td colSpan={6} style={{ padding: 36, textAlign: 'center' }}>
+                      <td colSpan={6} className="p-9 text-center">
                         <EmptyState
                           title="No Institutions Found"
                           description="No institutions match your search query or filter selection."
                           actionLabel="Clear Filters"
-                          onAction={() => { setSearchQuery(''); setStatusFilter('ALL'); }}
+                          onAction={() => {
+                            setSearchQuery('');
+                            setStatusFilter('ALL');
+                          }}
                         />
                       </td>
                     </tr>
@@ -645,80 +495,53 @@ export const AdminDashboard: React.FC = () => {
 
         {/* TAB 2: STUDENT ADMISSIONS QUEUE */}
         {activeTab === 'admissions' && (
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '20px',
-            boxShadow: 'var(--shadow-xs)',
-          }}>
-            <div style={{ marginBottom: 16 }}>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-950)', margin: 0 }}>
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+            <div className="mb-4">
+              <h3 className="text-lg font-extrabold text-slate-950 m-0">
                 Student Admissions & Cohort Enrollment
               </h3>
-              <p style={{ color: 'var(--slate-500)', fontSize: '0.86rem', marginTop: 2 }}>
+              <p className="text-slate-500 text-xs sm:text-sm mt-0.5 m-0">
                 Review incoming student enrollment applications to institutional programs and accept them into active cohorts.
               </p>
             </div>
 
-            <div className="table-responsive">
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full border-collapse text-sm">
                 <thead>
-                  <tr style={{
-                    borderBottom: '1px solid var(--border-color)',
-                    textAlign: 'left',
-                    color: 'var(--slate-500)',
-                    fontSize: '0.76rem',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
-                    backgroundColor: 'var(--slate-50)',
-                  }}>
-                    <th style={{ padding: '10px 14px' }}>Applicant</th>
-                    <th style={{ padding: '10px 14px' }}>Target Institution</th>
-                    <th style={{ padding: '10px 14px' }}>Applied Program</th>
-                    <th style={{ padding: '10px 14px' }}>Qualifications</th>
-                    <th style={{ padding: '10px 14px' }}>Status</th>
-                    <th style={{ padding: '10px 14px', textAlign: 'right' }}>Action</th>
+                  <tr className="border-b border-slate-200 text-left text-slate-500 text-xs font-bold uppercase tracking-wider bg-slate-50">
+                    <th className="py-3 px-3.5">Applicant</th>
+                    <th className="py-3 px-3.5">Target Institution</th>
+                    <th className="py-3 px-3.5">Applied Program</th>
+                    <th className="py-3 px-3.5">Qualifications</th>
+                    <th className="py-3 px-3.5">Status</th>
+                    <th className="py-3 px-3.5 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100">
                   {admissions.length > 0 ? (
-                    admissions.map(adm => (
-                      <tr key={adm.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                        <td style={{ padding: '12px 14px' }}>
-                          <div style={{ fontWeight: 700, color: 'var(--navy-950)' }}>{adm.studentName}</div>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--slate-500)' }}>{adm.studentEmail}</div>
+                    admissions.map((adm) => (
+                      <tr key={adm.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="py-3 px-3.5">
+                          <div className="font-bold text-slate-950">{adm.studentName}</div>
+                          <div className="text-xs text-slate-500">{adm.studentEmail}</div>
                         </td>
-                        <td style={{ padding: '12px 14px', fontWeight: 600, color: 'var(--primary)' }}>
+                        <td className="py-3 px-3.5 font-semibold text-blue-700">
                           {adm.institutionName}
                         </td>
-                        <td style={{ padding: '12px 14px', fontWeight: 600, color: 'var(--navy-950)' }}>
+                        <td className="py-3 px-3.5 font-semibold text-slate-950">
                           {adm.programOrCourse}
                         </td>
-                        <td style={{ padding: '12px 14px', fontSize: '0.82rem', color: 'var(--slate-600)' }}>
+                        <td className="py-3 px-3.5 text-xs text-slate-600">
                           {adm.qualifications}
                         </td>
-                        <td style={{ padding: '12px 14px' }}>
-                          {adm.status === 'ACCEPTED' && (
-                            <span style={{ backgroundColor: '#F0FDF4', color: '#166534', border: '1px solid #BBF7D0', padding: '2px 8px', borderRadius: 'var(--radius-sm)', fontSize: '0.74rem', fontWeight: 700 }}>
-                              Enrolled
-                            </span>
-                          )}
-                          {adm.status === 'PENDING' && (
-                            <span style={{ backgroundColor: '#FEF3C7', color: '#B45309', border: '1px solid #FDE68A', padding: '2px 8px', borderRadius: 'var(--radius-sm)', fontSize: '0.74rem', fontWeight: 700 }}>
-                              Pending
-                            </span>
-                          )}
-                          {adm.status === 'REJECTED' && (
-                            <span style={{ backgroundColor: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA', padding: '2px 8px', borderRadius: 'var(--radius-sm)', fontSize: '0.74rem', fontWeight: 700 }}>
-                              Declined
-                            </span>
-                          )}
+                        <td className="py-3 px-3.5">
+                          {adm.status === 'ACCEPTED' && <Badge variant="verified" size="sm">Enrolled</Badge>}
+                          {adm.status === 'PENDING' && <Badge variant="pending" size="sm">Pending</Badge>}
+                          {adm.status === 'REJECTED' && <Badge variant="danger" size="sm">Declined</Badge>}
                         </td>
-                        <td style={{ padding: '12px 14px', textAlign: 'right' }}>
+                        <td className="py-3 px-3.5 text-right">
                           {adm.status === 'PENDING' ? (
-                            <div style={{ display: 'inline-flex', gap: 6 }}>
+                            <div className="inline-flex gap-1.5">
                               <Button
                                 size="sm"
                                 variant="primary"
@@ -737,7 +560,7 @@ export const AdminDashboard: React.FC = () => {
                               </Button>
                             </div>
                           ) : adm.status === 'ACCEPTED' ? (
-                            <span style={{ fontSize: '0.8rem', color: '#166534', fontWeight: 700 }}>
+                            <span className="text-xs text-emerald-700 font-bold">
                               ✓ Active Roster
                             </span>
                           ) : (
@@ -754,7 +577,7 @@ export const AdminDashboard: React.FC = () => {
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={6} style={{ padding: 36, textAlign: 'center' }}>
+                      <td colSpan={6} className="p-9 text-center">
                         <EmptyState
                           title="No Admissions in Queue"
                           description="There are currently no pending student applications across institutional programs."
@@ -770,51 +593,31 @@ export const AdminDashboard: React.FC = () => {
 
         {/* TAB 3: AUDIT FEED */}
         {activeTab === 'audit' && (
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '20px',
-            boxShadow: 'var(--shadow-xs)',
-          }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--navy-950)', marginBottom: 16 }}>
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+            <h3 className="text-lg font-extrabold text-slate-950 mb-4">
               Security & Compliance Audit Trail
             </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="flex flex-col gap-2.5">
               {activities.length > 0 ? (
-                activities.map(act => (
-                  <div key={act.id} style={{
-                    display: 'flex',
-                    gap: 14,
-                    alignItems: 'flex-start',
-                    padding: '12px 14px',
-                    backgroundColor: 'var(--slate-50)',
-                    borderRadius: 'var(--radius-md)',
-                    border: '1px solid var(--border-color)',
-                    fontSize: '0.86rem',
-                  }}>
-                    <div style={{
-                      padding: 8,
-                      borderRadius: 'var(--radius-sm)',
-                      backgroundColor: 'var(--slate-200)',
-                      color: 'var(--navy-900)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
+                activities.map((act) => (
+                  <div
+                    key={act.id}
+                    className="flex gap-3.5 items-start px-3.5 py-3 bg-slate-50 rounded-xl border border-slate-200 text-sm"
+                  >
+                    <div className="p-2 rounded-lg bg-slate-200 text-slate-900 flex items-center justify-center shrink-0">
                       <ShieldCheck size={18} />
                     </div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontWeight: 700, color: 'var(--navy-950)' }}>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap justify-between items-center gap-2">
+                        <span className="font-bold text-slate-950">
                           {act.actorName} ({act.actorRole})
                         </span>
-                        <span style={{ fontSize: '0.74rem', color: 'var(--slate-500)' }}>
+                        <span className="text-xs text-slate-500">
                           {new Date(act.timestamp).toLocaleString()}
                         </span>
                       </div>
-                      <div style={{ color: 'var(--slate-700)', marginTop: 2 }}>{act.details}</div>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--slate-500)', marginTop: 2, fontFamily: 'monospace' }}>
+                      <div className="text-slate-700 mt-0.5">{act.details}</div>
+                      <div className="text-xs text-slate-500 mt-0.5 font-mono">
                         IP Address: {act.ipAddress}
                       </div>
                     </div>
@@ -838,69 +641,54 @@ export const AdminDashboard: React.FC = () => {
           maxWidth={620}
         >
           {selectedTenantDossier && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ backgroundColor: 'var(--slate-100)', color: 'var(--navy-900)', padding: '2px 8px', borderRadius: 'var(--radius-sm)', fontSize: '0.74rem', fontWeight: 700 }}>
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center gap-2">
+                <Badge variant="neutral" size="sm">
                   {selectedTenantDossier.type}
-                </span>
+                </Badge>
                 {selectedTenantDossier.status === 'VERIFIED' ? (
-                  <span style={{ backgroundColor: '#F0FDF4', color: '#166534', border: '1px solid #BBF7D0', padding: '2px 8px', borderRadius: 'var(--radius-sm)', fontSize: '0.74rem', fontWeight: 700 }}>
-                    Verified Institution
-                  </span>
+                  <Badge variant="verified" size="sm">Verified Institution</Badge>
                 ) : (
-                  <span style={{ backgroundColor: '#FEF3C7', color: '#B45309', border: '1px solid #FDE68A', padding: '2px 8px', borderRadius: 'var(--radius-sm)', fontSize: '0.74rem', fontWeight: 700 }}>
-                    Awaiting Approval
-                  </span>
+                  <Badge variant="pending" size="sm">Awaiting Approval</Badge>
                 )}
               </div>
 
-              <div style={{
-                backgroundColor: 'var(--slate-50)',
-                padding: 14,
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-color)',
-              }}>
-                <div style={{ fontSize: '0.74rem', color: 'var(--slate-500)', fontWeight: 700, textTransform: 'uppercase' }}>
+              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <div className="text-xs text-slate-500 font-bold uppercase">
                   Subdomain & Routing
                 </div>
-                <div style={{ fontFamily: 'monospace', color: 'var(--primary)', fontWeight: 700, fontSize: '0.92rem', marginTop: 2 }}>
+                <div className="font-mono text-blue-700 font-bold text-sm mt-0.5">
                   {selectedTenantDossier.domains[0] || `${selectedTenantDossier.slug}.edusphere.io`}
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--slate-500)', textTransform: 'uppercase' }}>Contact Email</div>
-                  <div style={{ fontWeight: 600, color: 'var(--navy-950)', marginTop: 2, fontSize: '0.88rem' }}>{selectedTenantDossier.contactEmail}</div>
+                  <div className="text-xs font-bold text-slate-500 uppercase">Contact Email</div>
+                  <div className="font-semibold text-slate-950 mt-0.5 text-sm">{selectedTenantDossier.contactEmail}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--slate-500)', textTransform: 'uppercase' }}>Campus Location</div>
-                  <div style={{ fontWeight: 600, color: 'var(--navy-950)', marginTop: 2, fontSize: '0.88rem' }}>{selectedTenantDossier.address || 'National Academic Territory'}</div>
+                  <div className="text-xs font-bold text-slate-500 uppercase">Campus Location</div>
+                  <div className="font-semibold text-slate-950 mt-0.5 text-sm">{selectedTenantDossier.address || 'National Academic Territory'}</div>
                 </div>
               </div>
 
               {/* Submitted Legal Documents */}
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--navy-950)', marginBottom: 6 }}>
+                <div className="font-bold text-sm text-slate-950 mb-1.5">
                   Submitted Accreditation Documents:
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="flex flex-col gap-1.5">
                   {selectedTenantDossier.verificationDocuments?.map((doc, idx) => (
-                    <div key={idx} style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '8px 12px',
-                      borderRadius: 'var(--radius-sm)',
-                      backgroundColor: 'var(--slate-50)',
-                      border: '1px solid var(--border-color)',
-                      fontSize: '0.84rem',
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, color: 'var(--navy-900)' }}>
-                        <FileText size={15} color="var(--primary)" />
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs sm:text-sm"
+                    >
+                      <div className="flex items-center gap-2 font-semibold text-slate-900">
+                        <FileText size={15} className="text-blue-700 shrink-0" />
                         <span>{doc.title}</span>
                       </div>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--slate-500)', fontWeight: 600 }}>
+                      <span className="text-xs text-slate-500 font-semibold">
                         Hash Verified
                       </span>
                     </div>
@@ -909,14 +697,7 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               {/* Modal Actions */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'flex-end',
-                gap: 10,
-                marginTop: 8,
-                paddingTop: 14,
-                borderTop: '1px solid var(--border-subtle)',
-              }}>
+              <div className="flex justify-end gap-2.5 mt-2 pt-3.5 border-t border-slate-100">
                 <Button variant="secondary" size="md" onClick={() => setSelectedTenantDossier(null)}>
                   Close
                 </Button>
@@ -951,32 +732,30 @@ export const AdminDashboard: React.FC = () => {
           title="Onboard Additional Institution"
           maxWidth={560}
         >
-          <form onSubmit={handleCreateAdditionalInstitution} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <form onSubmit={handleCreateAdditionalInstitution} className="flex flex-col gap-4">
             <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 4 }}>
+              <label className="block text-xs font-bold text-slate-950 mb-1">
                 Institution Name *
               </label>
               <input
                 type="text"
                 value={newInstName}
-                onChange={e => setNewInstName(e.target.value)}
+                onChange={(e) => setNewInstName(e.target.value)}
                 placeholder="e.g. Addis Ababa Institute of Technology"
-                className="input-field"
-                style={{ height: 40, fontSize: '0.88rem' }}
+                className={inputCls}
                 required
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 4 }}>
+                <label className="block text-xs font-bold text-slate-950 mb-1">
                   Institution Type
                 </label>
                 <select
                   value={newInstType}
-                  onChange={e => setNewInstType(e.target.value)}
-                  className="input-field"
-                  style={{ height: 40, fontSize: '0.88rem' }}
+                  onChange={(e) => setNewInstType(e.target.value)}
+                  className={inputCls}
                 >
                   <option value="UNIVERSITY">University & Higher Ed</option>
                   <option value="COLLEGE">College / Polytechnic</option>
@@ -987,64 +766,47 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 4 }}>
+                <label className="block text-xs font-bold text-slate-950 mb-1">
                   Contact Email *
                 </label>
                 <input
                   type="email"
                   value={newInstEmail}
-                  onChange={e => setNewInstEmail(e.target.value)}
+                  onChange={(e) => setNewInstEmail(e.target.value)}
                   placeholder="dean@institution.edu"
-                  className="input-field"
-                  style={{ height: 40, fontSize: '0.88rem' }}
+                  className={inputCls}
                   required
                 />
               </div>
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 4 }}>
+              <label className="block text-xs font-bold text-slate-950 mb-1">
                 Campus Location
               </label>
               <input
                 type="text"
                 value={newInstAddress}
-                onChange={e => setNewInstAddress(e.target.value)}
+                onChange={(e) => setNewInstAddress(e.target.value)}
                 placeholder="Campus address / city"
-                className="input-field"
-                style={{ height: 40, fontSize: '0.88rem' }}
+                className={inputCls}
               />
             </div>
 
-            <div style={{
-              backgroundColor: 'var(--slate-50)',
-              border: '1px solid var(--border-color)',
-              padding: 12,
-              borderRadius: 'var(--radius-md)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-            }}>
+            <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl flex items-center gap-2.5">
               <input
                 type="checkbox"
                 id="autoAcceptCheck"
                 checked={newInstAutoAccept}
-                onChange={e => setNewInstAutoAccept(e.target.checked)}
-                style={{ width: 16, height: 16, accentColor: 'var(--primary)', cursor: 'pointer' }}
+                onChange={(e) => setNewInstAutoAccept(e.target.checked)}
+                className="w-4 h-4 accent-blue-700 cursor-pointer"
               />
-              <label htmlFor="autoAcceptCheck" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--navy-950)', cursor: 'pointer' }}>
+              <label htmlFor="autoAcceptCheck" className="text-xs sm:text-sm font-semibold text-slate-950 cursor-pointer">
                 Accept & Activate Immediately (Bypasses pending review queue)
               </label>
             </div>
 
-            <div style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: 10,
-              marginTop: 6,
-              paddingTop: 14,
-              borderTop: '1px solid var(--border-subtle)',
-            }}>
+            <div className="flex justify-end gap-2.5 mt-1.5 pt-3.5 border-t border-slate-100">
               <Button type="button" variant="secondary" size="md" onClick={() => setShowAddModal(false)}>
                 Cancel
               </Button>

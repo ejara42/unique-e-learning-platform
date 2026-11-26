@@ -256,7 +256,7 @@ export const LessonPlayerPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleVideoEnded}
-                        className="btn btn-secondary text-xs font-semibold px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition-colors"
+                        className="text-xs font-semibold px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition-colors cursor-pointer"
                       >
                         Mark Lecture Completed & Continue
                       </button>

@@ -136,34 +136,14 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
         <div
           role="status"
           aria-live="polite"
-          style={{
-            position: 'fixed',
-            right: 18,
-            bottom: 18,
-            zIndex: 1200,
-            backgroundColor: '#FEF2F2',
-            color: '#991B1B',
-            border: '1px solid #FECACA',
-            borderRadius: 'var(--radius-md)',
-            padding: '10px 14px',
-            fontSize: '0.8rem',
-            fontWeight: 700,
-            boxShadow: '0 16px 32px rgba(15, 23, 42, 0.12)',
-          }}
+          className="fixed right-4 bottom-4 z-[1200] rounded-lg bg-red-50 text-red-800 border border-red-200 px-3.5 py-2.5 text-xs font-bold shadow-lg"
         >
           {toastMessage}
         </div>
       )}
 
       <div
-        style={{
-          position: 'relative',
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: editable ? 'pointer' : 'default',
-          flexShrink: 0,
-        }}
+        className={`relative inline-flex items-center justify-center shrink-0 ${editable ? 'cursor-pointer' : 'cursor-default'}`}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         onClick={() => {
@@ -187,30 +167,20 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
             style={{
               width: size,
               height: size,
-              objectFit: 'contain',
-              borderRadius: borderRadius,
-              display: 'block',
-              filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.25))',
+              borderRadius,
               ...style,
             }}
-            className={className}
+            className={`block object-contain drop-shadow-sm ${className}`.trim()}
           />
         ) : (
           <div
             style={{
               width: size,
               height: size,
-              background: 'linear-gradient(135deg, #1E3A8A 0%, #3B82F6 100%)',
-              color: '#FFFFFF',
               borderRadius: rounded ? Math.max(4, Math.floor(size * 0.25)) : 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              boxShadow: '0 2px 6px rgba(30, 58, 138, 0.3)',
               ...style,
             }}
-            className={className}
+            className={`flex items-center justify-center shrink-0 text-white bg-gradient-to-br from-blue-900 to-blue-500 shadow-sm ${className}`.trim()}
           >
             <Landmark size={Math.floor(size * 0.6)} color="#FFFFFF" />
           </div>
@@ -219,19 +189,8 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
         {/* Hover Camera Overlay if Editable */}
         {editable && isHovered && (
           <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              backgroundColor: 'rgba(15, 23, 42, 0.75)',
-              borderRadius: borderRadius,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#FFFFFF',
-              backdropFilter: 'blur(2px)',
-              transition: 'all 0.2s ease',
-            }}
+            style={{ borderRadius }}
+            className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/75 text-white backdrop-blur-[2px] transition-all duration-200"
           >
             <Camera size={Math.max(12, Math.floor(size * 0.45))} />
           </div>
@@ -243,24 +202,14 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
           ref={fileInputRef}
           onChange={handleFileChange}
           accept="image/*"
-          style={{ display: 'none' }}
+          className="hidden"
         />
       </div>
 
       {/* Modal to Replace Ministry Logo With Own Picture */}
       {showModal && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.65)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 99999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 20,
-          }}
+          className="fixed inset-0 z-[99999] flex items-center justify-center p-5 bg-slate-900/65 backdrop-blur-sm"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setShowModal(false);
@@ -269,54 +218,41 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
           }}
         >
           <div
-            style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: 16,
-              maxWidth: 480,
-              width: '100%',
-              padding: 24,
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-              animation: 'modalSlideIn 0.2s ease-out',
-            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Ministry of Education Seal"
+            className="w-full max-w-[480px] rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200"
           >
             {/* Modal Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{
-                  padding: 8,
-                  borderRadius: 10,
-                  backgroundColor: '#EFF6FF',
-                  color: 'var(--primary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                  <ShieldCheck size={22} color="#2563EB" />
+            <div className="flex items-center justify-between gap-3 mb-5">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                  <ShieldCheck size={22} className="text-blue-600" />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.18rem', fontWeight: 800, color: '#0F172A' }}>
+                  <h3 className="m-0 text-lg font-extrabold text-slate-900">
                     Ministry of Education & Higher Learning Seal
                   </h3>
-                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  <p className="m-0 text-xs text-slate-500">
                     Upload official government coat of arms or ministry seal picture
                   </p>
                 </div>
               </div>
               <button
                 type="button"
+                aria-label="Close modal"
                 onClick={() => {
                   setShowModal(false);
                   setPreviewSrc(null);
                 }}
-                className="btn-ghost"
-                style={{ padding: 6, borderRadius: 8, color: '#64748B' }}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Drag & Drop Preview Box */}
-            <div 
+            <div
               onDragOver={(e) => {
                 e.preventDefault();
                 setIsDragging(true);
@@ -330,55 +266,33 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
                   processImageFile(file);
                 }
               }}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: isDragging ? '#EFF6FF' : '#F8FAFC',
-                border: isDragging ? '2px dashed #2563EB' : '2px dashed #CBD5E1',
-                borderRadius: 12,
-                padding: '24px 16px',
-                marginBottom: 20,
-                gap: 12,
-                transition: 'all 0.2s ease',
-              }}
+              className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 mb-5 gap-3 transition-all duration-200 ${
+                isDragging ? 'bg-blue-50 border-blue-600' : 'bg-slate-50 border-slate-300'
+              }`}
             >
-              <div style={{
-                width: 100,
-                height: 100,
-                borderRadius: '50%',
-                backgroundColor: '#FFFFFF',
-                border: '1px solid #E2E8F0',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-                boxShadow: '0 4px 14px rgba(0,0,0,0.1)',
-                padding: 6,
-              }}>
+              <div className="w-[100px] h-[100px] rounded-full bg-white border border-slate-200 flex items-center justify-center overflow-hidden shadow-md p-1.5">
                 {previewSrc ? (
                   <img
                     src={previewSrc}
                     alt="Preview"
-                    style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                    className="w-full h-full object-contain"
                   />
                 ) : !imageFailed && currentSrc ? (
                   <img
                     src={currentSrc}
                     alt="Current Ministry Seal"
-                    style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                    className="w-full h-full object-contain"
                   />
                 ) : (
-                  <Landmark size={48} color="#1E3A8A" />
+                  <Landmark size={48} className="text-blue-900" />
                 )}
               </div>
 
-              <div style={{ textAlign: 'center' }}>
-                <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: 600, color: '#334155' }}>
+              <div className="text-center">
+                <p className="m-0 text-sm font-semibold text-slate-700">
                   {previewSrc ? 'New Ministry Picture Selected' : 'Drag & drop official seal picture here'}
                 </p>
-                <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: '#64748B' }}>
+                <p className="mt-1 mb-0 text-xs text-slate-500">
                   Supports PNG, JPG, SVG, WebP (Transparent circle/square recommended)
                 </p>
               </div>
@@ -388,82 +302,47 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
                 ref={modalFileInputRef}
                 onChange={handleFileChange}
                 accept="image/*"
-                style={{ display: 'none' }}
+                className="hidden"
               />
 
               <button
                 type="button"
                 onClick={() => modalFileInputRef.current?.click()}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid #CBD5E1',
-                  color: '#0F172A',
-                  padding: '8px 16px',
-                  borderRadius: 8,
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                  transition: 'all 0.15s ease',
-                }}
+                className="inline-flex items-center gap-2 bg-white border border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-slate-900 px-4 py-2 rounded-lg text-sm font-semibold shadow-xs transition-all cursor-pointer"
               >
-                <Upload size={15} color="#2563EB" />
+                <Upload size={15} className="text-blue-600" />
                 <span>Choose Picture from Computer</span>
               </button>
             </div>
 
             {/* Permanent File Drop Notice */}
-            <div style={{
-              backgroundColor: '#F0FDF4',
-              border: '1px solid #BBF7D0',
-              borderRadius: 8,
-              padding: '10px 14px',
-              marginBottom: 20,
-              fontSize: '0.78rem',
-              color: '#166534',
-              lineHeight: 1.5,
-            }}>
+            <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-3.5 py-2.5 mb-5 text-xs text-emerald-900 leading-relaxed">
               <strong>Permanent Seal Location:</strong> You can place your Ministry emblem as{' '}
-              <code style={{ background: '#DCFCE7', padding: '2px 4px', borderRadius: 4, fontWeight: 700 }}>
+              <code className="bg-emerald-100 px-1.5 py-0.5 rounded font-bold text-emerald-900">
                 client/public/ministry-logo.png
               </code>{' '}
               to make it permanent for all users across the deployment.
             </div>
 
             {/* Action Buttons */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={handleResetToDefault}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  background: 'none',
-                  border: 'none',
-                  color: '#DC2626',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  padding: '6px 10px',
-                }}
+                className="inline-flex items-center gap-1.5 text-red-600 hover:text-red-700 hover:bg-red-50 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
               >
                 <RotateCcw size={14} />
                 <span>Reset to Default</span>
               </button>
 
-              <div style={{ display: 'flex', gap: 10 }}>
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => {
                     setShowModal(false);
                     setPreviewSrc(null);
                   }}
-                  className="btn-ghost"
-                  style={{ padding: '8px 16px', fontSize: '0.85rem' }}
+                  className="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -471,16 +350,7 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
                   type="button"
                   onClick={handleApplyPreview}
                   disabled={!previewSrc}
-                  className="btn-primary"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '8px 20px',
-                    fontSize: '0.85rem',
-                    opacity: previewSrc ? 1 : 0.5,
-                    cursor: previewSrc ? 'pointer' : 'not-allowed',
-                  }}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg text-sm font-semibold bg-blue-700 hover:bg-blue-800 text-white shadow-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Check size={16} />
                   <span>Save Picture</span>

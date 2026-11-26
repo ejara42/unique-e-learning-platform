@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
@@ -7,7 +8,6 @@ import {
   Building2,
   UploadCloud,
   CheckCircle2,
-  ShieldCheck,
   FileText,
   ArrowRight,
   Trash2,
@@ -53,7 +53,7 @@ export const InstitutionRegisterPage: React.FC = () => {
     setUploadingDoc(true);
     try {
       const uploadRes = await api.uploadFile(file, 'VERIFICATION_DOC', true);
-      setUploadedFiles(prev => [
+      setUploadedFiles((prev) => [
         ...prev,
         {
           title: file.name,
@@ -95,7 +95,9 @@ export const InstitutionRegisterPage: React.FC = () => {
         documents: uploadedFiles,
       });
 
-      setSuccessMsg(`Registration dossier for "${institutionName}" has been submitted to the National Accreditation Review Board. Platform administrators can now review and approve your institution.`);
+      setSuccessMsg(
+        `Registration dossier for "${institutionName}" has been submitted to the National Accreditation Review Board. Platform administrators can now review and approve your institution.`
+      );
       showToast({ title: 'Application submitted', description: 'Your accreditation dossier is in the approval queue.', tone: 'success' });
     } catch (err: any) {
       showToast({ title: 'Submission failed', description: err.message || 'Registration failed', tone: 'error' });
@@ -104,72 +106,51 @@ export const InstitutionRegisterPage: React.FC = () => {
     }
   };
 
+  const inputCls =
+    'w-full h-11 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400';
+
   return (
-    <div className="dashboard-layout" style={{ backgroundColor: 'var(--bg-main)' }}>
+    <div className="flex flex-col md:flex-row min-h-screen bg-slate-50 text-slate-900">
       <Sidebar />
       <ToastViewport toast={toast} onDismiss={dismissToast} />
 
-      <main className="dashboard-main">
-        <div style={{ maxWidth: 800, margin: '0 auto' }}>
+      <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24 }}
+          className="max-w-3xl mx-auto"
+        >
           {/* Header */}
-          <div style={{ marginBottom: 28 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-              <span style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                backgroundColor: 'var(--slate-100)',
-                border: '1px solid var(--border-color)',
-                color: 'var(--navy-900)',
-                padding: '3px 10px',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-              }}>
+          <div className="mb-7">
+            <div className="flex flex-wrap items-center gap-2.5 mb-2">
+              <span className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 text-slate-900 px-2.5 py-1 rounded-lg text-xs font-bold">
                 <MinistryLogo size={14} />
                 <span>Ministry Accreditation Onboarding</span>
               </span>
-              <span style={{ fontSize: '0.8rem', color: 'var(--slate-500)' }}>Multi-Tenant Architecture</span>
+              <span className="text-xs text-slate-500 font-medium">Multi-Tenant Architecture</span>
             </div>
 
-            <h1 style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--navy-950)', letterSpacing: '-0.025em', margin: '0 0 6px' }}>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0 mb-1.5">
               Register Institutional Tenant
             </h1>
-            <p style={{ color: 'var(--slate-500)', fontSize: '0.9rem', lineHeight: 1.5, margin: 0 }}>
+            <p className="text-slate-500 text-sm leading-relaxed m-0">
               Onboard a university, college, high school, or TVET academy. Applications are submitted to the platform governance queue for official verification.
             </p>
           </div>
 
           {successMsg ? (
-            <div style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '40px 32px',
-              textAlign: 'center',
-              boxShadow: 'var(--shadow-xs)',
-            }}>
-              <div style={{
-                width: 56,
-                height: 56,
-                borderRadius: '50%',
-                backgroundColor: '#F0FDF4',
-                color: '#166534',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 18px',
-                border: '1px solid #BBF7D0',
-              }}>
+            <div className="bg-white border border-slate-200 rounded-2xl px-6 py-10 sm:px-8 text-center shadow-xs">
+              <div className="w-14 h-14 rounded-full bg-emerald-50 text-emerald-800 flex items-center justify-center mx-auto mb-4 border border-emerald-200">
                 <CheckCircle2 size={32} />
               </div>
-              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--navy-950)', marginBottom: 8 }}>
+              <h2 className="text-xl font-extrabold text-slate-950 mb-2">
                 Dossier Successfully Submitted
               </h2>
-              <p style={{ color: 'var(--slate-600)', fontSize: '0.9rem', maxWidth: 520, margin: '0 auto 24px', lineHeight: 1.6 }}>
+              <p className="text-slate-600 text-sm max-w-lg mx-auto mb-6 leading-relaxed">
                 {successMsg}
               </p>
-              <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <div className="flex justify-center gap-3 flex-wrap">
                 <Button
                   onClick={() => setCurrentPage('admin-dashboard')}
                   variant="primary"
@@ -194,46 +175,38 @@ export const InstitutionRegisterPage: React.FC = () => {
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '28px',
-              boxShadow: 'var(--shadow-xs)',
-            }}>
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--navy-950)', marginBottom: 20 }}>
+            <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs">
+              <h2 className="text-lg font-extrabold text-slate-950 mb-5 mt-0">
                 Institution Profile & Accreditation Dossier
               </h2>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              <div className="flex flex-col gap-5">
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 6 }}>
+                  <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
                     Institution Official Name *
                   </label>
-                  <div style={{ position: 'relative' }}>
-                    <Building2 size={16} color="var(--slate-400)" style={{ position: 'absolute', left: 12, top: 13 }} />
+                  <div className="relative">
+                    <Building2 size={16} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={institutionName}
-                      onChange={e => setInstitutionName(e.target.value)}
+                      onChange={(e) => setInstitutionName(e.target.value)}
                       placeholder="e.g. National Institute of Technology or Regional University"
-                      className="input-field"
-                      style={{ paddingLeft: 38, height: 42, fontSize: '0.88rem' }}
+                      className={`${inputCls} pl-9`}
                       required
                     />
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 6 }}>
+                    <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
                       Institution Type
                     </label>
                     <select
                       value={institutionType}
-                      onChange={e => setInstitutionType(e.target.value)}
-                      className="input-field"
-                      style={{ height: 42, fontSize: '0.88rem' }}
+                      onChange={(e) => setInstitutionType(e.target.value)}
+                      className={inputCls}
                     >
                       <option value="UNIVERSITY">University / Higher Education</option>
                       <option value="COLLEGE">College / Polytechnic</option>
@@ -244,105 +217,85 @@ export const InstitutionRegisterPage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 6 }}>
+                    <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
                       Official Contact Email *
                     </label>
-                    <div style={{ position: 'relative' }}>
-                      <Mail size={16} color="var(--slate-400)" style={{ position: 'absolute', left: 12, top: 13 }} />
+                    <div className="relative">
+                      <Mail size={16} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="email"
                         value={contactEmail}
-                        onChange={e => setContactEmail(e.target.value)}
+                        onChange={(e) => setContactEmail(e.target.value)}
                         placeholder="admissions@university.edu"
-                        className="input-field"
-                        style={{ paddingLeft: 38, height: 42, fontSize: '0.88rem' }}
+                        className={`${inputCls} pl-9`}
                         required
                       />
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 6 }}>
+                    <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
                       Campus Physical Address
                     </label>
-                    <div style={{ position: 'relative' }}>
-                      <MapPin size={16} color="var(--slate-400)" style={{ position: 'absolute', left: 12, top: 13 }} />
+                    <div className="relative">
+                      <MapPin size={16} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
                         value={address}
-                        onChange={e => setAddress(e.target.value)}
+                        onChange={(e) => setAddress(e.target.value)}
                         placeholder="e.g. Central University Avenue, Campus A"
-                        className="input-field"
-                        style={{ paddingLeft: 38, height: 42, fontSize: '0.88rem' }}
+                        className={`${inputCls} pl-9`}
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 700, color: 'var(--navy-950)', marginBottom: 6 }}>
+                    <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
                       Telephone / Contact Line
                     </label>
-                    <div style={{ position: 'relative' }}>
-                      <Phone size={16} color="var(--slate-400)" style={{ position: 'absolute', left: 12, top: 13 }} />
+                    <div className="relative">
+                      <Phone size={16} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
                         value={contactPhone}
-                        onChange={e => setContactPhone(e.target.value)}
+                        onChange={(e) => setContactPhone(e.target.value)}
                         placeholder="+251 11 123 4567"
-                        className="input-field"
-                        style={{ paddingLeft: 38, height: 42, fontSize: '0.88rem' }}
+                        className={`${inputCls} pl-9`}
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Document Attachments Section */}
-                <div style={{
-                  backgroundColor: 'var(--slate-50)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '18px',
-                  border: '1px solid var(--border-color)',
-                }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--navy-950)', marginBottom: 4 }}>
+                <div className="bg-slate-50 rounded-xl p-4 sm:p-5 border border-slate-200">
+                  <div className="font-bold text-sm text-slate-950 mb-1">
                     Accreditation & Operating License Documents
                   </div>
-                  <p style={{ color: 'var(--slate-500)', fontSize: '0.82rem', marginBottom: 14 }}>
+                  <p className="text-slate-500 text-xs sm:text-sm mb-3.5 mt-0">
                     Attach official PDF copies of institutional operating permits and accreditation letters.
                   </p>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+                  <div className="flex flex-col gap-2 mb-3.5">
                     {uploadedFiles.length === 0 ? (
-                      <div style={{ padding: '14px', textAlign: 'center', color: 'var(--slate-500)', fontSize: '0.82rem', border: '1px dashed var(--border-color)', borderRadius: 'var(--radius-sm)' }}>
+                      <div className="p-3.5 text-center text-slate-500 text-xs sm:text-sm border border-dashed border-slate-300 rounded-lg">
                         No accreditation documents attached yet. Click below to select PDF files from your device.
                       </div>
                     ) : (
                       uploadedFiles.map((doc, idx) => (
-                        <div key={idx} style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '8px 12px',
-                          backgroundColor: '#FFFFFF',
-                          borderRadius: 'var(--radius-sm)',
-                          border: '1px solid var(--border-color)',
-                          fontSize: '0.84rem',
-                        }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--navy-900)', fontWeight: 600 }}>
-                            <FileText size={15} color="var(--primary)" />
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between px-3 py-2 bg-white rounded-lg border border-slate-200 text-sm"
+                        >
+                          <div className="flex items-center gap-2 text-slate-900 font-semibold">
+                            <FileText size={15} className="text-blue-700 shrink-0" />
                             <span>{doc.title}</span>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleRemoveDocument(idx)}
-                            style={{
-                              background: 'none',
-                              border: 'none',
-                              color: 'var(--slate-400)',
-                              cursor: 'pointer',
-                              padding: 4,
-                            }}
+                            className="bg-transparent border-0 text-slate-400 hover:text-red-500 cursor-pointer p-1 transition-colors"
                             title="Remove document"
                           >
                             <Trash2 size={15} />
@@ -353,24 +306,17 @@ export const InstitutionRegisterPage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      cursor: uploadingDoc ? 'not-allowed' : 'pointer',
-                      padding: '8px 14px',
-                      borderRadius: 'var(--radius-sm)',
-                      backgroundColor: 'var(--primary)',
-                      color: '#FFFFFF',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                    }}>
+                    <label
+                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold transition-colors ${
+                        uploadingDoc ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                      }`}
+                    >
                       <UploadCloud size={15} />
                       <span>{uploadingDoc ? 'Uploading...' : 'Upload Accreditation PDF / Doc'}</span>
                       <input
                         type="file"
                         accept="application/pdf,image/*,.doc,.docx"
-                        style={{ display: 'none' }}
+                        className="hidden"
                         disabled={uploadingDoc}
                         onChange={handleFileUpload}
                       />
@@ -378,14 +324,7 @@ export const InstitutionRegisterPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'flex-end',
-                  gap: 10,
-                  marginTop: 6,
-                  paddingTop: 16,
-                  borderTop: '1px solid var(--border-subtle)',
-                }}>
+                <div className="flex justify-end gap-2.5 mt-1.5 pt-4 border-t border-slate-100">
                   <Button
                     type="button"
                     variant="secondary"
@@ -406,7 +345,7 @@ export const InstitutionRegisterPage: React.FC = () => {
               </div>
             </form>
           )}
-        </div>
+        </motion.div>
       </main>
     </div>
   );

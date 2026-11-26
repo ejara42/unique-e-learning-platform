@@ -1,21 +1,21 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { IAssessment, ICertificate } from '../types';
+import { cn } from '../lib/utils';
 import {
   ShieldAlert,
   Clock,
-  CheckCircle,
   AlertTriangle,
   Award,
   ArrowRight,
   ArrowLeft,
   QrCode,
   ShieldCheck,
-  CheckCircle2,
-  Lock
+  Loader2
 } from 'lucide-react';
-import { Button, ToastViewport, useToast } from '../components/ui';
+import { Button, Badge, ToastViewport, useToast } from '../components/ui';
 
 export const AssessmentExamPlayer: React.FC = () => {
   const { selectedAssessmentId, setCurrentPage, openVerification, currentUser } = useApp();
@@ -46,11 +46,11 @@ export const AssessmentExamPlayer: React.FC = () => {
     if (selectedAssessmentId) {
       setLoadError(null);
       api.getAssessment(selectedAssessmentId)
-        .then(res => {
+        .then((res) => {
           setAssessment(res.assessment);
           setTimeLeft((res.assessment?.durationMinutes || 30) * 60);
         })
-        .catch(err => {
+        .catch((err) => {
           console.error('[Assessment Load Error]', err.message);
           if (err.message && err.message.includes('Unauthorized')) {
             setCurrentPage('login');
@@ -67,32 +67,34 @@ export const AssessmentExamPlayer: React.FC = () => {
 
     const handleBlur = () => {
       const msg = `Proctoring Alert: Tab switch detected at ${new Date().toLocaleTimeString()}`;
-      setProctoringWarnings(prev => [...prev, msg]);
+      setProctoringWarnings((prev) => [...prev, msg]);
       setWarningMessage(msg);
       setShowWarningToast(true);
       setTimeout(() => setShowWarningToast(false), 4000);
 
       if (selectedAssessmentId && currentUser) {
-        api.recordTelemetry(selectedAssessmentId, 'TAB_BLUR', 'User switched out of exam window')
-          .catch(() => {});
+        api.recordTelemetry(selectedAssessmentId, 'TAB_BLUR', 'User switched out of exam window').catch(() => {});
       }
     };
 
-    window.addEventListener('blur', handleBlur);
-    document.addEventListener('visibilitychange', () => {
+    const handleVisibilityChange = () => {
       if (document.hidden) handleBlur();
-    });
+    };
+
+    window.addEventListener('blur', handleBlur);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       window.removeEventListener('blur', handleBlur);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [selectedAssessmentId]);
+  }, [selectedAssessmentId, currentUser]);
 
   // Exam Countdown Timer
   useEffect(() => {
     if (result) return;
     const interval = setInterval(() => {
-      setTimeLeft(prev => {
+      setTimeLeft((prev) => {
         if (prev <= 1) {
           clearInterval(interval);
           handleSubmit();
@@ -129,7 +131,11 @@ export const AssessmentExamPlayer: React.FC = () => {
 
       const res = await api.submitAssessment(assessment.id, {
         answers: answersPayload,
-        proctoringFlags: proctoringWarnings.map(flag => ({ type: 'TAB_BLUR', timestamp: new Date().toISOString(), details: flag })),
+        proctoringFlags: proctoringWarnings.map((flag) => ({
+          type: 'TAB_BLUR',
+          timestamp: new Date().toISOString(),
+          details: flag,
+        })),
         startedAt,
       });
 
@@ -149,13 +155,15 @@ export const AssessmentExamPlayer: React.FC = () => {
     return (
       <>
         <ToastViewport toast={toast} onDismiss={dismissToast} />
-        <div style={{ minHeight: '70vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 40, textAlign: 'center' }}>
-          <AlertTriangle size={36} color="var(--danger)" />
-          <h3 style={{ margin: 0, fontWeight: 700, color: 'var(--navy-900)' }}>Examination Not Available</h3>
-          <p style={{ color: 'var(--slate-500)', fontSize: '0.92rem', maxWidth: 440 }}>
+        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 text-center bg-slate-50">
+          <AlertTriangle size={36} className="text-red-500" />
+          <h3 className="m-0 font-bold text-slate-900 text-lg">Examination Not Available</h3>
+          <p className="text-slate-500 text-sm max-w-md m-0">
             {loadError}
           </p>
-          <Button variant="primary" onClick={() => setCurrentPage('my-courses')}>Return to My Courses</Button>
+          <Button variant="primary" onClick={() => setCurrentPage('my-courses')}>
+            Return to My Courses
+          </Button>
         </div>
       </>
     );
@@ -164,26 +172,20 @@ export const AssessmentExamPlayer: React.FC = () => {
   if (!assessment) {
     if (!selectedAssessmentId) {
       return (
-        <div style={{ minHeight: '70vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 40 }}>
-          <p style={{ color: 'var(--slate-500)', fontSize: '0.94rem' }}>No assessment selected.</p>
-          <Button variant="primary" onClick={() => setCurrentPage('learner-dashboard')}>Return to Dashboard</Button>
+        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 bg-slate-50">
+          <p className="text-slate-500 text-sm">No assessment selected.</p>
+          <Button variant="primary" onClick={() => setCurrentPage('learner-dashboard')}>
+            Return to Dashboard
+          </Button>
         </div>
       );
     }
     return (
       <>
         <ToastViewport toast={toast} onDismiss={dismissToast} />
-        <div style={{
-          minHeight: '70vh',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 16,
-          padding: 40,
-        }}>
-          <div className="spinner" style={{ width: 36, height: 36 }} />
-          <p style={{ color: 'var(--slate-500)', fontSize: '0.92rem' }}>Loading proctored examination environment...</p>
+        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 bg-slate-50">
+          <Loader2 className="w-9 h-9 animate-spin text-blue-600" />
+          <p className="text-slate-500 text-sm">Loading proctored examination environment...</p>
         </div>
       </>
     );
@@ -194,52 +196,36 @@ export const AssessmentExamPlayer: React.FC = () => {
     return (
       <>
         <ToastViewport toast={toast} onDismiss={dismissToast} />
-        <div style={{ backgroundColor: 'var(--bg-main)', minHeight: '100vh', padding: '48px 24px' }}>
-          <div style={{ maxWidth: 720, margin: '0 auto' }}>
-            <div style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '40px 32px',
-              textAlign: 'center',
-              boxShadow: 'var(--shadow-xs)',
-            }}>
-              <div style={{
-                width: 64,
-                height: 64,
-                borderRadius: '50%',
-                backgroundColor: result.passed ? '#F0FDF4' : '#FEF2F2',
-                color: result.passed ? '#166534' : '#991B1B',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 20px',
-                border: `1px solid ${result.passed ? '#BBF7D0' : '#FECACA'}`,
-              }}>
+        <div className="bg-slate-50 min-h-screen px-4 sm:px-6 py-12">
+          <div className="max-w-2xl mx-auto">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25 }}
+              className="bg-white border border-slate-200 rounded-2xl px-6 sm:px-8 py-10 text-center shadow-sm"
+            >
+              <div
+                className={cn(
+                  'w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5 border',
+                  result.passed
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-red-50 text-red-800 border-red-200'
+                )}
+              >
                 {result.passed ? <Award size={36} /> : <AlertTriangle size={36} />}
               </div>
 
-              <span style={{
-                display: 'inline-block',
-                marginBottom: 10,
-                backgroundColor: result.passed ? '#F0FDF4' : '#FEF2F2',
-                color: result.passed ? '#166534' : '#991B1B',
-                border: `1px solid ${result.passed ? '#BBF7D0' : '#FECACA'}`,
-                padding: '4px 12px',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-              }}>
-                {result.passed ? 'Examination Passed' : 'Passing Threshold Not Reached'}
-              </span>
+              <div className="mb-2.5">
+                <Badge variant={result.passed ? 'verified' : 'danger'} size="md" className="uppercase tracking-wider">
+                  {result.passed ? 'Examination Passed' : 'Passing Threshold Not Reached'}
+                </Badge>
+              </div>
 
-              <h1 style={{ fontSize: '2.5rem', fontWeight: 800, color: 'var(--navy-950)', margin: '0 0 10px', letterSpacing: '-0.02em' }}>
+              <h1 className="text-4xl font-extrabold text-slate-950 m-0 mb-2.5 tracking-tight">
                 Score: {result.score}%
               </h1>
 
-              <p style={{ color: 'var(--slate-600)', fontSize: '0.92rem', maxWidth: 480, margin: '0 auto 28px', lineHeight: 1.6 }}>
+              <p className="text-slate-600 text-sm max-w-md mx-auto mb-7 leading-relaxed">
                 {result.passed
                   ? 'Congratulations! You have demonstrated core mastery of this syllabus. Your verifiable digital certificate has been generated.'
                   : `A passing benchmark of ${assessment.passingScorePct}% is required for certification. You may review module lectures and retake this exam.`}
@@ -247,27 +233,15 @@ export const AssessmentExamPlayer: React.FC = () => {
 
               {/* Verifiable Certificate Preview if passed */}
               {result.passed && result.certificate && (
-                <div style={{
-                  backgroundColor: 'var(--slate-50)',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '20px',
-                  marginBottom: 28,
-                  textAlign: 'left',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 16,
-                }}>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 mb-7 text-left flex items-center justify-between flex-wrap gap-4">
                   <div>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--slate-500)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    <div className="text-xs text-slate-500 font-bold uppercase tracking-wider">
                       Cryptographic Certificate Issued
                     </div>
-                    <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--navy-950)', marginTop: 2, fontFamily: 'monospace' }}>
+                    <div className="text-base font-bold text-slate-950 mt-0.5 font-mono">
                       {result.certificate.certificateNumber}
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--slate-500)', marginTop: 2 }}>
+                    <div className="text-xs text-slate-500 mt-0.5">
                       Accredited by {result.certificate.institutionName || 'Institutional Partner'}
                     </div>
                   </div>
@@ -283,7 +257,7 @@ export const AssessmentExamPlayer: React.FC = () => {
                 </div>
               )}
 
-              <div style={{ display: 'flex', justifyContent: 'center', gap: 12 }}>
+              <div className="flex justify-center gap-3">
                 <Button
                   variant="primary"
                   size="md"
@@ -292,7 +266,7 @@ export const AssessmentExamPlayer: React.FC = () => {
                   Return to My Courses
                 </Button>
               </div>
-            </div>
+            </motion.div>
           </div>
         </div>
       </>
@@ -306,76 +280,45 @@ export const AssessmentExamPlayer: React.FC = () => {
   return (
     <>
       <ToastViewport toast={toast} onDismiss={dismissToast} />
-      <div style={{ backgroundColor: 'var(--bg-main)', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <div className="bg-slate-50 min-h-screen flex flex-col text-slate-900">
         {/* Proctoring Warning Toast */}
-        {showWarningToast && (
-          <div style={{
-            position: 'fixed',
-            top: 20,
-            right: 20,
-            zIndex: 1000,
-            backgroundColor: '#991B1B',
-            color: '#FFFFFF',
-            padding: '12px 18px',
-            borderRadius: 'var(--radius-sm)',
-            boxShadow: 'var(--shadow-md)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            fontSize: '0.84rem',
-            fontWeight: 600,
-          }}>
-            <ShieldAlert size={18} color="#FCA5A5" />
-            <span>{warningMessage}</span>
-          </div>
-        )}
+        <AnimatePresence>
+          {showWarningToast && (
+            <motion.div
+              initial={{ opacity: 0, x: 20, y: -10 }}
+              animate={{ opacity: 1, x: 0, y: 0 }}
+              exit={{ opacity: 0, x: 20 }}
+              transition={{ duration: 0.2 }}
+              className="fixed top-5 right-5 z-[1000] bg-red-800 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-xs sm:text-sm font-semibold border border-red-700"
+            >
+              <ShieldAlert size={18} className="text-red-300 shrink-0" />
+              <span>{warningMessage}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Top Proctoring & Timer Header */}
-        <header style={{
-          backgroundColor: '#FFFFFF',
-          borderBottom: '1px solid var(--border-color)',
-          padding: '12px 24px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          position: 'sticky',
-          top: 0,
-          zIndex: 10,
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              backgroundColor: 'var(--slate-100)',
-              color: 'var(--navy-900)',
-              padding: '3px 8px',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '0.74rem',
-              fontWeight: 700,
-            }}>
-              <ShieldCheck size={14} color="var(--primary)" />
+        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap justify-between items-center gap-3 sticky top-0 z-10 shadow-xs">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-900 px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-200">
+              <ShieldCheck size={14} className="text-blue-700" />
               <span>Proctored Assessment</span>
             </span>
-            <span style={{ fontWeight: 700, color: 'var(--navy-950)', fontSize: '0.96rem' }}>
+            <span className="font-bold text-slate-950 text-sm sm:text-base">
               {assessment.title}
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div className="flex items-center gap-3.5">
             {/* Time Remaining Pill */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              backgroundColor: isTimeCritical ? '#FEF2F2' : 'var(--slate-100)',
-              color: isTimeCritical ? '#DC2626' : 'var(--navy-950)',
-              border: `1px solid ${isTimeCritical ? '#FECACA' : 'var(--border-color)'}`,
-              padding: '4px 12px',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '0.82rem',
-              fontWeight: 700,
-            }}>
+            <div
+              className={cn(
+                'flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs sm:text-sm font-bold border',
+                isTimeCritical
+                  ? 'bg-red-50 text-red-600 border-red-200 animate-pulse'
+                  : 'bg-slate-100 text-slate-950 border-slate-200'
+              )}
+            >
               <Clock size={14} />
               <span>Time Left: {formatTimer(timeLeft)}</span>
             </div>
@@ -392,78 +335,74 @@ export const AssessmentExamPlayer: React.FC = () => {
         </header>
 
         {/* Exam Body */}
-        <main style={{ flex: 1, maxWidth: 800, width: '100%', margin: '32px auto', padding: '0 24px' }}>
+        <main className="flex-1 max-w-3xl w-full mx-auto my-8 px-4 sm:px-6">
           {/* Question Counter Card */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 14,
-          }}>
-            <span style={{ fontSize: '0.84rem', color: 'var(--slate-500)', fontWeight: 600 }}>
+          <div className="flex justify-between items-center mb-3.5">
+            <span className="text-xs sm:text-sm text-slate-500 font-semibold">
               Question {currentQIndex + 1} of {assessment.questions.length}
             </span>
-            <span style={{ fontSize: '0.82rem', color: 'var(--primary)', fontWeight: 700 }}>
+            <span className="text-xs sm:text-sm text-blue-700 font-bold">
               {currentQ.points} Points
             </span>
           </div>
 
           {/* Question Card */}
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '28px',
-            boxShadow: 'var(--shadow-xs)',
-            marginBottom: 24,
-          }}>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--navy-950)', marginBottom: 20, lineHeight: 1.4 }}>
+          <motion.div
+            key={currentQ.id || currentQIndex}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18 }}
+            className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs mb-6"
+          >
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-950 mb-5 leading-snug">
               {currentQ.prompt}
             </h2>
 
             {/* Options Radio List */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="flex flex-col gap-3">
               {(currentQ.options || []).map((opt, optIdx) => {
                 const isSelected = selectedAnswers[currentQ.id] === optIdx;
                 return (
                   <div
                     key={optIdx}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => handleSelectOption(currentQ.id, optIdx)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '14px 16px',
-                      borderRadius: 'var(--radius-md)',
-                      border: isSelected ? '1px solid var(--primary)' : '1px solid var(--border-color)',
-                      backgroundColor: isSelected ? 'var(--slate-50)' : '#FFFFFF',
-                      cursor: 'pointer',
-                      transition: 'border-color 0.15s ease',
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleSelectOption(currentQ.id, optIdx);
+                      }
                     }}
+                    className={cn(
+                      'flex items-center gap-3 px-4 py-3.5 rounded-xl border cursor-pointer transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+                      isSelected
+                        ? 'border-blue-600 bg-blue-50/40 shadow-xs'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                    )}
                   >
-                    <div style={{
-                      width: 18,
-                      height: 18,
-                      borderRadius: '50%',
-                      border: isSelected ? '5px solid var(--primary)' : '1px solid var(--slate-400)',
-                      backgroundColor: '#FFFFFF',
-                      flexShrink: 0,
-                    }} />
-                    <span style={{
-                      fontSize: '0.92rem',
-                      color: isSelected ? 'var(--navy-950)' : 'var(--slate-700)',
-                      fontWeight: isSelected ? 600 : 400,
-                    }}>
+                    <div
+                      className={cn(
+                        'w-[18px] h-[18px] rounded-full bg-white shrink-0 transition-all',
+                        isSelected ? 'border-[5px] border-blue-700' : 'border border-slate-400'
+                      )}
+                    />
+                    <span
+                      className={cn(
+                        'text-sm sm:text-base',
+                        isSelected ? 'text-slate-950 font-semibold' : 'text-slate-700 font-normal'
+                      )}
+                    >
                       {opt}
                     </span>
                   </div>
                 );
               })}
             </div>
-          </div>
+          </motion.div>
 
           {/* Navigation Controls */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="flex justify-between items-center">
             <Button
               variant="secondary"
               size="md"

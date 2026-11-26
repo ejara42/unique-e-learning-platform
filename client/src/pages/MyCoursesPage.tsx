@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
 import { IEnrollment } from '../types';
-import { EmptyState, Button, LoadingState, ErrorState } from '../components/ui';
-import { BookOpen, CheckCircle, Play, Award, Compass, Search } from 'lucide-react';
+import { cn } from '../lib/utils';
+import { EmptyState, Button, Badge, LoadingState, ErrorState } from '../components/ui';
+import { BookOpen, Play, Award, Compass, Search } from 'lucide-react';
 
 export const MyCoursesPage: React.FC = () => {
   const { currentUser, openCourse, openVerification, setCurrentPage } = useApp();
@@ -49,42 +51,33 @@ export const MyCoursesPage: React.FC = () => {
     loadEnrollments();
   }, [currentUser, setCurrentPage]);
 
-  const completedList = enrollments.filter(e => e.status === 'COMPLETED' || e.progressPercentage === 100);
-  const inProgressList = enrollments.filter(e => e.status !== 'COMPLETED' && (e.progressPercentage || 0) < 100);
+  const completedList = enrollments.filter((e) => e.status === 'COMPLETED' || e.progressPercentage === 100);
+  const inProgressList = enrollments.filter((e) => e.status !== 'COMPLETED' && (e.progressPercentage || 0) < 100);
 
   const baseList =
-    activeTab === 'completed' ? completedList :
-      activeTab === 'in-progress' ? inProgressList :
-        enrollments;
+    activeTab === 'completed' ? completedList : activeTab === 'in-progress' ? inProgressList : enrollments;
 
   const filteredList = searchQuery.trim()
-    ? baseList.filter(e => e.course?.title?.toLowerCase().includes(searchQuery.toLowerCase()))
+    ? baseList.filter((e) => e.course?.title?.toLowerCase().includes(searchQuery.toLowerCase()))
     : baseList;
 
   return (
-    <div className="dashboard-layout" style={{ backgroundColor: 'var(--bg-main)' }}>
+    <div className="flex flex-col md:flex-row min-h-screen bg-slate-50 text-slate-900">
       <Sidebar />
 
-      <main className="dashboard-main">
+      <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
         {/* Page Header */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 16,
-          marginBottom: 24,
-          padding: '24px',
-          borderRadius: 'var(--radius-lg)',
-          border: '1px solid var(--border-color)',
-          backgroundColor: '#FFFFFF',
-          boxShadow: 'var(--shadow-xs)',
-        }}>
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22 }}
+          className="flex flex-wrap justify-between items-center gap-4 mb-6 p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs"
+        >
           <div>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy-950)', letterSpacing: '-0.025em', margin: 0 }}>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
               My Enrollments & Learning Path
             </h1>
-            <p style={{ color: 'var(--slate-500)', fontSize: '0.88rem', marginTop: 4, margin: 0 }}>
+            <p className="text-slate-500 text-sm mt-1 m-0">
               Track courseware progress, resume active lessons, and view earned verifiable certificates.
             </p>
           </div>
@@ -97,109 +90,89 @@ export const MyCoursesPage: React.FC = () => {
           >
             Explore Catalog
           </Button>
-        </div>
+        </motion.div>
 
         {/* Tab & Search Filter Bar */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 14,
-          borderBottom: '1px solid var(--border-color)',
-          paddingBottom: 16,
-          marginBottom: 24,
-        }}>
+        <div className="flex flex-wrap justify-between items-center gap-3.5 border-b border-slate-200 pb-4 mb-6">
           {/* Segmented Filter Tabs */}
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div className="flex flex-wrap gap-2">
             <button
+              type="button"
               onClick={() => setActiveTab('all')}
-              style={{
-                padding: '6px 14px',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid',
-                borderColor: activeTab === 'all' ? 'var(--primary)' : 'var(--border-color)',
-                backgroundColor: activeTab === 'all' ? 'var(--primary)' : '#FFFFFF',
-                color: activeTab === 'all' ? '#FFFFFF' : 'var(--navy-900)',
-                fontSize: '0.82rem',
-                fontWeight: activeTab === 'all' ? 700 : 500,
-                cursor: 'pointer',
-              }}
+              className={cn(
+                'px-3.5 py-2 rounded-lg border text-xs sm:text-sm transition-all cursor-pointer',
+                activeTab === 'all'
+                  ? 'border-blue-700 bg-blue-700 text-white font-bold shadow-xs'
+                  : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 font-medium'
+              )}
             >
               All Enrolled ({enrollments.length})
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('in-progress')}
-              style={{
-                padding: '6px 14px',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid',
-                borderColor: activeTab === 'in-progress' ? 'var(--primary)' : 'var(--border-color)',
-                backgroundColor: activeTab === 'in-progress' ? 'var(--primary)' : '#FFFFFF',
-                color: activeTab === 'in-progress' ? '#FFFFFF' : 'var(--navy-900)',
-                fontSize: '0.82rem',
-                fontWeight: activeTab === 'in-progress' ? 700 : 500,
-                cursor: 'pointer',
-              }}
+              className={cn(
+                'px-3.5 py-2 rounded-lg border text-xs sm:text-sm transition-all cursor-pointer',
+                activeTab === 'in-progress'
+                  ? 'border-blue-700 bg-blue-700 text-white font-bold shadow-xs'
+                  : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 font-medium'
+              )}
             >
               In Progress ({inProgressList.length})
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('completed')}
-              style={{
-                padding: '6px 14px',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid',
-                borderColor: activeTab === 'completed' ? 'var(--primary)' : 'var(--border-color)',
-                backgroundColor: activeTab === 'completed' ? 'var(--primary)' : '#FFFFFF',
-                color: activeTab === 'completed' ? '#FFFFFF' : 'var(--navy-900)',
-                fontSize: '0.82rem',
-                fontWeight: activeTab === 'completed' ? 700 : 500,
-                cursor: 'pointer',
-              }}
+              className={cn(
+                'px-3.5 py-2 rounded-lg border text-xs sm:text-sm transition-all cursor-pointer',
+                activeTab === 'completed'
+                  ? 'border-blue-700 bg-blue-700 text-white font-bold shadow-xs'
+                  : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 font-medium'
+              )}
             >
               Completed ({completedList.length})
             </button>
           </div>
 
           {/* Search Box */}
-          <div style={{ position: 'relative', width: '100%', maxWidth: 280 }}>
-            <Search size={15} color="var(--slate-400)" style={{ position: 'absolute', left: 12, top: 12 }} />
+          <div className="relative w-full sm:w-72">
+            <Search size={15} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
+              onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by course title..."
-              className="input-field"
-              style={{ paddingLeft: 36, height: 38, fontSize: '0.84rem' }}
+              className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400"
             />
           </div>
         </div>
 
         {/* Course Cards List */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="flex flex-col gap-3.5">
           {isLoading ? (
             <LoadingState message="Loading your learning path…" rows={2} />
           ) : loadError ? (
             <ErrorState
-              title={isAuthError ? "Session Expired" : "Unable to load your courses"}
+              title={isAuthError ? 'Session Expired' : 'Unable to load your courses'}
               message={loadError}
-              onRetry={(!currentUser || isAuthError) ? () => setCurrentPage('login') : loadEnrollments}
-              retryLabel={(!currentUser || isAuthError) ? 'Sign In Again' : 'Refresh courses'}
+              onRetry={!currentUser || isAuthError ? () => setCurrentPage('login') : loadEnrollments}
+              retryLabel={!currentUser || isAuthError ? 'Sign In Again' : 'Refresh courses'}
             />
           ) : filteredList.length === 0 ? (
             <EmptyState
-              icon={<BookOpen size={32} color="var(--primary)" />}
+              icon={<BookOpen size={32} className="text-blue-700" />}
               title={searchQuery ? 'No matching courses found' : 'No courses in this view'}
-              description={searchQuery
-                ? `No enrolled courses match "${searchQuery}". Try a different keyword.`
-                : 'Browse our catalog to enroll in foundational or accredited courses.'}
+              description={
+                searchQuery
+                  ? `No enrolled courses match "${searchQuery}". Try a different keyword.`
+                  : 'Browse our catalog to enroll in foundational or accredited courses.'
+              }
               actionText="Browse Course Catalog"
               onAction={() => setCurrentPage('landing')}
               actionIcon={<Compass size={15} />}
             />
           ) : (
-            filteredList.map(enr => {
+            filteredList.map((enr) => {
               const course = enr.course;
               if (!course) return null;
               const isCompleted = enr.status === 'COMPLETED' || enr.progressPercentage === 100;
@@ -208,77 +181,53 @@ export const MyCoursesPage: React.FC = () => {
               return (
                 <div
                   key={enr.id}
-                  style={{
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: 'var(--radius-md)',
-                    padding: '16px 20px',
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    gap: 18,
-                    boxShadow: 'var(--shadow-xs)',
-                  }}
+                  className="bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-5 py-4 flex flex-wrap items-center gap-4 shadow-xs transition-all"
                 >
                   {/* Course Thumbnail */}
                   {course.thumbnailUrl && (
                     <img
                       src={course.thumbnailUrl}
                       alt=""
-                      style={{
-                        width: 110,
-                        height: 72,
-                        borderRadius: 'var(--radius-md)',
-                        objectFit: 'cover',
-                        flexShrink: 0,
-                        border: '1px solid var(--border-subtle)',
-                      }}
+                      className="w-28 h-[72px] rounded-xl object-cover shrink-0 border border-slate-200"
                     />
                   )}
 
                   {/* Course Details & Progress */}
-                  <div style={{ flex: '1 1 300px', minWidth: 240 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  <div className="flex-1 min-w-[240px]">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">
                         {course.category}
                       </span>
                       {isCompleted && (
-                        <span style={{ backgroundColor: '#F0FDF4', color: '#166534', border: '1px solid #BBF7D0', padding: '2px 6px', borderRadius: 'var(--radius-sm)', fontSize: '0.7rem', fontWeight: 700 }}>
+                        <Badge variant="verified" size="sm">
                           Completed
-                        </span>
+                        </Badge>
                       )}
                     </div>
 
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--navy-950)', margin: '0 0 8px', lineHeight: 1.35 }}>
+                    <h3 className="text-base font-bold text-slate-950 m-0 mb-2 leading-snug">
                       {course.title}
                     </h3>
 
-                    <div style={{ maxWidth: 380 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', fontWeight: 600, color: 'var(--slate-500)', marginBottom: 4 }}>
+                    <div className="max-w-sm">
+                      <div className="flex justify-between text-xs font-semibold text-slate-500 mb-1">
                         <span>Progress</span>
                         <span>{pct}%</span>
                       </div>
-                      <div style={{ width: '100%', height: 6, backgroundColor: 'var(--slate-100)', borderRadius: 999, overflow: 'hidden' }}>
+                      <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                         <div
-                          style={{
-                            width: `${pct}%`,
-                            height: '100%',
-                            backgroundColor: isCompleted ? '#10B981' : 'var(--primary)',
-                            borderRadius: 999,
-                            transition: 'width 0.4s ease',
-                          }}
+                          style={{ width: `${pct}%` }}
+                          className={cn(
+                            'h-full rounded-full transition-all duration-300',
+                            isCompleted ? 'bg-emerald-500' : 'bg-blue-600'
+                          )}
                         />
                       </div>
                     </div>
                   </div>
 
                   {/* Actions Area */}
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    marginLeft: 'auto',
-                  }}>
+                  <div className="flex items-center gap-2 ml-auto">
                     {isCompleted ? (
                       <>
                         <Button

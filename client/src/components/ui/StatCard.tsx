@@ -1,4 +1,5 @@
 import React from 'react';
+import { cn } from '../../lib/utils';
 
 export interface StatCardProps {
   label: string;
@@ -11,78 +12,85 @@ export interface StatCardProps {
   trendText?: string;
   trendType?: 'positive' | 'warning' | 'neutral';
   borderAccentColor?: string;
+  className?: string;
 }
+
+const colorPresetMap: Record<NonNullable<StatCardProps['color']>, { iconBox: string; borderLeft: string }> = {
+  primary: {
+    iconBox: 'bg-blue-50 text-blue-700 ring-1 ring-blue-100',
+    borderLeft: 'border-l-4 border-l-blue-600',
+  },
+  teal: {
+    iconBox: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100',
+    borderLeft: 'border-l-4 border-l-emerald-600',
+  },
+  indigo: {
+    iconBox: 'bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100',
+    borderLeft: 'border-l-4 border-l-indigo-600',
+  },
+  warning: {
+    iconBox: 'bg-amber-50 text-amber-600 ring-1 ring-amber-100',
+    borderLeft: 'border-l-4 border-l-amber-500',
+  },
+  purple: {
+    iconBox: 'bg-violet-50 text-violet-600 ring-1 ring-violet-100',
+    borderLeft: 'border-l-4 border-l-violet-500',
+  },
+};
 
 export const StatCard: React.FC<StatCardProps> = ({
   label,
   value,
   icon,
-  color,
+  color = 'primary',
   iconBgColor,
   iconColor,
   subtext,
   trendText,
   trendType = 'positive',
   borderAccentColor,
+  className,
 }) => {
-  // Map color presets if specified
-  const effectiveIconBg = iconBgColor || (
-    color === 'teal' ? 'var(--teal-50)' :
-      color === 'indigo' ? '#EEF2FF' :
-        color === 'warning' ? '#FEF3C7' :
-          color === 'purple' ? '#F5F3FF' :
-            'var(--primary-light)'
-  );
-
-  const effectiveIconColor = iconColor || (
-    color === 'teal' ? 'var(--teal-700)' :
-      color === 'indigo' ? '#4F46E5' :
-        color === 'warning' ? '#D97706' :
-          color === 'purple' ? '#7C3AED' :
-            'var(--primary)'
-  );
-
-  const effectiveBorderAccent = borderAccentColor || (
-    color === 'teal' ? 'var(--teal-600)' :
-      color === 'indigo' ? '#4F46E5' :
-        color === 'warning' ? '#F59E0B' :
-          color === 'purple' ? '#8B5CF6' :
-            undefined
-  );
-
-  const trendColor =
-    trendType === 'warning' ? '#D97706' :
-      trendType === 'neutral' ? 'var(--text-muted)' :
-        'var(--teal-600)';
+  const preset = colorPresetMap[color];
+  const trendClass =
+    trendType === 'warning'
+      ? 'text-amber-600 font-bold'
+      : trendType === 'neutral'
+        ? 'text-slate-500 font-semibold'
+        : 'text-emerald-600 font-bold';
 
   return (
     <div
-      className="stat-card"
-      style={{
-        borderLeft: effectiveBorderAccent ? `4px solid ${effectiveBorderAccent}` : undefined,
-      }}
+      className={cn(
+        'bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs hover:shadow-soft hover:border-slate-300 hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-4',
+        !borderAccentColor && preset.borderLeft,
+        className
+      )}
+      style={borderAccentColor ? { borderLeftWidth: 4, borderLeftColor: borderAccentColor } : undefined}
     >
       <div
-        className="stat-icon-wrapper"
+        className={cn(
+          'w-11 h-11 rounded-xl flex items-center justify-center shrink-0',
+          !iconBgColor && !iconColor && preset.iconBox
+        )}
         style={{
-          backgroundColor: effectiveIconBg,
-          color: effectiveIconColor,
+          ...(iconBgColor ? { backgroundColor: iconBgColor } : {}),
+          ...(iconColor ? { color: iconColor } : {}),
         }}
       >
         {icon}
       </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+
+      <div className="flex-1 min-w-0">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
           {label}
         </div>
-        <div style={{ fontSize: 'var(--text-2xl)', fontWeight: 800, color: 'var(--navy-900)', lineHeight: 1.2, marginTop: 2 }}>
+        <div className="text-2xl font-extrabold text-slate-900 leading-tight mt-0.5 tracking-tight">
           {value}
         </div>
         {(subtext || trendText) && (
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
-            {trendText && (
-              <span style={{ color: trendColor, fontWeight: 700 }}>{trendText}</span>
-            )}
+          <div className="text-xs text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap">
+            {trendText && <span className={trendClass}>{trendText}</span>}
             {subtext && <span>{subtext}</span>}
           </div>
         )}

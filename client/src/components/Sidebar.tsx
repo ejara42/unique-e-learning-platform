@@ -35,12 +35,12 @@ export const Sidebar: React.FC = () => {
     cn(
       'flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 mb-1 text-left outline-none border-l-[3px] cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-400',
       isActive
-        ? 'bg-blue-600 text-white font-bold shadow-md shadow-blue-600/30 border-blue-300'
-        : 'bg-transparent text-slate-400 font-medium border-transparent hover:bg-slate-800/80 hover:text-white'
+        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-lg shadow-blue-600/25 border-blue-300'
+        : 'bg-transparent text-slate-400 font-medium border-transparent hover:bg-white/[0.06] hover:text-white'
     );
 
   const sectionLabelClass =
-    'text-[11px] font-extrabold text-slate-500 uppercase tracking-wider px-3.5 pt-4 pb-2 flex items-center gap-1.5';
+    'text-[10px] font-extrabold text-slate-500 uppercase tracking-[0.12em] px-3.5 pt-4 pb-2 flex items-center gap-1.5';
 
   return (
     <>
@@ -55,7 +55,7 @@ export const Sidebar: React.FC = () => {
 
       <aside
         className={cn(
-          'w-[268px] shrink-0 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-white border-r border-slate-800/80 flex flex-col justify-between p-5 z-50 fixed inset-y-0 left-0 md:sticky md:top-0 md:h-screen overflow-y-auto transition-transform duration-200 ease-out',
+          'w-[268px] shrink-0 bg-gradient-to-b from-slate-950 via-[#0d1424] to-slate-950 text-white border-r border-slate-800/80 flex flex-col justify-between p-5 z-50 fixed inset-y-0 left-0 md:sticky md:top-0 md:h-screen overflow-y-auto transition-transform duration-200 ease-out',
           sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0'
         )}
       >
@@ -317,11 +317,11 @@ export const Sidebar: React.FC = () => {
         {/* Bottom Profile / Account Panel */}
         <div className="pt-4 border-t border-white/10 mt-6">
           {currentUser ? (
-            <div className="bg-white/5 border border-white/10 rounded-xl p-3 mb-2.5 backdrop-blur-md">
+            <div className="bg-white/[0.04] border border-white/10 rounded-2xl p-3 mb-2.5 backdrop-blur-md">
               <div className="flex items-center gap-2.5">
-                <div className="relative w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center text-sm font-extrabold shrink-0">
+                <div className="relative w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-sm font-extrabold shrink-0 ring-2 ring-blue-400/30">
                   {currentUser.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
-                  <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-slate-900" />
+                  <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-slate-950" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-bold text-white truncate">

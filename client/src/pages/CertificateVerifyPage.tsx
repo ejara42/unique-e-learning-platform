@@ -168,20 +168,21 @@ export const CertificateVerifyPage: React.FC = () => {
 
       {/* ── Print-isolated wrapper ── */}
       <div id="certificate-print-root" className="contents">
-        <div className="bg-slate-50 min-h-screen px-4 sm:px-6 pt-8 sm:pt-10 pb-24 print:bg-white print:p-0 text-slate-900">
-          <div className="max-w-[860px] mx-auto">
+        <div className="relative bg-mesh-hero min-h-screen px-4 sm:px-6 pt-8 sm:pt-12 pb-24 print:bg-white print:p-0 text-slate-900">
+          <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern opacity-40 pointer-events-none print:hidden" />
+          <div className="relative z-10 max-w-[880px] mx-auto">
             {/* ── Back button ── */}
             <div className="mb-6 flex items-center justify-between gap-3 print:hidden">
               <button
                 type="button"
                 onClick={() => setCurrentPage('landing')}
-                className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-100 text-slate-900 border border-slate-200 rounded-lg px-3.5 py-2 font-semibold text-xs sm:text-sm cursor-pointer shadow-xs transition-colors"
+                className="inline-flex items-center gap-1.5 bg-white/95 hover:bg-white text-slate-900 border border-slate-200/90 rounded-xl px-4 py-2 font-semibold text-xs sm:text-sm cursor-pointer shadow-xs hover:shadow-soft transition-all"
               >
                 <ArrowLeft size={14} /> Back to Catalog
               </button>
 
               {certData && (
-                <div className="flex items-center gap-1.5 text-xs text-emerald-600 font-bold">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-bold">
                   <Lock size={12} /> SHA-256 Tamper-Evident
                 </div>
               )}
@@ -189,15 +190,15 @@ export const CertificateVerifyPage: React.FC = () => {
 
             {/* ── Page header ── */}
             <div className="text-center mb-9 print:hidden">
-              <div className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-800 px-3.5 py-1.5 rounded-full font-bold text-xs tracking-wide mb-3.5">
-                <ShieldCheck size={13} className="text-blue-600" />
+              <div className="inline-flex items-center gap-2 bg-white/90 border border-blue-200/80 text-blue-800 px-4 py-1.5 rounded-full font-bold text-xs tracking-wide mb-4 shadow-xs">
+                <ShieldCheck size={14} className="text-blue-600" />
                 <span>Public Cryptographic Credential Ledger</span>
               </div>
 
-              <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-950 tracking-tight m-0 mb-2.5 leading-tight">
-                Get Certificate & Credential Verification
+              <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-950 tracking-tight m-0 mb-3 leading-tight">
+                Get Certificate &amp; Credential Verification
               </h1>
-              <p className="text-slate-500 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
+              <p className="text-slate-600 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
                 Learners, employers, ministries, and universities can retrieve, download, and verify authentic completion and achievement certificates issued by accredited EduSphere institutions.
               </p>
             </div>
@@ -205,11 +206,11 @@ export const CertificateVerifyPage: React.FC = () => {
             {/* ── Search form ── */}
             <form
               onSubmit={handleSearch}
-              className="flex flex-col sm:flex-row gap-2.5 max-w-[620px] mx-auto mb-10 print:hidden"
+              className="flex flex-col sm:flex-row gap-2.5 max-w-[660px] mx-auto mb-10 p-1.5 rounded-2xl bg-white/95 border border-slate-200/90 shadow-soft focus-within:border-blue-500/60 focus-within:ring-4 focus-within:ring-blue-500/10 transition-all print:hidden"
             >
-              <div className="relative flex-1">
+              <div className="relative flex-1 flex items-center">
                 <Search
-                  size={16}
+                  size={17}
                   className="text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 />
                 <input
@@ -217,7 +218,7 @@ export const CertificateVerifyPage: React.FC = () => {
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   placeholder="Enter unique Certificate Code (e.g. EDU-XXXX-XXXX-XXXX)"
-                  className="w-full h-12 pl-10 pr-4 rounded-xl border border-slate-300 bg-white text-sm sm:text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400"
+                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-transparent text-sm sm:text-base text-slate-950 outline-none placeholder:text-slate-400"
                 />
               </div>
               <Button
@@ -225,7 +226,7 @@ export const CertificateVerifyPage: React.FC = () => {
                 variant="primary"
                 size="md"
                 isLoading={isLoading}
-                className="h-12 px-7 rounded-xl font-bold shrink-0"
+                className="h-11 px-7 rounded-xl font-bold shrink-0"
               >
                 {isLoading ? 'Verifying…' : 'Verify Credential'}
               </Button>
@@ -303,24 +304,28 @@ export const CertificateVerifyPage: React.FC = () => {
                   </span>
                 </div>
 
-                {/* ── Diploma canvas ── */}
-                <div className="px-6 sm:px-10 pt-11 pb-9 relative overflow-hidden">
-                  {/* Watermark */}
-                  <div
-                    aria-hidden
-                    className="absolute inset-0 flex items-center justify-center pointer-events-none z-0 opacity-[0.03]"
-                  >
-                    <ShieldCheck size={340} className="text-slate-800" strokeWidth={0.6} />
-                  </div>
+                {/* ── Embossed Diploma canvas ── */}
+                <div className="p-3 sm:p-5 bg-gradient-to-br from-slate-50 via-amber-50/20 to-blue-50/20">
+                  <div className="px-5 sm:px-10 pt-10 pb-9 relative overflow-hidden bg-white rounded-xl border-2 border-amber-200/75 shadow-inner">
+                    {/* Inner hairline rule */}
+                    <div aria-hidden className="pointer-events-none absolute inset-2.5 rounded-lg border border-blue-200/50" />
 
-                  {/* Decorative corner borders */}
-                  {(['topleft', 'topright', 'bottomleft', 'bottomright'] as const).map((pos) => (
+                    {/* Watermark */}
                     <div
-                      key={pos}
                       aria-hidden
-                      className={cn('absolute w-9 h-9 border-blue-200 pointer-events-none', cornerClasses[pos])}
-                    />
-                  ))}
+                      className="absolute inset-0 flex items-center justify-center pointer-events-none z-0 opacity-[0.035]"
+                    >
+                      <ShieldCheck size={340} className="text-slate-800" strokeWidth={0.6} />
+                    </div>
+
+                    {/* Decorative corner borders */}
+                    {(['topleft', 'topright', 'bottomleft', 'bottomright'] as const).map((pos) => (
+                      <div
+                        key={pos}
+                        aria-hidden
+                        className={cn('absolute w-10 h-10 border-amber-500/75 pointer-events-none', cornerClasses[pos])}
+                      />
+                    ))}
 
                   <div className="relative z-10">
                     {/* Header: seals row */}
@@ -456,6 +461,7 @@ export const CertificateVerifyPage: React.FC = () => {
                       </div>
                     )}
                   </div>
+                </div>
                 </div>
 
                 {/* ── Actions bar ── */}

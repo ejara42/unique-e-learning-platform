@@ -1,6 +1,7 @@
 import React from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
+import { Loader2, Compass, AlertTriangle } from 'lucide-react';
 import { useApp } from './context/AppContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -30,9 +31,12 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-[50vh] flex flex-col items-center justify-center px-6 py-12 text-center">
-          <div className="max-w-md rounded-2xl border border-red-200 bg-white p-8 shadow-sm">
-            <h2 className="text-lg font-extrabold text-slate-900 mb-2">Something went wrong.</h2>
+        <div className="min-h-[60vh] flex flex-col items-center justify-center px-6 py-16 text-center bg-mesh-hero">
+          <div className="max-w-md rounded-3xl border border-red-200/80 bg-white/95 backdrop-blur-md p-8 shadow-elevated">
+            <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 border border-red-100 flex items-center justify-center mx-auto mb-4">
+              <AlertTriangle size={22} />
+            </div>
+            <h2 className="text-lg font-extrabold text-slate-950 mb-2">Something went wrong.</h2>
             <p className="text-sm text-slate-600">Please refresh the page or return to the homepage.</p>
           </div>
         </div>
@@ -47,21 +51,22 @@ const NotFoundPage: React.FC = () => {
   const { setCurrentPage } = useApp();
 
   return (
-    <div className="min-h-[60vh] flex flex-col items-center justify-center px-5 py-16 text-center">
-      <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 mb-4">
+    <div className="min-h-[70vh] flex flex-col items-center justify-center px-5 py-16 text-center bg-mesh-hero">
+      <div className="max-w-md w-full rounded-3xl border border-slate-200/85 bg-white/95 backdrop-blur-md p-8 sm:p-10 shadow-elevated">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200/80 mb-5">
           404 • Route Unavailable
         </span>
-        <h2 className="text-2xl font-extrabold text-slate-900 mb-3 tracking-tight">Page not found</h2>
-        <p className="text-sm text-slate-500 mb-6 leading-relaxed">
+        <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 mb-3 tracking-tight">Page not found</h2>
+        <p className="text-sm text-slate-500 mb-7 leading-relaxed">
           The route you requested does not exist.
         </p>
         <button
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold shadow-sm shadow-blue-600/20 transition-all cursor-pointer"
           type="button"
           onClick={() => setCurrentPage('landing')}
         >
-          Return home
+          <Compass size={16} />
+          <span>Return home</span>
         </button>
       </div>
     </div>
@@ -87,8 +92,9 @@ export const App: React.FC = () => {
         <AppErrorBoundary>
           <React.Suspense
             fallback={
-              <div className="flex items-center justify-center py-20 px-5 text-sm font-medium text-slate-500">
-                Loading EduSphere…
+              <div className="flex flex-col items-center justify-center gap-3 py-24 px-5 text-sm font-semibold text-slate-500">
+                <Loader2 className="w-7 h-7 animate-spin text-blue-600" />
+                <span>Loading EduSphere…</span>
               </div>
             }
           >

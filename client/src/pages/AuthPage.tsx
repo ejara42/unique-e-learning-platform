@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Logo } from '../components/Logo';
@@ -184,18 +185,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
     <div className="min-h-screen flex flex-col lg:flex-row bg-white">
       {/* Left National Branded Storytelling Panel */}
       <aside
-        className="w-full lg:w-[480px] xl:w-[520px] bg-slate-950 text-white p-8 sm:p-12 lg:p-14 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-800 flex-shrink-0"
+        className="relative overflow-hidden w-full lg:w-[480px] xl:w-[530px] bg-mesh-dark text-white p-8 sm:p-12 lg:p-14 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-800/80 flex-shrink-0"
         aria-label="Platform credentials and institutional identity"
       >
+        <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern-dark opacity-45 pointer-events-none" />
+
         {/* Top: Ministry & Brand Navigation */}
-        <div>
+        <div className="relative z-10">
           <button
             type="button"
             onClick={() => setCurrentPage('landing')}
-            className="group inline-flex items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg p-1 -m-1 transition-transform hover:-translate-y-0.5"
+            className="group inline-flex items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl p-1.5 -m-1.5 transition-transform hover:-translate-y-0.5 cursor-pointer"
             aria-label="Return to EduSphere homepage"
           >
-            <div className="w-10 h-10 rounded-lg bg-white/10 border border-white/20 flex items-center justify-center transition-colors group-hover:bg-white/15">
+            <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center transition-colors group-hover:bg-white/15 shadow-sm">
               <Logo size={26} />
             </div>
             <div>
@@ -209,8 +212,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
         </div>
 
         {/* Center: Mission & High-Trust Features */}
-        <div className="my-10 lg:my-12 max-w-md">
-          <div className="inline-flex items-center gap-2 bg-white/10 border border-white/15 px-3 py-1 rounded-md text-xs font-bold text-slate-200 mb-5 tracking-wide">
+        <div className="relative z-10 my-10 lg:my-12 max-w-md">
+          <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/15 px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-200 mb-5 tracking-wide">
             <ShieldCheck size={14} className="text-blue-400 flex-shrink-0" />
             <span>Accredited Academic Infrastructure</span>
           </div>
@@ -219,36 +222,36 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
             {t.heroTitle} <span className="text-blue-400">{t.heroHighlight}</span>
           </h1>
 
-          <p className="text-sm sm:text-base text-slate-400 leading-relaxed mb-8">
+          <p className="text-sm sm:text-base text-slate-300 leading-relaxed mb-8">
             {t.heroSubtitle}
           </p>
 
-          <div className="flex flex-col gap-3.5 text-sm text-slate-300">
+          <div className="flex flex-col gap-3.5 text-sm text-slate-300 bg-white/[0.04] border border-white/10 rounded-2xl p-5 backdrop-blur-sm">
             <div className="flex items-center gap-3">
-              <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
+              <div className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
                 <CheckCircle size={14} />
               </div>
-              <span className="font-semibold text-slate-200">Unified National Accreditation Standards</span>
+              <span className="font-semibold text-slate-100">Unified National Accreditation Standards</span>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
+              <div className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
                 <CheckCircle size={14} />
               </div>
-              <span className="font-semibold text-slate-200">Low-Latency WebRTC Live Classrooms</span>
+              <span className="font-semibold text-slate-100">Low-Latency WebRTC Live Classrooms</span>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
+              <div className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
                 <CheckCircle size={14} />
               </div>
-              <span className="font-semibold text-slate-200">Cryptographically Verified SHA-256 Certificates</span>
+              <span className="font-semibold text-slate-100">Cryptographically Verified SHA-256 Certificates</span>
             </div>
           </div>
         </div>
 
         {/* Bottom: Guarantee */}
-        <div className="pt-6 border-t border-slate-800 flex items-center gap-2.5 text-xs text-slate-400">
+        <div className="relative z-10 pt-6 border-t border-white/10 flex items-center gap-2.5 text-xs text-slate-400">
           <ShieldCheck size={16} className="text-blue-400 flex-shrink-0" />
           <span className="line-clamp-2">{t.footerAccreditation}</span>
         </div>
@@ -257,16 +260,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
       {/* Right Form Panel */}
       <main
         id="main-content"
-        className="flex-1 flex flex-col justify-center items-center p-6 sm:p-10 lg:p-12 bg-slate-50 min-h-screen"
+        className="relative flex-1 flex flex-col justify-center items-center p-6 sm:p-10 lg:p-12 bg-mesh-hero min-h-screen"
         tabIndex={-1}
       >
-        <div className="w-full max-w-[480px] bg-white border border-slate-200 rounded-xl shadow-xs p-6 sm:p-8">
+        <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern opacity-40 pointer-events-none" />
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28 }}
+          className="relative z-10 w-full max-w-[490px] bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-3xl shadow-elevated p-6 sm:p-9"
+        >
           {/* Header Tagline */}
           <div className="mb-5">
-            <div className="text-[11px] uppercase tracking-wider font-extrabold text-blue-600">
-              Secure Access
+            <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-extrabold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-100">
+              <Lock size={11} />
+              <span>Secure Access</span>
             </div>
-            <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-1">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight mt-2">
               {mode === 'signin'
                 ? 'Welcome back'
                 : mode === 'signup'
@@ -297,7 +307,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
             <div
               role="tablist"
               aria-label="Authentication mode"
-              className="grid grid-cols-2 p-1 bg-slate-100 rounded-lg border border-slate-200 mb-6 select-none"
+              className="grid grid-cols-2 p-1 bg-slate-100/90 rounded-xl border border-slate-200/80 mb-6 select-none"
             >
               <button
                 type="button"
@@ -308,14 +318,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                   setErrorMsg('');
                   setSuccessMsg('');
                 }}
-                className={`flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-bold transition-all duration-150 outline-none ${
+                className={`relative flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-bold transition-colors duration-150 outline-none cursor-pointer ${
                   mode === 'signin'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                    ? 'text-slate-950'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <LogIn size={16} className={mode === 'signin' ? 'text-blue-600' : 'text-slate-500'} />
-                <span>{t.signIn}</span>
+                {mode === 'signin' && (
+                  <motion.span
+                    layoutId="auth-mode-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 bg-white rounded-lg shadow-xs border border-slate-200/70"
+                    aria-hidden="true"
+                  />
+                )}
+                <LogIn size={16} className={`relative z-10 ${mode === 'signin' ? 'text-blue-600' : 'text-slate-500'}`} />
+                <span className="relative z-10">{t.signIn}</span>
               </button>
 
               <button
@@ -327,14 +345,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                   setErrorMsg('');
                   setSuccessMsg('');
                 }}
-                className={`flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-bold transition-all duration-150 outline-none ${
+                className={`relative flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-bold transition-colors duration-150 outline-none cursor-pointer ${
                   mode === 'signup'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                    ? 'text-slate-950'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <UserPlus size={16} className={mode === 'signup' ? 'text-blue-600' : 'text-slate-500'} />
-                <span>{t.signUp}</span>
+                {mode === 'signup' && (
+                  <motion.span
+                    layoutId="auth-mode-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 bg-white rounded-lg shadow-xs border border-slate-200/70"
+                    aria-hidden="true"
+                  />
+                )}
+                <UserPlus size={16} className={`relative z-10 ${mode === 'signup' ? 'text-blue-600' : 'text-slate-500'}`} />
+                <span className="relative z-10">{t.signUp}</span>
               </button>
             </div>
           )}
@@ -711,7 +737,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
               </div>
             </form>
           )}
-        </div>
+        </motion.div>
       </main>
     </div>
   );

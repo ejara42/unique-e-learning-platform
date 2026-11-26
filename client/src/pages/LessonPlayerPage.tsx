@@ -226,7 +226,7 @@ export const LessonPlayerPage: React.FC = () => {
             )}
 
             {/* Ambient Player Canvas */}
-            <div className="relative rounded-3xl overflow-hidden bg-black border border-slate-800 shadow-2xl group">
+            <div className="relative rounded-3xl overflow-hidden bg-black border border-slate-800/90 shadow-[0_24px_80px_-15px_rgba(37,99,235,0.22)] group">
               <div className="relative aspect-video w-full flex items-center justify-center bg-black">
                 {isVideo ? (
                   (lesson as any).videoUrl || (lesson as any).hlsUrl ? (

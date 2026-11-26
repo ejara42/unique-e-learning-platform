@@ -36,28 +36,29 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
   // Case 1: Unauthenticated (No user session) -> Strict Authentication Wall
   if (!currentUser) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center px-5 py-10 bg-slate-50">
+      <div className="min-h-[82vh] flex items-center justify-center px-5 py-12 bg-mesh-hero relative overflow-hidden">
+        <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern opacity-40 pointer-events-none" />
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
-          className="max-w-[540px] w-full bg-white rounded-2xl border border-slate-200 shadow-lg px-6 py-9 sm:px-8 sm:py-10 text-center"
+          className="relative z-10 max-w-[540px] w-full bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 shadow-elevated px-6 py-10 sm:px-9 sm:py-11 text-center"
         >
-          <div className="w-14 h-14 rounded-full bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center mx-auto mb-4">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-700 border border-blue-200/70 ring-8 ring-blue-50/50 flex items-center justify-center mx-auto mb-5 shadow-xs">
             <Lock size={26} />
           </div>
 
-          <div className="inline-block px-3 py-1 bg-slate-100 rounded-full text-xs font-bold text-slate-600 uppercase tracking-wider mb-3">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100/90 border border-slate-200/80 rounded-full text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-3">
             Protected Workspace
           </div>
 
-          <h2 className="text-2xl font-extrabold text-slate-900 mb-2 tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 mb-2.5 tracking-tight">
             {workspaceName}
           </h2>
 
-          <p className="text-sm text-slate-500 leading-relaxed mb-7 max-w-[440px] mx-auto">
+          <p className="text-sm text-slate-600 leading-relaxed mb-7 max-w-[440px] mx-auto">
             {description} Access is restricted to registered and verified{' '}
-            <strong className="text-slate-700">
+            <strong className="text-slate-900">
               {allowedRoles.map((r) => roleLabels[r] || r).join(', ')}
             </strong>{' '}
             accounts. Please authenticate to continue.
@@ -68,7 +69,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
               variant="primary"
               size="md"
               onClick={() => setCurrentPage('login')}
-              className="px-5 py-2.5 text-sm font-semibold"
+              className="px-6 py-2.5 text-sm font-semibold"
               leftIcon={<LogIn size={16} />}
             >
               Sign In to Account
@@ -77,7 +78,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
               variant="secondary"
               size="md"
               onClick={() => setCurrentPage('register')}
-              className="px-5 py-2.5 text-sm font-semibold"
+              className="px-6 py-2.5 text-sm font-semibold"
               leftIcon={<UserPlus size={16} />}
             >
               Register Account
@@ -93,33 +94,34 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
   const availableRole = currentUser.authorizedRoles?.find((r) => allowedRoles.includes(r));
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center px-5 py-10 bg-slate-50">
+    <div className="min-h-[82vh] flex items-center justify-center px-5 py-12 bg-mesh-hero relative overflow-hidden">
+      <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern opacity-40 pointer-events-none" />
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
-        className="max-w-[560px] w-full bg-white rounded-2xl border border-slate-200 shadow-lg px-6 py-8 sm:px-8 sm:py-9 text-center"
+        className="relative z-10 max-w-[560px] w-full bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 shadow-elevated px-6 py-9 sm:px-9 sm:py-10 text-center"
       >
-        <div className="w-14 h-14 rounded-full bg-red-50 text-red-600 border border-red-100 flex items-center justify-center mx-auto mb-4">
+        <div className="w-16 h-16 rounded-2xl bg-red-50 text-red-600 border border-red-200/80 ring-8 ring-red-50/50 flex items-center justify-center mx-auto mb-5">
           <ShieldAlert size={26} />
         </div>
 
-        <h2 className="text-2xl font-extrabold text-slate-900 mb-2 tracking-tight">
+        <h2 className="text-2xl font-extrabold text-slate-950 mb-2 tracking-tight">
           Access Denied: Insufficient Privileges
         </h2>
 
-        <p className="text-sm text-slate-500 leading-relaxed mb-5">
-          You are signed in as <strong className="text-slate-800">{currentUser.fullName}</strong> with role{' '}
-          <strong className="text-slate-800">{currentUser.activeRole.replace('_', ' ')}</strong>. This workspace requires{' '}
-          <strong className="text-slate-800">{allowedRoles.map((r) => roleLabels[r] || r).join(' or ')}</strong> credentials.
+        <p className="text-sm text-slate-600 leading-relaxed mb-6">
+          You are signed in as <strong className="text-slate-900">{currentUser.fullName}</strong> with role{' '}
+          <strong className="text-slate-900">{currentUser.activeRole.replace('_', ' ')}</strong>. This workspace requires{' '}
+          <strong className="text-slate-900">{allowedRoles.map((r) => roleLabels[r] || r).join(' or ')}</strong> credentials.
         </p>
 
         {hasAlternativeAuthorizedRole && availableRole ? (
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-5 text-left">
+          <div className="bg-gradient-to-br from-blue-50 to-indigo-50/70 border border-blue-200/80 rounded-2xl p-4 sm:p-5 mb-6 text-left">
             <div className="text-sm font-bold text-blue-800 mb-1">
               Authorized Role Detected
             </div>
-            <p className="text-xs text-blue-900 mb-3 leading-relaxed">
+            <p className="text-xs text-blue-900/90 mb-3.5 leading-relaxed">
               Your account has registered permission to assume the{' '}
               <strong>{roleLabels[availableRole] || availableRole}</strong> role.
             </p>

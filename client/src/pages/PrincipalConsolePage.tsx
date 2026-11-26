@@ -171,21 +171,21 @@ export const PrincipalConsolePage: React.FC = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className="bg-white rounded-2xl border border-slate-200 px-5 py-5 sm:px-7 sm:py-6 mb-6 shadow-xs flex flex-wrap justify-between items-center gap-4"
+          className="rounded-3xl border border-slate-200/85 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/45 px-6 py-6 sm:px-7 sm:py-7 mb-7 shadow-soft flex flex-wrap justify-between items-center gap-4"
         >
           <div>
-            <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
-              <span className="inline-flex items-center gap-1.5 bg-indigo-50 text-blue-700 px-2.5 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
+            <div className="flex flex-wrap items-center gap-2.5 mb-2">
+              <span className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200/80 text-blue-700 px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
                 <GraduationCap size={14} /> Institutional Principal
               </span>
-              <span className="text-xs text-slate-500 font-medium">
+              <span className="text-xs text-slate-600 font-semibold">
                 {overview?.academicTerm || 'Academic Year 2026/2027'}
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight m-0">
-              Academic Governance & Leadership Console
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
+              Academic Governance &amp; Leadership Console
             </h1>
-            <p className="text-slate-600 text-xs sm:text-sm mt-1 mb-0">
+            <p className="text-slate-600 text-xs sm:text-sm mt-1.5 mb-0">
               Supervise instructional quality, approve course curricula, audit faculty workload, and lead early academic interventions.
             </p>
           </div>
@@ -248,54 +248,82 @@ export const PrincipalConsolePage: React.FC = () => {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex gap-2 border-b border-slate-200 mb-5 overflow-x-auto whitespace-nowrap">
+            <div className="flex gap-1 border-b border-slate-200 mb-6 overflow-x-auto whitespace-nowrap">
               <button
                 type="button"
                 onClick={() => setActiveTab('curriculum')}
                 className={cn(
-                  'px-4 py-2.5 bg-transparent border-b-[3px] -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
                   activeTab === 'curriculum'
-                    ? 'border-blue-700 text-blue-700 font-bold'
-                    : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
+                    ? 'text-blue-700 font-bold'
+                    : 'text-slate-600 hover:text-slate-900 font-semibold'
                 )}
               >
                 <FileCheck size={16} /> Curriculum Approval ({coursesQueue.length})
+                {activeTab === 'curriculum' && (
+                  <motion.span
+                    layoutId="principal-console-tab"
+                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                  />
+                )}
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('faculty')}
                 className={cn(
-                  'px-4 py-2.5 bg-transparent border-b-[3px] -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
                   activeTab === 'faculty'
-                    ? 'border-blue-700 text-blue-700 font-bold'
-                    : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
+                    ? 'text-blue-700 font-bold'
+                    : 'text-slate-600 hover:text-slate-900 font-semibold'
                 )}
               >
                 <Users size={16} /> Faculty Supervision ({teachers.length})
+                {activeTab === 'faculty' && (
+                  <motion.span
+                    layoutId="principal-console-tab"
+                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                  />
+                )}
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('interventions')}
                 className={cn(
-                  'px-4 py-2.5 bg-transparent border-b-[3px] -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
                   activeTab === 'interventions'
-                    ? 'border-blue-700 text-blue-700 font-bold'
-                    : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
+                    ? 'text-blue-700 font-bold'
+                    : 'text-slate-600 hover:text-slate-900 font-semibold'
                 )}
               >
                 <AlertTriangle size={16} /> At-Risk Early Warning ({atRiskStudents.length})
+                {activeTab === 'interventions' && (
+                  <motion.span
+                    layoutId="principal-console-tab"
+                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                  />
+                )}
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('broadcast')}
                 className={cn(
-                  'px-4 py-2.5 bg-transparent border-b-[3px] -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
                   activeTab === 'broadcast'
-                    ? 'border-blue-700 text-blue-700 font-bold'
-                    : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
+                    ? 'text-blue-700 font-bold'
+                    : 'text-slate-600 hover:text-slate-900 font-semibold'
                 )}
               >
                 <Megaphone size={16} /> School Announcements
+                {activeTab === 'broadcast' && (
+                  <motion.span
+                    layoutId="principal-console-tab"
+                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                  />
+                )}
               </button>
             </div>
 
@@ -393,7 +421,7 @@ export const PrincipalConsolePage: React.FC = () => {
                       className="bg-white rounded-2xl border border-slate-200 px-5 py-5 sm:px-6 flex items-center justify-between flex-wrap gap-4 shadow-xs"
                     >
                       <div className="flex items-center gap-3.5">
-                        <div className="w-11 h-11 rounded-full bg-blue-700 text-white text-base font-bold flex items-center justify-center shrink-0">
+                        <div className="w-11 h-11 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white text-base font-bold flex items-center justify-center shrink-0 shadow-xs">
                           {t.fullName?.charAt(0) || 'T'}
                         </div>
                         <div>

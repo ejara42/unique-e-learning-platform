@@ -1,22 +1,19 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useId } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
-  SlidersHorizontal,
   Star,
   Clock,
   BookOpen,
   ArrowRight,
   Sparkles,
-  Layers,
-  GraduationCap,
   Building2,
-  CheckCircle2,
   X,
   LayoutGrid,
   ListFilter,
   TrendingUp,
+  GraduationCap,
 } from 'lucide-react';
 import { api } from '../../api';
 import { ICourse } from '../../types';
@@ -26,6 +23,9 @@ import { cn } from '../../lib/utils';
 
 export interface CourseCatalogProps {
   initialCategory?: string;
+  externalSearch?: string;
+  audienceFilter?: string;
+  onClearAudienceFilter?: () => void;
   onSelectCourse?: (courseId: string) => void;
   className?: string;
   title?: string;
@@ -34,8 +34,46 @@ export interface CourseCatalogProps {
 
 type SortOption = 'POPULAR' | 'RATING' | 'PRICE_ASC' | 'PRICE_DESC' | 'NEWEST';
 
+const AUDIENCE_KEYWORDS: Record<string, string[]> = {
+  schools: ['high school', 'secondary', 'grade', 'STEM', 'Mathematics', 'Physics', 'Chemistry', 'Biology'],
+  universities: ['university', 'undergraduate', 'graduate', 'degree', 'computer science', 'engineering', 'advanced'],
+  training: ['tvet', 'vocational', 'technical', 'lab', 'polytechnic', 'applied', 'certificate', 'skills'],
+  independent: ['independent', 'self-paced', 'beginner', 'professional', 'all levels'],
+};
+
+const CourseThumbnail: React.FC<{ src?: string; title: string; category: string }> = ({ src, title, category }) => {
+  const [failed, setFailed] = useState(false);
+
+  if (!src || failed) {
+    return (
+      <div className="w-full h-full bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-900 flex flex-col items-center justify-center p-6 text-center text-white relative overflow-hidden">
+        <div className="absolute inset-0 bg-grid-pattern-dark opacity-40" />
+        <div className="relative z-10 w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mb-2.5">
+          <GraduationCap className="w-6 h-6 text-blue-300" />
+        </div>
+        <span className="relative z-10 text-[11px] font-bold uppercase tracking-wider text-blue-200/90">
+          {category}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={title}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+    />
+  );
+};
+
 export const CourseCatalog: React.FC<CourseCatalogProps> = ({
   initialCategory = 'All',
+  externalSearch,
+  audienceFilter = 'All',
+  onClearAudienceFilter,
   onSelectCourse,
   className,
   title = 'World-Class Curricula & Accredited Programs',
@@ -48,6 +86,13 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
   const [selectedTier, setSelectedTier] = useState<string>('All');
   const [sortBy, setSortBy] = useState<SortOption>('POPULAR');
   const [isDenseGrid, setIsDenseGrid] = useState(false);
+  const categoryLayoutGroupId = useId();
+
+  useEffect(() => {
+    if (typeof externalSearch === 'string') {
+      setSearchTerm(externalSearch);
+    }
+  }, [externalSearch]);
 
   // TanStack Query for high-performance cached data fetching
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -75,6 +120,20 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
   // Client-side filtering & sorting
   const filteredCourses = useMemo(() => {
     let result = [...allCourses];
+
+    // Audience Tier filter from LandingPage cards (when active)
+    if (audienceFilter && audienceFilter !== 'All') {
+      const keywords = AUDIENCE_KEYWORDS[audienceFilter] || [];
+      if (keywords.length > 0) {
+        const tierMatches = result.filter((c) => {
+          const haystack = `${c.title} ${c.tagline} ${c.category} ${c.level || ''} ${c.institutionName || ''}`.toLowerCase();
+          return keywords.some((kw) => haystack.includes(kw.toLowerCase()));
+        });
+        if (tierMatches.length > 0) {
+          result = tierMatches;
+        }
+      }
+    }
 
     // Search query matching title, instructor, tags
     if (searchTerm.trim()) {
@@ -122,7 +181,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
     });
 
     return result;
-  }, [allCourses, searchTerm, selectedLevel, selectedTier, sortBy]);
+  }, [allCourses, searchTerm, selectedLevel, selectedTier, sortBy, audienceFilter]);
 
   const handleCardClick = (courseId: string) => {
     if (onSelectCourse) {
@@ -138,58 +197,62 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
     setSelectedLevel('All');
     setSelectedTier('All');
     setSortBy('POPULAR');
+    onClearAudienceFilter?.();
   };
 
   const hasActiveFilters =
     searchTerm !== '' ||
     selectedCategory !== 'All' ||
     selectedLevel !== 'All' ||
-    selectedTier !== 'All';
+    selectedTier !== 'All' ||
+    audienceFilter !== 'All';
 
   return (
-    <section className={cn('w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10', className)}>
-      {/* Header with Luxury Brand Accent */}
+    <section id="course-catalog" className={cn('w-full max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16', className)}>
+      {/* Header with Editorial Brand Accent */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
         <div className="max-w-3xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-xs font-semibold uppercase tracking-wider mb-3">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 text-xs font-bold uppercase tracking-wider mb-3 shadow-xs">
+            <Sparkles className="w-3.5 h-3.5 text-blue-600" />
             Verified Academic Directory
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+          <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-950">
             {title}
           </h2>
-          <p className="mt-2 text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="mt-2.5 text-sm sm:text-base text-slate-600 leading-relaxed">
             {subtitle}
           </p>
         </div>
 
         {/* Dense / Relaxed View Toggle */}
         <div className="flex items-center gap-2 self-start md:self-auto">
-          <div className="bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl flex items-center border border-slate-200/60 dark:border-slate-700">
+          <div className="bg-slate-100/90 p-1 rounded-xl flex items-center border border-slate-200/80 shadow-xs">
             <button
+              type="button"
               onClick={() => setIsDenseGrid(false)}
               className={cn(
-                'p-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5',
+                'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer',
                 !isDenseGrid
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-soft'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'bg-white text-blue-700 shadow-xs font-bold'
+                  : 'text-slate-600 hover:text-slate-950'
               )}
               title="Standard Grid"
             >
-              <LayoutGrid className="w-4 h-4" />
+              <LayoutGrid className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Featured</span>
             </button>
             <button
+              type="button"
               onClick={() => setIsDenseGrid(true)}
               className={cn(
-                'p-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5',
+                'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer',
                 isDenseGrid
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-soft'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'bg-white text-blue-700 shadow-xs font-bold'
+                  : 'text-slate-600 hover:text-slate-950'
               )}
               title="Dense Grid"
             >
-              <ListFilter className="w-4 h-4" />
+              <ListFilter className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Compact</span>
             </button>
           </div>
@@ -197,22 +260,24 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
       </div>
 
       {/* Control Bar: Search Input + Sorting + Filter Tray */}
-      <div className="glass-panel rounded-2xl p-4 sm:p-5 mb-8 shadow-soft">
-        <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
+      <div className="glass-panel rounded-2xl p-4 sm:p-5 mb-7 shadow-soft">
+        <div className="flex flex-col lg:flex-row gap-3.5 items-stretch lg:items-center justify-between">
           {/* Search Box */}
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <div className="relative flex-1 group">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
             <input
               type="text"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Search by topic, instructor, keywords, or university..."
-              className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+              className="w-full h-11 pl-10 pr-9 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-600 transition-all shadow-xs"
             />
             {searchTerm && (
               <button
+                type="button"
                 onClick={() => setSearchTerm('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full"
+                aria-label="Clear search query"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded-full cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -220,12 +285,12 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
           </div>
 
           {/* Quick Filters Group */}
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Level Selector */}
+          <div className="flex flex-wrap items-center gap-2.5">
             <select
+              aria-label="Filter by skill level"
               value={selectedLevel}
               onChange={e => setSelectedLevel(e.target.value)}
-              className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+              className="h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-600 cursor-pointer shadow-xs"
             >
               <option value="All">All Skill Levels</option>
               <option value="Beginner">Beginner</option>
@@ -234,11 +299,11 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
               <option value="All Levels">All Levels</option>
             </select>
 
-            {/* Pricing / Tier Filter */}
             <select
+              aria-label="Filter by pricing tier"
               value={selectedTier}
               onChange={e => setSelectedTier(e.target.value)}
-              className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+              className="h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-600 cursor-pointer shadow-xs"
             >
               <option value="All">All Pricing Tiers</option>
               <option value="FREE">Free & Open Syllabi</option>
@@ -246,11 +311,11 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
               <option value="ACCREDITED">Institutional Partner</option>
             </select>
 
-            {/* Sort Selector */}
             <select
+              aria-label="Sort courses"
               value={sortBy}
               onChange={e => setSortBy(e.target.value as SortOption)}
-              className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+              className="h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-600 cursor-pointer shadow-xs"
             >
               <option value="POPULAR">Most Popular</option>
               <option value="RATING">Highest Rated</option>
@@ -262,8 +327,8 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
         </div>
 
         {/* Category Filter Pills with Fluid Active Indicator */}
-        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline">
+        <div className="mt-4 pt-4 border-t border-slate-200/70 flex items-center gap-2 overflow-x-auto pb-1">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline shrink-0">
             Category:
           </span>
           {categories.map(cat => {
@@ -271,15 +336,24 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
             return (
               <button
                 key={cat}
+                type="button"
                 onClick={() => setSelectedCategory(cat)}
                 className={cn(
-                  'px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-200',
+                  'relative px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors duration-200 cursor-pointer border',
                   isSelected
-                    ? 'bg-indigo-600 text-white shadow-soft scale-100 ring-2 ring-indigo-500/30'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700'
+                    ? 'text-white border-transparent'
+                    : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border-slate-200/80'
                 )}
               >
-                {cat}
+                {isSelected && (
+                  <motion.span
+                    layoutId={`catalog-category-${categoryLayoutGroupId}`}
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 shadow-sm shadow-blue-600/20"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{cat}</span>
               </button>
             );
           })}
@@ -287,15 +361,23 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
       </div>
 
       {/* Results Header Counter & Reset Shortcut */}
-      <div className="flex items-center justify-between mb-6 text-sm text-slate-500">
-        <div>
-          Showing <span className="font-bold text-slate-900 dark:text-white">{filteredCourses.length}</span>{' '}
-          {filteredCourses.length === 1 ? 'curriculum' : 'curricula'}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-6 text-sm text-slate-500">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span>
+            Showing <span className="font-extrabold text-slate-950 tabular-nums">{filteredCourses.length}</span>{' '}
+            {filteredCourses.length === 1 ? 'curriculum' : 'curricula'}
+          </span>
+          {audienceFilter !== 'All' && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">
+              Sector filter active
+            </span>
+          )}
         </div>
         {hasActiveFilters && (
           <button
+            type="button"
             onClick={handleClearFilters}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 underline underline-offset-4"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-blue-800 underline underline-offset-4 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
             Clear all filters
@@ -318,37 +400,39 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
           ))}
         </div>
       ) : isError ? (
-        <div className="glass-panel rounded-3xl p-10 text-center max-w-lg mx-auto">
-          <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4">
+        <div className="glass-panel rounded-3xl p-10 text-center max-w-lg mx-auto shadow-elevated">
+          <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 border border-red-200/80 ring-8 ring-red-50/50 flex items-center justify-center mx-auto mb-4">
             <X className="w-6 h-6" />
           </div>
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">
+          <h3 className="text-lg font-extrabold text-slate-950 mb-2">
             Failed to Load Catalog
           </h3>
           <p className="text-sm text-slate-500 mb-6 leading-relaxed">
             {(error as any)?.message || 'An error occurred while connecting to the course catalog.'}
           </p>
           <button
+            type="button"
             onClick={() => refetch()}
-            className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-xs shadow-soft hover:bg-indigo-700 transition-all"
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold text-xs shadow-sm hover:from-blue-700 hover:to-indigo-700 transition-all cursor-pointer"
           >
             Retry Connection
           </button>
         </div>
       ) : filteredCourses.length === 0 ? (
-        <div className="glass-panel rounded-3xl p-12 text-center max-w-xl mx-auto border-dashed border-2 border-slate-200">
-          <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4">
+        <div className="glass-panel rounded-3xl p-12 text-center max-w-xl mx-auto border-dashed border-2 border-slate-300/80 shadow-soft">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-600 border border-blue-200/70 ring-8 ring-blue-50/50 flex items-center justify-center mx-auto mb-4">
             <BookOpen className="w-7 h-7" />
           </div>
-          <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">
+          <h3 className="text-xl font-extrabold text-slate-950 mb-2">
             No matching courses found
           </h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
+          <p className="text-sm text-slate-500 mb-6 leading-relaxed">
             We couldn't find any courses matching your specific search and filter criteria. Try adjusting your query or resetting your active filters.
           </p>
           <button
+            type="button"
             onClick={handleClearFilters}
-            className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm shadow-soft hover:bg-indigo-700 transition-all"
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold text-sm shadow-sm hover:from-blue-700 hover:to-indigo-700 transition-all cursor-pointer"
           >
             Reset All Filters
           </button>
@@ -362,7 +446,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
             visible: {
               opacity: 1,
               transition: {
-                staggerChildren: 0.05,
+                staggerChildren: 0.04,
               },
             },
           }}
@@ -379,21 +463,20 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                 key={course.id}
                 layout
                 variants={{
-                  hidden: { opacity: 0, y: 15 },
-                  visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+                  hidden: { opacity: 0, y: 14 },
+                  visible: { opacity: 1, y: 0, transition: { duration: 0.28 } },
                 }}
-                whileHover={{ y: -6, transition: { duration: 0.2 } }}
+                whileHover={{ y: -5, transition: { duration: 0.2 } }}
                 onClick={() => handleCardClick(course.id)}
-                className="group cursor-pointer glass-card rounded-2xl overflow-hidden flex flex-col justify-between h-full hover:shadow-elevated"
+                className="group cursor-pointer glass-card rounded-2xl overflow-hidden flex flex-col justify-between h-full"
               >
                 <div>
-                  {/* Thumbnail Stage (Clean image with zero overlays) */}
-                  <div className="relative aspect-[16/10] overflow-hidden bg-slate-100 dark:bg-slate-800">
-                    <img
+                  {/* Clean Image Stage */}
+                  <div className="relative aspect-[16/10] overflow-hidden bg-slate-100 border-b border-slate-100">
+                    <CourseThumbnail
                       src={course.thumbnailUrl}
-                      alt={course.title}
-                      loading="lazy"
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      title={course.title}
+                      category={course.category}
                     />
                   </div>
 
@@ -402,67 +485,82 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                     <div>
                       {/* Category, Level & Rating Bar */}
                       <div className="flex items-center justify-between gap-2 mb-2.5">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] font-bold tracking-wider uppercase text-indigo-600 dark:text-indigo-400">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[11px] font-extrabold tracking-wider uppercase text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
                             {course.category}
                           </span>
                           {course.level && (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/70">
                               {course.level}
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-300 shrink-0">
+                        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200/70 text-xs font-bold text-slate-800 shrink-0">
                           <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                           <span>{(course.rating || 5.0).toFixed(1)}</span>
-                          <span className="text-slate-400 font-normal">
+                          <span className="text-slate-500 font-medium">
                             ({course.ratingCount || 1})
                           </span>
                         </div>
                       </div>
 
                       {/* Course Title */}
-                      <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white leading-snug group-hover:text-indigo-600 transition-colors line-clamp-2 mb-2">
+                      <h3 className="font-extrabold text-base sm:text-lg text-slate-950 leading-snug group-hover:text-blue-700 transition-colors line-clamp-2 mb-2">
                         {course.title}
                       </h3>
 
                       {/* Tagline / Abstract */}
-                      <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed mb-3">
+                      <p className="text-xs sm:text-sm text-slate-500 line-clamp-2 leading-relaxed mb-4">
                         {course.tagline}
                       </p>
                     </div>
 
-                    {/* Institution & Tuition Row */}
-                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                      {course.institutionName ? (
-                        <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium truncate">
-                          <Building2 className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                          <span className="truncate">{course.institutionName}</span>
+                    {/* Instructor & Institution Row */}
+                    <div className="pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0 flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-full bg-gradient-to-br from-slate-800 to-slate-950 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                          {(course.instructorName || 'F').charAt(0).toUpperCase()}
                         </div>
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-800 truncate">{course.instructorName}</div>
+                          {course.institutionName ? (
+                            <div className="flex items-center gap-1 text-[11px] text-slate-500 truncate">
+                              <Building2 className="w-3 h-3 text-blue-600 shrink-0" />
+                              <span className="truncate">{course.institutionName}</span>
+                            </div>
+                          ) : (
+                            <div className="text-[11px] text-slate-400 truncate">Accredited Syllabus</div>
+                          )}
+                        </div>
+                      </div>
+
+                      {course.price === 0 ? (
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-extrabold text-xs shrink-0">
+                          Free
+                        </span>
                       ) : (
-                        <span className="text-slate-400 text-[11px]">Accredited Syllabus</span>
+                        <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-extrabold text-xs shrink-0 tabular-nums">
+                          ${course.price}
+                        </span>
                       )}
-                      <span className="font-bold text-slate-900 dark:text-white shrink-0 ml-2">
-                        {course.price === 0 ? 'Free' : `$${course.price}`}
-                      </span>
                     </div>
                   </div>
                 </div>
 
                 {/* Footer Bar */}
-                <div className="px-5 py-3.5 bg-slate-50/70 dark:bg-slate-900/40 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
-                  <div className="flex items-center gap-3">
-                    <span className="flex items-center gap-1 font-medium">
+                <div className="px-5 py-3 bg-slate-50/85 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                  <div className="flex items-center gap-3.5">
+                    <span className="flex items-center gap-1.5 font-semibold">
                       <Clock className="w-3.5 h-3.5 text-slate-400" />
                       {course.durationHours || 12}h
                     </span>
-                    <span className="flex items-center gap-1 font-medium">
+                    <span className="flex items-center gap-1.5 font-semibold">
                       <TrendingUp className="w-3.5 h-3.5 text-slate-400" />
-                      {course.enrolledCount || 0} enrolled
+                      {(course.enrolledCount || 0).toLocaleString()} enrolled
                     </span>
                   </div>
 
-                  <span className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-bold group-hover:translate-x-1 transition-transform">
+                  <span className="inline-flex items-center gap-1 text-blue-700 font-bold group-hover:translate-x-1 transition-transform">
                     Explore
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>

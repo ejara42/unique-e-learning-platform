@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { ICourse } from '../types';
@@ -228,47 +228,49 @@ export const CourseDetailPage: React.FC = () => {
     <>
       <ToastViewport toast={toast} onDismiss={dismissToast} />
       <div className="bg-slate-50 min-h-screen pb-20 text-slate-900">
-        {/* Clean Enterprise Academic Course Header */}
-        <section className="bg-white border-b border-slate-200 py-8 sm:py-10 px-4 sm:px-6">
-          <div className="max-w-[1240px] mx-auto">
+        {/* Elevated Obsidian-Navy Academic Course Hero */}
+        <section className="relative overflow-hidden bg-mesh-dark text-white border-b border-slate-800/90 py-10 sm:py-14 px-4 sm:px-6">
+          <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern-dark opacity-45 pointer-events-none" />
+          <div className="relative z-10 max-w-[1240px] mx-auto">
             {/* Back Navigation Breadcrumb */}
             <button
               type="button"
               onClick={() => setCurrentPage('landing')}
-              className="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-900 cursor-pointer mb-5 text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl px-3.5 py-2 text-slate-100 cursor-pointer mb-6 text-xs font-semibold transition-colors backdrop-blur-sm"
             >
               <ArrowLeft size={14} /> Back to Catalog
             </button>
 
-            <div>
+            <div className="lg:max-w-[calc(100%-392px)]">
               {/* Category & Level Badges */}
-              <div className="flex items-center gap-2 flex-wrap mb-3.5">
-                <Badge variant="neutral" size="sm" className="uppercase tracking-wider">
+              <div className="flex items-center gap-2 flex-wrap mb-4">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-[11px] font-bold uppercase tracking-wider">
                   {course.category}
-                </Badge>
+                </span>
 
-                <Badge variant="neutral" size="sm">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-slate-200 text-xs font-semibold">
                   {course.level}
-                </Badge>
+                </span>
 
-                <Badge variant="verified" size="sm" icon={<ShieldCheck size={13} />}>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs font-bold">
+                  <ShieldCheck size={13} className="text-emerald-300" />
                   Accredited Curriculum
-                </Badge>
+                </span>
               </div>
 
               {/* Title & Tagline */}
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-950 leading-tight tracking-tight mb-3">
+              <h1 className="text-2xl sm:text-4xl lg:text-[2.6rem] font-extrabold text-white leading-[1.12] tracking-tight mb-3.5">
                 {course.title}
               </h1>
 
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-5 max-w-3xl">
+              <p className="text-sm sm:text-base text-slate-300 leading-relaxed mb-6 max-w-3xl">
                 {course.tagline}
               </p>
 
-              {/* Badges / Metrics Bar */}
-              <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm text-slate-600 pt-4 border-t border-slate-100">
-                <div className="inline-flex items-center gap-1.5 font-bold text-amber-600">
-                  <Star size={15} className="fill-amber-500 text-amber-500" />
+              {/* Metrics Bar */}
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs sm:text-sm text-slate-300 pt-5 border-t border-white/10">
+                <div className="inline-flex items-center gap-1.5 font-bold text-amber-300">
+                  <Star size={15} className="fill-amber-400 text-amber-400" />
                   <span>{course.rating.toFixed(1)}</span>
                   <span className="text-slate-400 font-medium">
                     ({course.ratingCount} evaluations)
@@ -276,17 +278,17 @@ export const CourseDetailPage: React.FC = () => {
                 </div>
 
                 <div className="inline-flex items-center gap-1.5">
-                  <Users size={15} className="text-blue-700" />
+                  <Users size={15} className="text-blue-400" />
                   <span>{course.enrolledCount.toLocaleString()} Enrolled</span>
                 </div>
 
                 <div className="inline-flex items-center gap-1.5">
-                  <Clock size={15} className="text-blue-700" />
+                  <Clock size={15} className="text-blue-400" />
                   <span>{course.durationHours} Hours Self-Paced</span>
                 </div>
 
                 <div className="inline-flex items-center gap-1.5">
-                  <Award size={15} className="text-emerald-600" />
+                  <Award size={15} className="text-emerald-400" />
                   <span>SHA-256 Verifiable Certificate</span>
                 </div>
               </div>
@@ -299,8 +301,8 @@ export const CourseDetailPage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-8 items-start">
             {/* Left Column: Segmented Tabs & Content */}
             <div className="min-w-0">
-              {/* Tabs Navigation */}
-              <div className="flex gap-2 border-b border-slate-200 mb-7 overflow-x-auto">
+              {/* Tabs Navigation with Animated Underline */}
+              <div className="flex gap-1 border-b border-slate-200 mb-7 overflow-x-auto">
                 {(['overview', 'curriculum', 'instructor', 'reviews'] as const).map((tab) => {
                   const isActive = activeTab === tab;
                   return (
@@ -309,13 +311,20 @@ export const CourseDetailPage: React.FC = () => {
                       type="button"
                       onClick={() => setActiveTab(tab)}
                       className={cn(
-                        'px-4 py-2.5 bg-transparent border-b-2 -mb-px text-sm capitalize cursor-pointer whitespace-nowrap transition-colors',
+                        'relative px-4 py-3 bg-transparent text-sm capitalize cursor-pointer whitespace-nowrap transition-colors',
                         isActive
-                          ? 'border-blue-700 text-blue-700 font-bold'
-                          : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+                          ? 'text-blue-700 font-bold'
+                          : 'text-slate-500 hover:text-slate-900 font-semibold'
                       )}
                     >
                       {tab}
+                      {isActive && (
+                        <motion.span
+                          layoutId="course-detail-tab-underline"
+                          transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                          className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                        />
+                      )}
                     </button>
                   );
                 })}
@@ -454,56 +463,64 @@ export const CourseDetailPage: React.FC = () => {
                           </div>
 
                           {/* Lesson Items Accordion Body */}
-                          {isExpanded && (
-                            <div className="px-4 pb-3.5 pt-1 bg-white border-t border-slate-100 divide-y divide-slate-100">
-                              {module.lessons.map((lesson) => (
-                                <div
-                                  key={lesson.id}
-                                  className="flex justify-between items-center py-3 text-sm flex-wrap gap-3"
-                                >
-                                  <div className="flex items-center gap-2.5">
-                                    {lesson.contentType === 'QUIZ' ? (
-                                      <ShieldCheck size={16} className="text-blue-700 shrink-0" />
-                                    ) : (
-                                      <PlayCircle size={16} className="text-blue-700 shrink-0" />
-                                    )}
-                                    <span className="font-semibold text-slate-950">
-                                      {lesson.title}
-                                    </span>
-                                    {lesson.isFreePreview && (
-                                      <Badge variant="verified" size="sm">
-                                        Preview
-                                      </Badge>
-                                    )}
-                                  </div>
+                          <AnimatePresence initial={false}>
+                            {isExpanded && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: 'auto' }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.2 }}
+                                className="px-4 pb-3.5 pt-1 bg-white border-t border-slate-100 divide-y divide-slate-100 overflow-hidden"
+                              >
+                                {module.lessons.map((lesson) => (
+                                  <div
+                                    key={lesson.id}
+                                    className="flex justify-between items-center py-3 text-sm flex-wrap gap-3"
+                                  >
+                                    <div className="flex items-center gap-2.5">
+                                      {lesson.contentType === 'QUIZ' ? (
+                                        <ShieldCheck size={16} className="text-blue-700 shrink-0" />
+                                      ) : (
+                                        <PlayCircle size={16} className="text-blue-700 shrink-0" />
+                                      )}
+                                      <span className="font-semibold text-slate-950">
+                                        {lesson.title}
+                                      </span>
+                                      {lesson.isFreePreview && (
+                                        <Badge variant="verified" size="sm">
+                                          Preview
+                                        </Badge>
+                                      )}
+                                    </div>
 
-                                  <div className="flex items-center gap-3">
-                                    <span className="text-slate-500 text-xs font-medium">
-                                      {lesson.durationMinutes} min
-                                    </span>
+                                    <div className="flex items-center gap-3">
+                                      <span className="text-slate-500 text-xs font-medium">
+                                        {lesson.durationMinutes} min
+                                      </span>
 
-                                    {lesson.contentType === 'QUIZ' ? (
-                                      <Button
-                                        size="sm"
-                                        variant="primary"
-                                        onClick={handleLaunchCourseExam}
-                                      >
-                                        Take Exam
-                                      </Button>
-                                    ) : (
-                                      <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        onClick={() => openLesson(lesson.id)}
-                                      >
-                                        Watch
-                                      </Button>
-                                    )}
+                                      {lesson.contentType === 'QUIZ' ? (
+                                        <Button
+                                          size="sm"
+                                          variant="primary"
+                                          onClick={handleLaunchCourseExam}
+                                        >
+                                          Take Exam
+                                        </Button>
+                                      ) : (
+                                        <Button
+                                          size="sm"
+                                          variant="secondary"
+                                          onClick={() => openLesson(lesson.id)}
+                                        >
+                                          Watch
+                                        </Button>
+                                      )}
+                                    </div>
                                   </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
+                                ))}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
                         </div>
                       );
                     })}
@@ -513,9 +530,20 @@ export const CourseDetailPage: React.FC = () => {
 
               {/* TAB 3: INSTRUCTOR */}
               {activeTab === 'instructor' && (
-                <div className="bg-white border border-slate-200 rounded-2xl p-7 shadow-xs">
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="bg-white border border-slate-200/90 rounded-2xl p-7 shadow-soft"
+                >
                   <div className="flex gap-5 items-center flex-wrap">
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-slate-900 to-blue-900 text-white text-xl font-extrabold flex items-center justify-center shadow-sm shrink-0">
+                      {(course.instructorName || 'F').charAt(0).toUpperCase()}
+                    </div>
                     <div>
+                      <div className="text-xs font-bold uppercase tracking-wider text-blue-700 mb-1">
+                        Lead Faculty Instructor
+                      </div>
                       <h3 className="text-xl font-extrabold text-slate-950 m-0">
                         {course.instructorName}
                       </h3>
@@ -526,7 +554,7 @@ export const CourseDetailPage: React.FC = () => {
                       )}
                     </div>
                   </div>
-                </div>
+                </motion.div>
               )}
 
               {/* TAB 4: REVIEWS (WEB-10) */}
@@ -661,9 +689,9 @@ export const CourseDetailPage: React.FC = () => {
               )}
             </div>
 
-            {/* Right Column: Sticky Enrollment Card */}
-            <div className="lg:sticky lg:top-20 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-              <div className="rounded-xl overflow-hidden mb-4 border border-slate-200 bg-slate-100">
+            {/* Right Column: Sticky Hero-Overlap Enrollment Card */}
+            <div className="lg:sticky lg:top-24 lg:-mt-44 relative z-20 bg-white border border-slate-200/90 rounded-3xl p-5 sm:p-6 shadow-elevated">
+              <div className="rounded-2xl overflow-hidden mb-4 border border-slate-200/80 bg-slate-900">
                 <img
                   src={course.thumbnailUrl}
                   alt={course.title}

@@ -122,19 +122,19 @@ export const InstitutionRegisterPage: React.FC = () => {
           className="max-w-3xl mx-auto"
         >
           {/* Header */}
-          <div className="mb-7">
-            <div className="flex flex-wrap items-center gap-2.5 mb-2">
-              <span className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 text-slate-900 px-2.5 py-1 rounded-lg text-xs font-bold">
+          <div className="mb-7 p-6 sm:p-7 rounded-3xl border border-slate-200/85 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/45 shadow-soft">
+            <div className="flex flex-wrap items-center gap-2.5 mb-2.5">
+              <span className="inline-flex items-center gap-1.5 bg-white border border-blue-200/80 text-slate-900 px-3 py-1 rounded-full text-xs font-bold shadow-xs">
                 <MinistryLogo size={14} />
                 <span>Ministry Accreditation Onboarding</span>
               </span>
-              <span className="text-xs text-slate-500 font-medium">Multi-Tenant Architecture</span>
+              <span className="text-xs text-slate-500 font-semibold">Multi-Tenant Architecture</span>
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0 mb-1.5">
               Register Institutional Tenant
             </h1>
-            <p className="text-slate-500 text-sm leading-relaxed m-0">
+            <p className="text-slate-600 text-sm leading-relaxed m-0">
               Onboard a university, college, high school, or TVET academy. Applications are submitted to the platform governance queue for official verification.
             </p>
           </div>
@@ -175,7 +175,7 @@ export const InstitutionRegisterPage: React.FC = () => {
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs">
+            <form onSubmit={handleSubmit} className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-elevated">
               <h2 className="text-lg font-extrabold text-slate-950 mb-5 mt-0">
                 Institution Profile & Accreditation Dossier
               </h2>

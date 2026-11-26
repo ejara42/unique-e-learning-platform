@@ -71,13 +71,17 @@ export const MyCoursesPage: React.FC = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22 }}
-          className="flex flex-wrap justify-between items-center gap-4 mb-6 p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs"
+          className="flex flex-wrap justify-between items-center gap-4 mb-6 p-6 sm:p-7 rounded-3xl border border-slate-200/85 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/45 shadow-soft"
         >
           <div>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200/70 text-blue-700 text-xs font-bold uppercase tracking-wider mb-2">
+              <BookOpen size={13} />
+              <span>Learning Portfolio</span>
+            </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
-              My Enrollments & Learning Path
+              My Enrollments &amp; Learning Path
             </h1>
-            <p className="text-slate-500 text-sm mt-1 m-0">
+            <p className="text-slate-600 text-sm mt-1 m-0">
               Track courseware progress, resume active lessons, and view earned verifiable certificates.
             </p>
           </div>
@@ -93,17 +97,17 @@ export const MyCoursesPage: React.FC = () => {
         </motion.div>
 
         {/* Tab & Search Filter Bar */}
-        <div className="flex flex-wrap justify-between items-center gap-3.5 border-b border-slate-200 pb-4 mb-6">
+        <div className="glass-panel rounded-2xl p-3.5 sm:p-4 flex flex-wrap justify-between items-center gap-3.5 mb-6 shadow-xs">
           {/* Segmented Filter Tabs */}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setActiveTab('all')}
               className={cn(
-                'px-3.5 py-2 rounded-lg border text-xs sm:text-sm transition-all cursor-pointer',
+                'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer',
                 activeTab === 'all'
-                  ? 'border-blue-700 bg-blue-700 text-white font-bold shadow-xs'
-                  : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 font-medium'
+                  ? 'border-transparent bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold'
               )}
             >
               All Enrolled ({enrollments.length})
@@ -112,10 +116,10 @@ export const MyCoursesPage: React.FC = () => {
               type="button"
               onClick={() => setActiveTab('in-progress')}
               className={cn(
-                'px-3.5 py-2 rounded-lg border text-xs sm:text-sm transition-all cursor-pointer',
+                'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer',
                 activeTab === 'in-progress'
-                  ? 'border-blue-700 bg-blue-700 text-white font-bold shadow-xs'
-                  : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 font-medium'
+                  ? 'border-transparent bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold'
               )}
             >
               In Progress ({inProgressList.length})
@@ -124,10 +128,10 @@ export const MyCoursesPage: React.FC = () => {
               type="button"
               onClick={() => setActiveTab('completed')}
               className={cn(
-                'px-3.5 py-2 rounded-lg border text-xs sm:text-sm transition-all cursor-pointer',
+                'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer',
                 activeTab === 'completed'
-                  ? 'border-blue-700 bg-blue-700 text-white font-bold shadow-xs'
-                  : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 font-medium'
+                  ? 'border-transparent bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold'
               )}
             >
               Completed ({completedList.length})
@@ -136,13 +140,13 @@ export const MyCoursesPage: React.FC = () => {
 
           {/* Search Box */}
           <div className="relative w-full sm:w-72">
-            <Search size={15} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search size={15} className="text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by course title..."
-              className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400"
+              className="w-full h-10 pl-10 pr-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 placeholder:text-slate-400"
             />
           </div>
         </div>
@@ -181,7 +185,7 @@ export const MyCoursesPage: React.FC = () => {
               return (
                 <div
                   key={enr.id}
-                  className="bg-white border border-slate-200 hover:border-slate-300 rounded-xl px-5 py-4 flex flex-wrap items-center gap-4 shadow-xs transition-all"
+                  className="bg-white border border-slate-200/90 hover:border-blue-300/80 hover:shadow-elevated rounded-2xl px-5 py-4 flex flex-wrap items-center gap-4 shadow-soft transition-all"
                 >
                   {/* Course Thumbnail */}
                   {course.thumbnailUrl && (

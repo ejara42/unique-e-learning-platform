@@ -21,10 +21,10 @@ export const Card: React.FC<CardProps> = ({
   const isInteractive = variant === 'interactive' || !!onClick;
 
   const variantStyles = {
-    default: 'bg-white border border-slate-200 shadow-xs',
-    flat: 'bg-slate-50 border border-slate-200',
-    elevated: 'bg-white border border-slate-200 shadow-md',
-    interactive: 'bg-white border border-slate-200 shadow-xs hover:border-slate-300 hover:shadow-sm hover:-translate-y-0.5 transition-all duration-150 cursor-pointer',
+    default: 'bg-white border border-slate-200/85 shadow-soft',
+    flat: 'bg-slate-50/90 border border-slate-200/80',
+    elevated: 'bg-white border border-slate-200/80 shadow-elevated',
+    interactive: 'bg-white border border-slate-200/85 shadow-soft hover:border-blue-300/80 hover:shadow-elevated hover:-translate-y-0.5 transition-all duration-200 cursor-pointer',
     bordered: 'bg-transparent border border-slate-300',
   }[variant];
 
@@ -46,7 +46,7 @@ export const Card: React.FC<CardProps> = ({
 
   return (
     <Component
-      className={cn('rounded-xl transition-all duration-200', variantStyles, paddingStyles, className)}
+      className={cn('rounded-2xl transition-all duration-200', variantStyles, paddingStyles, className)}
       onClick={onClick}
       onKeyDown={isInteractive ? handleKeyDown : onKeyDown}
       tabIndex={isInteractive && tabIndex === undefined ? 0 : tabIndex}

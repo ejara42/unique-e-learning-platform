@@ -1,4 +1,5 @@
-import React, { useRef } from 'react';
+import React, { useId, useRef } from 'react';
+import { motion } from 'framer-motion';
 import { cn } from '../../lib/utils';
 
 export interface TabItem {
@@ -30,6 +31,7 @@ export const Tabs: React.FC<TabsProps> = ({
   ariaLabel = 'Navigation Tabs',
 }) => {
   const tabListRef = useRef<HTMLDivElement>(null);
+  const tabGroupId = useId();
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
     const enabledTabs = tabs.filter((t) => !t.disabled);
@@ -92,27 +94,37 @@ export const Tabs: React.FC<TabsProps> = ({
               onClick={() => onChange(tab.id)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
               className={cn(
-                'inline-flex items-center justify-center font-semibold rounded-lg transition-all duration-150 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+                'relative inline-flex items-center justify-center font-semibold rounded-lg transition-colors duration-150 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
                 sizeStyles,
                 isActive
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60',
+                  ? 'text-slate-950'
+                  : 'text-slate-600 hover:text-slate-900',
                 tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
               )}
             >
-              {tab.icon && <span aria-hidden="true" className="shrink-0">{tab.icon}</span>}
-              <span>{tab.label}</span>
-              {typeof tab.count === 'number' && (
-                <span
-                  className={cn(
-                    'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
-                    isActive ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-600'
-                  )}
-                >
-                  {tab.count}
-                </span>
+              {isActive && (
+                <motion.span
+                  layoutId={`segmented-pill-${tabGroupId}`}
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-lg bg-white shadow-xs border border-slate-200/70 -z-0"
+                  aria-hidden="true"
+                />
               )}
-              {tab.badge}
+              <span className="relative z-10 inline-flex items-center gap-1.5">
+                {tab.icon && <span aria-hidden="true" className="shrink-0">{tab.icon}</span>}
+                <span>{tab.label}</span>
+                {typeof tab.count === 'number' && (
+                  <span
+                    className={cn(
+                      'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
+                      isActive ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-600'
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+                {tab.badge}
+              </span>
             </button>
           );
         })}
@@ -196,10 +208,10 @@ export const Tabs: React.FC<TabsProps> = ({
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             className={cn(
-              'inline-flex items-center justify-center font-semibold border-b-2 -mb-px transition-all duration-150 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+              'relative inline-flex items-center justify-center font-semibold border-b-2 -mb-px transition-colors duration-150 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
               sizeStyles,
               isActive
-                ? 'border-blue-700 text-blue-700'
+                ? 'border-transparent text-blue-700'
                 : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300',
               tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
             )}
@@ -217,6 +229,14 @@ export const Tabs: React.FC<TabsProps> = ({
               </span>
             )}
             {tab.badge}
+            {isActive && (
+              <motion.span
+                layoutId={`line-indicator-${tabGroupId}`}
+                transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                className="absolute bottom-0 inset-x-0 h-[2px] bg-blue-700 rounded-full"
+                aria-hidden="true"
+              />
+            )}
           </button>
         );
       })}

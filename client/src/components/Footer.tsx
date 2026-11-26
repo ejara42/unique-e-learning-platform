@@ -67,8 +67,9 @@ export const Footer: React.FC = () => {
 
   return (
     <>
-      <footer className="bg-slate-950 text-slate-300 border-t border-slate-800/80 mt-auto" role="contentinfo">
-        <div className="bg-slate-900/80 border-b border-slate-800/80 px-4 sm:px-6 lg:px-8 py-2.5 text-xs">
+      <footer className="relative bg-slate-950 text-slate-300 border-t border-slate-800/80 mt-auto overflow-hidden" role="contentinfo">
+        <div aria-hidden="true" className="h-[2px] w-full bg-gradient-to-r from-transparent via-blue-500/50 to-transparent" />
+        <div className="bg-slate-900/75 border-b border-slate-800/80 px-4 sm:px-6 lg:px-8 py-2.5 text-xs">
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 text-slate-400">
               <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)] shrink-0" />
@@ -88,7 +89,7 @@ export const Footer: React.FC = () => {
           </div>
         </div>
 
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
             <div className="space-y-4">
               <div className="flex items-center gap-2.5">

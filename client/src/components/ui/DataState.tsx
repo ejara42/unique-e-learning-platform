@@ -33,9 +33,9 @@ export const ErrorState: React.FC<{
   onRetry?: () => void;
   retryLabel?: string;
 }> = ({ title = 'Something went wrong', message, onRetry, retryLabel = 'Try again' }) => (
-  <div className="flex items-center justify-center px-6 py-12 bg-white rounded-2xl border border-slate-200 shadow-xs">
+  <div className="flex items-center justify-center px-6 py-12 bg-white rounded-2xl border border-slate-200/90 shadow-soft">
     <div className="max-w-md text-center">
-      <div className="w-14 h-14 rounded-full bg-red-50 text-red-600 border border-red-200 flex items-center justify-center mx-auto mb-4">
+      <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 border border-red-200/80 ring-8 ring-red-50/60 flex items-center justify-center mx-auto mb-4">
         <AlertTriangle size={24} />
       </div>
       <h3 className="text-lg font-extrabold text-slate-950 mb-2 tracking-tight">

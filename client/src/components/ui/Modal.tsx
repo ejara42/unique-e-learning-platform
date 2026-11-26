@@ -62,10 +62,10 @@ export const Modal: React.FC<ModalProps> = ({
         style={{ maxWidth }}
       >
         {/* Header */}
-        <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-200 flex items-center justify-between gap-4 bg-slate-50/90">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-200/80 flex items-center justify-between gap-4 bg-gradient-to-r from-slate-50 via-white to-blue-50/40">
+          <div className="flex items-center gap-3.5 min-w-0">
             {icon && (
-              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-700 border border-blue-200/70 flex items-center justify-center shrink-0 shadow-xs">
                 {icon}
               </div>
             )}

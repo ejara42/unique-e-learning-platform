@@ -36,9 +36,9 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(({
   const helperId = `${selectId}-helper`;
 
   const sizeStyles = {
-    sm: 'h-8 pl-2.5 pr-8 text-xs rounded-[5px]',
-    md: 'h-10 pl-3 pr-9 text-sm rounded-[6px]',
-    lg: 'h-12 pl-4 pr-10 text-base rounded-[8px]',
+    sm: 'h-9 pl-3 pr-8 text-xs rounded-lg',
+    md: 'h-11 pl-3.5 pr-9 text-sm rounded-xl',
+    lg: 'h-12 pl-4 pr-10 text-base rounded-xl',
   }[selectSize];
 
   return (
@@ -46,7 +46,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(({
       {label && (
         <label
           htmlFor={selectId}
-          className="text-xs font-semibold uppercase tracking-wider text-slate-700 flex items-center gap-1 select-none"
+          className="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1 select-none"
         >
           {label}
           {required && <span className="text-red-500 font-bold" aria-hidden="true">*</span>}
@@ -62,11 +62,11 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(({
           aria-invalid={!!error}
           aria-describedby={error ? errorId : helperText ? helperId : undefined}
           className={cn(
-            'w-full bg-white text-slate-900 border appearance-none cursor-pointer transition-all duration-150 outline-none',
+            'w-full bg-white text-slate-900 border appearance-none cursor-pointer transition-all duration-200 outline-none shadow-xs',
             sizeStyles,
             error
-              ? 'border-red-500 focus:border-red-600 focus:ring-2 focus:ring-red-100'
-              : 'border-slate-300 hover:border-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100',
+              ? 'border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
+              : 'border-slate-200 hover:border-slate-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10',
             disabled && 'bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed opacity-75',
             className
           )}

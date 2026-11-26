@@ -567,7 +567,7 @@ export const LiveClassroomPage: React.FC = () => {
       </AnimatePresence>
 
       {/* ── TOP HEADER (Google Meet Style) ── */}
-      <header className="h-14 bg-[#1E1F22] border-b border-[#3C4043] px-3 sm:px-5 flex items-center justify-between gap-3 shrink-0 z-20">
+      <header className="h-14 bg-[#16181D]/95 backdrop-blur-md border-b border-white/10 px-3 sm:px-5 flex items-center justify-between gap-3 shrink-0 z-20">
         {/* Left: Meeting Info */}
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center gap-1.5 bg-[#EA4335] text-white px-2 py-0.5 rounded text-[11px] font-extrabold tracking-wider shrink-0">
@@ -1213,7 +1213,7 @@ export const LiveClassroomPage: React.FC = () => {
       </AnimatePresence>
 
       {/* ── GOOGLE MEET BOTTOM CONTROL BAR ── */}
-      <footer className="h-20 bg-[#1E1F22] border-t border-[#3C4043] px-3 sm:px-6 flex items-center justify-between gap-2 shrink-0 z-40">
+      <footer className="h-20 bg-[#16181D]/95 backdrop-blur-md border-t border-white/10 px-3 sm:px-6 flex items-center justify-between gap-2 shrink-0 z-40">
         {/* Left Info: Meeting Code */}
         <div className="hidden lg:flex items-center gap-2.5 min-w-[160px]">
           <div className="text-sm font-bold text-[#E8EAED]">
@@ -1344,7 +1344,7 @@ export const LiveClassroomPage: React.FC = () => {
               className="bg-[#28292C] border border-[#3C4043] rounded-2xl p-7 max-w-[420px] w-full text-center shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="w-13 h-13 w-[52px] h-[52px] rounded-full bg-[#EA4335]/15 border border-[#EA4335] flex items-center justify-center mx-auto mb-4">
+              <div className="w-[52px] h-[52px] rounded-full bg-[#EA4335]/15 border border-[#EA4335] flex items-center justify-center mx-auto mb-4">
                 <AlertTriangle size={26} className="text-[#EA4335]" />
               </div>
 

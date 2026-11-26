@@ -31,9 +31,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
   const helperId = `${inputId}-helper`;
 
   const sizeStyles = {
-    sm: 'h-8 px-2.5 text-xs rounded-[5px]',
-    md: 'h-10 px-3 text-sm rounded-[6px]',
-    lg: 'h-12 px-4 text-base rounded-[8px]',
+    sm: 'h-9 px-3 text-xs rounded-lg',
+    md: 'h-11 px-3.5 text-sm rounded-xl',
+    lg: 'h-12 px-4 text-base rounded-xl',
   }[inputSize];
 
   return (
@@ -41,17 +41,17 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
       {label && (
         <label
           htmlFor={inputId}
-          className="text-xs font-semibold uppercase tracking-wider text-slate-700 flex items-center gap-1 select-none"
+          className="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1 select-none"
         >
           {label}
           {required && <span className="text-red-500 font-bold" aria-hidden="true">*</span>}
         </label>
       )}
 
-      <div className="relative flex items-center w-full">
+      <div className="relative flex items-center w-full group">
         {leftIcon && (
           <span
-            className="absolute left-3 text-slate-400 flex items-center justify-center pointer-events-none transition-colors"
+            className="absolute left-3.5 text-slate-400 group-focus-within:text-blue-600 flex items-center justify-center pointer-events-none transition-colors"
             aria-hidden="true"
           >
             {leftIcon}
@@ -66,13 +66,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
           aria-invalid={!!error}
           aria-describedby={error ? errorId : helperText ? helperId : undefined}
           className={cn(
-            'w-full bg-white text-slate-900 border transition-all duration-150 outline-none placeholder:text-slate-400',
-            leftIcon && 'pl-9',
-            rightIcon && 'pr-9',
+            'w-full bg-white text-slate-900 border transition-all duration-200 outline-none placeholder:text-slate-400 shadow-xs',
+            leftIcon && 'pl-10',
+            rightIcon && 'pr-10',
             sizeStyles,
             error
-              ? 'border-red-500 focus:border-red-600 focus:ring-2 focus:ring-red-100'
-              : 'border-slate-300 hover:border-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100',
+              ? 'border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
+              : 'border-slate-200 hover:border-slate-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10',
             disabled && 'bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed opacity-75',
             className
           )}

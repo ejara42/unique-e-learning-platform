@@ -298,13 +298,13 @@ export const AssessmentExamPlayer: React.FC = () => {
         </AnimatePresence>
 
         {/* Top Proctoring & Timer Header */}
-        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap justify-between items-center gap-3 sticky top-0 z-10 shadow-xs">
+        <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/85 px-4 sm:px-6 py-3 flex flex-wrap justify-between items-center gap-3 sticky top-0 z-10 shadow-xs">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-900 px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-200">
-              <ShieldCheck size={14} className="text-blue-700" />
+            <span className="inline-flex items-center gap-1.5 bg-blue-50 text-blue-800 px-3 py-1 rounded-full text-xs font-bold border border-blue-200/80">
+              <ShieldCheck size={14} className="text-blue-600" />
               <span>Proctored Assessment</span>
             </span>
-            <span className="font-bold text-slate-950 text-sm sm:text-base">
+            <span className="font-extrabold text-slate-950 text-sm sm:text-base tracking-tight">
               {assessment.title}
             </span>
           </div>
@@ -313,10 +313,10 @@ export const AssessmentExamPlayer: React.FC = () => {
             {/* Time Remaining Pill */}
             <div
               className={cn(
-                'flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs sm:text-sm font-bold border',
+                'flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border tabular-nums shadow-xs',
                 isTimeCritical
                   ? 'bg-red-50 text-red-600 border-red-200 animate-pulse'
-                  : 'bg-slate-100 text-slate-950 border-slate-200'
+                  : 'bg-slate-100/90 text-slate-950 border-slate-200'
               )}
             >
               <Clock size={14} />
@@ -336,12 +336,43 @@ export const AssessmentExamPlayer: React.FC = () => {
 
         {/* Exam Body */}
         <main className="flex-1 max-w-3xl w-full mx-auto my-8 px-4 sm:px-6">
+          {/* Question Palette Navigator */}
+          <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 sm:p-4 mb-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {assessment.questions.map((q, idx) => {
+                const isAnswered = selectedAnswers[q.id] !== undefined;
+                const isCurrent = idx === currentQIndex;
+                return (
+                  <button
+                    key={q.id || idx}
+                    type="button"
+                    onClick={() => setCurrentQIndex(idx)}
+                    aria-label={`Jump to question ${idx + 1}`}
+                    className={cn(
+                      'w-8 h-8 rounded-lg text-xs font-bold transition-all cursor-pointer border',
+                      isCurrent
+                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-transparent shadow-sm scale-105'
+                        : isAnswered
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    )}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="text-xs font-semibold text-slate-500 tabular-nums">
+              {Object.keys(selectedAnswers).length} / {assessment.questions.length} answered
+            </div>
+          </div>
+
           {/* Question Counter Card */}
           <div className="flex justify-between items-center mb-3.5">
-            <span className="text-xs sm:text-sm text-slate-500 font-semibold">
+            <span className="text-xs sm:text-sm text-slate-600 font-bold">
               Question {currentQIndex + 1} of {assessment.questions.length}
             </span>
-            <span className="text-xs sm:text-sm text-blue-700 font-bold">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-xs text-blue-700 font-extrabold">
               {currentQ.points} Points
             </span>
           </div>
@@ -352,7 +383,7 @@ export const AssessmentExamPlayer: React.FC = () => {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.18 }}
-            className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs mb-6"
+            className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-elevated mb-6"
           >
             <h2 className="text-lg sm:text-xl font-extrabold text-slate-950 mb-5 leading-snug">
               {currentQ.prompt}
@@ -362,6 +393,7 @@ export const AssessmentExamPlayer: React.FC = () => {
             <div className="flex flex-col gap-3">
               {(currentQ.options || []).map((opt, optIdx) => {
                 const isSelected = selectedAnswers[currentQ.id] === optIdx;
+                const letter = String.fromCharCode(65 + optIdx);
                 return (
                   <div
                     key={optIdx}
@@ -375,21 +407,25 @@ export const AssessmentExamPlayer: React.FC = () => {
                       }
                     }}
                     className={cn(
-                      'flex items-center gap-3 px-4 py-3.5 rounded-xl border cursor-pointer transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+                      'flex items-center gap-3.5 px-4 py-3.5 rounded-2xl border cursor-pointer transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
                       isSelected
-                        ? 'border-blue-600 bg-blue-50/40 shadow-xs'
-                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                        ? 'border-blue-600 bg-blue-50/50 shadow-xs ring-2 ring-blue-600/15'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80'
                     )}
                   >
                     <div
                       className={cn(
-                        'w-[18px] h-[18px] rounded-full bg-white shrink-0 transition-all',
-                        isSelected ? 'border-[5px] border-blue-700' : 'border border-slate-400'
+                        'w-7 h-7 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 transition-colors border',
+                        isSelected
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-slate-100 text-slate-600 border-slate-200'
                       )}
-                    />
+                    >
+                      {letter}
+                    </div>
                     <span
                       className={cn(
-                        'text-sm sm:text-base',
+                        'text-sm sm:text-base flex-1',
                         isSelected ? 'text-slate-950 font-semibold' : 'text-slate-700 font-normal'
                       )}
                     >

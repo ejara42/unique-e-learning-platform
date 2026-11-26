@@ -195,20 +195,20 @@ export const AdminDashboard: React.FC = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className="flex flex-wrap justify-between items-center gap-4 mb-7 p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs"
+          className="flex flex-wrap justify-between items-center gap-4 mb-7 p-6 sm:p-7 rounded-3xl border border-slate-200/85 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/45 shadow-soft"
         >
           <div>
             <div className="flex flex-wrap items-center gap-2.5 mb-2">
-              <span className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 text-slate-900 px-2.5 py-1 rounded-lg text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5 bg-white border border-blue-200/80 text-slate-900 px-3 py-1 rounded-full text-xs font-bold shadow-xs">
                 <MinistryLogo size={14} />
                 <span>Ministry Accredited Control Plane</span>
               </span>
-              <span className="text-xs text-slate-500 font-medium">Multi-Tenant Architecture</span>
+              <span className="text-xs text-slate-500 font-semibold">Multi-Tenant Architecture</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
-              Institution & Governance Console
+              Institution &amp; Governance Console
             </h1>
-            <p className="text-slate-500 text-sm mt-1 m-0">
+            <p className="text-slate-600 text-sm mt-1 m-0">
               Review accreditation dossiers, onboard universities and academies, and oversee multi-tenant isolation.
             </p>
           </div>
@@ -268,39 +268,46 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         {/* Segmented Tab Navigation Bar */}
-        <div className="flex items-center gap-2 border-b border-slate-200 mb-6 overflow-x-auto whitespace-nowrap">
+        <div className="flex items-center gap-1 border-b border-slate-200 mb-6 overflow-x-auto whitespace-nowrap">
           <button
             type="button"
             onClick={() => setActiveTab('institutions')}
             className={cn(
-              'px-4 py-2.5 bg-transparent border-b-2 -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+              'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
               activeTab === 'institutions'
-                ? 'border-blue-700 text-blue-700 font-bold'
-                : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+                ? 'text-blue-700 font-bold'
+                : 'text-slate-500 hover:text-slate-900 font-semibold'
             )}
           >
             <Building2 size={16} />
-            <span>Institution Accreditation & Onboarding</span>
-            <span className="bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded-md text-xs font-bold">
+            <span>Institution Accreditation &amp; Onboarding</span>
+            <span className="bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded-full text-xs font-bold">
               {tenants.length}
             </span>
+            {activeTab === 'institutions' && (
+              <motion.span
+                layoutId="admin-console-tab"
+                transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+              />
+            )}
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('admissions')}
             className={cn(
-              'px-4 py-2.5 bg-transparent border-b-2 -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+              'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
               activeTab === 'admissions'
-                ? 'border-blue-700 text-blue-700 font-bold'
-                : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+                ? 'text-blue-700 font-bold'
+                : 'text-slate-500 hover:text-slate-900 font-semibold'
             )}
           >
             <UserCheck size={16} />
             <span>Student Admissions Queue</span>
             <span
               className={cn(
-                'px-1.5 py-0.5 rounded-md text-xs font-bold',
+                'px-1.5 py-0.5 rounded-full text-xs font-bold',
                 admissions.filter((a) => a.status === 'PENDING').length > 0
                   ? 'bg-amber-100 text-amber-700'
                   : 'bg-slate-100 text-slate-700'
@@ -308,26 +315,40 @@ export const AdminDashboard: React.FC = () => {
             >
               {admissions.length}
             </span>
+            {activeTab === 'admissions' && (
+              <motion.span
+                layoutId="admin-console-tab"
+                transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+              />
+            )}
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('audit')}
             className={cn(
-              'px-4 py-2.5 bg-transparent border-b-2 -mb-px text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+              'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
               activeTab === 'audit'
-                ? 'border-blue-700 text-blue-700 font-bold'
-                : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+                ? 'text-blue-700 font-bold'
+                : 'text-slate-500 hover:text-slate-900 font-semibold'
             )}
           >
             <Clock size={16} />
-            <span>System Audit & Compliance Log</span>
+            <span>System Audit &amp; Compliance Log</span>
+            {activeTab === 'audit' && (
+              <motion.span
+                layoutId="admin-console-tab"
+                transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+              />
+            )}
           </button>
         </div>
 
         {/* TAB 1: INSTITUTION ACCREDITATION */}
         {activeTab === 'institutions' && (
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-soft">
             {/* Search and Filters */}
             <div className="flex flex-wrap justify-between items-center gap-4 mb-5">
               <div className="relative min-w-[240px] flex-1 max-w-sm">
@@ -495,7 +516,7 @@ export const AdminDashboard: React.FC = () => {
 
         {/* TAB 2: STUDENT ADMISSIONS QUEUE */}
         {activeTab === 'admissions' && (
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-soft">
             <div className="mb-4">
               <h3 className="text-lg font-extrabold text-slate-950 m-0">
                 Student Admissions & Cohort Enrollment

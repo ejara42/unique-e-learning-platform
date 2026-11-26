@@ -276,17 +276,17 @@ export const TeacherCourseStudio: React.FC = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22 }}
-          className="mb-7"
+          className="mb-7 p-6 sm:p-7 rounded-3xl border border-slate-200/85 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/45 shadow-soft"
         >
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="bg-slate-100 text-slate-900 border border-slate-200 px-2.5 py-1 rounded-lg text-xs font-bold">
+          <div className="flex items-center gap-2 mb-2">
+            <span className="inline-flex items-center gap-1.5 bg-blue-50 text-blue-700 border border-blue-200/80 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
               Curriculum Authoring Studio
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
             Course Creator
           </h1>
-          <p className="text-slate-500 text-sm mt-1 mb-0">
+          <p className="text-slate-600 text-sm mt-1.5 mb-0">
             Design accredited multi-tier courses, upload media lessons, and set proctored examination benchmarks.
           </p>
         </motion.div>
@@ -317,15 +317,15 @@ export const TeacherCourseStudio: React.FC = () => {
         </div>
 
         {/* Workspace Mode Switcher Tabs */}
-        <div className="flex flex-wrap gap-3 mb-6 border-b border-slate-200 pb-3">
+        <div className="flex flex-wrap gap-3 mb-6 border-b border-slate-200 pb-3.5">
           <button
             type="button"
             onClick={() => setActiveTab('creator')}
             className={cn(
               'px-4 py-2 rounded-xl text-sm flex items-center gap-2 cursor-pointer transition-all',
               activeTab === 'creator'
-                ? 'bg-blue-700 text-white font-bold shadow-sm shadow-blue-700/30 border-0'
-                : 'bg-white text-slate-700 font-semibold border border-slate-200 hover:bg-slate-50'
+                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm shadow-blue-600/25 border-0'
+                : 'bg-white text-slate-700 font-semibold border border-slate-200 hover:bg-slate-50 shadow-xs'
             )}
           >
             <Plus size={16} />
@@ -337,8 +337,8 @@ export const TeacherCourseStudio: React.FC = () => {
             className={cn(
               'px-4 py-2 rounded-xl text-sm flex items-center gap-2 cursor-pointer transition-all',
               activeTab === 'my-courses'
-                ? 'bg-blue-700 text-white font-bold shadow-sm shadow-blue-700/30 border-0'
-                : 'bg-white text-slate-700 font-semibold border border-slate-200 hover:bg-slate-50'
+                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm shadow-blue-600/25 border-0'
+                : 'bg-white text-slate-700 font-semibold border border-slate-200 hover:bg-slate-50 shadow-xs'
             )}
           >
             <Layers size={16} />
@@ -457,7 +457,7 @@ export const TeacherCourseStudio: React.FC = () => {
         ) : (
           <>
             {/* 4-Stage Stepper Header */}
-            <div className="bg-white px-5 py-4 rounded-2xl border border-slate-200 flex justify-between items-center mb-7 shadow-xs overflow-x-auto gap-4">
+            <div className="bg-white px-5 py-4 rounded-2xl border border-slate-200/90 flex justify-between items-center mb-7 shadow-soft overflow-x-auto gap-4">
               {steps.map((s, idx) => {
                 const isCompleted = currentStep > s.number;
                 const isCurrent = currentStep === s.number;
@@ -480,11 +480,11 @@ export const TeacherCourseStudio: React.FC = () => {
                     >
                       <div
                         className={cn(
-                          'w-7 h-7 rounded-lg border flex items-center justify-center font-bold text-xs shrink-0 transition-colors',
+                          'w-8 h-8 rounded-xl border flex items-center justify-center font-bold text-xs shrink-0 transition-all',
                           isCompleted
-                            ? 'bg-emerald-500 border-emerald-500 text-white'
+                            ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs'
                             : isCurrent
-                              ? 'bg-blue-700 border-blue-700 text-white'
+                              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 border-transparent text-white shadow-sm'
                               : 'bg-slate-100 border-slate-200 text-slate-600'
                         )}
                       >
@@ -522,7 +522,7 @@ export const TeacherCourseStudio: React.FC = () => {
 
             {/* Step 1: Basic Info Form */}
             {currentStep === 1 && (
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs max-w-3xl">
+              <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-elevated max-w-3xl">
                 <h2 className="text-xl font-extrabold text-slate-950 mb-1.5 mt-0">
                   1. Course Information & Scope
                 </h2>
@@ -692,7 +692,7 @@ export const TeacherCourseStudio: React.FC = () => {
 
             {/* Step 2: Content Modules */}
             {currentStep === 2 && (
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs max-w-3xl">
+              <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-elevated max-w-3xl">
                 <div className="flex justify-between items-center mb-5 flex-wrap gap-3">
                   <div>
                     <h2 className="text-xl font-extrabold text-slate-950 m-0">

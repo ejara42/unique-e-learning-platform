@@ -62,22 +62,22 @@ export const LearnerDashboard: React.FC = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
-          className="flex flex-wrap justify-between items-start gap-4 mb-7 p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs"
+          className="relative overflow-hidden flex flex-wrap justify-between items-start gap-4 mb-7 p-6 sm:p-7 rounded-3xl border border-slate-200/85 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/45 shadow-soft"
         >
-          <div>
-            <div className="flex items-center gap-2 text-blue-700 text-xs font-bold uppercase tracking-wider mb-1.5">
+          <div className="relative z-10">
+            <div className="inline-flex items-center gap-2 text-blue-700 bg-blue-50 border border-blue-200/70 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2.5">
               <ShieldCheck size={14} />
               <span>Learner Workspace</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
               Welcome back, {currentUser?.fullName || 'Scholar'}
             </h1>
-            <p className="text-slate-500 text-sm mt-1 max-w-2xl">
+            <p className="text-slate-600 text-sm mt-1.5 max-w-2xl leading-relaxed">
               Track courseware progress, join scheduled live lectures, and review your cryptographically verified certificates.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
+          <div className="relative z-10 flex flex-wrap gap-2.5">
             <Button
               variant="secondary"
               size="md"
@@ -134,7 +134,7 @@ export const LearnerDashboard: React.FC = () => {
           {/* Main Learning Track Column */}
           <div className="flex flex-col gap-7 min-w-0">
             {/* Continue Learning Section */}
-            <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs">
+            <section className="bg-white border border-slate-200/85 rounded-2xl p-5 sm:p-6 shadow-soft">
               <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
                 <div>
                   <h2 className="text-lg font-extrabold text-slate-950 m-0">
@@ -202,21 +202,21 @@ export const LearnerDashboard: React.FC = () => {
                     return (
                       <div
                         key={enr.id}
-                        className="border border-slate-200 hover:border-slate-300 rounded-xl p-4 flex items-center justify-between gap-4 flex-wrap bg-white transition-all"
+                        className="border border-slate-200/90 hover:border-blue-300/80 hover:shadow-soft rounded-2xl p-4 flex items-center justify-between gap-4 flex-wrap bg-white transition-all"
                       >
                         <div className="flex items-center gap-3.5 min-w-[220px] flex-1">
                           {course.thumbnailUrl && (
                             <img
                               src={course.thumbnailUrl}
                               alt=""
-                              className="w-16 h-16 rounded-xl object-cover shrink-0 border border-slate-200"
+                              className="w-16 h-16 rounded-xl object-cover shrink-0 border border-slate-200 shadow-xs"
                             />
                           )}
                           <div className="min-w-0 flex-1">
-                            <div className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
+                            <div className="text-[11px] font-extrabold text-blue-700 uppercase tracking-wider">
                               {course.category}
                             </div>
-                            <h3 className="text-sm sm:text-base font-bold text-slate-950 mt-0.5 mb-1.5 truncate">
+                            <h3 className="text-sm sm:text-base font-extrabold text-slate-950 mt-0.5 mb-1.5 truncate">
                               {course.title}
                             </h3>
                             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -234,16 +234,18 @@ export const LearnerDashboard: React.FC = () => {
 
                         {/* Progress Meter & Action */}
                         <div className="flex items-center gap-4 min-w-[200px] justify-end ml-auto">
-                          <div className="w-24">
+                          <div className="w-28">
                             <div className="flex justify-between text-xs font-semibold text-slate-500 mb-1">
                               <span>Progress</span>
-                              <span>{pct}%</span>
+                              <span className="tabular-nums font-bold text-slate-700">{pct}%</span>
                             </div>
-                            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                               <div
                                 style={{ width: `${pct}%` }}
-                                className={`h-full transition-all duration-300 ${
-                                  isCompleted ? 'bg-emerald-500' : 'bg-blue-600'
+                                className={`h-full rounded-full transition-all duration-300 ${
+                                  isCompleted
+                                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                                    : 'bg-gradient-to-r from-blue-600 to-indigo-600'
                                 }`}
                               />
                             </div>
@@ -475,21 +477,28 @@ export const LearnerDashboard: React.FC = () => {
             </div>
 
             {/* Quick Verification Lookup */}
-            <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-md">
-              <h4 className="text-sm sm:text-base font-extrabold text-white mb-1.5">
-                Certificate Verification Portal
-              </h4>
-              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed mb-4">
-                Retrieve, download, or verify credentials issued to colleagues or students by entering the code.
-              </p>
-              <Button
-                variant="primary"
-                size="md"
-                onClick={() => openVerification('')}
-                className="w-full"
-              >
-                Get & Verify Certificate
-              </Button>
+            <div className="relative overflow-hidden bg-mesh-dark text-white rounded-2xl p-6 shadow-elevated border border-slate-800/80">
+              <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern-dark opacity-40 pointer-events-none" />
+              <div className="relative z-10">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-blue-300 mb-2.5">
+                  <ShieldCheck size={12} />
+                  <span>SHA-256 Registry</span>
+                </div>
+                <h4 className="text-base font-extrabold text-white mb-1.5">
+                  Certificate Verification Portal
+                </h4>
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
+                  Retrieve, download, or verify credentials issued to colleagues or students by entering the code.
+                </p>
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => openVerification('')}
+                  className="w-full"
+                >
+                  Get &amp; Verify Certificate
+                </Button>
+              </div>
             </div>
           </div>
         </div>

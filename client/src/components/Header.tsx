@@ -121,7 +121,18 @@ export const Header: React.FC = () => {
 
   const navItems = [
     { key: 'home', label: t.home, icon: Home, isActive: currentPage === 'landing', action: () => setCurrentPage('landing') },
-    { key: 'courses', label: t.courses, icon: BookOpen, isActive: currentPage === 'landing', action: () => setCurrentPage('landing') },
+    {
+      key: 'courses',
+      label: t.courses,
+      icon: BookOpen,
+      isActive: currentPage === 'course-detail',
+      action: () => {
+        setCurrentPage('landing');
+        window.setTimeout(() => {
+          document.getElementById('course-catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 60);
+      },
+    },
     { key: 'institutions', label: t.institutions, icon: Building2, isActive: currentPage === 'institution-register', action: () => setCurrentPage('institution-register') },
     { key: 'verify', label: t.getCertificate || 'Get Certificate', icon: Award, isActive: currentPage === 'certificate-verify', action: () => openVerification('') },
   ];
@@ -130,12 +141,12 @@ export const Header: React.FC = () => {
     cn(
       'inline-flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl text-xs lg:text-sm transition-all duration-150 cursor-pointer border whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
       isActive
-        ? 'font-bold text-blue-700 bg-blue-50 border-blue-200 shadow-xs'
-        : 'font-semibold text-slate-700 bg-transparent border-transparent hover:bg-slate-100/80 hover:text-slate-900'
+        ? 'font-bold text-blue-700 bg-blue-50/90 border-blue-200/80 shadow-xs'
+        : 'font-semibold text-slate-600 bg-transparent border-transparent hover:bg-slate-100/80 hover:text-slate-950'
     );
 
   return (
-    <header className="sticky top-0 z-[100] bg-white/95 backdrop-blur-md border-b border-slate-200/85 shadow-xs">
+    <header className="sticky top-0 z-[100] bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-xs">
       <a
         href="#main-content"
         className="skip-link"
@@ -151,7 +162,7 @@ export const Header: React.FC = () => {
       </a>
 
       {/* Top Tier: Official Ministry Endorsement & Accessibility Bar */}
-      <div className="bg-slate-900 text-slate-200 text-xs px-4 sm:px-6 py-1.5 border-b border-slate-800">
+      <div className="bg-slate-950 text-slate-200 text-xs px-4 sm:px-6 py-1.5 border-b border-slate-800/80">
         <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           {/* Official Ministry Endorsement & Dynamic Seal */}
           <div className="flex items-center gap-2.5">
@@ -333,13 +344,13 @@ export const Header: React.FC = () => {
           type="button"
           aria-label="Go to the home page"
           onClick={() => setCurrentPage('landing')}
-          className="flex items-center gap-3 bg-transparent border-0 p-0 cursor-pointer text-left shrink-0 outline-none"
+          className="group flex items-center gap-3 bg-transparent border-0 p-0 cursor-pointer text-left shrink-0 outline-none"
         >
-          <Logo size={42} />
+          <Logo size={42} className="transition-transform duration-200 group-hover:scale-105" />
           <div>
-            <div className="text-slate-900 font-extrabold text-xl sm:text-2xl tracking-tight leading-none flex items-center">
+            <div className="text-slate-950 font-extrabold text-xl sm:text-2xl tracking-tight leading-none flex items-center">
               <span>Edu</span>
-              <span className="text-blue-700 font-extrabold">Sphere</span>
+              <span className="gradient-text-brand font-extrabold">Sphere</span>
             </div>
             <div className="text-[10px] sm:text-[11px] text-slate-500 font-semibold uppercase tracking-wider mt-0.5">
               Unified Multi-Tenant Platform
@@ -378,15 +389,15 @@ export const Header: React.FC = () => {
             {currentUser ? (
               <div className="flex items-center gap-2.5">
                 {/* User Info Chip */}
-                <div className="hidden xl:flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1 rounded-full">
-                  <div className="w-6 h-6 rounded-full bg-blue-700 text-white flex items-center justify-center text-xs font-extrabold">
+                <div className="hidden xl:flex items-center gap-2.5 bg-slate-50/90 border border-slate-200/80 pl-1.5 pr-3.5 py-1 rounded-full shadow-xs">
+                  <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-extrabold shadow-xs">
                     {(currentUser.fullName || 'U').charAt(0)}
                   </div>
                   <div className={isRTL ? 'text-right' : 'text-left'}>
                     <div className="font-extrabold text-xs text-slate-900 leading-tight max-w-[140px] truncate">
                       {currentUser.fullName}
                     </div>
-                    <div className="text-[11px] text-blue-700 font-bold">
+                    <div className="text-[10px] text-blue-700 font-bold tracking-wide">
                       {currentUser.activeRole.replace('_', ' ')}
                     </div>
                   </div>
@@ -403,7 +414,7 @@ export const Header: React.FC = () => {
                       setCurrentPage('learner-dashboard');
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs lg:text-sm font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs lg:text-sm font-bold shadow-sm shadow-blue-600/20 transition-all cursor-pointer whitespace-nowrap"
                 >
                   <LayoutDashboard size={15} />
                   <span>
@@ -419,7 +430,7 @@ export const Header: React.FC = () => {
                   type="button"
                   onClick={logoutUser}
                   title={t.logout}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs lg:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs lg:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shadow-xs"
                 >
                   <LogOut size={15} />
                   <span className="hidden lg:inline">{t.logout}</span>
@@ -430,7 +441,7 @@ export const Header: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setCurrentPage('login')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-sm font-semibold transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-800 text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shadow-xs"
                 >
                   <LogIn size={15} />
                   <span>{t.signIn}</span>
@@ -439,7 +450,7 @@ export const Header: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setCurrentPage('register')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold shadow-sm shadow-blue-700/20 transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold shadow-sm shadow-blue-600/20 transition-all cursor-pointer whitespace-nowrap"
                 >
                   <span>Sign Up</span>
                   <ArrowRight size={15} />
@@ -539,7 +550,7 @@ export const Header: React.FC = () => {
                     }
                     setMobileMenuOpen(false);
                   }}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-blue-700 text-white font-bold text-sm shadow-xs cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-sm shadow-sm cursor-pointer"
                 >
                   <LayoutDashboard size={18} />
                   <span>
@@ -570,7 +581,7 @@ export const Header: React.FC = () => {
                     setCurrentPage('login');
                     setMobileMenuOpen(false);
                   }}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 font-semibold text-base cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold text-base cursor-pointer shadow-xs"
                 >
                   <LogIn size={18} />
                   <span>{t.signIn}</span>
@@ -581,7 +592,7 @@ export const Header: React.FC = () => {
                     setCurrentPage('register');
                     setMobileMenuOpen(false);
                   }}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-blue-700 text-white font-bold text-base shadow-sm cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-base shadow-sm cursor-pointer"
                 >
                   <Sparkles size={18} />
                   <span>Sign Up</span>

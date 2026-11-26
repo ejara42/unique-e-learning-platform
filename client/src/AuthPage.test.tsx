@@ -187,4 +187,33 @@ describe('AuthPage', () => {
     // Asserts that no static fake "Verified" badge is rendered next to the form title
     expect(screen.queryByText(/^Verified$/i)).not.toBeInTheDocument();
   });
+
+  it('excludes removed Parent / Guardian role from sign-up role options and supports valid learner registration', async () => {
+    vi.mocked(api.register).mockResolvedValueOnce({
+      token: 'jwt-student-1',
+      user: {
+        id: 'u-stu-1',
+        fullName: 'Hanna Tesfaye',
+        email: 'hanna@university.edu',
+        activeRole: 'STUDENT',
+        authorizedRoles: ['STUDENT'],
+      } as any,
+    });
+
+    renderAuth('signup');
+
+    expect(screen.queryByRole('option', { name: /Guardian|Parent/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Student \/ Learner/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Teacher \/ Faculty Instructor/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Independent Continuing Learner/i })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText(/Enter your first and last name/i), { target: { value: 'Hanna Tesfaye' } });
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. yourname@domain\.edu/i), { target: { value: 'hanna@university.edu' } });
+    fireEvent.change(screen.getByPlaceholderText(/At least 8 characters with upper\/lowercase, number & symbol/i), { target: { value: 'SecurePass#2026' } });
+    fireEvent.click(screen.getByRole('button', { name: /Complete Registration & Enter/i }));
+
+    await waitFor(() => {
+      expect(api.register).toHaveBeenCalledWith('Hanna Tesfaye', 'hanna@university.edu', 'SecurePass#2026', 'STUDENT');
+    });
+  });
 });

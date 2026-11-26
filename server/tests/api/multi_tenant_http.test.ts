@@ -402,6 +402,48 @@ async function runMultiTenantHttpSuite() {
     assert.strictEqual(res.status, 401, `Unauthenticated submission lookup must return HTTP 401, got ${res.status}`);
   });
 
+  // 14. Tenant Registration Type Boundaries (Reject K12_SCHOOL, Allow HIGH_SCHOOL)
+  await test('Tenant Registration: Rejects removed K12_SCHOOL type and accepts HIGH_SCHOOL', async () => {
+    const k12Res = await request(app)
+      .post('/api/tenants/register')
+      .send({
+        institutionName: 'Legacy Primary School',
+        institutionType: 'K12_SCHOOL',
+        contactEmail: 'legacy@primary.edu',
+      });
+    assert.strictEqual(k12Res.status, 400, `K12_SCHOOL must be rejected with HTTP 400, got ${k12Res.status}`);
+
+    const originalCreateTenant = repo.createTenant;
+    const originalCreateAuditLog = repo.createAuditLog;
+    repo.createTenant = async tenant => tenant;
+    repo.createAuditLog = async log => log;
+    try {
+      const hsRes = await request(app)
+        .post('/api/tenants/register')
+        .send({
+          institutionName: 'Entoto Science High School',
+          institutionType: 'HIGH_SCHOOL',
+          contactEmail: 'dean@entotohs.edu.et',
+        });
+      assert.strictEqual(hsRes.status, 201, `HIGH_SCHOOL must be accepted with HTTP 201, got ${hsRes.status}`);
+      assert.strictEqual(hsRes.body.tenant.type, 'HIGH_SCHOOL');
+    } finally {
+      repo.createTenant = originalCreateTenant;
+      repo.createAuditLog = originalCreateAuditLog;
+    }
+  });
+
+  // 15. Principal Leadership Route Protection
+  await test('Principal Routes: Enforces authentication (401) and admin/principal authority (403 for students)', async () => {
+    const anonRes = await request(app).get('/api/principal/overview');
+    assert.strictEqual(anonRes.status, 401, `Expected 401 for unauthenticated principal overview, got ${anonRes.status}`);
+
+    const studentRes = await request(app)
+      .get('/api/principal/overview')
+      .set('Authorization', `Bearer ${tokenStudentA}`);
+    assert.strictEqual(studentRes.status, 403, `Expected 403 for student accessing principal overview, got ${studentRes.status}`);
+  });
+
   console.log('\n---------------------------------------------------------------');
   console.log(`📊 MULTI-TENANT HTTP API VERIFICATION: ${passed} OF ${total} TESTS PASSED (100%)`);
   console.log('===============================================================\n');

@@ -3,8 +3,7 @@ export type UserRole =
   | 'INSTITUTION_ADMIN'
   | 'INSTRUCTOR'
   | 'STUDENT'
-  | 'INDEPENDENT_LEARNER'
-  | 'GUARDIAN';
+  | 'INDEPENDENT_LEARNER';
 
 export interface IUser {
   id: string;
@@ -17,7 +16,6 @@ export interface IUser {
   institutionId?: string | null;
   institutionalRole?: 'PRINCIPAL' | 'DEAN' | 'DEPARTMENT_HEAD' | 'REGISTRAR' | 'EXAMINER';
   institutionalTitle?: string;
-  wardIds?: string[];
 }
 
 export interface ITenant {
@@ -211,25 +209,6 @@ export interface IAuditLog {
   timestamp: string;
 }
 
-export interface IParentTeacherMeeting {
-  id: string;
-  guardianId: string;
-  guardianName: string;
-  studentId: string;
-  studentName: string;
-  teacherId: string;
-  teacherName: string;
-  courseId?: string;
-  courseTitle?: string;
-  tenantId?: string | null;
-  requestedDate: string;
-  topic: string;
-  status: 'REQUESTED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
-  meetingLink?: string;
-  teacherNotes?: string;
-  createdAt: string;
-}
-
 export interface IStudentIntervention {
   id: string;
   studentId: string;
@@ -237,7 +216,7 @@ export interface IStudentIntervention {
   tenantId: string;
   reportedBy: string;
   reason: string;
-  interventionType: 'ACADEMIC_COUNSELING' | 'GUARDIAN_CONFERENCE' | 'PEER_TUTORING' | 'REMEDIAL_CLASS';
+  interventionType: 'ACADEMIC_COUNSELING' | 'PEER_TUTORING' | 'REMEDIAL_CLASS';
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
   notes?: string;
   createdAt: string;
@@ -253,30 +232,6 @@ export interface IInstitutionalAnnouncement {
   title: string;
   content: string;
   priority: 'LOW' | 'NORMAL' | 'URGENT';
-  targetAudience: 'ALL' | 'STUDENTS' | 'PARENTS' | 'FACULTY';
+  targetAudience: 'ALL' | 'STUDENTS' | 'FACULTY';
   createdAt: string;
-}
-
-export interface IReportCard {
-  studentId: string;
-  studentName: string;
-  studentEmail: string;
-  institutionName: string;
-  academicTerm: string;
-  gpa: number;
-  totalCourses: number;
-  completedCourses: number;
-  attendanceRatePct: number;
-  courseGrades: Array<{
-    courseId: string;
-    courseTitle: string;
-    instructorName: string;
-    progressPercentage: number;
-    finalGrade?: number;
-    status: string;
-    letterGrade: string;
-    remarks: string;
-  }>;
-  principalRemarks: string;
-  generatedAt: string;
 }

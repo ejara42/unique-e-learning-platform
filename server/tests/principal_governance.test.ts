@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../src/config';
 import { optionalAuth, requireRole, AuthRequest } from '../src/middleware/auth';
 import { repo } from '../src/data/dbRepository';
+import { registerSchema, tenantRegistrationSchema } from '../src/validation/schemas';
 import { UserRole } from '../src/types';
 
 let passedTests = 0;
@@ -22,7 +23,7 @@ async function runTest(testName: string, testFn: () => Promise<void>) {
 
 async function runSuite() {
   console.log('\n================================================================');
-  console.log('EDUSPHERE GUARDIAN & PRINCIPAL EXPANSION VERIFICATION SUITE');
+  console.log('EDUSPHERE PRINCIPAL & ROLE GOVERNANCE VERIFICATION SUITE');
   console.log('================================================================\n');
 
   // Test 1: optionalAuth with valid token attaches req.user
@@ -102,27 +103,25 @@ async function runSuite() {
     assert.strictEqual(req.user, undefined);
   });
 
-  // Test 4: requireRole('GUARDIAN') grants access to GUARDIAN and rejects others
-  await runTest('Role Guard: requireRole enforces GUARDIAN role boundary', async () => {
-    const guardianMiddleware = requireRole('GUARDIAN');
+  // Test 4: requireRole('INSTRUCTOR') grants access to INSTRUCTOR and rejects STUDENT
+  await runTest('Role Guard: requireRole enforces INSTRUCTOR role boundary', async () => {
+    const instructorMiddleware = requireRole('INSTRUCTOR');
 
-    // Case A: Guardian user succeeds
-    let guardianPassed = false;
-    const guardianReq = {
+    let instructorPassed = false;
+    const instructorReq = {
       user: {
-        id: 'guardian-1',
-        email: 'parent@edusphere.edu',
-        fullName: 'Parent One',
-        activeRole: 'GUARDIAN' as UserRole,
+        id: 'inst-1',
+        email: 'faculty@edusphere.edu',
+        fullName: 'Faculty One',
+        activeRole: 'INSTRUCTOR' as UserRole,
       },
     } as unknown as AuthRequest;
 
-    guardianMiddleware(guardianReq, {} as any, () => {
-      guardianPassed = true;
+    instructorMiddleware(instructorReq, {} as any, () => {
+      instructorPassed = true;
     });
-    assert.strictEqual(guardianPassed, true, 'Guardian must be allowed access');
+    assert.strictEqual(instructorPassed, true, 'Instructor must be allowed access');
 
-    // Case B: Student rejected with 403
     let statusSent = 0;
     const studentReq = {
       user: {
@@ -140,7 +139,7 @@ async function runSuite() {
       },
     } as any;
 
-    guardianMiddleware(studentReq, fakeRes, () => {});
+    instructorMiddleware(studentReq, fakeRes, () => {});
     assert.strictEqual(statusSent, 403, 'Student must be rejected with 403 Forbidden');
   });
 
@@ -153,25 +152,29 @@ async function runSuite() {
     assert.ok(validStatuses.includes('REJECTED'));
   });
 
-  // Test 6: Report card GPA calculation and letter grades
-  await runTest('Official Report Card: GPA calculation and letter grade mappings', async () => {
-    const computeGrade = (score: number) => {
-      if (score >= 90) return 'A';
-      if (score >= 80) return 'B';
-      if (score >= 70) return 'C';
-      if (score >= 60) return 'D';
-      return 'F';
-    };
+  // Test 6: Validation schemas exclude deprecated GUARDIAN role and K12_SCHOOL tenant type
+  await runTest('Schema Boundaries: GUARDIAN and K12_SCHOOL rejected; UNIVERSITY/HIGH_SCHOOL accepted', async () => {
+    const guardianParse = registerSchema.safeParse({
+      fullName: 'Parent Account',
+      email: 'parent@example.edu',
+      password: 'ComplexPassword#2026!',
+      role: 'GUARDIAN',
+    });
+    assert.strictEqual(guardianParse.success, false, 'GUARDIAN registration must be rejected');
 
-    assert.strictEqual(computeGrade(95), 'A');
-    assert.strictEqual(computeGrade(84), 'B');
-    assert.strictEqual(computeGrade(72), 'C');
-    assert.strictEqual(computeGrade(65), 'D');
-    assert.strictEqual(computeGrade(45), 'F');
+    const k12Parse = tenantRegistrationSchema.safeParse({
+      institutionName: 'Primary Academy',
+      institutionType: 'K12_SCHOOL',
+      contactEmail: 'admin@primary.edu',
+    });
+    assert.strictEqual(k12Parse.success, false, 'K12_SCHOOL tenant type must be rejected');
 
-    const avgScore = 88;
-    const gpa = Number(((avgScore / 100) * 4.0).toFixed(2));
-    assert.strictEqual(gpa, 3.52);
+    const validTenantParse = tenantRegistrationSchema.safeParse({
+      institutionName: 'Addis Science High School',
+      institutionType: 'HIGH_SCHOOL',
+      contactEmail: 'dean@ashs.edu',
+    });
+    assert.strictEqual(validTenantParse.success, true, 'HIGH_SCHOOL tenant type must be accepted');
   });
 
   console.log(`\nResults: ${passedTests}/${totalTests} tests passed (${Math.round((passedTests / totalTests) * 100)}%)\n`);

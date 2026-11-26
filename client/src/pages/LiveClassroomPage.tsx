@@ -274,18 +274,11 @@ export const LiveClassroomPage: React.FC = () => {
   const [chatMessages, setChatMessages] = useState<ChatMsg[]>([
     {
       id: 'sys-1',
-      sender: 'EduSphere Academic Lead',
-      senderRole: 'Faculty Instructor',
-      text: 'Welcome to this interactive live lecture. Camera, real-time audio, and proctored attendance telemetry are active.',
-      time: '10:00 AM',
+      sender: 'EduSphere System',
+      senderRole: 'System',
+      text: 'Welcome to this live classroom session. Your camera, microphone and screen-sharing controls are available below.',
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       isTeacher: true,
-    },
-    {
-      id: 'msg-1',
-      sender: 'Abebe Bekele',
-      senderRole: 'Student',
-      text: 'Good morning professor, audio and slides are crystal clear!',
-      time: '10:01 AM',
     },
   ]);
   const [newMsgText, setNewMsgText] = useState('');
@@ -296,54 +289,11 @@ export const LiveClassroomPage: React.FC = () => {
   /* User Identity */
   const role = currentUser?.activeRole || 'STUDENT';
   const isInstructor = role === 'INSTRUCTOR' || role === 'PLATFORM_ADMIN' || role === 'INSTITUTION_ADMIN';
-  const hostName = liveSession?.instructorName || 'Dr. Biruk Haile (Course Faculty)';
+  const hostName = liveSession?.instructorName || 'Course Instructor';
   const currentUserId = currentUser?.id || 'self-user';
 
-  /* Group Participants List (Classroom Roster) */
-  const [participants, setParticipants] = useState<Participant[]>([
-    {
-      id: 'host-1',
-      name: hostName,
-      role: 'Faculty Lead (Host)',
-      isHost: true,
-      micOn: true,
-      videoOn: true,
-      handRaised: false,
-      isSpeaking: true,
-      avatarColor: '#1D4ED8',
-    },
-    {
-      id: 'peer-1',
-      name: 'Abebe Bekele',
-      role: 'Student',
-      micOn: false,
-      videoOn: false,
-      handRaised: true,
-      handRaisedAt: Date.now() - 60000,
-      isSpeaking: false,
-      avatarColor: '#059669',
-    },
-    {
-      id: 'peer-2',
-      name: 'Fatima Al-Mansoor',
-      role: 'Student',
-      micOn: false,
-      videoOn: true,
-      handRaised: false,
-      isSpeaking: false,
-      avatarColor: '#7C3AED',
-    },
-    {
-      id: 'peer-3',
-      name: 'Kaleb Tadesse',
-      role: 'Student',
-      micOn: false,
-      videoOn: false,
-      handRaised: false,
-      isSpeaking: false,
-      avatarColor: '#D97706',
-    },
-  ]);
+  /* Group Participants List (Classroom Roster) — populated dynamically from LiveKit/session join */
+  const [participants, setParticipants] = useState<Participant[]>([]);
 
   /* ── 1. Fetch Session from Backend ── */
   useEffect(() => {
@@ -352,7 +302,24 @@ export const LiveClassroomPage: React.FC = () => {
       api
         .joinLiveSession(sessionId)
         .then(res => {
-          if (res?.session) setLiveSession(res.session);
+          if (res?.session) {
+            setLiveSession(res.session);
+            // Seed roster with the host only when host ≠ current user
+            const instructor = res.session.instructorName || res.session.instructorId;
+            if (instructor && res.session.instructorId !== currentUser.id) {
+              setParticipants([{
+                id: res.session.instructorId || 'host',
+                name: res.session.instructorName || 'Course Instructor',
+                role: 'Faculty Lead (Host)',
+                isHost: true,
+                micOn: true,
+                videoOn: false,
+                handRaised: false,
+                isSpeaking: false,
+                avatarColor: '#1D4ED8',
+              }]);
+            }
+          }
         })
         .catch(() => {});
     } else {
@@ -1380,7 +1347,9 @@ export const LiveClassroomPage: React.FC = () => {
                       }}
                     >
                       <option value="Everyone">Everyone</option>
-                      <option value={hostName}>Dr. Biruk Haile (Host)</option>
+                      {participants.filter(p => p.isHost).map(p => (
+                        <option key={p.id} value={p.name}>{p.name} (Host)</option>
+                      ))}
                     </select>
                   </div>
 

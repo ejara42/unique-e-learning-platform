@@ -70,8 +70,8 @@ export const LandingPage: React.FC = () => {
   const audienceCategories = [
     { 
       id: 'schools', 
-      label: 'Primary & High Schools', 
-      subtext: 'Grades 1-12 standardized curriculum, parent progress tracking, and digital attendance', 
+      label: 'High Schools & Secondary', 
+      subtext: 'Grades 9-12 standardized curriculum, live virtual classrooms, and accredited assessments', 
       icon: <School size={20} className="text-blue-600" /> 
     },
     { 
@@ -115,7 +115,7 @@ export const LandingPage: React.FC = () => {
               </h1>
 
               <p className="text-base sm:text-lg text-slate-600 mb-7 max-w-xl leading-relaxed">
-                EduSphere connects primary schools, high schools, TVET institutes, and national universities into one cohesive, verifiable learning management ecosystem with live classrooms and tamper-evident credentials.
+                EduSphere connects high schools, TVET institutes, colleges, and national universities into one cohesive, verifiable learning management ecosystem with live classrooms and tamper-evident credentials.
               </p>
 
               {/* Direct Course Discovery Form */}

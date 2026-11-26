@@ -57,7 +57,6 @@ const storageRoutes_1 = __importDefault(require("./routes/storageRoutes"));
 const supportRoutes_1 = __importDefault(require("./routes/supportRoutes"));
 const mediaRoutes_1 = __importDefault(require("./routes/mediaRoutes"));
 const searchRoutes_1 = __importDefault(require("./routes/searchRoutes"));
-const guardianRoutes_1 = __importDefault(require("./routes/guardianRoutes"));
 const principalRoutes_1 = __importDefault(require("./routes/principalRoutes"));
 const transcodingService_1 = require("./services/transcodingService");
 const livekitService_1 = require("./services/livekitService");
@@ -289,7 +288,6 @@ app.use('/api/storage', storageRoutes_1.default);
 app.use('/api/support', supportRoutes_1.default);
 app.use('/api/media', mediaRoutes_1.default);
 app.use('/api/search', searchRoutes_1.default);
-app.use('/api/guardian', guardianRoutes_1.default);
 app.use('/api/principal', principalRoutes_1.default);
 // Transcoding & HLS Streaming endpoints
 app.post('/api/transcode/enqueue', auth_1.requireAuth, (0, auth_1.requireRole)('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), (0, validate_1.validateBody)(schemas_1.transcodeRequestSchema), async (req, res) => {

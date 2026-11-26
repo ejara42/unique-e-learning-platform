@@ -136,7 +136,7 @@ export const InstitutionRegisterPage: React.FC = () => {
               Register Institutional Tenant
             </h1>
             <p style={{ color: 'var(--slate-500)', fontSize: '0.9rem', lineHeight: 1.5, margin: 0 }}>
-              Onboard a university, K-12 school, college, or TVET academy. Applications are submitted to the platform governance queue for official verification.
+              Onboard a university, college, high school, or TVET academy. Applications are submitted to the platform governance queue for official verification.
             </p>
           </div>
 
@@ -236,7 +236,8 @@ export const InstitutionRegisterPage: React.FC = () => {
                       style={{ height: 42, fontSize: '0.88rem' }}
                     >
                       <option value="UNIVERSITY">University / Higher Education</option>
-                      <option value="K12_SCHOOL">K-12 School Network</option>
+                      <option value="COLLEGE">College / Polytechnic</option>
+                      <option value="HIGH_SCHOOL">Secondary & High School</option>
                       <option value="TRAINING_CENTER">TVET / Technical Vocational</option>
                       <option value="INDEPENDENT_PROVIDER">Independent Academy</option>
                     </select>

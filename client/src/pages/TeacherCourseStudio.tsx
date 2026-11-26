@@ -678,7 +678,6 @@ export const TeacherCourseStudio: React.FC = () => {
                         className="input-field"
                         style={{ height: 42, fontSize: '0.88rem' }}
                       >
-                        <option value="Primary Education (Grades 1-8)">Primary Education (Grades 1-8)</option>
                         <option value="Secondary High School (Grades 9-12)">Secondary High School (Grades 9-12)</option>
                         <option value="Computer Science">Computer Science</option>
                         <option value="Information Technology">Information Technology</option>
@@ -702,7 +701,6 @@ export const TeacherCourseStudio: React.FC = () => {
                         className="input-field"
                         style={{ height: 42, fontSize: '0.88rem' }}
                       >
-                        <option value="Primary / Elementary">Primary / Elementary (Grades 1-8)</option>
                         <option value="High School / Secondary">High School / Secondary (Grades 9-12)</option>
                         <option value="College / TVET">College / TVET Certificate</option>
                         <option value="University Undergraduate">University Undergraduate Degree</option>

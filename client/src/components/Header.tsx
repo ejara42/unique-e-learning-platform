@@ -117,7 +117,6 @@ export const Header: React.FC = () => {
     'teacher-studio',
     'admin-dashboard',
     'principal-console',
-    'guardian-portal',
     'institution-register',
   ].includes(currentPage);
 
@@ -721,7 +720,13 @@ export const Header: React.FC = () => {
                 style={{ width: '100%', padding: '14px' }}
               >
                 <LayoutDashboard size={18} />
-                <span>{t.myDashboard}</span>
+                <span>
+                  {currentUser.activeRole === 'INSTRUCTOR'
+                    ? 'Teacher Studio'
+                    : currentUser.activeRole === 'PLATFORM_ADMIN' || currentUser.activeRole === 'INSTITUTION_ADMIN'
+                      ? 'Admin Console'
+                      : t.myDashboard}
+                </span>
               </button>
               <button
                 type="button"

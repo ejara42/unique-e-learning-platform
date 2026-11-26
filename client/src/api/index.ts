@@ -9,10 +9,8 @@ import {
   ILiveSession,
   IAuditLog,
   UserRole,
-  IParentTeacherMeeting,
   IStudentIntervention,
   IInstitutionalAnnouncement,
-  IReportCard,
 } from '../types';
 
 export class ApiError extends Error {
@@ -489,43 +487,6 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     });
-  },
-
-  // ============================================================================
-  // PARENT / GUARDIAN MODULE API
-  // ============================================================================
-  async getWards(): Promise<{ wards: any[] }> {
-    return request('/guardian/wards');
-  },
-  async linkWard(payload: { studentEmail?: string; studentId?: string }): Promise<{ message: string; ward: any }> {
-    return request('/guardian/link-ward', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-  async getWardPerformance(wardId: string): Promise<any> {
-    return request(`/guardian/wards/${wardId}/performance`);
-  },
-  async getWardReportCard(wardId: string): Promise<{ reportCard: IReportCard }> {
-    return request(`/guardian/wards/${wardId}/report-card`);
-  },
-  async getMeetings(): Promise<{ meetings: IParentTeacherMeeting[] }> {
-    return request('/guardian/meetings');
-  },
-  async scheduleMeeting(payload: {
-    studentId: string;
-    teacherId: string;
-    courseId?: string;
-    requestedDate: string;
-    topic: string;
-  }): Promise<{ meeting: IParentTeacherMeeting; message: string }> {
-    return request('/guardian/meetings', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-  async getGuardianAnnouncements(): Promise<{ announcements: IInstitutionalAnnouncement[] }> {
-    return request('/guardian/announcements');
   },
 
   // ============================================================================

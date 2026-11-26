@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.InstitutionalAnnouncementModel = exports.InstitutionalAnnouncementSchema = exports.StudentInterventionModel = exports.StudentInterventionSchema = exports.ParentTeacherMeetingModel = exports.ParentTeacherMeetingSchema = exports.OutboxEventModel = exports.OutboxEventSchema = exports.DrmKeyModel = exports.DrmKeySchema = exports.SupportTicketModel = exports.SupportTicketSchema = exports.CourseAnnouncementModel = exports.CourseAnnouncementSchema = exports.CourseReviewModel = exports.CourseReviewSchema = exports.LiveSessionModel = exports.LiveSessionSchema = exports.TranscodeJobModel = exports.SecurityTokenModel = exports.FileAssetModel = exports.TranscodeJobSchema = exports.SecurityTokenSchema = exports.FileAssetSchema = exports.LtiConsumedNonceModel = exports.LtiStateModel = exports.ScormSessionModel = exports.ProcessedWebhookEventModel = exports.AuditLogModel = exports.AdmissionModel = exports.CertificateModel = exports.SubmissionModel = exports.AssessmentModel = exports.EnrollmentModel = exports.CourseModel = exports.UserModel = exports.TenantModel = exports.LtiConsumedNonceSchema = exports.LtiStateSchema = exports.ScormSessionSchema = exports.ProcessedWebhookEventSchema = exports.AuditLogSchema = exports.AdmissionSchema = exports.CertificateSchema = exports.SubmissionSchema = exports.AssessmentSchema = exports.EnrollmentSchema = exports.CourseSchema = exports.UserSchema = exports.TenantSchema = void 0;
+exports.InstitutionalAnnouncementModel = exports.InstitutionalAnnouncementSchema = exports.StudentInterventionModel = exports.StudentInterventionSchema = exports.OutboxEventModel = exports.OutboxEventSchema = exports.DrmKeyModel = exports.DrmKeySchema = exports.SupportTicketModel = exports.SupportTicketSchema = exports.CourseAnnouncementModel = exports.CourseAnnouncementSchema = exports.CourseReviewModel = exports.CourseReviewSchema = exports.LiveSessionModel = exports.LiveSessionSchema = exports.TranscodeJobModel = exports.SecurityTokenModel = exports.FileAssetModel = exports.TranscodeJobSchema = exports.SecurityTokenSchema = exports.FileAssetSchema = exports.LtiConsumedNonceModel = exports.LtiStateModel = exports.ScormSessionModel = exports.ProcessedWebhookEventModel = exports.AuditLogModel = exports.AdmissionModel = exports.CertificateModel = exports.SubmissionModel = exports.AssessmentModel = exports.EnrollmentModel = exports.CourseModel = exports.UserModel = exports.TenantModel = exports.LtiConsumedNonceSchema = exports.LtiStateSchema = exports.ScormSessionSchema = exports.ProcessedWebhookEventSchema = exports.AuditLogSchema = exports.AdmissionSchema = exports.CertificateSchema = exports.SubmissionSchema = exports.AssessmentSchema = exports.EnrollmentSchema = exports.CourseSchema = exports.UserSchema = exports.TenantSchema = void 0;
 const mongoose_1 = __importStar(require("mongoose"));
 exports.TenantSchema = new mongoose_1.Schema({
     id: { type: String, required: true, unique: true, index: true },
@@ -43,7 +43,7 @@ exports.TenantSchema = new mongoose_1.Schema({
     type: {
         type: String,
         required: true,
-        enum: ['UNIVERSITY', 'K12_SCHOOL', 'TRAINING_CENTER', 'INDEPENDENT_PROVIDER'],
+        enum: ['UNIVERSITY', 'COLLEGE', 'HIGH_SCHOOL', 'VOCATIONAL', 'TRAINING_CENTER', 'INDEPENDENT_PROVIDER'],
         default: 'UNIVERSITY'
     },
     status: {
@@ -97,13 +97,13 @@ exports.UserSchema = new mongoose_1.Schema({
     activeRole: {
         type: String,
         required: true,
-        enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER', 'GUARDIAN'],
+        enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER'],
         default: 'STUDENT',
         index: true
     },
     authorizedRoles: {
         type: [String],
-        enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER', 'GUARDIAN'],
+        enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER'],
         default: ['STUDENT']
     },
     institutionId: { type: String, default: null, index: true },
@@ -113,7 +113,6 @@ exports.UserSchema = new mongoose_1.Schema({
         default: null
     },
     institutionalTitle: { type: String, default: null },
-    wardIds: { type: [String], default: [] },
     tokenVersion: { type: Number, default: 0, min: 0 },
     security: {
         isEmailVerified: { type: Boolean, default: true },
@@ -506,33 +505,6 @@ exports.OutboxEventSchema = new mongoose_1.Schema({
 }, { timestamps: true });
 exports.OutboxEventSchema.index({ status: 1, createdAt: 1 });
 exports.OutboxEventModel = mongoose_1.default.models.OutboxEvent || mongoose_1.default.model('OutboxEvent', exports.OutboxEventSchema);
-exports.ParentTeacherMeetingSchema = new mongoose_1.Schema({
-    id: { type: String, required: true, unique: true, index: true },
-    guardianId: { type: String, required: true, index: true },
-    guardianName: { type: String, required: true },
-    studentId: { type: String, required: true, index: true },
-    studentName: { type: String, required: true },
-    teacherId: { type: String, required: true, index: true },
-    teacherName: { type: String, required: true },
-    courseId: { type: String, default: null },
-    courseTitle: { type: String, default: null },
-    tenantId: { type: String, default: null, index: true },
-    requestedDate: { type: String, required: true },
-    topic: { type: String, required: true, trim: true },
-    status: {
-        type: String,
-        enum: ['REQUESTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED'],
-        default: 'REQUESTED',
-        index: true,
-    },
-    meetingLink: String,
-    teacherNotes: String,
-    createdAt: { type: String, default: () => new Date().toISOString() },
-}, { timestamps: true });
-exports.ParentTeacherMeetingSchema.index({ guardianId: 1, status: 1 });
-exports.ParentTeacherMeetingSchema.index({ teacherId: 1, status: 1 });
-exports.ParentTeacherMeetingModel = mongoose_1.default.models.ParentTeacherMeeting ||
-    mongoose_1.default.model('ParentTeacherMeeting', exports.ParentTeacherMeetingSchema);
 exports.StudentInterventionSchema = new mongoose_1.Schema({
     id: { type: String, required: true, unique: true, index: true },
     studentId: { type: String, required: true, index: true },
@@ -542,7 +514,7 @@ exports.StudentInterventionSchema = new mongoose_1.Schema({
     reason: { type: String, required: true, trim: true },
     interventionType: {
         type: String,
-        enum: ['ACADEMIC_COUNSELING', 'GUARDIAN_CONFERENCE', 'PEER_TUTORING', 'REMEDIAL_CLASS'],
+        enum: ['ACADEMIC_COUNSELING', 'PEER_TUTORING', 'REMEDIAL_CLASS'],
         default: 'ACADEMIC_COUNSELING',
     },
     status: {
@@ -574,7 +546,7 @@ exports.InstitutionalAnnouncementSchema = new mongoose_1.Schema({
     },
     targetAudience: {
         type: String,
-        enum: ['ALL', 'STUDENTS', 'PARENTS', 'FACULTY'],
+        enum: ['ALL', 'STUDENTS', 'FACULTY'],
         default: 'ALL',
         index: true,
     },

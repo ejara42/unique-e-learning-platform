@@ -12,7 +12,6 @@ import {
   Video,
   ShieldCheck,
   GraduationCap,
-  Users,
   X,
   Sparkles,
   CheckCircle2,
@@ -25,7 +24,6 @@ export const Sidebar: React.FC = () => {
 
   const isTeacher = role === 'INSTRUCTOR';
   const isAdmin = role === 'PLATFORM_ADMIN' || role === 'INSTITUTION_ADMIN';
-  const isGuardian = role === 'GUARDIAN';
 
   const handleNav = (action: () => void) => {
     action();
@@ -226,29 +224,6 @@ export const Sidebar: React.FC = () => {
                     <span style={{ width: 5, height: 5, borderRadius: '50%', backgroundColor: '#EF4444' }} />
                     LIVE
                   </span>
-                </button>
-              </>
-            ) : isGuardian ? (
-              <>
-                <button
-                  onClick={() => handleNav(() => setCurrentPage('guardian-portal'))}
-                  style={navItemStyle(currentPage === 'guardian-portal')}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <Users size={18} />
-                    <span>Parent Portal</span>
-                  </div>
-                  {currentPage === 'guardian-portal' && <ChevronRight size={14} color="#93C5FD" />}
-                </button>
-
-                <button
-                  onClick={() => handleNav(() => setCurrentPage('landing'))}
-                  style={navItemStyle(false)}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <Compass size={18} />
-                    <span>Course Catalog</span>
-                  </div>
                 </button>
               </>
             ) : isTeacher ? (
@@ -478,14 +453,12 @@ export const Sidebar: React.FC = () => {
                     <span
                       style={{
                         fontSize: '0.64rem',
-                        color: isTeacher ? '#6EE7B7' : isAdmin ? '#FCD34D' : isGuardian ? '#F472B6' : '#A5B4FC',
+                        color: isTeacher ? '#6EE7B7' : isAdmin ? '#FCD34D' : '#A5B4FC',
                         backgroundColor: isTeacher
                           ? 'rgba(16, 185, 129, 0.15)'
                           : isAdmin
                             ? 'rgba(245, 158, 11, 0.15)'
-                            : isGuardian
-                              ? 'rgba(236, 72, 153, 0.15)'
-                              : 'rgba(99, 102, 241, 0.15)',
+                            : 'rgba(99, 102, 241, 0.15)',
                         padding: '2px 8px',
                         borderRadius: 4,
                         fontWeight: 700,
@@ -493,7 +466,7 @@ export const Sidebar: React.FC = () => {
                         textTransform: 'uppercase',
                       }}
                     >
-                      {isTeacher ? 'Faculty Instructor' : isAdmin ? 'Administrator' : isGuardian ? 'Guardian' : 'Student'}
+                      {isTeacher ? 'Faculty Instructor' : isAdmin ? 'Administrator' : 'Student'}
                     </span>
                   </div>
                 </div>

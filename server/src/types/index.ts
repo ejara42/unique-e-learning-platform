@@ -1,16 +1,15 @@
 export type GlobalRole = 'PLATFORM_SUPERADMIN' | 'STANDARD_USER';
 
-export type TenantRole = 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'TEACHING_ASSISTANT' | 'GUARDIAN';
+export type TenantRole = 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'TEACHING_ASSISTANT';
 
 export type UserRole = 
   | 'PLATFORM_ADMIN'
   | 'INSTITUTION_ADMIN'
   | 'INSTRUCTOR'
   | 'STUDENT'
-  | 'INDEPENDENT_LEARNER'
-  | 'GUARDIAN';
+  | 'INDEPENDENT_LEARNER';
 
-export type TenantType = 'UNIVERSITY' | 'K12_SCHOOL' | 'TRAINING_CENTER' | 'INDEPENDENT_PROVIDER';
+export type TenantType = 'UNIVERSITY' | 'COLLEGE' | 'HIGH_SCHOOL' | 'VOCATIONAL' | 'TRAINING_CENTER' | 'INDEPENDENT_PROVIDER';
 
 export type TenantStatus = 'PENDING_VERIFICATION' | 'VERIFIED' | 'SUSPENDED' | 'REJECTED';
 
@@ -62,7 +61,6 @@ export interface IUser {
   institutionId?: string | null;
   institutionalRole?: 'PRINCIPAL' | 'DEAN' | 'DEPARTMENT_HEAD' | 'REGISTRAR' | 'EXAMINER';
   institutionalTitle?: string;
-  wardIds?: string[];
   tokenVersion?: number;
   security: {
     isEmailVerified: boolean;
@@ -227,25 +225,6 @@ export interface IAuditLog {
   timestamp: string;
 }
 
-export interface IParentTeacherMeeting {
-  id: string;
-  guardianId: string;
-  guardianName: string;
-  studentId: string;
-  studentName: string;
-  teacherId: string;
-  teacherName: string;
-  courseId?: string;
-  courseTitle?: string;
-  tenantId?: string | null;
-  requestedDate: string;
-  topic: string;
-  status: 'REQUESTED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
-  meetingLink?: string;
-  teacherNotes?: string;
-  createdAt: string;
-}
-
 export interface IStudentIntervention {
   id: string;
   studentId: string;
@@ -253,7 +232,7 @@ export interface IStudentIntervention {
   tenantId: string;
   reportedBy: string;
   reason: string;
-  interventionType: 'ACADEMIC_COUNSELING' | 'GUARDIAN_CONFERENCE' | 'PEER_TUTORING' | 'REMEDIAL_CLASS';
+  interventionType: 'ACADEMIC_COUNSELING' | 'PEER_TUTORING' | 'REMEDIAL_CLASS';
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
   notes?: string;
   createdAt: string;
@@ -269,30 +248,6 @@ export interface IInstitutionalAnnouncement {
   title: string;
   content: string;
   priority: 'LOW' | 'NORMAL' | 'URGENT';
-  targetAudience: 'ALL' | 'STUDENTS' | 'PARENTS' | 'FACULTY';
+  targetAudience: 'ALL' | 'STUDENTS' | 'FACULTY';
   createdAt: string;
-}
-
-export interface IReportCard {
-  studentId: string;
-  studentName: string;
-  studentEmail: string;
-  institutionName: string;
-  academicTerm: string;
-  gpa: number;
-  totalCourses: number;
-  completedCourses: number;
-  attendanceRatePct: number;
-  courseGrades: Array<{
-    courseId: string;
-    courseTitle: string;
-    instructorName: string;
-    progressPercentage: number;
-    finalGrade?: number;
-    status: string;
-    letterGrade: string;
-    remarks: string;
-  }>;
-  principalRemarks: string;
-  generatedAt: string;
 }

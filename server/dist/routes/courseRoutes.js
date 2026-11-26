@@ -227,6 +227,11 @@ router.delete('/:id', auth_1.requireAuth, (0, auth_1.requireRole)('INSTRUCTOR', 
 // POST /api/courses/:id/enroll - Enroll active learner
 router.post('/:id/enroll', auth_1.requireAuth, (0, validate_1.validateParams)(schemas_1.identifierParamsSchema), (0, validate_1.validateBody)(schemas_1.emptyBodySchema), async (req, res) => {
     try {
+        const allowedEnrollRoles = ['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'];
+        if (!allowedEnrollRoles.includes(req.user?.activeRole || '')) {
+            res.status(403).json({ message: 'Forbidden: Current role is not authorized to enroll in courses.' });
+            return;
+        }
         const course = await dbRepository_1.repo.getCourseById(req.params.id);
         if (!course) {
             res.status(404).json({ message: 'Course not found' });
@@ -287,8 +292,9 @@ router.post('/:id/enroll', auth_1.requireAuth, (0, validate_1.validateParams)(sc
 // PATCH /api/courses/:id/progress - Mark lesson complete
 router.patch('/:id/progress', auth_1.requireAuth, (0, validate_1.validateParams)(schemas_1.identifierParamsSchema), (0, validate_1.validateBody)(schemas_1.courseProgressSchema), async (req, res) => {
     try {
-        if (req.user?.activeRole === 'GUARDIAN') {
-            res.status(403).json({ message: 'Forbidden: Guardians hold read-only oversight and cannot modify student course progress.' });
+        const allowedProgressRoles = ['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'];
+        if (!allowedProgressRoles.includes(req.user?.activeRole || '')) {
+            res.status(403).json({ message: 'Forbidden: Current role cannot modify course progress.' });
             return;
         }
         const { lessonId } = req.body;

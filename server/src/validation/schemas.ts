@@ -64,7 +64,7 @@ export const liveSessionQuerySchema = z.object({
 }).strict();
 export const tenantDirectoryQuerySchema = z.object({
   status: z.enum(['PENDING_VERIFICATION', 'VERIFIED', 'SUSPENDED', 'REJECTED']).optional(),
-  type: z.enum(['K12_SCHOOL', 'COLLEGE', 'UNIVERSITY', 'VOCATIONAL', 'TRAINING_CENTER']).optional(),
+  type: z.enum(['HIGH_SCHOOL', 'COLLEGE', 'UNIVERSITY', 'VOCATIONAL', 'TRAINING_CENTER', 'INDEPENDENT_PROVIDER']).optional(),
 }).strict();
 export const adminAdmissionsQuerySchema = z.object({
   institutionId: z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),
@@ -166,8 +166,8 @@ export const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'Name must be at least 2 characters in length').max(100).regex(/^[\p{L}\s'-]+$/u, 'Full name must contain only letters and cannot include numbers or symbols'),
   email: z.string().trim().email('A valid email address is required').max(255).toLowerCase(),
   password: strongPassword,
-  role: z.enum(['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'GUARDIAN'], {
-    message: 'Valid registration roles are STUDENT, INDEPENDENT_LEARNER, INSTRUCTOR, or GUARDIAN',
+  role: z.enum(['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR'], {
+    message: 'Valid registration roles are STUDENT, INDEPENDENT_LEARNER, or INSTRUCTOR',
   }),
   institutionName: z.string().trim().max(150).optional(),
 }).strict();
@@ -288,7 +288,7 @@ export const admissionStatusSchema = z.object({
 
 export const tenantRegistrationSchema = z.object({
   institutionName: sanitizedString(2, 150),
-  institutionType: z.enum(['K12_SCHOOL', 'COLLEGE', 'UNIVERSITY', 'VOCATIONAL', 'TRAINING_CENTER'], {
+  institutionType: z.enum(['HIGH_SCHOOL', 'COLLEGE', 'UNIVERSITY', 'VOCATIONAL', 'TRAINING_CENTER', 'INDEPENDENT_PROVIDER'], {
     message: 'Invalid institution type specified',
   }),
   contactEmail: z.string().trim().email('Valid institutional contact email required').max(255).toLowerCase(),

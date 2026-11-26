@@ -173,8 +173,9 @@ router.get('/:id/my-submission', auth_1.requireAuth, (0, validate_1.validatePara
 // POST /api/assessments/:id/submit - Submit answers and auto-grade
 router.post('/:id/submit', auth_1.requireAuth, (0, validate_1.validateParams)(schemas_1.identifierParamsSchema), (0, validate_1.validateBody)(schemas_1.assessmentSubmissionSchema), async (req, res) => {
     try {
-        if (req.user?.activeRole === 'GUARDIAN') {
-            res.status(403).json({ message: 'Forbidden: Guardians hold read-only oversight and cannot submit assessments or examinations.' });
+        const allowedSubmitRoles = ['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'];
+        if (!allowedSubmitRoles.includes(req.user?.activeRole || '')) {
+            res.status(403).json({ message: 'Forbidden: Current role is not authorized to submit assessments or examinations.' });
             return;
         }
         let assessment = await dbRepository_1.repo.getAssessmentById(req.params.id);

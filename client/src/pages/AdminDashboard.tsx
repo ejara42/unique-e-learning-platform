@@ -979,7 +979,8 @@ export const AdminDashboard: React.FC = () => {
                   style={{ height: 40, fontSize: '0.88rem' }}
                 >
                   <option value="UNIVERSITY">University & Higher Ed</option>
-                  <option value="K12_SCHOOL">K-12 School</option>
+                  <option value="COLLEGE">College / Polytechnic</option>
+                  <option value="HIGH_SCHOOL">High School / Secondary</option>
                   <option value="TRAINING_CENTER">TVET / Training Academy</option>
                   <option value="INDEPENDENT_PROVIDER">Independent Academy</option>
                 </select>

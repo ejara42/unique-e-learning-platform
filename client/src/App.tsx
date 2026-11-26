@@ -18,7 +18,6 @@ const LiveClassroomPage = React.lazy(() => import('./pages/LiveClassroomPage').t
 const LessonPlayerPage = React.lazy(() => import('./pages/LessonPlayerPage').then(module => ({ default: module.LessonPlayerPage })));
 const AssessmentExamPlayer = React.lazy(() => import('./pages/AssessmentExamPlayer').then(module => ({ default: module.AssessmentExamPlayer })));
 const CertificateVerifyPage = React.lazy(() => import('./pages/CertificateVerifyPage').then(module => ({ default: module.CertificateVerifyPage })));
-const ParentPortalPage = React.lazy(() => import('./pages/ParentPortalPage').then(module => ({ default: module.ParentPortalPage })));
 const PrincipalConsolePage = React.lazy(() => import('./pages/PrincipalConsolePage').then(module => ({ default: module.PrincipalConsolePage })));
 
 class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
@@ -145,19 +144,6 @@ export const App: React.FC = () => {
                     description="Curriculum quality gate, teacher supervision, student intervention telemetry, and institutional announcements."
                   >
                     <PrincipalConsolePage />
-                  </RoleGuard>
-                }
-              />
-
-              <Route
-                path="/guardian"
-                element={
-                  <RoleGuard
-                    allowedRoles={['GUARDIAN']}
-                    workspaceName="Guardian Academic Portal"
-                    description="Verified parental monitoring of student coursework, grades, attendance, and official term report cards."
-                  >
-                    <ParentPortalPage />
                   </RoleGuard>
                 }
               />

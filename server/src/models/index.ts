@@ -9,7 +9,7 @@ export interface ITenantDocument extends Document {
   name: string;
   slug: string;
   domains: string[];
-  type: 'UNIVERSITY' | 'K12_SCHOOL' | 'TRAINING_CENTER' | 'INDEPENDENT_PROVIDER';
+  type: 'UNIVERSITY' | 'COLLEGE' | 'HIGH_SCHOOL' | 'VOCATIONAL' | 'TRAINING_CENTER' | 'INDEPENDENT_PROVIDER';
   status: 'PENDING_VERIFICATION' | 'VERIFIED' | 'SUSPENDED' | 'REJECTED';
   contactEmail: string;
   contactPhone?: string;
@@ -47,7 +47,7 @@ export const TenantSchema = new Schema<ITenantDocument>({
   type: {
     type: String,
     required: true,
-    enum: ['UNIVERSITY', 'K12_SCHOOL', 'TRAINING_CENTER', 'INDEPENDENT_PROVIDER'],
+    enum: ['UNIVERSITY', 'COLLEGE', 'HIGH_SCHOOL', 'VOCATIONAL', 'TRAINING_CENTER', 'INDEPENDENT_PROVIDER'],
     default: 'UNIVERSITY'
   },
   status: {
@@ -99,12 +99,11 @@ export interface IUserDocument extends Document {
   avatarUrl?: string;
   bio?: string;
   globalRole: 'PLATFORM_SUPERADMIN' | 'STANDARD_USER';
-  activeRole: 'PLATFORM_ADMIN' | 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'INDEPENDENT_LEARNER' | 'GUARDIAN';
-  authorizedRoles: Array<'PLATFORM_ADMIN' | 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'INDEPENDENT_LEARNER' | 'GUARDIAN'>;
+  activeRole: 'PLATFORM_ADMIN' | 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'INDEPENDENT_LEARNER';
+  authorizedRoles: Array<'PLATFORM_ADMIN' | 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'INDEPENDENT_LEARNER'>;
   institutionId?: string | null;
   institutionalRole?: 'PRINCIPAL' | 'DEAN' | 'DEPARTMENT_HEAD' | 'REGISTRAR' | 'EXAMINER' | null;
   institutionalTitle?: string | null;
-  wardIds?: string[];
   tokenVersion: number;
   security: {
     isEmailVerified: boolean;
@@ -128,13 +127,13 @@ export const UserSchema = new Schema<IUserDocument>({
   activeRole: {
     type: String,
     required: true,
-    enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER', 'GUARDIAN'],
+    enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER'],
     default: 'STUDENT',
     index: true
   },
   authorizedRoles: {
     type: [String],
-    enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER', 'GUARDIAN'],
+    enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER'],
     default: ['STUDENT']
   },
   institutionId: { type: String, default: null, index: true },
@@ -144,7 +143,6 @@ export const UserSchema = new Schema<IUserDocument>({
     default: null
   },
   institutionalTitle: { type: String, default: null },
-  wardIds: { type: [String], default: [] },
   tokenVersion: { type: Number, default: 0, min: 0 },
   security: {
     isEmailVerified: { type: Boolean, default: true },
@@ -929,59 +927,7 @@ OutboxEventSchema.index({ status: 1, createdAt: 1 });
 export const OutboxEventModel = mongoose.models.OutboxEvent || mongoose.model<IOutboxEventDocument>('OutboxEvent', OutboxEventSchema);
 
 // ============================================================================
-// 17. PARENT-TEACHER MEETING SCHEMA
-// ============================================================================
-export interface IParentTeacherMeetingDocument extends Document {
-  id: string;
-  guardianId: string;
-  guardianName: string;
-  studentId: string;
-  studentName: string;
-  teacherId: string;
-  teacherName: string;
-  courseId?: string;
-  courseTitle?: string;
-  tenantId?: string | null;
-  requestedDate: string;
-  topic: string;
-  status: 'REQUESTED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
-  meetingLink?: string;
-  teacherNotes?: string;
-  createdAt: string;
-}
-
-export const ParentTeacherMeetingSchema = new Schema<IParentTeacherMeetingDocument>({
-  id: { type: String, required: true, unique: true, index: true },
-  guardianId: { type: String, required: true, index: true },
-  guardianName: { type: String, required: true },
-  studentId: { type: String, required: true, index: true },
-  studentName: { type: String, required: true },
-  teacherId: { type: String, required: true, index: true },
-  teacherName: { type: String, required: true },
-  courseId: { type: String, default: null },
-  courseTitle: { type: String, default: null },
-  tenantId: { type: String, default: null, index: true },
-  requestedDate: { type: String, required: true },
-  topic: { type: String, required: true, trim: true },
-  status: {
-    type: String,
-    enum: ['REQUESTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED'],
-    default: 'REQUESTED',
-    index: true,
-  },
-  meetingLink: String,
-  teacherNotes: String,
-  createdAt: { type: String, default: () => new Date().toISOString() },
-}, { timestamps: true });
-
-ParentTeacherMeetingSchema.index({ guardianId: 1, status: 1 });
-ParentTeacherMeetingSchema.index({ teacherId: 1, status: 1 });
-
-export const ParentTeacherMeetingModel = mongoose.models.ParentTeacherMeeting ||
-  mongoose.model<IParentTeacherMeetingDocument>('ParentTeacherMeeting', ParentTeacherMeetingSchema);
-
-// ============================================================================
-// 18. STUDENT INTERVENTION SCHEMA (Principal Academic Early-Warning)
+// 17. STUDENT INTERVENTION SCHEMA (Principal Academic Early-Warning)
 // ============================================================================
 export interface IStudentInterventionDocument extends Document {
   id: string;
@@ -990,7 +936,7 @@ export interface IStudentInterventionDocument extends Document {
   tenantId: string;
   reportedBy: string;
   reason: string;
-  interventionType: 'ACADEMIC_COUNSELING' | 'GUARDIAN_CONFERENCE' | 'PEER_TUTORING' | 'REMEDIAL_CLASS';
+  interventionType: 'ACADEMIC_COUNSELING' | 'PEER_TUTORING' | 'REMEDIAL_CLASS';
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
   notes?: string;
   createdAt: string;
@@ -1006,7 +952,7 @@ export const StudentInterventionSchema = new Schema<IStudentInterventionDocument
   reason: { type: String, required: true, trim: true },
   interventionType: {
     type: String,
-    enum: ['ACADEMIC_COUNSELING', 'GUARDIAN_CONFERENCE', 'PEER_TUTORING', 'REMEDIAL_CLASS'],
+    enum: ['ACADEMIC_COUNSELING', 'PEER_TUTORING', 'REMEDIAL_CLASS'],
     default: 'ACADEMIC_COUNSELING',
   },
   status: {
@@ -1026,7 +972,7 @@ export const StudentInterventionModel = mongoose.models.StudentIntervention ||
   mongoose.model<IStudentInterventionDocument>('StudentIntervention', StudentInterventionSchema);
 
 // ============================================================================
-// 19. INSTITUTIONAL ANNOUNCEMENT SCHEMA
+// 18. INSTITUTIONAL ANNOUNCEMENT SCHEMA
 // ============================================================================
 export interface IInstitutionalAnnouncementDocument extends Document {
   id: string;
@@ -1037,7 +983,7 @@ export interface IInstitutionalAnnouncementDocument extends Document {
   title: string;
   content: string;
   priority: 'LOW' | 'NORMAL' | 'URGENT';
-  targetAudience: 'ALL' | 'STUDENTS' | 'PARENTS' | 'FACULTY';
+  targetAudience: 'ALL' | 'STUDENTS' | 'FACULTY';
   createdAt: string;
 }
 
@@ -1057,7 +1003,7 @@ export const InstitutionalAnnouncementSchema = new Schema<IInstitutionalAnnounce
   },
   targetAudience: {
     type: String,
-    enum: ['ALL', 'STUDENTS', 'PARENTS', 'FACULTY'],
+    enum: ['ALL', 'STUDENTS', 'FACULTY'],
     default: 'ALL',
     index: true,
   },

@@ -190,7 +190,6 @@ router.get('/me', requireAuth, validateQuery(emptyQuerySchema), async (req: Auth
         institutionId: user.institutionId,
         institutionalRole: (user as any).institutionalRole || null,
         institutionalTitle: (user as any).institutionalTitle || null,
-        wardIds: (user as any).wardIds || [],
         tokenVersion: user.tokenVersion ?? 0,
         bio: user.bio,
       },

@@ -73,7 +73,6 @@ export interface TranslationDict {
   roleTeacher: string;
   roleInstitutionAdmin: string;
   roleIndependent: string;
-  roleGuardian: string;
 
   // Footer
   footerAccreditation: string;
@@ -114,11 +113,11 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     heroBadge: 'National Digital Education & Credentialing Framework',
     heroTitle: 'Learn Without',
     heroHighlight: 'Limits',
-    heroSubtitle: 'Access accredited digital curriculum from anywhere. Built for primary schools, universities, professional training institutes, and independent learners nationwide.',
+    heroSubtitle: 'Access accredited digital curriculum from anywhere. Built for high schools, universities, professional training institutes, and independent learners nationwide.',
     searchPlaceholder: 'Search courses by subject, curriculum code, or accredited institution...',
     searchBtn: 'Search Portal',
-    schools: 'K-12 Schools',
-    schoolsSub: 'Primary & Secondary Education',
+    schools: 'High Schools & Secondary',
+    schoolsSub: 'Grades 9-12 Secondary Education',
     universities: 'Universities & Colleges',
     universitiesSub: 'Undergraduate & Graduate',
     trainingCenters: 'Polytechnics & TVET',
@@ -158,7 +157,6 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     roleTeacher: 'Teacher / Faculty Instructor',
     roleInstitutionAdmin: 'Institution Dean / Administrator',
     roleIndependent: 'Independent Continuing Learner',
-    roleGuardian: 'Parent / Legal Guardian',
 
     footerAccreditation: 'Endorsed by the Federal Ministry of Education & National E-Learning Accreditation Board. All digital credentials comply with W3C Verifiable Credentials and ISO/IEC 19788 e-learning standards.',
     footerAboutTitle: 'National Infrastructure',
@@ -198,11 +196,11 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     heroBadge: 'ብሔራዊ የዲጂታል ትምህርትና ምስክር ወረቀት ማረጋገጫ ሥርዓት',
     heroTitle: 'ወሰን የለሽ',
     heroHighlight: 'ትምህርት',
-    heroSubtitle: 'ከየትኛውም ቦታ ሆነው እውቅና ያለውን ስርዓተ-ትምህርት ይማሩ። ለአንደኛ እና ሁለተኛ ደረጃ ትምህርት ቤቶች፣ ዩኒቨርሲቲዎች፣ ቴክኒክና ሙያ ኮሌጆች እና ራሳቸውን ለሚያስተምሩ ተማሪዎች የተዘጋጀ።',
+    heroSubtitle: 'ከየትኛውም ቦታ ሆነው እውቅና ያለውን ስርዓተ-ትምህርት ይማሩ። ለሁለተኛ ደረጃ ትምህርት ቤቶች፣ ዩኒቨርሲቲዎች፣ ቴክኒክና ሙያ ኮሌጆች እና ራሳቸውን ለሚያስተምሩ ተማሪዎች የተዘጋጀ።',
     searchPlaceholder: 'ትምህርቶችን በርዕስ፣ በኮድ ወይም በተቋም ስም ይፈልጉ...',
     searchBtn: 'ፈልግ',
-    schools: 'ትምህርት ቤቶች',
-    schoolsSub: 'አንደኛ እና ሁለተኛ ደረጃ',
+    schools: 'ሁለተኛ ደረጃ ትምህርት ቤቶች',
+    schoolsSub: 'ሁለተኛ ደረጃ (Grades 9-12)',
     universities: 'ዩኒቨርሲቲዎችና ኮሌጆች',
     universitiesSub: 'ከፍተኛ ትምህርት',
     trainingCenters: 'ቴክኒክና ሙያ (TVET)',
@@ -242,7 +240,6 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     roleTeacher: 'መምህር / አስተማሪ (Instructor)',
     roleInstitutionAdmin: 'የትምህርት ተቋም አስተዳዳሪ (Dean)',
     roleIndependent: 'የግል ተማሪ (Independent)',
-    roleGuardian: 'ወላጅ / አሳዳጊ (Parent/Guardian)',
 
     footerAccreditation: 'በትምህርት ሚኒስቴር እና በብሔራዊ የኢ-ትምህርት ቦርድ እውቅና የተሰጠው። ሁሉም ዲጂታል ምስክር ወረቀቶች በQR ኮድ የሚረጋገጡ ናቸው።',
     footerAboutTitle: 'ብሔራዊ መሠረተ-ልማት',
@@ -282,11 +279,11 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     heroBadge: 'Sirna Barnoota Dijitaalaa fi Ragaa Biyyoolessaa',
     heroTitle: 'Daangaa Malee',
     heroHighlight: 'Baradhaa',
-    heroSubtitle: 'Bakka jirtan hundatti barnoota beekamtii qabu hordofaa. Manneen barnootaa sadarkaa 1ffaa fi 2ffaa, yunivarsiitota fi kolleejjotaaf qophaa’e.',
+    heroSubtitle: 'Bakka jirtan hundatti barnoota beekamtii qabu hordofaa. Manneen barnootaa sadarkaa 2ffaa, yunivarsiitota fi kolleejjotaaf qophaa’e.',
     searchPlaceholder: 'Koorsoota matadureen yookiin maqaa dhaabbataan barbaadaa...',
     searchBtn: 'Barbaadi',
-    schools: 'Manneen Barnootaa',
-    schoolsSub: 'Sadarkaa 1ffaa fi 2ffaa',
+    schools: 'Manneen Barnootaa Sad. 2ffaa',
+    schoolsSub: 'Sadarkaa 2ffaa (Grades 9-12)',
     universities: 'Yunivarsiitota & Kolleejjota',
     universitiesSub: 'Barnoota Olaanaa',
     trainingCenters: 'Koolleejjota Teeknikaa (TVET)',
@@ -326,7 +323,6 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     roleTeacher: 'Barsiisaa (Instructor)',
     roleInstitutionAdmin: 'Bulchaa Dhaabbataa (Admin)',
     roleIndependent: 'Barataa Dhuunfaa',
-    roleGuardian: 'Warra / Guddiftuu (Parent/Guardian)',
 
     footerAccreditation: 'Ministeera Barnootaatiin beekamtii kan argate. Waraqaaleen ragaa hundi QR koodiin mirkanaa’u.',
     footerAboutTitle: 'Bu’uuraalee Biyyoolessaa',
@@ -369,8 +365,8 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     heroSubtitle: 'بوابة وطنية موحدة تتيح الوصول إلى المناهج التعليمية المعتمدة للمدارس والجامعات ومراكز التدريب المهني والدارسين المستقلين.',
     searchPlaceholder: 'ابحث عن المقررات بالاسم أو الرمز أو الجامعة...',
     searchBtn: 'بحث في البوابة',
-    schools: 'التعليم العام (K-12)',
-    schoolsSub: 'المدارس الابتدائية والثانوية',
+    schools: 'المدارس الثانوية',
+    schoolsSub: 'التعليم الثانوي (Grades 9-12)',
     universities: 'الجامعات والكليات',
     universitiesSub: 'التعليم العالي والدراسات العليا',
     trainingCenters: 'المعاهد المهنية والتقنية',
@@ -410,7 +406,6 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     roleTeacher: 'عضو هيئة تدريس / معلم (Instructor)',
     roleInstitutionAdmin: 'عميد / مدير مؤسسة تعليمية (Dean)',
     roleIndependent: 'دارس مستقل (Independent Learner)',
-    roleGuardian: 'ولي أمر / وصي قانوني (Parent/Guardian)',
 
     footerAccreditation: 'بوابة معتمدة ومرخصة من وزارة التعليم والمجلس الوطني لاعتماد التعليم الرقمي. كافة الشهادات مشفرة وتدعم التحقق الفوري عبر رمز الاستجابة السريعة (QR Code).',
     footerAboutTitle: 'البنية الوطنية الموحدة',
@@ -453,8 +448,8 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     heroSubtitle: 'Accédez aux programmes académiques homologués depuis n\'importe où. Conçu pour les écoles, universités, instituts de formation et apprenants indépendants.',
     searchPlaceholder: 'Rechercher un cours, un programme ou un établissement...',
     searchBtn: 'Rechercher',
-    schools: 'Écoles Primaires & Secondaires',
-    schoolsSub: 'Enseignement Général (K-12)',
+    schools: 'Lycées & Écoles Secondaires',
+    schoolsSub: 'Enseignement Secondaire',
     universities: 'Universités & Grandes Écoles',
     universitiesSub: 'Enseignement Supérieur',
     trainingCenters: 'Instituts Techniques (TVET)',
@@ -494,7 +489,6 @@ export const translations: Record<LanguageCode, TranslationDict> = {
     roleTeacher: 'Enseignant / Formateur',
     roleInstitutionAdmin: 'Doyen / Administrateur d\'Établissement',
     roleIndependent: 'Apprenant Indépendant',
-    roleGuardian: 'Parent / Tuteur Légal',
 
     footerAccreditation: 'Homologué par le Ministère de l\'Éducation. Tous les certificats délivrés intègrent un scellé cryptographique vérifiable par QR code.',
     footerAboutTitle: 'Infrastructure Nationale',

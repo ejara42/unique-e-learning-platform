@@ -54,7 +54,7 @@ export const PrincipalConsolePage: React.FC = () => {
   const [annTitle, setAnnTitle] = useState('');
   const [annContent, setAnnContent] = useState('');
   const [annPriority, setAnnPriority] = useState<'NORMAL' | 'URGENT'>('NORMAL');
-  const [annAudience, setAnnAudience] = useState<'ALL' | 'PARENTS' | 'STUDENTS' | 'FACULTY'>('ALL');
+  const [annAudience, setAnnAudience] = useState<'ALL' | 'STUDENTS' | 'FACULTY'>('ALL');
   const [isSubmittingAnn, setIsSubmittingAnn] = useState(false);
 
   const loadData = async () => {
@@ -669,8 +669,7 @@ export const PrincipalConsolePage: React.FC = () => {
                       onChange={e => setAnnAudience(e.target.value as any)}
                       style={{ width: '100%' }}
                     >
-                      <option value="ALL">All Campus Community (Students, Guardians & Faculty)</option>
-                      <option value="PARENTS">Guardians & Parents Only</option>
+                      <option value="ALL">All Campus Community (Students & Faculty)</option>
                       <option value="STUDENTS">Students & Learners Only</option>
                       <option value="FACULTY">Faculty Instructors Only</option>
                     </select>
@@ -787,7 +786,6 @@ export const PrincipalConsolePage: React.FC = () => {
                 style={{ width: '100%' }}
               >
                 <option value="ACADEMIC_COUNSELING">1-on-1 Academic Counseling</option>
-                <option value="GUARDIAN_CONFERENCE">Parent / Guardian Conference</option>
                 <option value="PEER_TUTORING">Peer Tutoring & Study Group Assignment</option>
                 <option value="REMEDIAL_CLASS">Remedial Lesson & Exam Retake</option>
               </select>

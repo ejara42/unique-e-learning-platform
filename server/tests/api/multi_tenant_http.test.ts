@@ -287,7 +287,7 @@ async function runMultiTenantHttpSuite() {
     assert([400, 403].includes(res.status), `Privilege escalation to INSTITUTION_ADMIN must be rejected with 400 or 403, got ${res.status}`);
   });
 
-  await test('Registration: Student, independent learner, and guardian roles remain distinct', async () => {
+  await test('Registration: Student, independent learner, and instructor roles remain distinct and removed Guardian role is rejected', async () => {
     const originalGetUserByEmail = repo.getUserByEmail;
     const originalCreateUser = repo.createUser;
     const createdUsers: Array<{ activeRole: string; authorizedRoles?: string[] }> = [];
@@ -298,7 +298,7 @@ async function runMultiTenantHttpSuite() {
     };
 
     try {
-      for (const role of ['STUDENT', 'INDEPENDENT_LEARNER', 'GUARDIAN'] as const) {
+      for (const role of ['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR'] as const) {
         const res = await request(app)
           .post('/api/auth/register')
           .send({
@@ -316,8 +316,23 @@ async function runMultiTenantHttpSuite() {
       assert.deepStrictEqual(createdUsers.map(user => user.activeRole), [
         'STUDENT',
         'INDEPENDENT_LEARNER',
-        'GUARDIAN',
+        'INSTRUCTOR',
       ]);
+
+      // Verify GUARDIAN role is rejected since Parent/Guardian module was removed
+      const guardianAttempt = await request(app)
+        .post('/api/auth/register')
+        .send({
+          fullName: 'Removed Guardian Role',
+          email: `guardian-removed-${Date.now()}@example.edu`,
+          password: 'ComplexPassword#2026!',
+          role: 'GUARDIAN',
+        });
+      assert.strictEqual(guardianAttempt.status, 400, `Removed GUARDIAN role must be rejected with 400, got ${guardianAttempt.status}`);
+
+      // Verify /api/guardian endpoints are unmounted
+      const guardianEndpoint = await request(app).get('/api/guardian/wards');
+      assert.strictEqual(guardianEndpoint.status, 404, 'Removed /api/guardian endpoints must return 404');
     } finally {
       repo.getUserByEmail = originalGetUserByEmail;
       repo.createUser = originalCreateUser;

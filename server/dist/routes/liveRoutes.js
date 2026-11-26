@@ -23,11 +23,12 @@ async function mayManageSession(session, req) {
     return false;
 }
 async function mayJoinSession(session, req) {
-    if (req.user?.activeRole === 'GUARDIAN')
-        return false;
     if (await mayManageSession(session, req))
         return true;
     if (!req.user?.id)
+        return false;
+    const allowedParticipantRoles = ['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'];
+    if (!allowedParticipantRoles.includes(req.user.activeRole))
         return false;
     const enrollments = await dbRepository_1.repo.getEnrollmentsByLearner(req.user.id);
     return enrollments.some(enrollment => enrollment.courseId === session.courseId && enrollment.status === 'ENROLLED');

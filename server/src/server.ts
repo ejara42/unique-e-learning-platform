@@ -18,7 +18,6 @@ import storageRoutes from './routes/storageRoutes';
 import supportRoutes from './routes/supportRoutes';
 import mediaRoutes from './routes/mediaRoutes';
 import searchRoutes from './routes/searchRoutes';
-import guardianRoutes from './routes/guardianRoutes';
 import principalRoutes from './routes/principalRoutes';
 import { transcodingService } from './services/transcodingService';
 import { livekitService } from './services/livekitService';
@@ -282,7 +281,6 @@ app.use('/api/storage', storageRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/media', mediaRoutes);
 app.use('/api/search', searchRoutes);
-app.use('/api/guardian', guardianRoutes);
 app.use('/api/principal', principalRoutes);
 
 // Transcoding & HLS Streaming endpoints

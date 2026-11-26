@@ -99,7 +99,7 @@ export const Footer: React.FC = () => {
               </div>
 
               <p className="app-footer-microcopy">
-                The unified national learning infrastructure bridging schools, universities, vocational training colleges, and independent scholars with verified digital credentials and low-latency virtual classrooms.
+                The unified national learning infrastructure bridging high schools, universities, vocational training colleges, and independent scholars with verified digital credentials and low-latency virtual classrooms.
               </p>
 
               <div className="app-footer-badge">
@@ -111,7 +111,6 @@ export const Footer: React.FC = () => {
             <div className="app-footer-column">
               <h4 className="app-footer-heading">Academic Ecosystem</h4>
               <ul className="app-footer-list">
-                <li><button type="button" className="app-footer-link" onClick={() => setCurrentPage('landing')}>Primary Education</button></li>
                 <li><button type="button" className="app-footer-link" onClick={() => setCurrentPage('landing')}>Secondary & High School</button></li>
                 <li><button type="button" className="app-footer-link" onClick={() => setCurrentPage('landing')}>TVET & Skills</button></li>
                 <li><button type="button" className="app-footer-link" onClick={() => setCurrentPage('landing')}>University Programs</button></li>
@@ -281,7 +280,7 @@ export const Footer: React.FC = () => {
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: '0.9rem', color: 'var(--slate-700)', lineHeight: 1.6 }}>
           <p>
-            <strong>EduSphere</strong> is a unified, national-grade web-based learning management ecosystem engineered to bridge government schools, private academies, universities, vocational training centers, and independent learners across Ethiopia and beyond.
+            <strong>EduSphere</strong> is a unified, national-grade web-based learning management ecosystem engineered to bridge secondary schools, private academies, universities, vocational training centers, and independent learners across Ethiopia and beyond.
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
             <div style={{ backgroundColor: 'var(--slate-50)', padding: 14, borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
@@ -375,7 +374,7 @@ export const Footer: React.FC = () => {
                     required
                     value={ticketName}
                     onChange={e => setTicketName(e.target.value)}
-                    placeholder="Abebe Bikila"
+                    placeholder="Your full name"
                     className="input-field"
                     style={{ height: 38, fontSize: '0.86rem' }}
                   />

@@ -133,8 +133,8 @@ async function runPhaseATests() {
       id: 'c-beta-202',
       tenantId: 'tenant-beta-academy',
       institutionName: 'Beta Academy',
-      title: 'Elementary Biology',
-      slug: 'elem-bio',
+      title: 'Introductory Biology',
+      slug: 'intro-bio',
       category: 'Natural Sciences',
       instructorId: 'tchr-beta',
       instructorName: 'Mrs. Beta',
@@ -169,7 +169,7 @@ async function runPhaseATests() {
       const scopedCourses = sampleCatalog.filter(c => c.tenantId === activeTenant?.tenantId);
       assert.strictEqual(scopedCourses.length, 1);
       assert.strictEqual(scopedCourses[0].id, 'c-beta-202');
-      assert.strictEqual(scopedCourses[0].title, 'Elementary Biology');
+      assert.strictEqual(scopedCourses[0].title, 'Introductory Biology');
 
       const hasAlphaCourse = scopedCourses.some(c => c.tenantId === 'tenant-alpha-university');
       assert.strictEqual(hasAlphaCourse, false, 'Tenant Beta must NEVER see Tenant Alpha courses!');

@@ -94,7 +94,7 @@ router.post('/register', (0, validate_1.validateBody)(schemas_1.registerSchema),
         }
         const salt = bcryptjs_1.default.genSaltSync(12);
         const passwordHash = bcryptjs_1.default.hashSync(password, salt);
-        const newUserRole = role === 'INSTRUCTOR' ? 'INSTRUCTOR' : 'STUDENT';
+        const newUserRole = role;
         const authorizedRoles = [newUserRole];
         const newUser = {
             id: `user-${(0, uuid_1.v4)().slice(0, 8)}`,
@@ -163,7 +163,6 @@ router.get('/me', auth_1.requireAuth, (0, validate_1.validateQuery)(schemas_1.em
                 institutionId: user.institutionId,
                 institutionalRole: user.institutionalRole || null,
                 institutionalTitle: user.institutionalTitle || null,
-                wardIds: user.wardIds || [],
                 tokenVersion: user.tokenVersion ?? 0,
                 bio: user.bio,
             },

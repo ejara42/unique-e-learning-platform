@@ -22,9 +22,10 @@ async function mayManageSession(session: ILiveSession, req: AuthRequest): Promis
 }
 
 async function mayJoinSession(session: ILiveSession, req: AuthRequest): Promise<boolean> {
-  if (req.user?.activeRole === 'GUARDIAN') return false;
   if (await mayManageSession(session, req)) return true;
   if (!req.user?.id) return false;
+  const allowedParticipantRoles = ['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'];
+  if (!allowedParticipantRoles.includes(req.user.activeRole)) return false;
   const enrollments = await repo.getEnrollmentsByLearner(req.user.id);
   return enrollments.some(enrollment =>
     enrollment.courseId === session.courseId && enrollment.status === 'ENROLLED'

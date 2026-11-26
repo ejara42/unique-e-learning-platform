@@ -54,19 +54,10 @@ interface AppContextType {
   setSidebarOpen: (open: boolean) => void;
   toggleSidebar: () => void;
 
-  // Multi-Lingual & Accessibility
+  // Multi-Lingual & Localization
   language: LanguageCode;
   setLanguage: (lang: LanguageCode) => void;
   t: TranslationDict;
-  fontScale: number;
-  zoomFont: () => void;
-  decreaseFont: () => void;
-  resetFont: () => void;
-  setFontScale: (scale: number) => void;
-  highContrast: boolean;
-  toggleHighContrast: () => void;
-  lowBandwidthMode: boolean;
-  toggleLowBandwidthMode: () => void;
   isRTL: boolean;
 }
 
@@ -143,70 +134,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSidebarOpen(false);
   }, [location.pathname]);
 
-  // Multi-Lingual & Accessibility State
+  // Multi-Lingual State
   const [language, setLanguageState] = useState<LanguageCode>('en');
-  const [fontScale, setFontScaleState] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem('edusphere_font_scale');
-      if (saved) {
-        const val = parseFloat(saved);
-        if (!isNaN(val) && val >= 0.8 && val <= 1.4) return val;
-      }
-    } catch {
-      // fallback
-    }
-    return 1.0;
-  });
-  const [highContrast, setHighContrast] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('edusphere_high_contrast');
-      return saved === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [lowBandwidthMode, setLowBandwidthMode] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('edusphere_low_bandwidth');
-      return saved === 'true';
-    } catch {
-      return false;
-    }
-  });
 
-  // Directly adjust root html font-size so EVERY element using rem units instantly resizes in real-time
   useEffect(() => {
-    const baseFontSize = 16;
-    const computedPx = `${Math.round(baseFontSize * fontScale * 10) / 10}px`;
-    document.documentElement.style.fontSize = computedPx;
+    // Ensure standard normal typography and contrast settings
+    document.documentElement.style.fontSize = '';
+    document.documentElement.classList.remove('high-contrast-mode', 'low-bandwidth-mode');
     try {
-      localStorage.setItem('edusphere_font_scale', fontScale.toString());
+      localStorage.removeItem('edusphere_font_scale');
+      localStorage.removeItem('edusphere_high_contrast');
+      localStorage.removeItem('edusphere_low_bandwidth');
     } catch {
       // ignore
     }
-  }, [fontScale]);
 
-  // High contrast mode toggle on html root element
-  useEffect(() => {
-    document.documentElement.classList.toggle('high-contrast-mode', highContrast);
-    try {
-      localStorage.setItem('edusphere_high_contrast', String(highContrast));
-    } catch {
-      // ignore
-    }
-  }, [highContrast]);
-
-  // Low bandwidth / data saver mode toggle
-  useEffect(() => {
-    document.documentElement.classList.toggle('low-bandwidth-mode', lowBandwidthMode);
-    try {
-      localStorage.setItem('edusphere_low_bandwidth', String(lowBandwidthMode));
-    } catch {
-      // ignore
-    }
-  }, [lowBandwidthMode]);
-
-  useEffect(() => {
     // Check saved language
     const savedLang = localStorage.getItem('edusphere_lang') as LanguageCode;
     if (savedLang && translations[savedLang]) {
@@ -246,37 +188,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const isRTL = language === 'ar';
-
-  const zoomFont = () => {
-    setFontScaleState(prev => {
-      const next = Math.round((prev + 0.1) * 10) / 10;
-      return next > 1.4 ? 1.4 : next;
-    });
-  };
-
-  const decreaseFont = () => {
-    setFontScaleState(prev => {
-      const next = Math.round((prev - 0.1) * 10) / 10;
-      return next < 0.8 ? 0.8 : next;
-    });
-  };
-
-  const resetFont = () => {
-    setFontScaleState(1.0);
-  };
-
-  const setFontScale = (scale: number) => {
-    const clamped = Math.max(0.8, Math.min(1.4, Math.round(scale * 10) / 10));
-    setFontScaleState(clamped);
-  };
-
-  const toggleHighContrast = () => {
-    setHighContrast(prev => !prev);
-  };
-
-  const toggleLowBandwidthMode = () => {
-    setLowBandwidthMode(prev => !prev);
-  };
 
   // Dynamic Login
   const loginUser = async (email: string, pass: string) => {
@@ -449,21 +360,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         language,
         setLanguage,
         t,
-        fontScale,
-        zoomFont,
-        decreaseFont,
-        resetFont,
-        setFontScale,
-        highContrast,
-        toggleHighContrast,
-        lowBandwidthMode,
-        toggleLowBandwidthMode,
         isRTL,
       }}
     >
       <div
         style={{
-          filter: highContrast ? 'contrast(125%)' : 'none',
           direction: isRTL ? 'rtl' : 'ltr',
         }}
       >

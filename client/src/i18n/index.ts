@@ -4,10 +4,6 @@ export interface TranslationDict {
   // Ministry Top Bar
   ministryBadge: string;
   nationalPortal: string;
-  accessibility: string;
-  fontSize: string;
-  highContrast: string;
-  dataSaver: string;
   hotline: string;
 
   // Header Navigation
@@ -92,10 +88,6 @@ export const translations: Record<LanguageCode, TranslationDict> = {
   en: {
     ministryBadge: 'Official Portal of the Ministry of Education & Higher Learning',
     nationalPortal: 'Unified National E-Learning Infrastructure',
-    accessibility: 'Accessibility Tools',
-    fontSize: 'Text Size',
-    highContrast: 'High Contrast',
-    dataSaver: 'Data Saver',
     hotline: 'Academic Hotline: +251 11 551 7200',
 
     home: 'Home',
@@ -175,10 +167,6 @@ export const translations: Record<LanguageCode, TranslationDict> = {
   am: {
     ministryBadge: 'የትምህርት እና ከፍተኛ ትምህርት ሚኒስቴር ይፋዊ ፖርታል',
     nationalPortal: 'የተቀናጀ የኢትዮጵያ ዲጂታል ትምህርት መሠረተ-ልማት',
-    accessibility: 'የተደራሽነት መሣሪያዎች',
-    fontSize: 'የፊደል መጠን',
-    highContrast: 'ከፍተኛ ንፅፅር',
-    dataSaver: 'ዳታ ቆጣቢ',
     hotline: 'የአካዳሚክ የስልክ መስመር: 011 551 7200',
 
     home: 'ዋና ገጽ',
@@ -258,10 +246,6 @@ export const translations: Record<LanguageCode, TranslationDict> = {
   om: {
     ministryBadge: 'Wajjira Ministeera Barnootaa fi Barnoota Olaanaa',
     nationalPortal: 'Sirna Barnoota Dijitaalaa Biyyoolessaa Waloo',
-    accessibility: 'Meeshaalee Dhaqqabamummaa',
-    fontSize: 'Guddina Barreeffamaa',
-    highContrast: 'Garaagarummaa Ol’aanaa',
-    dataSaver: 'Qusannaa Daataa',
     hotline: 'Sarara Hootlaayinii: 011 551 7200',
 
     home: 'Fuula Duraa',
@@ -341,10 +325,6 @@ export const translations: Record<LanguageCode, TranslationDict> = {
   ar: {
     ministryBadge: 'البوابة الرسمية لوزارة التعليم العالي والبحث العلمي',
     nationalPortal: 'البنية التحتية الوطنية الموحدة للتعليم الإلكتروني',
-    accessibility: 'أدوات الوصول وذوي الإعاقة',
-    fontSize: 'حجم الخط',
-    highContrast: 'تباين عالي',
-    dataSaver: 'توفير البيانات',
     hotline: 'الخط الساخن الأكاديمي: 7200 551 11 251+',
 
     home: 'الرئيسية',
@@ -424,10 +404,6 @@ export const translations: Record<LanguageCode, TranslationDict> = {
   fr: {
     ministryBadge: 'Portail Officiel du Ministère de l\'Éducation et de l\'Enseignement Supérieur',
     nationalPortal: 'Infrastructure Nationale Unifiée d\'E-Learning',
-    accessibility: 'Outils d\'Accessibilité',
-    fontSize: 'Taille du Texte',
-    highContrast: 'Contraste Élevé',
-    dataSaver: 'Économiseur de Données',
     hotline: 'Assistance Académique : +251 11 551 7200',
 
     home: 'Accueil',

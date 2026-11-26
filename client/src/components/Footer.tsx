@@ -378,7 +378,7 @@ export const Footer: React.FC = () => {
             <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
               <h5 className="font-extrabold text-slate-950 mb-1 text-sm">Tri-Lingual Accessibility</h5>
               <p className="text-xs text-slate-600 m-0">
-                Fully localized in English, Amharic, and Afaan Oromoo with WCAG AA compliance, font scaling, and high-contrast modes.
+                Fully localized in English, Amharic, and Afaan Oromoo with responsive typography and WCAG AA compliance.
               </p>
             </div>
           </div>

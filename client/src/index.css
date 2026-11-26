@@ -81,10 +81,6 @@
   }
 }
 
-html.high-contrast-mode {
-  filter: contrast(125%);
-}
-
 .skip-link {
   position: absolute;
   left: 16px;

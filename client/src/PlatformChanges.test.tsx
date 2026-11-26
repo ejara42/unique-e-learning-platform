@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { App } from './App';
+import { Header } from './components/Header';
 import { LandingPage } from './pages/LandingPage';
 import { LiveClassroomPage } from './pages/LiveClassroomPage';
 import { InstitutionRegisterPage } from './pages/InstitutionRegisterPage';
@@ -70,6 +71,19 @@ describe('Platform Functional & Scope Verification Suite', () => {
 
     fireEvent.click(screen.getByText('High Schools & Secondary'));
     expect(screen.getByText('Filtered View Active')).toBeInTheDocument();
+    expect(screen.queryByText(/Multi-Tenant Sovereign Cloud/i)).not.toBeInTheDocument();
+    expect(screen.getByAltText(/University students collaborating in academic session/i)).toBeInTheDocument();
+  });
+
+  it('Header excludes font size, high contrast, and data saver toggles and resets normal root typography', () => {
+    document.documentElement.style.fontSize = '22px';
+    wrap(<Header />, '/');
+
+    expect(screen.queryByLabelText(/Increase text size/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Decrease text size/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/High Contrast/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Data Saver/i)).not.toBeInTheDocument();
+    expect(document.documentElement.style.fontSize).toBe('');
   });
 
   it('Removed /guardian route renders Not Found page', async () => {

@@ -252,7 +252,7 @@ export const LandingPage: React.FC = () => {
               />
 
               <div className="relative rounded-3xl overflow-hidden border border-slate-200/90 shadow-elevated bg-white">
-                <div className="relative w-full aspect-[16/10] overflow-hidden bg-slate-900">
+                <div className="relative w-full aspect-[16/10] overflow-hidden bg-slate-100">
                   {!heroImageError ? (
                     <img
                       src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1000&q=80"
@@ -269,11 +269,6 @@ export const LandingPage: React.FC = () => {
                       </div>
                     </div>
                   )}
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/60 to-transparent" />
-                  <div className="absolute top-3.5 right-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/80 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white shadow-md">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>Multi-Tenant Sovereign Cloud</span>
-                  </div>
                 </div>
 
                 {/* Live Platform Indicators Strip */}

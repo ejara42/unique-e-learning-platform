@@ -6,7 +6,6 @@ import { MinistryLogo } from './MinistryLogo';
 import { cn } from '../lib/utils';
 import {
   Globe,
-  Eye,
   Phone,
   LogIn,
   LogOut,
@@ -19,7 +18,6 @@ import {
   BookOpen,
   Sparkles,
   ArrowRight,
-  WifiOff,
   Award
 } from 'lucide-react';
 import { LanguageCode } from '../i18n';
@@ -36,14 +34,6 @@ export const Header: React.FC = () => {
     language,
     setLanguage,
     t,
-    fontScale,
-    zoomFont,
-    decreaseFont,
-    resetFont,
-    highContrast,
-    toggleHighContrast,
-    lowBandwidthMode,
-    toggleLowBandwidthMode,
     isRTL,
   } = useApp();
 
@@ -183,99 +173,6 @@ export const Header: React.FC = () => {
             </div>
 
             <span className="hidden lg:inline text-slate-600">|</span>
-
-            {/* Accessibility Font Zoom Controls: A- | A | A+ */}
-            <div className="hidden sm:flex items-center gap-1.5">
-              <span className="text-slate-400 text-[11px] select-none">{t.fontSize}:</span>
-
-              <div className="inline-flex items-center bg-slate-800 border border-slate-700 rounded-md p-0.5 gap-0.5">
-                <button
-                  type="button"
-                  onClick={decreaseFont}
-                  disabled={fontScale <= 0.8}
-                  aria-label="Decrease text size"
-                  title="Smaller text size (A-)"
-                  className={cn(
-                    'px-1.5 py-0.5 rounded text-[11px] font-bold transition-colors',
-                    fontScale < 1.0 ? 'bg-blue-600 text-white' : 'text-white hover:bg-slate-700',
-                    fontScale <= 0.8 ? 'text-slate-600 cursor-not-allowed hover:bg-transparent' : 'cursor-pointer'
-                  )}
-                >
-                  A-
-                </button>
-
-                <button
-                  type="button"
-                  onClick={resetFont}
-                  aria-label="Reset text size to default"
-                  title="Default text size 100% (A)"
-                  className={cn(
-                    'px-2 py-0.5 rounded text-[11px] font-extrabold transition-colors cursor-pointer',
-                    fontScale === 1.0 ? 'bg-blue-600 text-white' : 'text-white hover:bg-slate-700'
-                  )}
-                >
-                  A
-                </button>
-
-                <button
-                  type="button"
-                  onClick={zoomFont}
-                  disabled={fontScale >= 1.4}
-                  aria-label="Increase text size"
-                  title="Larger text size (A+)"
-                  className={cn(
-                    'px-1.5 py-0.5 rounded text-xs font-extrabold transition-colors',
-                    fontScale > 1.0 ? 'bg-blue-600 text-white' : 'text-white hover:bg-slate-700',
-                    fontScale >= 1.4 ? 'text-slate-600 cursor-not-allowed hover:bg-transparent' : 'cursor-pointer'
-                  )}
-                >
-                  A+
-                </button>
-              </div>
-
-              <span
-                className={cn(
-                  'text-[11px] font-bold min-w-[32px] text-center select-none',
-                  fontScale === 1.0 ? 'text-slate-400' : 'text-blue-400'
-                )}
-              >
-                {Math.round(fontScale * 100)}%
-              </span>
-            </div>
-
-            {/* High Contrast Toggle */}
-            <button
-              type="button"
-              onClick={toggleHighContrast}
-              aria-label={highContrast ? 'Disable high contrast mode' : 'Enable high contrast mode'}
-              aria-pressed={highContrast}
-              title="Toggle High Contrast Display"
-              className={cn(
-                'inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-slate-700 text-white text-[11px] font-semibold transition-colors cursor-pointer',
-                highContrast ? 'bg-blue-600 border-blue-500' : 'bg-transparent hover:bg-slate-800'
-              )}
-            >
-              <Eye size={12} />
-              <span className="hidden sm:inline">{t.highContrast}</span>
-            </button>
-
-            {/* Low Bandwidth / Data Saver Toggle */}
-            <button
-              type="button"
-              onClick={toggleLowBandwidthMode}
-              aria-label={lowBandwidthMode ? 'Disable data saver mode' : 'Enable data saver mode'}
-              aria-pressed={lowBandwidthMode}
-              title="Toggle Low Bandwidth / Data Saver Mode"
-              className={cn(
-                'inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-slate-700 text-white text-[11px] font-semibold transition-colors cursor-pointer',
-                lowBandwidthMode ? 'bg-emerald-600 border-emerald-500' : 'bg-transparent hover:bg-slate-800'
-              )}
-            >
-              <WifiOff size={12} />
-              <span className="hidden sm:inline">{t.dataSaver}</span>
-            </button>
-
-            <span className="text-slate-600">|</span>
 
             {/* Multi-Lingual Language Dropdown */}
             <div ref={langMenuRef} className="relative">
@@ -599,53 +496,6 @@ export const Header: React.FC = () => {
                 </button>
               </div>
             )}
-
-            <div className="h-px bg-slate-200 my-1.5" />
-
-            {/* Mobile Accessibility Controls */}
-            <div className="flex items-center justify-between px-1 py-1">
-              <span className="text-sm font-semibold text-slate-500">{t.fontSize}:</span>
-              <div className="flex items-center gap-2">
-                <div className="inline-flex bg-slate-100 border border-slate-300 rounded-lg p-0.5">
-                  <button
-                    type="button"
-                    onClick={decreaseFont}
-                    disabled={fontScale <= 0.8}
-                    aria-label="Decrease text size"
-                    className={cn(
-                      'px-3 py-1.5 rounded-md text-xs font-bold transition-colors',
-                      fontScale < 1.0 ? 'bg-blue-700 text-white' : 'text-slate-900'
-                    )}
-                  >
-                    A-
-                  </button>
-                  <button
-                    type="button"
-                    onClick={resetFont}
-                    aria-label="Reset text size to default"
-                    className={cn(
-                      'px-3 py-1.5 rounded-md text-xs font-bold transition-colors',
-                      fontScale === 1.0 ? 'bg-blue-700 text-white' : 'text-slate-900'
-                    )}
-                  >
-                    A
-                  </button>
-                  <button
-                    type="button"
-                    onClick={zoomFont}
-                    disabled={fontScale >= 1.4}
-                    aria-label="Increase text size"
-                    className={cn(
-                      'px-3 py-1.5 rounded-md text-xs font-bold transition-colors',
-                      fontScale > 1.0 ? 'bg-blue-700 text-white' : 'text-slate-900'
-                    )}
-                  >
-                    A+
-                  </button>
-                </div>
-                <span className="text-xs font-bold text-blue-700">{Math.round(fontScale * 100)}%</span>
-              </div>
-            </div>
           </motion.div>
         )}
       </AnimatePresence>

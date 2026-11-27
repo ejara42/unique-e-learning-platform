@@ -1,0 +1,898 @@
+import React, { useState } from 'react';
+import {
+  Award,
+  Clock,
+  ShieldCheck,
+  Sparkles,
+  Plus,
+  Trash2,
+  FileText,
+  HelpCircle,
+  UploadCloud,
+  Download,
+  Eye,
+  Copy,
+  ChevronUp,
+  ChevronDown,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Bookmark,
+} from 'lucide-react';
+import { ICourse } from '../../types';
+import { ImportedExamData } from '../../lib/examImport';
+import { Button, Badge, Modal } from '../ui';
+import { ExamImportModal } from './ExamImportModal';
+import { cn } from '../../lib/utils';
+
+export interface EditableQuestion {
+  id: string;
+  type: 'MCQ' | 'TRUE_FALSE' | 'ESSAY';
+  prompt: string;
+  options: string[];
+  correctAnswerIndex: number;
+  points: number;
+}
+
+export interface ExamQuestionBuilderProps {
+  courseTitle?: string;
+  examTitle: string;
+  setExamTitle: (val: string) => void;
+  examType: 'FINAL_EXAM' | 'MIDTERM' | 'QUIZ' | 'ASSIGNMENT';
+  setExamType: (val: 'FINAL_EXAM' | 'MIDTERM' | 'QUIZ' | 'ASSIGNMENT') => void;
+  examInstructions: string;
+  setExamInstructions: (val: string) => void;
+  examDuration: number;
+  setExamDuration: (val: number) => void;
+  passingGrade: number;
+  setPassingGrade: (val: number) => void;
+  issueCertificate: boolean;
+  setIssueCertificate: (val: boolean) => void;
+  certificateTitle: string;
+  setCertificateTitle: (val: string) => void;
+  antiCheatingEnabled: boolean;
+  setAntiCheatingEnabled: (val: boolean) => void;
+  hlsTranscoding?: boolean;
+  setHlsTranscoding?: (val: boolean) => void;
+  showBandwidthOption?: boolean;
+  questions: EditableQuestion[];
+  setQuestions: (qs: EditableQuestion[]) => void;
+  existingCourses?: ICourse[];
+  onNotify?: (title: string, description: string, tone?: 'success' | 'info' | 'warning' | 'error') => void;
+}
+
+export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
+  courseTitle,
+  examTitle,
+  setExamTitle,
+  examType,
+  setExamType,
+  examInstructions,
+  setExamInstructions,
+  examDuration,
+  setExamDuration,
+  passingGrade,
+  setPassingGrade,
+  issueCertificate,
+  setIssueCertificate,
+  certificateTitle,
+  setCertificateTitle,
+  antiCheatingEnabled,
+  setAntiCheatingEnabled,
+  hlsTranscoding = true,
+  setHlsTranscoding,
+  showBandwidthOption = false,
+  questions,
+  setQuestions,
+  existingCourses = [],
+  onNotify,
+}) => {
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [previewIdx, setPreviewIdx] = useState(0);
+  const [previewMode, setPreviewMode] = useState<'taking' | 'review'>('taking');
+  const [previewAnswers, setPreviewAnswers] = useState<Record<string, number | string>>({});
+  const [previewFlags, setPreviewFlags] = useState<Record<string, boolean>>({});
+
+  const inputCls =
+    'w-full h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400';
+
+  const handleAddQuestion = (type: 'MCQ' | 'TRUE_FALSE' | 'ESSAY' = 'MCQ') => {
+    const newQ: EditableQuestion = {
+      id: `q-${Date.now().toString().slice(-4)}-${Math.random().toString(36).slice(2, 5)}`,
+      type,
+      prompt: '',
+      options: type === 'TRUE_FALSE' ? ['True', 'False'] : type === 'ESSAY' ? [] : ['', '', '', ''],
+      correctAnswerIndex: 0,
+      points: type === 'ESSAY' ? 25 : 10,
+    };
+    setQuestions([...questions, newQ]);
+  };
+
+  const handleRemoveQuestion = (qIndex: number) => {
+    setQuestions(questions.filter((_, idx) => idx !== qIndex));
+  };
+
+  const handleMoveQuestion = (qIndex: number, dir: -1 | 1) => {
+    const target = qIndex + dir;
+    if (target < 0 || target >= questions.length) return;
+    const copy = [...questions];
+    const [item] = copy.splice(qIndex, 1);
+    copy.splice(target, 0, item);
+    setQuestions(copy);
+  };
+
+  const handleDuplicateQuestion = (qIndex: number) => {
+    const orig = questions[qIndex];
+    const clone: EditableQuestion = {
+      ...orig,
+      id: `q-copy-${Date.now().toString().slice(-4)}-${Math.random().toString(36).slice(2, 5)}`,
+      options: [...orig.options],
+    };
+    const copy = [...questions];
+    copy.splice(qIndex + 1, 0, clone);
+    setQuestions(copy);
+  };
+
+  const handleUpdateQuestion = (qIndex: number, field: keyof EditableQuestion, val: any) => {
+    const updated = [...questions];
+    updated[qIndex] = { ...updated[qIndex], [field]: val };
+    setQuestions(updated);
+  };
+
+  const handleAddOption = (qIndex: number) => {
+    const updated = [...questions];
+    if (updated[qIndex].options.length >= 6) return;
+    updated[qIndex] = {
+      ...updated[qIndex],
+      options: [...updated[qIndex].options, `Option ${String.fromCharCode(65 + updated[qIndex].options.length)}`],
+    };
+    setQuestions(updated);
+  };
+
+  const handleRemoveOption = (qIndex: number, optIndex: number) => {
+    const updated = [...questions];
+    if (updated[qIndex].options.length <= 2) return;
+    const nextOptions = updated[qIndex].options.filter((_, idx) => idx !== optIndex);
+    const nextCorrect =
+      updated[qIndex].correctAnswerIndex >= nextOptions.length
+        ? 0
+        : updated[qIndex].correctAnswerIndex;
+    updated[qIndex] = { ...updated[qIndex], options: nextOptions, correctAnswerIndex: nextCorrect };
+    setQuestions(updated);
+  };
+
+  const handleUpdateOption = (qIndex: number, optIndex: number, text: string) => {
+    const updated = [...questions];
+    const nextOptions = [...updated[qIndex].options];
+    nextOptions[optIndex] = text;
+    updated[qIndex] = { ...updated[qIndex], options: nextOptions };
+    setQuestions(updated);
+  };
+
+  const handleImportComplete = (data: ImportedExamData, mode: 'append' | 'replace') => {
+    if (data.title && !examTitle.trim()) setExamTitle(data.title);
+    if (data.type && mode === 'replace') setExamType(data.type);
+    if (data.instructions && mode === 'replace') setExamInstructions(data.instructions);
+    if (data.durationMinutes && mode === 'replace') setExamDuration(data.durationMinutes);
+    if (data.passingScorePct && mode === 'replace') setPassingGrade(data.passingScorePct);
+    if (typeof data.issueCertificate === 'boolean' && mode === 'replace') {
+      setIssueCertificate(data.issueCertificate);
+    }
+    if (data.certificateTitle && !certificateTitle.trim()) {
+      setCertificateTitle(data.certificateTitle);
+    }
+
+    const nextQuestions = mode === 'replace' ? data.questions : [...questions, ...data.questions];
+    setQuestions(nextQuestions);
+    onNotify?.(
+      'Exam Questions Imported',
+      `Imported ${data.questions.length} questions (${mode === 'replace' ? 'replaced existing list' : 'appended to builder'}).`,
+      'success'
+    );
+  };
+
+  const handleExportJson = () => {
+    const payload = {
+      title: examTitle || `${courseTitle || 'Course'} Assessment`,
+      type: examType,
+      instructions: examInstructions,
+      durationMinutes: examDuration,
+      passingScorePct: passingGrade,
+      issueCertificate,
+      certificateTitle: certificateTitle || undefined,
+      questions,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(examTitle || 'exam').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const validPreviewQuestions = questions.filter((q) => q.prompt.trim().length > 0);
+  const currentPreviewQ = validPreviewQuestions[previewIdx] || validPreviewQuestions[0];
+
+  return (
+    <div className="space-y-6">
+      {/* Exam Parameters & Certificate Settings Card */}
+      <div className="bg-slate-50/90 border border-slate-200 rounded-2xl p-5 flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="font-bold text-sm sm:text-base text-slate-950 flex items-center gap-2">
+            <Award size={18} className="text-blue-700" />
+            <span>Examination, Quiz &amp; Certificate Settings</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowImportModal(true)}
+              icon={<UploadCloud size={14} />}
+            >
+              Import Exam / Quiz
+            </Button>
+            {questions.length > 0 && (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleExportJson}
+                  icon={<Download size={14} />}
+                >
+                  Export JSON
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    if (validPreviewQuestions.length === 0) {
+                      onNotify?.('No Questions Ready', 'Add or import at least one question with a prompt to preview.', 'warning');
+                      return;
+                    }
+                    setPreviewIdx(0);
+                    setPreviewMode('taking');
+                    setPreviewAnswers({});
+                    setPreviewFlags({});
+                    setShowPreviewModal(true);
+                  }}
+                  icon={<Eye size={14} />}
+                >
+                  Student Preview
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label className="block text-xs font-bold text-slate-950 mb-1.5">
+              Examination / Quiz Title
+            </label>
+            <input
+              type="text"
+              value={examTitle}
+              onChange={(e) => setExamTitle(e.target.value)}
+              placeholder={courseTitle ? `${courseTitle} Official Examination` : 'Official Certificate Examination'}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-950 mb-1.5">
+              Assessment Classification
+            </label>
+            <select
+              value={examType}
+              onChange={(e) => {
+                const nextType = e.target.value as any;
+                setExamType(nextType);
+                if (nextType === 'QUIZ') setIssueCertificate(false);
+                if (nextType === 'FINAL_EXAM' || nextType === 'MIDTERM') setIssueCertificate(true);
+              }}
+              className={inputCls}
+            >
+              <option value="FINAL_EXAM">Final Certification Examination</option>
+              <option value="MIDTERM">Proctored Midterm Exam</option>
+              <option value="QUIZ">Curriculum Knowledge Quiz</option>
+              <option value="ASSIGNMENT">Graded Practical Assignment</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label className="block text-xs font-bold text-slate-950 mb-1.5">
+              Time Limit (Minutes)
+            </label>
+            <div className="flex items-center gap-2">
+              <Clock size={16} className="text-slate-400" />
+              <input
+                type="number"
+                value={examDuration}
+                onChange={(e) => setExamDuration(Math.max(1, Math.min(360, parseInt(e.target.value, 10) || 30)))}
+                min={1}
+                max={360}
+                className="h-10 w-24 px-3 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 outline-none focus:border-blue-600"
+              />
+              <span className="text-xs text-slate-500">minutes</span>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-950 mb-1.5">
+              Minimum Passing Grade (%)
+            </label>
+            <div className="flex items-center gap-2">
+              <ShieldCheck size={16} className="text-slate-400" />
+              <input
+                type="number"
+                value={passingGrade}
+                onChange={(e) => setPassingGrade(Math.max(40, Math.min(100, parseInt(e.target.value, 10) || 75)))}
+                min={40}
+                max={100}
+                className="h-10 w-24 px-3 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 outline-none focus:border-blue-600"
+              />
+              <span className="text-xs text-slate-500">% required to pass</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Exam Certificate Award Configuration */}
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="font-bold text-sm text-slate-950 flex items-center gap-1.5">
+                <Award size={16} className="text-emerald-600" />
+                <span>Issue Verifiable Exam Certificate Upon Passing</span>
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                Automatically generates a SHA-256 certificate when a learner scores {passingGrade}% or above.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              aria-label="Issue Verifiable Exam Certificate Upon Passing"
+              checked={issueCertificate}
+              onChange={(e) => setIssueCertificate(e.target.checked)}
+              className="w-4 h-4 accent-emerald-600 cursor-pointer"
+            />
+          </div>
+
+          {issueCertificate && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Custom Certificate Title (Optional)
+              </label>
+              <input
+                type="text"
+                value={certificateTitle}
+                onChange={(e) => setCertificateTitle(e.target.value)}
+                placeholder="e.g. Certificate of Mastery in Distributed Systems"
+                className={inputCls}
+              />
+            </div>
+          )}
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-950 mb-1.5">
+            Candidate Instructions
+          </label>
+          <textarea
+            value={examInstructions}
+            onChange={(e) => setExamInstructions(e.target.value)}
+            rows={2}
+            className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 resize-y"
+          />
+        </div>
+
+        {/* Anti-Cheating & Optional Media Toggles */}
+        <div className={cn('grid gap-3 mt-1', showBandwidthOption ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1')}>
+          <div className="flex items-center justify-between px-3.5 py-3 bg-white rounded-xl border border-slate-200">
+            <div>
+              <div className="font-bold text-sm text-slate-950 flex items-center gap-1.5">
+                <ShieldCheck size={15} className="text-blue-700" />
+                <span>Anti-Cheating Telemetry</span>
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                Enforces tab focus &amp; detects window blur
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={antiCheatingEnabled}
+              onChange={(e) => setAntiCheatingEnabled(e.target.checked)}
+              className="w-4 h-4 accent-blue-700 cursor-pointer"
+            />
+          </div>
+
+          {showBandwidthOption && setHlsTranscoding && (
+            <div className="flex items-center justify-between px-3.5 py-3 bg-white rounded-xl border border-slate-200">
+              <div>
+                <div className="font-bold text-sm text-slate-950 flex items-center gap-1.5">
+                  <Sparkles size={15} className="text-blue-700" />
+                  <span>Adaptive Multi-Bitrate</span>
+                </div>
+                <div className="text-xs text-slate-500 mt-0.5">
+                  Optimizes video streaming quality dynamically
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={hlsTranscoding}
+                onChange={(e) => setHlsTranscoding(e.target.checked)}
+                className="w-4 h-4 accent-blue-700 cursor-pointer"
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Questions Section Header */}
+      <div className="flex items-center justify-between flex-wrap gap-2.5">
+        <div>
+          <h3 className="text-base sm:text-lg font-extrabold text-slate-950 m-0">
+            Curated Questions ({questions.length})
+          </h3>
+          <p className="text-slate-500 text-xs mt-0.5 mb-0">
+            Mark correct keys for instant grading or import questions from CSV, JSON, plain text, or another course.
+          </p>
+        </div>
+
+        <div className="flex gap-2 flex-wrap">
+          <Button type="button" variant="secondary" size="sm" onClick={() => handleAddQuestion('MCQ')} icon={<Plus size={14} />}>
+            Add MCQ
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => handleAddQuestion('TRUE_FALSE')} icon={<Plus size={14} />}>
+            Add True/False
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => handleAddQuestion('ESSAY')} icon={<Plus size={14} />}>
+            Add Essay
+          </Button>
+        </div>
+      </div>
+
+      {/* Question Cards List */}
+      <div className="flex flex-col gap-4">
+        {questions.length === 0 ? (
+          <div className="bg-white border-2 border-dashed border-slate-300 rounded-2xl py-9 px-5 text-center">
+            <FileText size={38} className="text-slate-400 mx-auto mb-3" />
+            <h4 className="m-0 mb-1.5 text-base font-bold text-slate-900">
+              No Questions Added Yet
+            </h4>
+            <p className="mt-0 mx-auto mb-5 text-sm text-slate-500 max-w-md">
+              Build questions manually or click <strong>Import Exam / Quiz</strong> to import from CSV, JSON, plain text, URL, or another course.
+            </p>
+            <div className="flex gap-2.5 justify-center flex-wrap">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => setShowImportModal(true)}
+                icon={<UploadCloud size={14} />}
+              >
+                Import Exam / Quiz
+              </Button>
+              <Button type="button" variant="secondary" size="sm" onClick={() => handleAddQuestion('MCQ')} icon={<Plus size={14} />}>
+                + Add Multiple Choice
+              </Button>
+              <Button type="button" variant="secondary" size="sm" onClick={() => handleAddQuestion('TRUE_FALSE')} icon={<Plus size={14} />}>
+                + Add True / False
+              </Button>
+              <Button type="button" variant="secondary" size="sm" onClick={() => handleAddQuestion('ESSAY')} icon={<Plus size={14} />}>
+                + Add Essay
+              </Button>
+            </div>
+          </div>
+        ) : (
+          questions.map((q, qIdx) => (
+            <div key={q.id || qIdx} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs transition-colors">
+              {/* Question Header Bar */}
+              <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100 flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="bg-slate-900 text-white font-extrabold text-xs px-2.5 py-0.5 rounded-md">
+                    Question {qIdx + 1}
+                  </span>
+                  <Badge
+                    variant={q.type === 'MCQ' ? 'primary' : q.type === 'TRUE_FALSE' ? 'verified' : 'pending'}
+                    size="sm"
+                  >
+                    {q.type === 'MCQ' ? 'Multiple Choice' : q.type === 'TRUE_FALSE' ? 'True / False' : 'Essay Prompt'}
+                  </Badge>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 mr-1">
+                    <span className="text-xs font-semibold text-slate-600">Points:</span>
+                    <input
+                      type="number"
+                      value={q.points}
+                      onChange={(e) => handleUpdateQuestion(qIdx, 'points', Math.max(1, parseInt(e.target.value, 10) || 1))}
+                      min={1}
+                      max={100}
+                      className="w-14 h-8 rounded-lg border border-slate-300 text-xs font-bold text-center px-1 outline-none focus:border-blue-600"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={qIdx === 0}
+                    onClick={() => handleMoveQuestion(qIdx, -1)}
+                    title="Move question up"
+                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
+                  >
+                    <ChevronUp size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={qIdx === questions.length - 1}
+                    onClick={() => handleMoveQuestion(qIdx, 1)}
+                    title="Move question down"
+                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
+                  >
+                    <ChevronDown size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDuplicateQuestion(qIdx)}
+                    title="Duplicate question"
+                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-blue-700 cursor-pointer"
+                  >
+                    <Copy size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveQuestion(qIdx)}
+                    title="Remove question"
+                    className="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer transition-colors"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Question Prompt Field */}
+              <div className="mb-3.5">
+                <label className="block text-xs font-bold text-slate-950 mb-1">
+                  Question Text &amp; Prompt *
+                </label>
+                <textarea
+                  value={q.prompt}
+                  onChange={(e) => handleUpdateQuestion(qIdx, 'prompt', e.target.value)}
+                  placeholder="Type the exact question prompt here..."
+                  rows={2}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 resize-y"
+                  required
+                />
+              </div>
+
+              {/* MCQ Options Configuration */}
+              {q.type === 'MCQ' && (
+                <div>
+                  <div className="text-xs font-bold text-slate-950 mb-2 flex items-center justify-between">
+                    <span>Answer Choices (Select radio button for the correct answer):</span>
+                    {q.options.length < 6 && (
+                      <button
+                        type="button"
+                        onClick={() => handleAddOption(qIdx)}
+                        className="bg-transparent border-0 text-blue-700 hover:text-blue-800 font-bold text-xs cursor-pointer inline-flex items-center gap-1"
+                      >
+                        <Plus size={13} /> Add Choice
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    {q.options.map((opt, optIdx) => {
+                      const isCorrect = q.correctAnswerIndex === optIdx;
+                      return (
+                        <div
+                          key={optIdx}
+                          className={cn(
+                            'flex items-center gap-2.5 border rounded-xl px-3 py-2 transition-all',
+                            isCorrect ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'
+                          )}
+                        >
+                          <label className="flex items-center gap-1.5 cursor-pointer m-0">
+                            <input
+                              type="radio"
+                              name={`correct-ans-${q.id}-${qIdx}`}
+                              checked={isCorrect}
+                              onChange={() => handleUpdateQuestion(qIdx, 'correctAnswerIndex', optIdx)}
+                              className="w-4 h-4 accent-emerald-600 cursor-pointer"
+                            />
+                            <span className={cn('text-xs font-extrabold w-5', isCorrect ? 'text-emerald-800' : 'text-slate-600')}>
+                              {String.fromCharCode(65 + optIdx)}.
+                            </span>
+                          </label>
+
+                          <input
+                            type="text"
+                            value={opt}
+                            onChange={(e) => handleUpdateOption(qIdx, optIdx, e.target.value)}
+                            placeholder={`Option ${String.fromCharCode(65 + optIdx)} description...`}
+                            className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-blue-600"
+                            required
+                          />
+
+                          {isCorrect && (
+                            <span className="text-xs font-extrabold text-emerald-700 whitespace-nowrap">
+                              Correct Key ✓
+                            </span>
+                          )}
+
+                          {q.options.length > 2 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveOption(qIdx, optIdx)}
+                              title="Remove option"
+                              className="bg-transparent border-0 text-slate-400 hover:text-red-500 cursor-pointer p-0.5"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* True / False Configuration */}
+              {q.type === 'TRUE_FALSE' && (
+                <div>
+                  <div className="text-xs font-bold text-slate-950 mb-2">Correct Answer Key:</div>
+                  <div className="flex flex-col sm:flex-row gap-3.5">
+                    {['True', 'False'].map((label, optIdx) => {
+                      const isCorrect = q.correctAnswerIndex === optIdx;
+                      return (
+                        <label
+                          key={label}
+                          className={cn(
+                            'flex-1 flex items-center gap-2.5 px-4 py-2.5 rounded-xl border cursor-pointer transition-colors',
+                            isCorrect ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-slate-50'
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name={`tf-ans-${q.id}-${qIdx}`}
+                            checked={isCorrect}
+                            onChange={() => handleUpdateQuestion(qIdx, 'correctAnswerIndex', optIdx)}
+                            className="w-4 h-4 accent-emerald-600 cursor-pointer"
+                          />
+                          <span className={cn('text-sm font-bold', isCorrect ? 'text-emerald-800' : 'text-slate-950')}>
+                            {label} {isCorrect ? '(Correct Key ✓)' : ''}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Essay Configuration Note */}
+              {q.type === 'ESSAY' && (
+                <div className="bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl text-xs text-amber-800 flex items-center gap-2">
+                  <HelpCircle size={16} className="shrink-0" />
+                  <span>
+                    Essay and open-ended written responses are graded manually before certificate issuance.
+                  </span>
+                </div>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Exam Import Modal */}
+      <ExamImportModal
+        isOpen={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        existingCourses={existingCourses}
+        onImport={handleImportComplete}
+      />
+
+      {/* Smart Learner Preview Modal (Next / Previous + Before-Submit Review) */}
+      <Modal
+        isOpen={showPreviewModal}
+        onClose={() => setShowPreviewModal(false)}
+        title={`Learner Preview: ${examTitle || `${courseTitle || 'Course'} Assessment`}`}
+        subtitle={`${validPreviewQuestions.length} Questions • ${examDuration} min • Pass ${passingGrade}% ${issueCertificate ? '• Certificate Enabled' : ''}`}
+        icon={<Eye size={20} />}
+        maxWidth={760}
+      >
+        {currentPreviewQ && (
+          <div className="space-y-5">
+            {previewMode === 'taking' ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {validPreviewQuestions.map((pq, i) => (
+                      <button
+                        key={pq.id || i}
+                        type="button"
+                        onClick={() => setPreviewIdx(i)}
+                        className={cn(
+                          'w-7 h-7 rounded-lg text-xs font-bold border cursor-pointer',
+                          i === previewIdx
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : previewFlags[pq.id]
+                              ? 'bg-amber-50 text-amber-700 border-amber-300'
+                              : previewAnswers[pq.id] !== undefined
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                                : 'bg-slate-50 text-slate-600 border-slate-200'
+                        )}
+                      >
+                        {i + 1}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode('review')}
+                    className="text-xs font-bold text-blue-700 hover:text-blue-800 cursor-pointer"
+                  >
+                    Preview Review Screen →
+                  </button>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-slate-500">
+                      Question {previewIdx + 1} of {validPreviewQuestions.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewFlags((f) => ({ ...f, [currentPreviewQ.id]: !f[currentPreviewQ.id] }))
+                      }
+                      className={cn(
+                        'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer',
+                        previewFlags[currentPreviewQ.id]
+                          ? 'bg-amber-50 border-amber-300 text-amber-700'
+                          : 'bg-white border-slate-200 text-slate-600'
+                      )}
+                    >
+                      <Bookmark size={12} />
+                      <span>{previewFlags[currentPreviewQ.id] ? 'Flagged' : 'Flag'}</span>
+                    </button>
+                  </div>
+                  <h4 className="text-base font-extrabold text-slate-950 mb-4">
+                    {currentPreviewQ.prompt}
+                  </h4>
+
+                  {currentPreviewQ.type === 'ESSAY' ? (
+                    <textarea
+                      rows={4}
+                      value={String(previewAnswers[currentPreviewQ.id] || '')}
+                      onChange={(e) =>
+                        setPreviewAnswers((a) => ({ ...a, [currentPreviewQ.id]: e.target.value }))
+                      }
+                      placeholder="Student essay response input..."
+                      className="w-full p-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-600"
+                    />
+                  ) : (
+                    <div className="space-y-2">
+                      {currentPreviewQ.options.map((opt, idx) => {
+                        const selected = previewAnswers[currentPreviewQ.id] === idx;
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setPreviewAnswers((a) => ({ ...a, [currentPreviewQ.id]: idx }))}
+                            className={cn(
+                              'w-full text-left flex items-center gap-3 px-4 py-2.5 rounded-xl border text-sm cursor-pointer',
+                              selected
+                                ? 'border-blue-600 bg-blue-50 font-semibold text-slate-950'
+                                : 'border-slate-200 bg-white text-slate-700'
+                            )}
+                          >
+                            <span className="font-extrabold text-xs">{String.fromCharCode(65 + idx)}.</span>
+                            <span>{opt}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex justify-between items-center pt-3 border-t border-slate-100">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={previewIdx === 0}
+                    onClick={() => setPreviewIdx(Math.max(0, previewIdx - 1))}
+                    icon={<ArrowLeft size={14} />}
+                  >
+                    Previous
+                  </Button>
+                  {previewIdx < validPreviewQuestions.length - 1 ? (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setPreviewIdx(previewIdx + 1)}
+                      rightIcon={<ArrowRight size={14} />}
+                    >
+                      Next
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setPreviewMode('review')}
+                      icon={<CheckCircle2 size={14} />}
+                    >
+                      Review Answers
+                    </Button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="space-y-4">
+                <div className="text-sm font-extrabold text-slate-950">
+                  Simulated Pre-Submission Review Screen
+                </div>
+                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                  {validPreviewQuestions.map((pq, idx) => {
+                    const ans = previewAnswers[pq.id];
+                    const answered =
+                      pq.type === 'ESSAY' ? Boolean(String(ans || '').trim()) : typeof ans === 'number';
+                    return (
+                      <div
+                        key={pq.id || idx}
+                        className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 truncate">
+                            Q{idx + 1}. {pq.prompt}
+                          </div>
+                          <div className="text-slate-600 mt-0.5 truncate">
+                            {answered
+                              ? pq.type === 'ESSAY'
+                                ? `Written: ${String(ans)}`
+                                : `Selected: ${String.fromCharCode(65 + Number(ans))}. ${pq.options[Number(ans)]}`
+                              : 'Not answered yet'}
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setPreviewIdx(idx);
+                            setPreviewMode('taking');
+                          }}
+                        >
+                          Edit
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="flex justify-between pt-2 border-t border-slate-100">
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setPreviewMode('taking')}>
+                    Back to Questions
+                  </Button>
+                  <Button type="button" variant="primary" size="sm" onClick={() => setShowPreviewModal(false)}>
+                    Close Preview
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+};

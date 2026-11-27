@@ -264,8 +264,15 @@ export class DatabaseRepository {
   async getAssessmentByCourseId(courseId: string): Promise<IAssessment | null> {
     this.assertActiveStorage();
 
-    const doc = await AssessmentModel.findOne({ courseId }).lean();
+    const doc = await AssessmentModel.findOne({ courseId }).sort({ createdAt: -1 }).lean();
     return (doc as any) || null;
+  }
+
+  async getAssessmentsByCourseId(courseId: string): Promise<IAssessment[]> {
+    this.assertActiveStorage();
+
+    const docs = await AssessmentModel.find({ courseId }).sort({ createdAt: -1 }).lean();
+    return (docs as any) || [];
   }
 
   async createAssessment(assessmentData: IAssessment): Promise<IAssessment> {

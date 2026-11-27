@@ -228,7 +228,14 @@ export function useGradeSubmission() {
         }>;
       };
     }) => {
-      return api.gradeAssessmentSubmission(submissionId, payload);
+      return api.gradeAssessmentSubmission(submissionId, {
+        questionGrades: (payload.gradedAnswers || []).map((g) => ({
+          questionId: g.questionId,
+          scoreAwarded: g.awardedPoints,
+          feedback: g.instructorFeedback,
+        })),
+        overallFeedback: payload.feedback,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['assessments'] });

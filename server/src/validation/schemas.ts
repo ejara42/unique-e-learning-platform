@@ -313,8 +313,10 @@ export const createAssessmentSchema = z.object({
   title: sanitizedString(2, 150),
   type: z.enum(['QUIZ', 'ASSIGNMENT', 'MIDTERM', 'FINAL_EXAM']).default('MIDTERM'),
   instructions: z.string().max(2000).transform(sanitizeHtmlString).optional(),
-  durationMinutes: z.number().int().min(5).max(360).default(30),
-  passingScorePct: z.number().int().min(50).max(100).default(75),
+  durationMinutes: z.number().int().min(1).max(360).default(30),
+  passingScorePct: z.number().int().min(40).max(100).default(75),
+  issueCertificate: z.boolean().optional(),
+  certificateTitle: z.string().trim().max(160).transform(sanitizeHtmlString).optional(),
   questions: z.array(z.object({
     id: z.string().trim().min(1).max(128).optional(),
     type: z.enum(['MCQ', 'TRUE_FALSE', 'ESSAY']).default('MCQ'),

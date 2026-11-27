@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
-import { ICourse } from '../types';
+import { ICourse, IAssessment } from '../types';
 import { cn } from '../lib/utils';
 import {
   Star,
@@ -35,8 +35,9 @@ export const CourseDetailPage: React.FC = () => {
   const [isEnrolling, setIsEnrolling] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Reviews State (WEB-10)
+  // Reviews & Assessments State
   const [reviews, setReviews] = useState<any[]>([]);
+  const [courseAssessments, setCourseAssessments] = useState<IAssessment[]>([]);
   const [newRating, setNewRating] = useState(5);
   const [newComment, setNewComment] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
@@ -44,6 +45,7 @@ export const CourseDetailPage: React.FC = () => {
   useEffect(() => {
     if (!effectiveCourseId) {
       setCourse(null);
+      setCourseAssessments([]);
       setLoadError('No course selected.');
       setIsEnrolled(false);
       setExpandedModule(null);
@@ -60,10 +62,13 @@ export const CourseDetailPage: React.FC = () => {
       setEnrollMsg('');
 
       try {
-        const [courseRes, myCoursesRes, reviewsRes] = await Promise.all([
+        const [courseRes, myCoursesRes, reviewsRes, assessmentsRes] = await Promise.all([
           api.getCourse(effectiveCourseId),
           currentUser ? api.getMyCourses().catch(() => ({ enrollments: [] as any[] })) : Promise.resolve({ enrollments: [] as any[] }),
-          api.getCourseReviews(effectiveCourseId).catch(() => ({ reviews: [] }))
+          api.getCourseReviews(effectiveCourseId).catch(() => ({ reviews: [] })),
+          api.getAssessmentsByCourse
+            ? api.getAssessmentsByCourse(effectiveCourseId).catch(() => ({ assessments: [] as IAssessment[] }))
+            : Promise.resolve({ assessments: [] as IAssessment[] }),
         ]);
 
         if (!isMounted) return;
@@ -71,6 +76,7 @@ export const CourseDetailPage: React.FC = () => {
         setCourse(courseRes.course);
         setExpandedModule(courseRes.course?.modules?.[0]?.id ?? null);
         setReviews(reviewsRes.reviews || []);
+        setCourseAssessments(assessmentsRes.assessments || []);
 
         if (currentUser) {
           const found = myCoursesRes.enrollments?.some((e: any) => e.courseId === effectiveCourseId);
@@ -188,7 +194,7 @@ export const CourseDetailPage: React.FC = () => {
     }
   };
 
-  const handleLaunchCourseExam = async () => {
+  const ensureAuthenticatedUser = async () => {
     let activeUser = currentUser;
     if (!activeUser && localStorage.getItem('edusphere_token')) {
       try {
@@ -203,9 +209,25 @@ export const CourseDetailPage: React.FC = () => {
     }
     if (!activeUser) {
       setCurrentPage('login');
+      return null;
+    }
+    return activeUser;
+  };
+
+  const launchSpecificAssessment = async (assessmentId: string) => {
+    const activeUser = await ensureAuthenticatedUser();
+    if (!activeUser) return;
+    startExam(assessmentId);
+  };
+
+  const handleLaunchCourseExam = async () => {
+    const activeUser = await ensureAuthenticatedUser();
+    if (!activeUser) return;
+    if (!course) return;
+    if (courseAssessments.length > 0) {
+      startExam(courseAssessments[0].id);
       return;
     }
-    if (!course) return;
     try {
       const res = await api.getAssessmentByCourse(course.id);
       if (res?.assessment?.id) {
@@ -755,6 +777,42 @@ export const CourseDetailPage: React.FC = () => {
               >
                 Proctored Midterm Exam
               </Button>
+
+              {courseAssessments.length > 0 && (
+                <div className="mt-4 pt-3.5 border-t border-slate-200 flex flex-col gap-2">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                    Course Exams &amp; Quizzes ({courseAssessments.length})
+                  </div>
+                  {courseAssessments.map((assess) => (
+                    <div
+                      key={assess.id}
+                      className="rounded-xl border border-slate-200 bg-slate-50/75 p-2.5 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900 truncate">
+                          {assess.title}
+                        </div>
+                        <div className="text-[11px] text-slate-500 flex items-center gap-1.5 flex-wrap">
+                          <span>{assess.type.replace('_', ' ')}</span>
+                          <span>•</span>
+                          <span>{assess.durationMinutes}m</span>
+                          {assess.issueCertificate !== false && (
+                            <span className="text-emerald-700 font-semibold">• Certificate</span>
+                          )}
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => launchSpecificAssessment(assess.id)}
+                        className="shrink-0 text-xs"
+                      >
+                        Start
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div className="flex items-center justify-center gap-1.5 mt-3.5 text-xs text-slate-500">
                 <Lock size={12} className="text-slate-400" />

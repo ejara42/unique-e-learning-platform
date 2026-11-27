@@ -138,6 +138,8 @@ export interface IAssessment {
   instructions: string;
   durationMinutes: number; // 0 = untimed
   passingScorePct: number;
+  issueCertificate?: boolean;
+  certificateTitle?: string;
   questions: Array<{
     id: string;
     type: 'MCQ' | 'TRUE_FALSE' | 'ESSAY';

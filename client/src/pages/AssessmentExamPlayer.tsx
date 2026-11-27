@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
@@ -13,18 +14,40 @@ import {
   ArrowLeft,
   QrCode,
   ShieldCheck,
-  Loader2
+  Loader2,
+  Bookmark,
+  CheckCircle2,
+  ClipboardCheck,
+  Edit3,
+  Eraser,
+  Filter,
+  HelpCircle,
 } from 'lucide-react';
 import { Button, Badge, ToastViewport, useToast } from '../components/ui';
 
+type PaletteFilter = 'all' | 'unanswered' | 'flagged';
+type ViewMode = 'taking' | 'review';
+
+interface ExamDraftStorage {
+  selectedAnswers: Record<string, number>;
+  textAnswers: Record<string, string>;
+  flaggedQuestions: Record<string, boolean>;
+}
+
 export const AssessmentExamPlayer: React.FC = () => {
-  const { selectedAssessmentId, setCurrentPage, openVerification, currentUser } = useApp();
+  const { assessmentId: routeAssessmentId } = useParams<{ assessmentId?: string }>();
+  const { selectedAssessmentId, setCurrentPage, openVerification, currentUser, setCurrentUser } = useApp();
+  const effectiveAssessmentId = routeAssessmentId || selectedAssessmentId;
   const { toast, showToast, dismissToast } = useToast();
   const [assessment, setAssessment] = useState<IAssessment | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
-  const [timeLeft, setTimeLeft] = useState(1800); // 30 minutes in seconds
+  const [textAnswers, setTextAnswers] = useState<Record<string, string>>({});
+  const [flaggedQuestions, setFlaggedQuestions] = useState<Record<string, boolean>>({});
+  const [viewMode, setViewMode] = useState<ViewMode>('taking');
+  const [paletteFilter, setPaletteFilter] = useState<PaletteFilter>('all');
+  const [timeLeft, setTimeLeft] = useState(1800);
   const [proctoringWarnings, setProctoringWarnings] = useState<string[]>([]);
   const [showWarningToast, setShowWarningToast] = useState(false);
   const [warningMessage, setWarningMessage] = useState('');
@@ -35,22 +58,49 @@ export const AssessmentExamPlayer: React.FC = () => {
   const [result, setResult] = useState<{
     score: number;
     passed: boolean;
+    pendingManualGrading?: boolean;
     certificate?: ICertificate;
   } | null>(null);
 
+  const draftKey = effectiveAssessmentId ? `edusphere_exam_draft_${effectiveAssessmentId}` : null;
+
   useEffect(() => {
-    if (!currentUser) {
-      setCurrentPage('login');
-      return;
-    }
-    if (selectedAssessmentId) {
+    let cancelled = false;
+
+    const loadAssessmentForActiveUser = () => {
+      if (!effectiveAssessmentId) return;
       setLoadError(null);
-      api.getAssessment(selectedAssessmentId)
+      setViewMode('taking');
+      setCurrentQIndex(0);
+      setResult(null);
+
+      Promise.resolve(api.getAssessment(effectiveAssessmentId))
         .then((res) => {
+          if (cancelled) return;
           setAssessment(res.assessment);
           setTimeLeft((res.assessment?.durationMinutes || 30) * 60);
+
+          // Restore local draft if learner was previously working on this assessment
+          try {
+            const rawDraft = localStorage.getItem(`edusphere_exam_draft_${effectiveAssessmentId}`);
+            if (rawDraft) {
+              const parsed: ExamDraftStorage = JSON.parse(rawDraft);
+              if (parsed.selectedAnswers) setSelectedAnswers(parsed.selectedAnswers);
+              if (parsed.textAnswers) setTextAnswers(parsed.textAnswers);
+              if (parsed.flaggedQuestions) setFlaggedQuestions(parsed.flaggedQuestions);
+            } else {
+              setSelectedAnswers({});
+              setTextAnswers({});
+              setFlaggedQuestions({});
+            }
+          } catch {
+            setSelectedAnswers({});
+            setTextAnswers({});
+            setFlaggedQuestions({});
+          }
         })
         .catch((err) => {
+          if (cancelled) return;
           console.error('[Assessment Load Error]', err.message);
           if (err.message && err.message.includes('Unauthorized')) {
             setCurrentPage('login');
@@ -58,12 +108,51 @@ export const AssessmentExamPlayer: React.FC = () => {
           }
           setLoadError(err.message || 'Assessment not found or not published.');
         });
+    };
+
+    if (!currentUser) {
+      Promise.resolve(api.getMe())
+        .then((res) => {
+          if (cancelled) return;
+          if (res?.user?.id) {
+            setCurrentUser(res.user);
+          } else {
+            setCurrentPage('login');
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setCurrentPage('login');
+        });
+      return () => {
+        cancelled = true;
+      };
     }
-  }, [selectedAssessmentId, currentUser]);
+
+    loadAssessmentForActiveUser();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveAssessmentId, currentUser]);
+
+  // Persist exam draft answers/flags locally until submitted
+  useEffect(() => {
+    if (!draftKey || !assessment || result) return;
+    try {
+      const payload: ExamDraftStorage = {
+        selectedAnswers,
+        textAnswers,
+        flaggedQuestions,
+      };
+      localStorage.setItem(draftKey, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [draftKey, assessment, result, selectedAnswers, textAnswers, flaggedQuestions]);
 
   // Anti-Cheating Telemetry & Window Blur Detection
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || result) return;
 
     const handleBlur = () => {
       const msg = `Proctoring Alert: Tab switch detected at ${new Date().toLocaleTimeString()}`;
@@ -72,8 +161,8 @@ export const AssessmentExamPlayer: React.FC = () => {
       setShowWarningToast(true);
       setTimeout(() => setShowWarningToast(false), 4000);
 
-      if (selectedAssessmentId && currentUser) {
-        api.recordTelemetry(selectedAssessmentId, 'TAB_BLUR', 'User switched out of exam window').catch(() => {});
+      if (effectiveAssessmentId && currentUser) {
+        api.recordTelemetry(effectiveAssessmentId, 'TAB_BLUR', 'User switched out of exam window').catch(() => {});
       }
     };
 
@@ -88,46 +177,24 @@ export const AssessmentExamPlayer: React.FC = () => {
       window.removeEventListener('blur', handleBlur);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [selectedAssessmentId, currentUser]);
-
-  // Exam Countdown Timer
-  useEffect(() => {
-    if (result) return;
-    const interval = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          handleSubmit();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [result]);
-
-  const formatTimer = (secs: number) => {
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  };
-
-  const handleSelectOption = (questionId: string, optionIndex: number) => {
-    setSelectedAnswers({
-      ...selectedAnswers,
-      [questionId]: optionIndex,
-    });
-  };
+  }, [effectiveAssessmentId, currentUser, result]);
 
   const handleSubmit = async () => {
     if (!assessment) return;
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      const answersPayload = Object.entries(selectedAnswers).map(([qId, optIdx]) => ({
-        questionId: qId,
-        selectedOption: optIdx,
-      }));
+      const answersPayload = assessment.questions.reduce<
+        Array<{ questionId: string; selectedOption?: number; textAnswer?: string }>
+      >((acc, q) => {
+        if (q.type === 'ESSAY') {
+          const text = (textAnswers[q.id] || '').trim();
+          if (text) acc.push({ questionId: q.id, textAnswer: text });
+        } else if (selectedAnswers[q.id] !== undefined) {
+          acc.push({ questionId: q.id, selectedOption: selectedAnswers[q.id] });
+        }
+        return acc;
+      }, []);
 
       const res = await api.submitAssessment(assessment.id, {
         answers: answersPayload,
@@ -139,16 +206,129 @@ export const AssessmentExamPlayer: React.FC = () => {
         startedAt,
       });
 
+      if (draftKey) {
+        try {
+          localStorage.removeItem(draftKey);
+        } catch {
+          // ignore
+        }
+      }
+
       setResult({
         score: res.percentageScore ?? res.submission?.scorePct ?? 0,
-        passed: res.passed,
+        passed: Boolean(res.passed),
+        pendingManualGrading: Boolean(res.pendingManualGrading),
         certificate: res.certificate,
       });
     } catch (e: any) {
-      showToast({ title: 'Submission failed', description: e.message || 'Unable to submit assessment.', tone: 'error' });
+      showToast({
+        title: 'Submission failed',
+        description: e.message || 'Unable to submit assessment.',
+        tone: 'error',
+      });
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // Keep latest submit callback in a ref so timer expiration submits current answers
+  const handleSubmitRef = useRef(handleSubmit);
+  handleSubmitRef.current = handleSubmit;
+
+  // Exam Countdown Timer
+  useEffect(() => {
+    if (!assessment || result) return;
+    const interval = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          handleSubmitRef.current();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [assessment?.id, result]);
+
+  // Keyboard Next/Previous navigation when taking objective questions
+  useEffect(() => {
+    if (!assessment || result || viewMode !== 'taking') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'textarea' || tag === 'input' || tag === 'select') return;
+      if (e.key === 'ArrowRight') {
+        setCurrentQIndex((idx) => Math.min(assessment.questions.length - 1, idx + 1));
+      } else if (e.key === 'ArrowLeft') {
+        setCurrentQIndex((idx) => Math.max(0, idx - 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [assessment, result, viewMode]);
+
+  const formatTimer = (secs: number) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  };
+
+  const handleSelectOption = (questionId: string, optionIndex: number) => {
+    setSelectedAnswers((prev) => ({
+      ...prev,
+      [questionId]: optionIndex,
+    }));
+  };
+
+  const handleChangeTextAnswer = (questionId: string, val: string) => {
+    setTextAnswers((prev) => ({
+      ...prev,
+      [questionId]: val,
+    }));
+  };
+
+  const handleClearResponse = (questionId: string, type: string) => {
+    if (type === 'ESSAY') {
+      setTextAnswers((prev) => {
+        const next = { ...prev };
+        delete next[questionId];
+        return next;
+      });
+    } else {
+      setSelectedAnswers((prev) => {
+        const next = { ...prev };
+        delete next[questionId];
+        return next;
+      });
+    }
+  };
+
+  const toggleFlagQuestion = (questionId: string) => {
+    setFlaggedQuestions((prev) => ({
+      ...prev,
+      [questionId]: !prev[questionId],
+    }));
+  };
+
+  const isQuestionAnswered = (q: IAssessment['questions'][number]) => {
+    if (q.type === 'ESSAY') {
+      return (textAnswers[q.id] || '').trim().length > 0;
+    }
+    return selectedAnswers[q.id] !== undefined;
+  };
+
+  const getAnswerPreview = (q: IAssessment['questions'][number]) => {
+    if (q.type === 'ESSAY') {
+      const txt = (textAnswers[q.id] || '').trim();
+      if (!txt) return null;
+      return txt.length > 140 ? `${txt.slice(0, 140)}...` : txt;
+    }
+    const sel = selectedAnswers[q.id];
+    if (sel === undefined) return null;
+    const label = String.fromCharCode(65 + sel);
+    const optText = q.options?.[sel] || `Option ${label}`;
+    return `${label}. ${optText}`;
   };
 
   if (loadError) {
@@ -158,9 +338,7 @@ export const AssessmentExamPlayer: React.FC = () => {
         <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 text-center bg-slate-50">
           <AlertTriangle size={36} className="text-red-500" />
           <h3 className="m-0 font-bold text-slate-900 text-lg">Examination Not Available</h3>
-          <p className="text-slate-500 text-sm max-w-md m-0">
-            {loadError}
-          </p>
+          <p className="text-slate-500 text-sm max-w-md m-0">{loadError}</p>
           <Button variant="primary" onClick={() => setCurrentPage('my-courses')}>
             Return to My Courses
           </Button>
@@ -170,7 +348,7 @@ export const AssessmentExamPlayer: React.FC = () => {
   }
 
   if (!assessment) {
-    if (!selectedAssessmentId) {
+    if (!effectiveAssessmentId) {
       return (
         <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 bg-slate-50">
           <p className="text-slate-500 text-sm">No assessment selected.</p>
@@ -191,8 +369,27 @@ export const AssessmentExamPlayer: React.FC = () => {
     );
   }
 
+  if (!assessment.questions || assessment.questions.length === 0) {
+    return (
+      <>
+        <ToastViewport toast={toast} onDismiss={dismissToast} />
+        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 text-center bg-slate-50">
+          <HelpCircle size={36} className="text-amber-500" />
+          <h3 className="m-0 font-bold text-slate-900 text-lg">No Questions Found</h3>
+          <p className="text-slate-500 text-sm max-w-md m-0">
+            This assessment currently has no published questions. Please check back later.
+          </p>
+          <Button variant="primary" onClick={() => setCurrentPage('my-courses')}>
+            Return to My Courses
+          </Button>
+        </div>
+      </>
+    );
+  }
+
   // ===================== RESULTS VIEW =====================
   if (result) {
+    const certEnabled = assessment.issueCertificate !== false;
     return (
       <>
         <ToastViewport toast={toast} onDismiss={dismissToast} />
@@ -209,15 +406,31 @@ export const AssessmentExamPlayer: React.FC = () => {
                   'w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5 border',
                   result.passed
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                    : 'bg-red-50 text-red-800 border-red-200'
+                    : result.pendingManualGrading
+                      ? 'bg-amber-50 text-amber-700 border-amber-200'
+                      : 'bg-red-50 text-red-800 border-red-200'
                 )}
               >
-                {result.passed ? <Award size={36} /> : <AlertTriangle size={36} />}
+                {result.passed ? (
+                  <Award size={36} />
+                ) : result.pendingManualGrading ? (
+                  <Clock size={34} />
+                ) : (
+                  <AlertTriangle size={36} />
+                )}
               </div>
 
               <div className="mb-2.5">
-                <Badge variant={result.passed ? 'verified' : 'danger'} size="md" className="uppercase tracking-wider">
-                  {result.passed ? 'Examination Passed' : 'Passing Threshold Not Reached'}
+                <Badge
+                  variant={result.passed ? 'verified' : result.pendingManualGrading ? 'pending' : 'danger'}
+                  size="md"
+                  className="uppercase tracking-wider"
+                >
+                  {result.passed
+                    ? 'Examination Passed'
+                    : result.pendingManualGrading
+                      ? 'Pending Instructor Essay Review'
+                      : 'Passing Threshold Not Reached'}
                 </Badge>
               </div>
 
@@ -227,19 +440,26 @@ export const AssessmentExamPlayer: React.FC = () => {
 
               <p className="text-slate-600 text-sm max-w-md mx-auto mb-7 leading-relaxed">
                 {result.passed
-                  ? 'Congratulations! You have demonstrated core mastery of this syllabus. Your verifiable digital certificate has been generated.'
-                  : `A passing benchmark of ${assessment.passingScorePct}% is required for certification. You may review module lectures and retake this exam.`}
+                  ? certEnabled
+                    ? 'Congratulations! You have demonstrated core mastery of this syllabus. Your verifiable digital certificate has been generated.'
+                    : 'Congratulations! You have successfully passed this quiz/assessment.'
+                  : result.pendingManualGrading
+                    ? `Your objective questions were scored automatically. Written essay responses are queued for faculty grading (passing requirement: ${assessment.passingScorePct}%).`
+                    : `A passing benchmark of ${assessment.passingScorePct}% is required. You may review module lectures and retake this exam.`}
               </p>
 
               {/* Verifiable Certificate Preview if passed */}
               {result.passed && result.certificate && (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 mb-7 text-left flex items-center justify-between flex-wrap gap-4">
+                <div className="bg-gradient-to-br from-emerald-50/80 via-white to-blue-50/70 border border-emerald-200 rounded-xl p-5 mb-7 text-left flex items-center justify-between flex-wrap gap-4 shadow-xs">
                   <div>
-                    <div className="text-xs text-slate-500 font-bold uppercase tracking-wider">
-                      Cryptographic Certificate Issued
+                    <div className="text-xs text-emerald-700 font-bold uppercase tracking-wider">
+                      Cryptographic Exam Certificate Issued
                     </div>
-                    <div className="text-base font-bold text-slate-950 mt-0.5 font-mono">
-                      {result.certificate.certificateNumber}
+                    <div className="text-base font-extrabold text-slate-950 mt-0.5">
+                      {result.certificate.achievementTitle || assessment.certificateTitle || assessment.title}
+                    </div>
+                    <div className="text-xs font-bold text-slate-800 mt-1 font-mono">
+                      ID: {result.certificate.certificateNumber}
                     </div>
                     <div className="text-xs text-slate-500 mt-0.5">
                       Accredited by {result.certificate.institutionName || 'Institutional Partner'}
@@ -273,9 +493,24 @@ export const AssessmentExamPlayer: React.FC = () => {
     );
   }
 
-  // ===================== EXAM PLAYER VIEW =====================
-  const currentQ = assessment.questions[currentQIndex];
-  const isTimeCritical = timeLeft < 300; // less than 5 mins
+  // Shared Metrics for Taking & Review Modes
+  const totalQuestions = assessment.questions.length;
+  const answeredCount = assessment.questions.filter(isQuestionAnswered).length;
+  const unansweredCount = totalQuestions - answeredCount;
+  const flaggedCount = assessment.questions.filter((q) => flaggedQuestions[q.id]).length;
+  const progressPct = Math.round((answeredCount / Math.max(1, totalQuestions)) * 100);
+  const currentQ = assessment.questions[currentQIndex] || assessment.questions[0];
+  const isTimeCritical = timeLeft < 300;
+  const currentIsFlagged = Boolean(flaggedQuestions[currentQ.id]);
+  const currentIsAnswered = isQuestionAnswered(currentQ);
+
+  const visibleQuestionIndices = assessment.questions
+    .map((q, idx) => ({ q, idx }))
+    .filter(({ q }) => {
+      if (paletteFilter === 'unanswered') return !isQuestionAnswered(q);
+      if (paletteFilter === 'flagged') return Boolean(flaggedQuestions[q.id]);
+      return true;
+    });
 
   return (
     <>
@@ -297,178 +532,509 @@ export const AssessmentExamPlayer: React.FC = () => {
           )}
         </AnimatePresence>
 
-        {/* Top Proctoring & Timer Header */}
-        <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/85 px-4 sm:px-6 py-3 flex flex-wrap justify-between items-center gap-3 sticky top-0 z-10 shadow-xs">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 bg-blue-50 text-blue-800 px-3 py-1 rounded-full text-xs font-bold border border-blue-200/80">
-              <ShieldCheck size={14} className="text-blue-600" />
-              <span>Proctored Assessment</span>
-            </span>
-            <span className="font-extrabold text-slate-950 text-sm sm:text-base tracking-tight">
-              {assessment.title}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3.5">
-            {/* Time Remaining Pill */}
-            <div
-              className={cn(
-                'flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border tabular-nums shadow-xs',
-                isTimeCritical
-                  ? 'bg-red-50 text-red-600 border-red-200 animate-pulse'
-                  : 'bg-slate-100/90 text-slate-950 border-slate-200'
+        {/* Top Proctoring, Progress & Timer Header */}
+        <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/85 sticky top-0 z-10 shadow-xs">
+          <div className="px-4 sm:px-6 py-3 flex flex-wrap justify-between items-center gap-3">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 bg-blue-50 text-blue-800 px-3 py-1 rounded-full text-xs font-bold border border-blue-200/80">
+                <ShieldCheck size={14} className="text-blue-600" />
+                <span>{assessment.type === 'QUIZ' ? 'Smart Quiz' : 'Proctored Assessment'}</span>
+              </span>
+              <span className="font-extrabold text-slate-950 text-sm sm:text-base tracking-tight">
+                {assessment.title}
+              </span>
+              {assessment.issueCertificate !== false && (
+                <Badge variant="verified" size="sm">
+                  <Award size={12} className="mr-1" />
+                  Certificate Eligible ({assessment.passingScorePct}%+)
+                </Badge>
               )}
-            >
-              <Clock size={14} />
-              <span>Time Left: {formatTimer(timeLeft)}</span>
             </div>
 
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={handleSubmit}
-              isLoading={isSubmitting}
-            >
-              Submit Exam
-            </Button>
+            <div className="flex items-center gap-2.5 sm:gap-3.5">
+              {/* Time Remaining Pill */}
+              <div
+                className={cn(
+                  'flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border tabular-nums shadow-xs',
+                  isTimeCritical
+                    ? 'bg-red-50 text-red-600 border-red-200 animate-pulse'
+                    : 'bg-slate-100/90 text-slate-950 border-slate-200'
+                )}
+              >
+                <Clock size={14} />
+                <span>Time Left: {formatTimer(timeLeft)}</span>
+              </div>
+
+              {viewMode === 'taking' ? (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => setViewMode('review')}
+                  icon={<ClipboardCheck size={14} />}
+                >
+                  Review &amp; Submit
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setViewMode('taking')}
+                  icon={<ArrowLeft size={14} />}
+                >
+                  Back to Questions
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Slim Smart Progress Bar */}
+          <div className="h-1 w-full bg-slate-100 overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
           </div>
         </header>
 
-        {/* Exam Body */}
-        <main className="flex-1 max-w-3xl w-full mx-auto my-8 px-4 sm:px-6">
-          {/* Question Palette Navigator */}
-          <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 sm:p-4 mb-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {assessment.questions.map((q, idx) => {
-                const isAnswered = selectedAnswers[q.id] !== undefined;
-                const isCurrent = idx === currentQIndex;
-                return (
-                  <button
-                    key={q.id || idx}
-                    type="button"
-                    onClick={() => setCurrentQIndex(idx)}
-                    aria-label={`Jump to question ${idx + 1}`}
-                    className={cn(
-                      'w-8 h-8 rounded-lg text-xs font-bold transition-all cursor-pointer border',
-                      isCurrent
-                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-transparent shadow-sm scale-105'
-                        : isAnswered
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                    )}
-                  >
-                    {idx + 1}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="text-xs font-semibold text-slate-500 tabular-nums">
-              {Object.keys(selectedAnswers).length} / {assessment.questions.length} answered
-            </div>
-          </div>
-
-          {/* Question Counter Card */}
-          <div className="flex justify-between items-center mb-3.5">
-            <span className="text-xs sm:text-sm text-slate-600 font-bold">
-              Question {currentQIndex + 1} of {assessment.questions.length}
-            </span>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-xs text-blue-700 font-extrabold">
-              {currentQ.points} Points
-            </span>
-          </div>
-
-          {/* Question Card */}
-          <motion.div
-            key={currentQ.id || currentQIndex}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18 }}
-            className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-elevated mb-6"
-          >
-            <h2 className="text-lg sm:text-xl font-extrabold text-slate-950 mb-5 leading-snug">
-              {currentQ.prompt}
-            </h2>
-
-            {/* Options Radio List */}
-            <div className="flex flex-col gap-3">
-              {(currentQ.options || []).map((opt, optIdx) => {
-                const isSelected = selectedAnswers[currentQ.id] === optIdx;
-                const letter = String.fromCharCode(65 + optIdx);
-                return (
-                  <div
-                    key={optIdx}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => handleSelectOption(currentQ.id, optIdx)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleSelectOption(currentQ.id, optIdx);
-                      }
-                    }}
-                    className={cn(
-                      'flex items-center gap-3.5 px-4 py-3.5 rounded-2xl border cursor-pointer transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
-                      isSelected
-                        ? 'border-blue-600 bg-blue-50/50 shadow-xs ring-2 ring-blue-600/15'
-                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80'
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        'w-7 h-7 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 transition-colors border',
-                        isSelected
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-slate-100 text-slate-600 border-slate-200'
-                      )}
-                    >
-                      {letter}
-                    </div>
-                    <span
-                      className={cn(
-                        'text-sm sm:text-base flex-1',
-                        isSelected ? 'text-slate-950 font-semibold' : 'text-slate-700 font-normal'
-                      )}
-                    >
-                      {opt}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </motion.div>
-
-          {/* Navigation Controls */}
-          <div className="flex justify-between items-center">
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => setCurrentQIndex(Math.max(0, currentQIndex - 1))}
-              disabled={currentQIndex === 0}
-              icon={<ArrowLeft size={14} />}
+        {/* Main Workspace */}
+        <main className="flex-1 max-w-4xl w-full mx-auto my-7 px-4 sm:px-6">
+          {viewMode === 'review' ? (
+            /* ===================== PRE-SUBMISSION REVIEW SCREEN ===================== */
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2 }}
+              className="flex flex-col gap-5"
             >
-              Previous
-            </Button>
+              <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-7 shadow-elevated">
+                <div className="flex items-start justify-between flex-wrap gap-3 mb-5">
+                  <div>
+                    <Badge variant="primary" size="sm" className="mb-2">
+                      Pre-Submission Inspection
+                    </Badge>
+                    <h1 className="text-2xl font-extrabold text-slate-950 m-0 tracking-tight">
+                      Review Your Answers Before Submitting
+                    </h1>
+                    <p className="text-sm text-slate-600 mt-1 mb-0">
+                      Check every response, revisit flagged items, or click Edit Answer on any question before finalizing your score.
+                    </p>
+                  </div>
+                </div>
 
-            {currentQIndex < assessment.questions.length - 1 ? (
-              <Button
-                variant="primary"
-                size="md"
-                onClick={() => setCurrentQIndex(currentQIndex + 1)}
-                icon={<ArrowRight size={14} />}
+                {/* Summary Stat Tiles */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
+                    <div className="text-[11px] font-bold uppercase text-slate-500">Total Items</div>
+                    <div className="text-xl font-extrabold text-slate-950 mt-0.5">{totalQuestions}</div>
+                  </div>
+                  <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3.5">
+                    <div className="text-[11px] font-bold uppercase text-emerald-700">Answered</div>
+                    <div className="text-xl font-extrabold text-emerald-800 mt-0.5">{answeredCount}</div>
+                  </div>
+                  <div
+                    className={cn(
+                      'border rounded-2xl p-3.5',
+                      unansweredCount > 0 ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200'
+                    )}
+                  >
+                    <div className={cn('text-[11px] font-bold uppercase', unansweredCount > 0 ? 'text-amber-700' : 'text-slate-500')}>
+                      Unanswered
+                    </div>
+                    <div className={cn('text-xl font-extrabold mt-0.5', unansweredCount > 0 ? 'text-amber-800' : 'text-slate-950')}>
+                      {unansweredCount}
+                    </div>
+                  </div>
+                  <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5">
+                    <div className="text-[11px] font-bold uppercase text-indigo-700">Flagged</div>
+                    <div className="text-xl font-extrabold text-indigo-900 mt-0.5">{flaggedCount}</div>
+                  </div>
+                </div>
+
+                {/* Alert for Unanswered / Flagged Questions */}
+                {(unansweredCount > 0 || flaggedCount > 0) && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 mb-5 flex items-center justify-between flex-wrap gap-2 text-xs sm:text-sm text-amber-900">
+                    <div className="flex items-center gap-2 font-medium">
+                      <AlertTriangle size={16} className="text-amber-600 shrink-0" />
+                      <span>
+                        You currently have <strong>{unansweredCount}</strong> unanswered and{' '}
+                        <strong>{flaggedCount}</strong> flagged question{flaggedCount === 1 ? '' : 's'}.
+                      </span>
+                    </div>
+                    {unansweredCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const firstUnanswered = assessment.questions.findIndex((q) => !isQuestionAnswered(q));
+                          if (firstUnanswered >= 0) {
+                            setCurrentQIndex(firstUnanswered);
+                            setViewMode('taking');
+                          }
+                        }}
+                        className="text-xs font-extrabold text-amber-800 underline bg-transparent border-0 cursor-pointer"
+                      >
+                        Jump to First Unanswered
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Question-by-Question Review Table */}
+                <div className="flex flex-col gap-3">
+                  {assessment.questions.map((q, idx) => {
+                    const ansPreview = getAnswerPreview(q);
+                    const isFlagged = Boolean(flaggedQuestions[q.id]);
+                    return (
+                      <div
+                        key={q.id || idx}
+                        className={cn(
+                          'rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors',
+                          !ansPreview
+                            ? 'border-amber-200 bg-amber-50/30'
+                            : isFlagged
+                              ? 'border-indigo-200 bg-indigo-50/25'
+                              : 'border-slate-200 bg-white'
+                        )}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                            <span className="bg-slate-900 text-white text-xs font-extrabold px-2 py-0.5 rounded-md">
+                              Q{idx + 1}
+                            </span>
+                            <Badge variant="neutral" size="sm">
+                              {q.type === 'TRUE_FALSE' ? 'True/False' : q.type}
+                            </Badge>
+                            <span className="text-xs font-bold text-slate-500">{q.points} pts</span>
+                            {isFlagged && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+                                <Bookmark size={11} /> Flagged
+                              </span>
+                            )}
+                            {ansPreview ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                <CheckCircle2 size={11} /> Answered
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
+                                Not Answered
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="font-bold text-sm text-slate-950 mb-1 line-clamp-2">
+                            {q.prompt}
+                          </div>
+
+                          <div className="text-xs text-slate-600">
+                            {ansPreview ? (
+                              <>
+                                <span className="font-semibold text-slate-500 mr-1">Your response:</span>
+                                <span className="font-semibold text-slate-900">{ansPreview}</span>
+                              </>
+                            ) : (
+                              <span className="italic text-amber-700">
+                                No answer recorded yet.
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setCurrentQIndex(idx);
+                            setViewMode('taking');
+                          }}
+                          icon={<Edit3 size={13} />}
+                        >
+                          Edit Answer
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Final Confirm Bar */}
+                <div className="mt-6 pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => setViewMode('taking')}
+                    icon={<ArrowLeft size={15} />}
+                  >
+                    Return to Exam Player
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onClick={handleSubmit}
+                    isLoading={isSubmitting}
+                    icon={<CheckCircle2 size={16} />}
+                  >
+                    Confirm &amp; Submit Final Exam
+                  </Button>
+                </div>
+              </div>
+            </motion.div>
+          ) : (
+            /* ===================== ACTIVE SMART TAKING VIEW ===================== */
+            <>
+              {/* Instructions Banner on First Question */}
+              {assessment.instructions && currentQIndex === 0 && (
+                <div className="bg-blue-50/70 border border-blue-200/80 rounded-2xl px-4 py-3 mb-4 text-xs sm:text-sm text-blue-900 flex items-start gap-2.5">
+                  <ShieldCheck size={16} className="text-blue-700 shrink-0 mt-0.5" />
+                  <span>{assessment.instructions}</span>
+                </div>
+              )}
+
+              {/* Question Palette Navigator & Filter */}
+              <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 sm:p-4 mb-5 shadow-xs flex flex-col gap-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-bold text-slate-500 flex items-center gap-1 mr-1">
+                      <Filter size={12} /> View:
+                    </span>
+                    {(
+                      [
+                        { id: 'all', label: `All (${totalQuestions})` },
+                        { id: 'unanswered', label: `Unanswered (${unansweredCount})` },
+                        { id: 'flagged', label: `Flagged (${flaggedCount})` },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setPaletteFilter(f.id)}
+                        className={cn(
+                          'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer border',
+                          paletteFilter === f.id
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        )}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="text-xs font-semibold text-slate-500 tabular-nums">
+                    {answeredCount} / {totalQuestions} answered • {flaggedCount} flagged
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {visibleQuestionIndices.length === 0 ? (
+                    <span className="text-xs text-slate-500 italic py-1">
+                      No questions match this filter.
+                    </span>
+                  ) : (
+                    visibleQuestionIndices.map(({ q, idx }) => {
+                      const isAnswered = isQuestionAnswered(q);
+                      const isCurrent = idx === currentQIndex;
+                      const isFlagged = Boolean(flaggedQuestions[q.id]);
+                      return (
+                        <button
+                          key={q.id || idx}
+                          type="button"
+                          onClick={() => setCurrentQIndex(idx)}
+                          aria-label={`Jump to question ${idx + 1}`}
+                          className={cn(
+                            'relative w-9 h-9 rounded-xl text-xs font-bold transition-all cursor-pointer border',
+                            isCurrent
+                              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-transparent shadow-sm scale-105'
+                              : isAnswered
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100',
+                            isFlagged && !isCurrent && 'ring-2 ring-amber-400/70'
+                          )}
+                        >
+                          {idx + 1}
+                          {isFlagged && (
+                            <span
+                              title="Flagged for review"
+                              className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white"
+                            />
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* Question Counter & Quick Action Bar */}
+              <div className="flex justify-between items-center mb-3.5 flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs sm:text-sm text-slate-700 font-extrabold">
+                    Question {currentQIndex + 1} of {totalQuestions}
+                  </span>
+                  <Badge variant="neutral" size="sm">
+                    {currentQ.type === 'MCQ'
+                      ? 'Multiple Choice'
+                      : currentQ.type === 'TRUE_FALSE'
+                        ? 'True / False'
+                        : 'Written Essay'}
+                  </Badge>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleFlagQuestion(currentQ.id)}
+                    aria-pressed={currentIsFlagged}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer',
+                      currentIsFlagged
+                        ? 'bg-amber-50 text-amber-800 border-amber-300'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    )}
+                  >
+                    <Bookmark size={13} className={currentIsFlagged ? 'fill-amber-500 text-amber-600' : ''} />
+                    <span>{currentIsFlagged ? 'Flagged for Review' : 'Flag for Review'}</span>
+                  </button>
+
+                  {currentIsAnswered && (
+                    <button
+                      type="button"
+                      onClick={() => handleClearResponse(currentQ.id, currentQ.type)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-500 hover:text-red-600 hover:border-red-200 cursor-pointer transition-colors"
+                    >
+                      <Eraser size={12} />
+                      <span>Clear</span>
+                    </button>
+                  )}
+
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-xs text-blue-700 font-extrabold">
+                    {currentQ.points} Points
+                  </span>
+                </div>
+              </div>
+
+              {/* Question Card */}
+              <motion.div
+                key={currentQ.id || currentQIndex}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.18 }}
+                className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-elevated mb-6"
               >
-                Next Question
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                size="md"
-                onClick={handleSubmit}
-                isLoading={isSubmitting}
-              >
-                Finish & Submit Exam
-              </Button>
-            )}
-          </div>
+                <h2 className="text-lg sm:text-xl font-extrabold text-slate-950 mb-5 leading-snug">
+                  {currentQ.prompt}
+                </h2>
+
+                {/* ESSAY Input vs MCQ / TRUE_FALSE Radio Cards */}
+                {currentQ.type === 'ESSAY' ? (
+                  <div className="flex flex-col gap-2">
+                    <textarea
+                      value={textAnswers[currentQ.id] || ''}
+                      onChange={(e) => handleChangeTextAnswer(currentQ.id, e.target.value)}
+                      rows={6}
+                      placeholder="Write your detailed response here..."
+                      className="w-full px-4 py-3 rounded-2xl border border-slate-300 bg-white text-sm sm:text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 resize-y leading-relaxed"
+                    />
+                    <div className="flex justify-between items-center text-xs text-slate-500 px-1">
+                      <span>Draft auto-saved locally. Essay answers are graded by faculty.</span>
+                      <span className="font-semibold tabular-nums">
+                        {(textAnswers[currentQ.id] || '').trim()
+                          ? `${(textAnswers[currentQ.id] || '').trim().split(/\s+/).length} words`
+                          : '0 words'}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {(currentQ.options || []).map((opt, optIdx) => {
+                      const isSelected = selectedAnswers[currentQ.id] === optIdx;
+                      const letter = String.fromCharCode(65 + optIdx);
+                      return (
+                        <div
+                          key={optIdx}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => handleSelectOption(currentQ.id, optIdx)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleSelectOption(currentQ.id, optIdx);
+                            }
+                          }}
+                          className={cn(
+                            'flex items-center gap-3.5 px-4 py-3.5 rounded-2xl border cursor-pointer transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+                            isSelected
+                              ? 'border-blue-600 bg-blue-50/50 shadow-xs ring-2 ring-blue-600/15'
+                              : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80'
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              'w-7 h-7 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 transition-colors border',
+                              isSelected
+                                ? 'bg-blue-600 text-white border-blue-600'
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                            )}
+                          >
+                            {letter}
+                          </div>
+                          <span
+                            className={cn(
+                              'text-sm sm:text-base flex-1',
+                              isSelected ? 'text-slate-950 font-semibold' : 'text-slate-700 font-normal'
+                            )}
+                          >
+                            {opt}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </motion.div>
+
+              {/* Smart Bottom Navigation Controls */}
+              <div className="flex justify-between items-center flex-wrap gap-3">
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={() => setCurrentQIndex(Math.max(0, currentQIndex - 1))}
+                  disabled={currentQIndex === 0}
+                  icon={<ArrowLeft size={14} />}
+                >
+                  Previous
+                </Button>
+
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => setViewMode('review')}
+                    icon={<ClipboardCheck size={14} />}
+                  >
+                    Review Answers
+                  </Button>
+
+                  {currentQIndex < totalQuestions - 1 ? (
+                    <Button
+                      variant="primary"
+                      size="md"
+                      onClick={() => setCurrentQIndex(currentQIndex + 1)}
+                      icon={<ArrowRight size={14} />}
+                    >
+                      Next Question
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      size="md"
+                      onClick={() => setViewMode('review')}
+                      icon={<ClipboardCheck size={14} />}
+                    >
+                      Review Before Submit
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </main>
       </div>
     </>

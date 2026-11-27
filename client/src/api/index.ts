@@ -242,6 +242,9 @@ export const api = {
   async getAssessmentByCourse(courseId: string): Promise<{ assessment: IAssessment | null }> {
     return request(`/assessments/course/${courseId}`);
   },
+  async getAssessmentsByCourse(courseId: string): Promise<{ assessments: IAssessment[] }> {
+    return request(`/assessments/course/${courseId}/list`);
+  },
   async createAssessment(data: {
     courseId: string;
     title: string;
@@ -249,6 +252,8 @@ export const api = {
     instructions?: string;
     durationMinutes?: number;
     passingScorePct?: number;
+    issueCertificate?: boolean;
+    certificateTitle?: string;
     questions: any[];
   }): Promise<{ assessment: IAssessment; message: string }> {
     return request('/assessments', {
@@ -256,10 +261,18 @@ export const api = {
       body: JSON.stringify(data),
     });
   },
-  async submitAssessment(id: string, payload: { answers: any[]; proctoringFlags: any[]; startedAt: string }): Promise<{
+  async submitAssessment(
+    id: string,
+    payload: {
+      answers: Array<{ questionId: string; selectedOption?: number; textAnswer?: string }>;
+      proctoringFlags: any[];
+      startedAt: string;
+    }
+  ): Promise<{
     submission: any;
     percentageScore: number;
     passed: boolean;
+    pendingManualGrading?: boolean;
     certificate?: ICertificate;
   }> {
     return request(`/assessments/${id}/submit`, {
@@ -280,12 +293,12 @@ export const api = {
     return request(`/assessments/${assessmentId}/my-submission`);
   },
   async gradeAssessmentSubmission(submissionId: string, payload: {
-    feedback?: string;
-    gradedAnswers?: Array<{
+    questionGrades: Array<{
       questionId: string;
-      awardedPoints: number;
-      instructorFeedback?: string;
+      scoreAwarded: number;
+      feedback?: string;
     }>;
+    overallFeedback?: string;
   }): Promise<{ submission: IAssessmentSubmission; percentageScore: number; passed: boolean; certificate?: ICertificate; message: string }> {
     return request(`/assessments/submissions/${submissionId}/grade`, {
       method: 'PATCH',

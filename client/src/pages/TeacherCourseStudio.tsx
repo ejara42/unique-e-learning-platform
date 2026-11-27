@@ -3,8 +3,9 @@ import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
-import { ICourse } from '../types';
+import { ICourse, IAssessment, IAssessmentSubmission } from '../types';
 import { cn } from '../lib/utils';
+import { ExamQuestionBuilder, EditableQuestion } from '../components/exam/ExamQuestionBuilder';
 import {
   Check,
   ArrowRight,
@@ -19,11 +20,13 @@ import {
   DollarSign,
   Layers,
   Sparkles,
-  HelpCircle,
   Clock,
   Award,
   BookOpen,
-  ExternalLink
+  ExternalLink,
+  ClipboardCheck,
+  CheckCircle,
+  MessageSquare,
 } from 'lucide-react';
 import { Button, Badge, StatCard, ToastViewport, useToast } from '../components/ui';
 
@@ -31,13 +34,17 @@ export const TeacherCourseStudio: React.FC = () => {
   const { setCurrentPage, openCourse } = useApp();
   const { toast, showToast, dismissToast } = useToast();
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
-  const [activeTab, setActiveTab] = useState<'creator' | 'my-courses'>('creator');
+  const [activeTab, setActiveTab] = useState<'creator' | 'my-courses' | 'exams'>('creator');
   const [existingCourses, setExistingCourses] = useState<ICourse[]>([]);
 
   useEffect(() => {
     api.getCourses()
       .then((res) => {
-        setExistingCourses(res.courses || []);
+        const list = res.courses || [];
+        setExistingCourses(list);
+        if (list.length > 0 && !studioCourseId) {
+          setStudioCourseId(list[0].id);
+        }
       })
       .catch(() => {
         setExistingCourses([]);
@@ -76,20 +83,40 @@ export const TeacherCourseStudio: React.FC = () => {
     'Answer all questions. Browser focus loss, tab switching, and copy-paste events are actively recorded by anti-cheating telemetry.'
   );
   const [examDuration, setExamDuration] = useState(30);
-  const [examType, setExamType] = useState<'FINAL_EXAM' | 'MIDTERM' | 'QUIZ'>('FINAL_EXAM');
+  const [examType, setExamType] = useState<'FINAL_EXAM' | 'MIDTERM' | 'QUIZ' | 'ASSIGNMENT'>('FINAL_EXAM');
   const [passingGrade, setPassingGrade] = useState(75);
+  const [issueCertificate, setIssueCertificate] = useState(true);
+  const [certificateTitle, setCertificateTitle] = useState('');
   const [antiCheatingEnabled, setAntiCheatingEnabled] = useState(true);
   const [hlsTranscoding, setHlsTranscoding] = useState(true);
 
   // Examination Questions
-  const [questions, setQuestions] = useState<Array<{
-    id: string;
-    type: 'MCQ' | 'TRUE_FALSE' | 'ESSAY';
-    prompt: string;
-    options: string[];
-    correctAnswerIndex: number;
-    points: number;
-  }>>([]);
+  const [questions, setQuestions] = useState<EditableQuestion[]>([]);
+
+  // Standalone Exam, Quiz & Grading Studio State
+  const [studioCourseId, setStudioCourseId] = useState('');
+  const [courseAssessments, setCourseAssessments] = useState<IAssessment[]>([]);
+  const [loadingAssessments, setLoadingAssessments] = useState(false);
+  const [standaloneTitle, setStandaloneTitle] = useState('');
+  const [standaloneType, setStandaloneType] = useState<'FINAL_EXAM' | 'MIDTERM' | 'QUIZ' | 'ASSIGNMENT'>('QUIZ');
+  const [standaloneInstructions, setStandaloneInstructions] = useState(
+    'Complete each item carefully. Use Next/Previous and Review your responses before submitting.'
+  );
+  const [standaloneDuration, setStandaloneDuration] = useState(25);
+  const [standalonePassing, setStandalonePassing] = useState(70);
+  const [standaloneIssueCert, setStandaloneIssueCert] = useState(true);
+  const [standaloneCertTitle, setStandaloneCertTitle] = useState('');
+  const [standaloneAntiCheat, setStandaloneAntiCheat] = useState(true);
+  const [standaloneQuestions, setStandaloneQuestions] = useState<EditableQuestion[]>([]);
+  const [isSavingStandaloneExam, setIsSavingStandaloneExam] = useState(false);
+
+  // Submissions & Grading State
+  const [selectedExamForSubmissions, setSelectedExamForSubmissions] = useState<IAssessment | null>(null);
+  const [submissions, setSubmissions] = useState<IAssessmentSubmission[]>([]);
+  const [loadingSubmissions, setLoadingSubmissions] = useState(false);
+  const [gradeScores, setGradeScores] = useState<Record<string, Record<string, number>>>({});
+  const [gradeFeedback, setGradeFeedback] = useState<Record<string, string>>({});
+  const [gradingSubmissionId, setGradingSubmissionId] = useState<string | null>(null);
 
   // Success Feedback
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -127,49 +154,162 @@ export const TeacherCourseStudio: React.FC = () => {
     setModules(updated);
   };
 
-  const handleAddQuestion = (type: 'MCQ' | 'TRUE_FALSE' | 'ESSAY' = 'MCQ') => {
-    const newQ = {
-      id: `q-${Date.now().toString().slice(-4)}`,
-      type,
-      prompt: '',
-      options: type === 'TRUE_FALSE' ? ['True', 'False'] : type === 'ESSAY' ? [] : ['', '', '', ''],
-      correctAnswerIndex: 0,
-      points: 25,
-    };
-    setQuestions([...questions, newQ]);
-  };
-
-  const handleRemoveQuestion = (qIndex: number) => {
-    setQuestions(questions.filter((_, idx) => idx !== qIndex));
-  };
-
-  const handleUpdateQuestion = (qIndex: number, field: string, val: any) => {
-    const updated = [...questions];
-    (updated[qIndex] as any)[field] = val;
-    setQuestions(updated);
-  };
-
-  const handleAddOption = (qIndex: number) => {
-    const updated = [...questions];
-    if (updated[qIndex].options.length >= 6) return;
-    updated[qIndex].options.push(`Option ${String.fromCharCode(65 + updated[qIndex].options.length)}`);
-    setQuestions(updated);
-  };
-
-  const handleRemoveOption = (qIndex: number, optIndex: number) => {
-    const updated = [...questions];
-    if (updated[qIndex].options.length <= 2) return;
-    updated[qIndex].options = updated[qIndex].options.filter((_, idx) => idx !== optIndex);
-    if (updated[qIndex].correctAnswerIndex >= updated[qIndex].options.length) {
-      updated[qIndex].correctAnswerIndex = 0;
+  const loadAssessmentsForCourse = async (targetCourseId: string) => {
+    if (!targetCourseId) {
+      setCourseAssessments([]);
+      return;
     }
-    setQuestions(updated);
+    setLoadingAssessments(true);
+    try {
+      const listRes = api.getAssessmentsByCourse
+        ? await Promise.resolve(api.getAssessmentsByCourse(targetCourseId)).catch(() => ({ assessments: [] as IAssessment[] }))
+        : { assessments: [] as IAssessment[] };
+      if (listRes?.assessments && listRes.assessments.length > 0) {
+        setCourseAssessments(listRes.assessments);
+      } else if (api.getAssessmentByCourse) {
+        const singleRes = await Promise.resolve(api.getAssessmentByCourse(targetCourseId)).catch(() => ({ assessment: null }));
+        setCourseAssessments(singleRes?.assessment ? [singleRes.assessment] : []);
+      } else {
+        setCourseAssessments([]);
+      }
+    } finally {
+      setLoadingAssessments(false);
+    }
   };
 
-  const handleUpdateOption = (qIndex: number, optIndex: number, text: string) => {
-    const updated = [...questions];
-    updated[qIndex].options[optIndex] = text;
-    setQuestions(updated);
+  useEffect(() => {
+    if (activeTab === 'exams' && studioCourseId) {
+      loadAssessmentsForCourse(studioCourseId);
+    }
+  }, [activeTab, studioCourseId]);
+
+  const handlePublishStandaloneExam = async () => {
+    if (!studioCourseId) {
+      showToast({ title: 'Select a course', description: 'Choose a course before publishing an exam or quiz.', tone: 'error' });
+      return;
+    }
+    const validQuestions = standaloneQuestions.filter((q) => q.prompt.trim().length > 0);
+    if (validQuestions.length === 0) {
+      showToast({
+        title: 'Add or import questions',
+        description: 'Add at least one valid question (or import an exam) before publishing.',
+        tone: 'error',
+      });
+      return;
+    }
+
+    setIsSavingStandaloneExam(true);
+    try {
+      const selectedCourse = existingCourses.find((c) => c.id === studioCourseId);
+      const fallbackTitle = `${selectedCourse?.title || 'Course'} - ${
+        standaloneType === 'QUIZ'
+          ? 'Knowledge Quiz'
+          : standaloneType === 'MIDTERM'
+            ? 'Midterm Exam'
+            : standaloneType === 'ASSIGNMENT'
+              ? 'Graded Assignment'
+              : 'Final Certification Exam'
+      }`;
+
+      await api.createAssessment({
+        courseId: studioCourseId,
+        title: standaloneTitle.trim() || fallbackTitle,
+        type: standaloneType,
+        instructions: standaloneInstructions,
+        durationMinutes: standaloneDuration,
+        passingScorePct: standalonePassing,
+        issueCertificate: standaloneIssueCert,
+        certificateTitle: standaloneIssueCert ? standaloneCertTitle.trim() || undefined : undefined,
+        questions: validQuestions,
+      });
+
+      showToast({
+        title: 'Exam / Quiz Published',
+        description: standaloneIssueCert
+          ? 'Assessment published with exam certificate award enabled.'
+          : 'Assessment published to the course syllabus.',
+        tone: 'success',
+      });
+
+      setStandaloneTitle('');
+      setStandaloneCertTitle('');
+      setStandaloneQuestions([]);
+      await loadAssessmentsForCourse(studioCourseId);
+    } catch (err: any) {
+      showToast({
+        title: 'Failed to publish exam',
+        description: err?.message || 'Unable to save assessment.',
+        tone: 'error',
+      });
+    } finally {
+      setIsSavingStandaloneExam(false);
+    }
+  };
+
+  const handleInspectSubmissions = async (exam: IAssessment) => {
+    setSelectedExamForSubmissions(exam);
+    setLoadingSubmissions(true);
+    try {
+      const res = await api.getAssessmentSubmissions(exam.id);
+      const list = res.submissions || [];
+      setSubmissions(list);
+
+      const initialScores: Record<string, Record<string, number>> = {};
+      const initialFeedback: Record<string, string> = {};
+      list.forEach((sub: any) => {
+        const scoreMap: Record<string, number> = {};
+        (exam.questions || []).forEach((q) => {
+          const ans = (sub.answers || []).find((a: any) => a.questionId === q.id);
+          scoreMap[q.id] = ans?.scoreAwarded ?? ans?.awardedPoints ?? 0;
+        });
+        initialScores[sub.id] = scoreMap;
+        initialFeedback[sub.id] = sub.instructorFeedback || '';
+      });
+      setGradeScores(initialScores);
+      setGradeFeedback(initialFeedback);
+    } catch (err: any) {
+      showToast({
+        title: 'Failed to load submissions',
+        description: err?.message || 'Unable to load student submissions.',
+        tone: 'error',
+      });
+      setSubmissions([]);
+    } finally {
+      setLoadingSubmissions(false);
+    }
+  };
+
+  const handleFinalizeSubmissionGrade = async (sub: IAssessmentSubmission) => {
+    if (!selectedExamForSubmissions) return;
+    setGradingSubmissionId(sub.id);
+    try {
+      const qScores = gradeScores[sub.id] || {};
+      const questionGrades = (selectedExamForSubmissions.questions || []).map((q) => ({
+        questionId: q.id,
+        scoreAwarded: Number(qScores[q.id] ?? 0),
+      }));
+
+      await api.gradeAssessmentSubmission(sub.id, {
+        questionGrades,
+        overallFeedback: gradeFeedback[sub.id] || undefined,
+      });
+
+      showToast({
+        title: 'Grades & Certificate Updated',
+        description: 'Student grade finalized. Qualifying learners receive an exam certificate automatically.',
+        tone: 'success',
+      });
+
+      await handleInspectSubmissions(selectedExamForSubmissions);
+    } catch (err: any) {
+      showToast({
+        title: 'Grading failed',
+        description: err?.message || 'Could not finalize submission grade.',
+        tone: 'error',
+      });
+    } finally {
+      setGradingSubmissionId(null);
+    }
   };
 
   const handlePublish = async () => {
@@ -233,6 +373,8 @@ export const TeacherCourseStudio: React.FC = () => {
           instructions: examInstructions,
           durationMinutes: examDuration,
           passingScorePct: passingGrade,
+          issueCertificate,
+          certificateTitle: issueCertificate ? certificateTitle.trim() || undefined : undefined,
           questions: validQuestions,
         }).catch((err) => {
           console.warn('[Assessment Link Warning]', err.message);
@@ -344,6 +486,19 @@ export const TeacherCourseStudio: React.FC = () => {
             <Layers size={16} />
             <span>My Authored Courses ({existingCourses.length})</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('exams')}
+            className={cn(
+              'px-4 py-2 rounded-xl text-sm flex items-center gap-2 cursor-pointer transition-all',
+              activeTab === 'exams'
+                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm shadow-blue-600/25 border-0'
+                : 'bg-white text-slate-700 font-semibold border border-slate-200 hover:bg-slate-50 shadow-xs'
+            )}
+          >
+            <ClipboardCheck size={16} />
+            <span>Exams, Quizzes &amp; Certificates</span>
+          </button>
         </div>
 
         {activeTab === 'my-courses' ? (
@@ -430,7 +585,7 @@ export const TeacherCourseStudio: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex gap-2.5 pt-3.5 border-t border-slate-200">
+                    <div className="flex gap-2 pt-3.5 border-t border-slate-200 flex-wrap">
                       <Button
                         variant="secondary"
                         size="sm"
@@ -443,16 +598,332 @@ export const TeacherCourseStudio: React.FC = () => {
                       <Button
                         variant="primary"
                         size="sm"
-                        onClick={() => openCourse(course.id)}
+                        onClick={() => {
+                          setStudioCourseId(course.id);
+                          setSelectedExamForSubmissions(null);
+                          setActiveTab('exams');
+                        }}
+                        icon={<ClipboardCheck size={14} />}
                         className="flex-1 text-xs"
                       >
-                        View Syllabus
+                        Exams &amp; Grading
                       </Button>
                     </div>
                   </div>
                 ))}
               </div>
             )}
+          </div>
+        ) : activeTab === 'exams' ? (
+          <div className="flex flex-col gap-6 max-w-5xl">
+            {/* Course Selector & Existing Exams */}
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
+                <div>
+                  <Badge variant="primary" size="sm" className="mb-1.5">
+                    Assessment &amp; Certificate Authoring
+                  </Badge>
+                  <h2 className="text-xl font-extrabold text-slate-950 m-0">
+                    Manage Exams, Quizzes &amp; Exam Certificates
+                  </h2>
+                  <p className="text-slate-500 text-sm mt-1 mb-0">
+                    Prepare new quizzes or proctored exams, import question banks from external files/URLs, issue exam certificates, and grade essay submissions.
+                  </p>
+                </div>
+
+                <div className="w-full sm:w-72">
+                  <label className="block text-xs font-bold text-slate-950 mb-1.5">
+                    Target Course
+                  </label>
+                  <select
+                    value={studioCourseId}
+                    onChange={(e) => {
+                      setStudioCourseId(e.target.value);
+                      setSelectedExamForSubmissions(null);
+                    }}
+                    className={inputCls}
+                  >
+                    {existingCourses.length === 0 ? (
+                      <option value="">No courses available yet</option>
+                    ) : (
+                      existingCourses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.title}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              {/* Existing Assessments List */}
+              <div className="border-t border-slate-100 pt-4">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">
+                  Published Exams &amp; Quizzes for Selected Course ({courseAssessments.length})
+                </div>
+
+                {loadingAssessments ? (
+                  <p className="text-xs text-slate-500 py-3">Loading course assessments...</p>
+                ) : courseAssessments.length === 0 ? (
+                  <div className="bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-xs text-slate-600">
+                    No exams or quizzes published for this course yet. Use the builder below to create or import one.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {courseAssessments.map((exam) => (
+                      <div
+                        key={exam.id}
+                        className={cn(
+                          'rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all',
+                          selectedExamForSubmissions?.id === exam.id
+                            ? 'border-blue-500 bg-blue-50/30 ring-2 ring-blue-500/15'
+                            : 'border-slate-200 bg-slate-50/70'
+                        )}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+                            <Badge variant="primary" size="sm">
+                              {exam.type.replace('_', ' ')}
+                            </Badge>
+                            {exam.issueCertificate !== false ? (
+                              <Badge variant="verified" size="sm">
+                                <Award size={11} className="mr-1" /> Certificate ({exam.passingScorePct}%+)
+                              </Badge>
+                            ) : (
+                              <Badge variant="neutral" size="sm">
+                                Practice / Quiz Only
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="font-extrabold text-sm text-slate-950">{exam.title}</div>
+                          {exam.certificateTitle && exam.issueCertificate !== false && (
+                            <div className="text-xs text-emerald-700 font-semibold mt-0.5">
+                              Certificate: {exam.certificateTitle}
+                            </div>
+                          )}
+                          <div className="flex items-center gap-3 text-xs text-slate-500 mt-1.5">
+                            <span>{exam.questions?.length || 0} Questions</span>
+                            <span>•</span>
+                            <span>{exam.durationMinutes} min</span>
+                            <span>•</span>
+                            <span>Pass: {exam.passingScorePct}%</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-2 border-t border-slate-200/80">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => handleInspectSubmissions(exam)}
+                            icon={<CheckCircle size={14} />}
+                            className="flex-1 text-xs"
+                          >
+                            Submissions &amp; Essay Grading
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Submission Inspection & Essay Grading Drawer */}
+            {selectedExamForSubmissions && (
+              <div className="bg-white border border-blue-200 rounded-2xl p-6 shadow-sm">
+                <div className="flex items-center justify-between flex-wrap gap-3 mb-4 pb-3 border-b border-slate-100">
+                  <div>
+                    <h3 className="text-lg font-extrabold text-slate-950 m-0">
+                      Submissions for: {selectedExamForSubmissions.title}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5 mb-0">
+                      Award manual essay scores and finalize submissions to trigger automatic exam certificates.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setSelectedExamForSubmissions(null)}
+                  >
+                    Close Panel
+                  </Button>
+                </div>
+
+                {loadingSubmissions ? (
+                  <p className="text-sm text-slate-500 py-4">Loading learner submissions...</p>
+                ) : submissions.length === 0 ? (
+                  <div className="bg-slate-50 rounded-xl p-6 text-center text-sm text-slate-500">
+                    No learners have submitted this exam or quiz yet.
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    {submissions.map((sub: any) => {
+                      const pct = sub.scorePct ?? sub.totalScore ?? 0;
+                      return (
+                        <div
+                          key={sub.id}
+                          className="border border-slate-200 rounded-xl p-4 bg-slate-50/70 flex flex-col gap-3"
+                        >
+                          <div className="flex items-center justify-between flex-wrap gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-bold text-sm text-slate-950">
+                                Learner ID: {sub.learnerId}
+                              </span>
+                              <Badge variant={sub.passed ? 'verified' : 'pending'} size="sm">
+                                {sub.status} ({pct}%)
+                              </Badge>
+                              {sub.proctoringFlags?.length > 0 && (
+                                <Badge variant="danger" size="sm">
+                                  {sub.proctoringFlags.length} Proctoring Alert(s)
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Question Breakdown & Essay Scoring */}
+                          <div className="flex flex-col gap-2.5">
+                            {(selectedExamForSubmissions.questions || []).map((q, qIdx) => {
+                              const ans = (sub.answers || []).find((a: any) => a.questionId === q.id);
+                              const chosenIdx = ans?.selectedOption ?? ans?.selectedOptionIndex;
+                              const written = ans?.textAnswer ?? ans?.essayAnswer;
+                              const currentAward = gradeScores[sub.id]?.[q.id] ?? ans?.scoreAwarded ?? 0;
+                              return (
+                                <div
+                                  key={q.id}
+                                  className="bg-white border border-slate-200 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                >
+                                  <div className="flex-1 min-w-0">
+                                    <div className="text-xs font-bold text-slate-900 mb-0.5">
+                                      Q{qIdx + 1} ({q.type}): {q.prompt}
+                                    </div>
+                                    <div className="text-xs text-slate-600">
+                                      <span className="font-semibold text-slate-500">Response: </span>
+                                      {q.type === 'ESSAY' ? (
+                                        <span className="text-slate-900">{written || 'No written answer submitted'}</span>
+                                      ) : chosenIdx !== undefined ? (
+                                        <span className="text-slate-900">
+                                          {String.fromCharCode(65 + chosenIdx)}. {q.options?.[chosenIdx] || ''}
+                                        </span>
+                                      ) : (
+                                        <span className="italic text-slate-400">Skipped</span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <label className="text-[11px] font-bold text-slate-600">
+                                      Points (max {q.points}):
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={q.points}
+                                      value={currentAward}
+                                      onChange={(e) => {
+                                        const val = Math.max(0, Math.min(q.points, Number(e.target.value) || 0));
+                                        setGradeScores((prev) => ({
+                                          ...prev,
+                                          [sub.id]: {
+                                            ...(prev[sub.id] || {}),
+                                            [q.id]: val,
+                                          },
+                                        }));
+                                      }}
+                                      className="w-16 h-8 px-2 rounded-lg border border-slate-300 text-xs font-bold text-center bg-white"
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2">
+                            <div className="flex-1 flex items-center gap-2">
+                              <MessageSquare size={15} className="text-slate-400 shrink-0" />
+                              <input
+                                type="text"
+                                value={gradeFeedback[sub.id] || ''}
+                                onChange={(e) =>
+                                  setGradeFeedback((prev) => ({ ...prev, [sub.id]: e.target.value }))
+                                }
+                                placeholder="Overall instructor feedback (optional)..."
+                                className="flex-1 h-9 px-3 rounded-xl border border-slate-300 bg-white text-xs text-slate-900"
+                              />
+                            </div>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="primary"
+                              isLoading={gradingSubmissionId === sub.id}
+                              onClick={() => handleFinalizeSubmissionGrade(sub)}
+                              icon={<Award size={14} />}
+                            >
+                              Finalize Grade &amp; Issue Certificate
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Prepare / Import Standalone Exam or Quiz */}
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs">
+              <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+                <div>
+                  <h3 className="text-lg font-extrabold text-slate-950 m-0">
+                    Prepare New Exam, Quiz or Certificate Assessment
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 mb-0">
+                    Author from scratch or import an exam from JSON, CSV, plain text, public URL, or another course.
+                  </p>
+                </div>
+                <Badge variant="primary" size="sm">
+                  {standaloneQuestions.length} Questions
+                </Badge>
+              </div>
+
+              <ExamQuestionBuilder
+                courseTitle={existingCourses.find((c) => c.id === studioCourseId)?.title}
+                examTitle={standaloneTitle}
+                setExamTitle={setStandaloneTitle}
+                examType={standaloneType}
+                setExamType={setStandaloneType}
+                examInstructions={standaloneInstructions}
+                setExamInstructions={setStandaloneInstructions}
+                examDuration={standaloneDuration}
+                setExamDuration={setStandaloneDuration}
+                passingGrade={standalonePassing}
+                setPassingGrade={setStandalonePassing}
+                issueCertificate={standaloneIssueCert}
+                setIssueCertificate={setStandaloneIssueCert}
+                certificateTitle={standaloneCertTitle}
+                setCertificateTitle={setStandaloneCertTitle}
+                antiCheatingEnabled={standaloneAntiCheat}
+                setAntiCheatingEnabled={setStandaloneAntiCheat}
+                questions={standaloneQuestions}
+                setQuestions={setStandaloneQuestions}
+                existingCourses={existingCourses}
+                onNotify={(t, d, tone) => showToast({ title: t, description: d, tone })}
+              />
+
+              <div className="flex justify-end pt-5 mt-5 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  isLoading={isSavingStandaloneExam}
+                  onClick={handlePublishStandaloneExam}
+                  icon={<Award size={16} />}
+                >
+                  Publish Exam / Quiz to Course
+                </Button>
+              </div>
+            </div>
           </div>
         ) : (
           <>
@@ -882,410 +1353,37 @@ export const TeacherCourseStudio: React.FC = () => {
                   </Badge>
                 </div>
                 <p className="text-slate-500 text-sm mb-6 mt-0">
-                  Author the formal course examination, define objective questions and correct answer keys, and set passing score thresholds for official certificate generation.
+                  Author or import an exam/quiz, configure automated or manual essay grading, preview the learner experience, and enable exam certificate issuance.
                 </p>
 
-                {/* Exam Parameters Card */}
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 mb-7 flex flex-col gap-4">
-                  <div className="font-bold text-sm sm:text-base text-slate-950 flex items-center gap-2">
-                    <Award size={18} className="text-blue-700" />
-                    <span>Examination Parameters & Benchmark</span>
-                  </div>
+                <ExamQuestionBuilder
+                  courseTitle={title}
+                  examTitle={examTitle}
+                  setExamTitle={setExamTitle}
+                  examType={examType}
+                  setExamType={setExamType}
+                  examInstructions={examInstructions}
+                  setExamInstructions={setExamInstructions}
+                  examDuration={examDuration}
+                  setExamDuration={setExamDuration}
+                  passingGrade={passingGrade}
+                  setPassingGrade={setPassingGrade}
+                  issueCertificate={issueCertificate}
+                  setIssueCertificate={setIssueCertificate}
+                  certificateTitle={certificateTitle}
+                  setCertificateTitle={setCertificateTitle}
+                  antiCheatingEnabled={antiCheatingEnabled}
+                  setAntiCheatingEnabled={setAntiCheatingEnabled}
+                  hlsTranscoding={hlsTranscoding}
+                  setHlsTranscoding={setHlsTranscoding}
+                  showBandwidthOption
+                  questions={questions}
+                  setQuestions={setQuestions}
+                  existingCourses={existingCourses}
+                  onNotify={(t, d, tone) => showToast({ title: t, description: d, tone })}
+                />
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-950 mb-1.5">
-                        Examination Title
-                      </label>
-                      <input
-                        type="text"
-                        value={examTitle}
-                        onChange={(e) => setExamTitle(e.target.value)}
-                        placeholder={title ? `${title} Official Examination` : 'Official Certificate Examination'}
-                        className={inputCls}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-950 mb-1.5">
-                        Examination Classification
-                      </label>
-                      <select
-                        value={examType}
-                        onChange={(e) => setExamType(e.target.value as any)}
-                        className={inputCls}
-                      >
-                        <option value="FINAL_EXAM">Final Certification Examination</option>
-                        <option value="MIDTERM">Proctored Midterm Exam</option>
-                        <option value="QUIZ">Curriculum Knowledge Quiz</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-950 mb-1.5">
-                        Time Limit (Minutes)
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <Clock size={16} className="text-slate-400" />
-                        <input
-                          type="number"
-                          value={examDuration}
-                          onChange={(e) => setExamDuration(Math.max(5, Math.min(360, parseInt(e.target.value, 10) || 30)))}
-                          min={5}
-                          max={360}
-                          className="h-10 w-24 px-3 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 outline-none focus:border-blue-600"
-                        />
-                        <span className="text-xs text-slate-500">minutes</span>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-950 mb-1.5">
-                        Minimum Passing Grade (%)
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck size={16} className="text-slate-400" />
-                        <input
-                          type="number"
-                          value={passingGrade}
-                          onChange={(e) => setPassingGrade(Math.max(50, Math.min(100, parseInt(e.target.value, 10) || 75)))}
-                          min={50}
-                          max={100}
-                          className="h-10 w-24 px-3 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 outline-none focus:border-blue-600"
-                        />
-                        <span className="text-xs text-slate-500">% required to graduate</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-950 mb-1.5">
-                      Candidate Instructions
-                    </label>
-                    <textarea
-                      value={examInstructions}
-                      onChange={(e) => setExamInstructions(e.target.value)}
-                      rows={2}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 resize-y"
-                    />
-                  </div>
-
-                  {/* Anti-Cheating & Adaptive Media Toggles */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1">
-                    <div className="flex items-center justify-between px-3.5 py-3 bg-white rounded-xl border border-slate-200">
-                      <div>
-                        <div className="font-bold text-sm text-slate-950 flex items-center gap-1.5">
-                          <ShieldCheck size={15} className="text-blue-700" />
-                          <span>Anti-Cheating Telemetry</span>
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5">
-                          Enforces tab focus & detects window blur
-                        </div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={antiCheatingEnabled}
-                        onChange={(e) => setAntiCheatingEnabled(e.target.checked)}
-                        className="w-4 h-4 accent-blue-700 cursor-pointer"
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between px-3.5 py-3 bg-white rounded-xl border border-slate-200">
-                      <div>
-                        <div className="font-bold text-sm text-slate-950 flex items-center gap-1.5">
-                          <Sparkles size={15} className="text-blue-700" />
-                          <span>Adaptive Multi-Bitrate</span>
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5">
-                          Optimizes bandwidth for low-speed connections
-                        </div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={hlsTranscoding}
-                        onChange={(e) => setHlsTranscoding(e.target.checked)}
-                        className="w-4 h-4 accent-blue-700 cursor-pointer"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Questions Section Header */}
-                <div className="flex items-center justify-between mb-4 flex-wrap gap-2.5">
-                  <div>
-                    <h3 className="text-base sm:text-lg font-extrabold text-slate-950 m-0">
-                      Curated Examination Questions ({questions.length})
-                    </h3>
-                    <p className="text-slate-500 text-xs mt-0.5 mb-0">
-                      Mark the correct option radio button for automated grading. Keys remain encrypted on server.
-                    </p>
-                  </div>
-
-                  {/* Add Question Actions */}
-                  <div className="flex gap-2 flex-wrap">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handleAddQuestion('MCQ')}
-                      icon={<Plus size={14} />}
-                    >
-                      Add MCQ
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handleAddQuestion('TRUE_FALSE')}
-                      icon={<Plus size={14} />}
-                    >
-                      Add True/False
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handleAddQuestion('ESSAY')}
-                      icon={<Plus size={14} />}
-                    >
-                      Add Essay
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Question Cards List */}
-                <div className="flex flex-col gap-4 mb-7">
-                  {questions.length === 0 ? (
-                    <div className="bg-white border-2 border-dashed border-slate-300 rounded-xl py-9 px-5 text-center">
-                      <FileText size={38} className="text-slate-400 mx-auto mb-3" />
-                      <h4 className="m-0 mb-1.5 text-base font-bold text-slate-900">
-                        No Examination Questions Added Yet
-                      </h4>
-                      <p className="mt-0 mx-auto mb-5 text-sm text-slate-500 max-w-md">
-                        Build your official certification examination by creating custom Multiple Choice, True/False, or Essay questions. Questions are evaluated live with anti-cheating telemetry.
-                      </p>
-                      <div className="flex gap-2.5 justify-center flex-wrap">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => handleAddQuestion('MCQ')}
-                          icon={<Plus size={14} />}
-                        >
-                          + Add Multiple Choice
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => handleAddQuestion('TRUE_FALSE')}
-                          icon={<Plus size={14} />}
-                        >
-                          + Add True / False
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => handleAddQuestion('ESSAY')}
-                          icon={<Plus size={14} />}
-                        >
-                          + Add Essay
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    questions.map((q, qIdx) => (
-                      <div
-                        key={q.id || qIdx}
-                        className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs transition-colors"
-                      >
-                        {/* Question Header Bar */}
-                        <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100 flex-wrap gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="bg-slate-900 text-white font-extrabold text-xs px-2 py-0.5 rounded">
-                              Question {qIdx + 1}
-                            </span>
-                            <Badge
-                              variant={q.type === 'MCQ' ? 'primary' : q.type === 'TRUE_FALSE' ? 'verified' : 'pending'}
-                              size="sm"
-                            >
-                              {q.type === 'MCQ' ? 'Multiple Choice' : q.type === 'TRUE_FALSE' ? 'True / False' : 'Essay Prompt'}
-                            </Badge>
-                          </div>
-
-                          <div className="flex items-center gap-3">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-xs font-semibold text-slate-600">Score Points:</span>
-                              <input
-                                type="number"
-                                value={q.points}
-                                onChange={(e) => handleUpdateQuestion(qIdx, 'points', Math.max(1, parseInt(e.target.value, 10) || 1))}
-                                min={1}
-                                max={100}
-                                className="w-14 h-8 rounded-lg border border-slate-300 text-xs font-bold text-center px-1 outline-none focus:border-blue-600"
-                              />
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveQuestion(qIdx)}
-                              title="Remove question"
-                              className="bg-transparent border-0 text-slate-400 hover:text-red-500 cursor-pointer p-1 rounded flex items-center transition-colors"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Question Prompt Field */}
-                        <div className="mb-3.5">
-                          <label className="block text-xs font-bold text-slate-950 mb-1">
-                            Question Text & Prompt *
-                          </label>
-                          <textarea
-                            value={q.prompt}
-                            onChange={(e) => handleUpdateQuestion(qIdx, 'prompt', e.target.value)}
-                            placeholder="Type the exact question prompt here..."
-                            rows={2}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 resize-y"
-                            required
-                          />
-                        </div>
-
-                        {/* MCQ Options Configuration */}
-                        {q.type === 'MCQ' && (
-                          <div>
-                            <div className="text-xs font-bold text-slate-950 mb-2 flex items-center justify-between">
-                              <span>Answer Choices (Select radio button for the correct answer):</span>
-                              {q.options.length < 6 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleAddOption(qIdx)}
-                                  className="bg-transparent border-0 text-blue-700 hover:text-blue-800 font-bold text-xs cursor-pointer inline-flex items-center gap-1"
-                                >
-                                  <Plus size={13} /> Add Choice
-                                </button>
-                              )}
-                            </div>
-
-                            <div className="flex flex-col gap-2">
-                              {q.options.map((opt, optIdx) => {
-                                const isCorrect = q.correctAnswerIndex === optIdx;
-                                return (
-                                  <div
-                                    key={optIdx}
-                                    className={cn(
-                                      'flex items-center gap-2.5 border rounded-lg px-3 py-2 transition-all',
-                                      isCorrect ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'
-                                    )}
-                                  >
-                                    <label className="flex items-center gap-1.5 cursor-pointer m-0">
-                                      <input
-                                        type="radio"
-                                        name={`correct-ans-${qIdx}`}
-                                        checked={isCorrect}
-                                        onChange={() => handleUpdateQuestion(qIdx, 'correctAnswerIndex', optIdx)}
-                                        className="w-4 h-4 accent-emerald-600 cursor-pointer"
-                                      />
-                                      <span
-                                        className={cn(
-                                          'text-xs font-extrabold w-5',
-                                          isCorrect ? 'text-emerald-800' : 'text-slate-600'
-                                        )}
-                                      >
-                                        {String.fromCharCode(65 + optIdx)}.
-                                      </span>
-                                    </label>
-
-                                    <input
-                                      type="text"
-                                      value={opt}
-                                      onChange={(e) => handleUpdateOption(qIdx, optIdx, e.target.value)}
-                                      placeholder={`Option ${String.fromCharCode(65 + optIdx)} description...`}
-                                      className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-blue-600"
-                                      required
-                                    />
-
-                                    {isCorrect && (
-                                      <span className="text-xs font-extrabold text-emerald-700 whitespace-nowrap">
-                                        Correct Key ✓
-                                      </span>
-                                    )}
-
-                                    {q.options.length > 2 && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleRemoveOption(qIdx, optIdx)}
-                                        title="Remove option"
-                                        className="bg-transparent border-0 text-slate-400 hover:text-red-500 cursor-pointer p-0.5"
-                                      >
-                                        <Trash2 size={14} />
-                                      </button>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* True / False Configuration */}
-                        {q.type === 'TRUE_FALSE' && (
-                          <div>
-                            <div className="text-xs font-bold text-slate-950 mb-2">
-                              Correct Answer Key:
-                            </div>
-                            <div className="flex flex-col sm:flex-row gap-3.5">
-                              {['True', 'False'].map((label, optIdx) => {
-                                const isCorrect = q.correctAnswerIndex === optIdx;
-                                return (
-                                  <label
-                                    key={label}
-                                    className={cn(
-                                      'flex-1 flex items-center gap-2.5 px-4 py-2.5 rounded-lg border cursor-pointer transition-colors',
-                                      isCorrect ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-slate-50'
-                                    )}
-                                  >
-                                    <input
-                                      type="radio"
-                                      name={`tf-ans-${qIdx}`}
-                                      checked={isCorrect}
-                                      onChange={() => handleUpdateQuestion(qIdx, 'correctAnswerIndex', optIdx)}
-                                      className="w-4 h-4 accent-emerald-600 cursor-pointer"
-                                    />
-                                    <span
-                                      className={cn(
-                                        'text-sm font-bold',
-                                        isCorrect ? 'text-emerald-800' : 'text-slate-950'
-                                      )}
-                                    >
-                                      {label} {isCorrect ? '(Correct Key ✓)' : ''}
-                                    </span>
-                                  </label>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Essay Configuration Note */}
-                        {q.type === 'ESSAY' && (
-                          <div className="bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-lg text-xs text-amber-800 flex items-center gap-2">
-                            <HelpCircle size={16} className="shrink-0" />
-                            <span>
-                              Essay and open-ended written responses are held in the grading queue for instructor manual evaluation.
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                <div className="flex justify-between pt-4 border-t border-slate-100">
+                <div className="flex justify-between pt-6 mt-6 border-t border-slate-100">
                   <Button
                     type="button"
                     variant="secondary"
@@ -1302,7 +1400,7 @@ export const TeacherCourseStudio: React.FC = () => {
                     onClick={() => setCurrentStep(4)}
                     icon={<ArrowRight size={15} />}
                   >
-                    Next: Review & Publish
+                    Next: Review &amp; Publish
                   </Button>
                 </div>
               </div>
@@ -1312,7 +1410,7 @@ export const TeacherCourseStudio: React.FC = () => {
             {currentStep === 4 && (
               <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs max-w-4xl">
                 <h2 className="text-xl font-extrabold text-slate-950 mb-1.5 mt-0">
-                  4. Review Curriculum & Examination Dossier
+                  4. Review Curriculum &amp; Examination Dossier
                 </h2>
                 <p className="text-slate-500 mb-5 text-sm mt-0">
                   Verify syllabus structure, assessment passing benchmark, and catalog discovery before publishing.
@@ -1371,7 +1469,11 @@ export const TeacherCourseStudio: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                    <Badge variant="verified">SHA-256 Verified Certificate</Badge>
+                    <Badge variant={issueCertificate ? 'verified' : 'neutral'}>
+                      {issueCertificate
+                        ? certificateTitle.trim() || 'SHA-256 Verified Certificate'
+                        : 'Practice Assessment (No Certificate)'}
+                    </Badge>
                   </div>
                 </div>
 

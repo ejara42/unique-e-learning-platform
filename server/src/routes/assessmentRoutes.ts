@@ -19,7 +19,17 @@ const router = Router();
 // POST /api/assessments - Instructor or Admin creates an assessment/exam for a course
 router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateBody(createAssessmentSchema), async (req: AuthRequest, res: Response) => {
   try {
-    const { courseId, title, type, instructions, durationMinutes, passingScorePct, questions } = req.body;
+    const {
+      courseId,
+      title,
+      type,
+      instructions,
+      durationMinutes,
+      passingScorePct,
+      issueCertificate,
+      certificateTitle,
+      questions,
+    } = req.body;
 
     const course = await repo.getCourseById(courseId);
     if (!course) {
@@ -45,14 +55,22 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
       points: q.points || 1,
     }));
 
+    const resolvedType = type || 'FINAL_EXAM';
+    const resolvedIssueCertificate =
+      typeof issueCertificate === 'boolean'
+        ? issueCertificate
+        : resolvedType === 'FINAL_EXAM' || resolvedType === 'MIDTERM';
+
     const newAssessment: IAssessment = {
       id: `assessment-${uuidv4().slice(0, 8)}`,
       courseId,
       title: title || `${course.title} Examination`,
-      type: type || 'FINAL_EXAM',
+      type: resolvedType,
       instructions: instructions || 'Please complete all questions before the countdown timer expires. Tab switching is logged.',
       durationMinutes: durationMinutes || 30,
       passingScorePct: passingScorePct || 75,
+      issueCertificate: resolvedIssueCertificate,
+      certificateTitle: certificateTitle?.trim() || undefined,
       questions: formattedQuestions,
     };
 
@@ -64,6 +82,49 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
     });
   } catch (err: any) {
     res.status(500).json({ message: 'Failed to create assessment', error: err.message });
+  }
+});
+
+// GET /api/assessments/course/:courseId/list - List all quizzes & exams authored for a course
+router.get('/course/:courseId/list', requireAuth, validateParams(courseIdParamsSchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const courseId = req.params.courseId as string;
+    const course = await repo.getCourseById(courseId);
+    if (!course) {
+      res.status(404).json({ message: 'Course not found' });
+      return;
+    }
+
+    const assessments = await repo.getAssessmentsByCourseId(courseId);
+    const isInstructorOrAdmin =
+      (req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN') ||
+      (req.user?.activeRole === 'INSTRUCTOR' && (course.instructorId === req.user?.id || !course.instructorId)) ||
+      (req.user?.activeRole === 'INSTITUTION_ADMIN' && req.user?.institutionId === course.tenantId);
+
+    const sanitized = assessments.map((assessment) => ({
+      id: assessment.id,
+      courseId: assessment.courseId,
+      title: assessment.title,
+      type: assessment.type,
+      instructions: assessment.instructions,
+      durationMinutes: assessment.durationMinutes,
+      passingScorePct: assessment.passingScorePct,
+      issueCertificate: assessment.issueCertificate !== false,
+      certificateTitle: assessment.certificateTitle,
+      questions: isInstructorOrAdmin
+        ? assessment.questions
+        : assessment.questions.map((q) => ({
+            id: q.id,
+            type: q.type,
+            prompt: q.prompt,
+            options: q.options,
+            points: q.points,
+          })),
+    }));
+
+    res.json({ assessments: sanitized });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Error retrieving assessments for course', error: err.message });
   }
 });
 
@@ -106,6 +167,8 @@ router.get('/course/:courseId', requireAuth, validateParams(courseIdParamsSchema
         instructions: assessment.instructions,
         durationMinutes: assessment.durationMinutes,
         passingScorePct: assessment.passingScorePct,
+        issueCertificate: assessment.issueCertificate !== false,
+        certificateTitle: assessment.certificateTitle,
         questions,
       },
     });
@@ -171,6 +234,8 @@ router.get('/:id', requireAuth, validateParams(identifierParamsSchema), async (r
         instructions: assessment.instructions,
         durationMinutes: assessment.durationMinutes,
         passingScorePct: assessment.passingScorePct,
+        issueCertificate: assessment.issueCertificate !== false,
+        certificateTitle: assessment.certificateTitle,
         questions: safeQuestions,
       },
     });
@@ -293,9 +358,10 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
 
     await repo.createSubmission(submission);
 
-    // If passed, auto-issue digital certificate with SHA-256 seal (or reuse existing valid credential)
+    // If passed and certificate issuance is enabled, auto-issue digital certificate with SHA-256 seal
     let certificate: ICertificate | undefined;
-    if (passed) {
+    const shouldIssueCertificate = assessment.issueCertificate !== false;
+    if (passed && shouldIssueCertificate) {
       const existingCert = await CertificateModel.findOne({
         courseId: assessment.courseId,
         learnerId,
@@ -306,6 +372,7 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
         certificate = existingCert;
       } else {
         const isDistinction = percentageScore >= 90;
+        const customCertTitle = assessment.certificateTitle?.trim();
         const certNumber = `EDU-${new Date().getFullYear()}-${uuidv4().slice(0, 4).toUpperCase()}-${uuidv4().slice(0, 4).toUpperCase()}`;
         const verificationHash = require('crypto')
           .createHash('sha256')
@@ -326,20 +393,13 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
           gradePercentage: percentageScore,
           qrCodeData: `https://edusphere.io/verify/${certNumber}`,
           status: 'VALID',
-          type: isDistinction ? 'ACHIEVEMENT' : 'COMPLETION',
-          achievementTitle: isDistinction ? 'Certificate of Academic Excellence with Distinction' : undefined,
+          type: isDistinction || customCertTitle ? 'ACHIEVEMENT' : 'COMPLETION',
+          achievementTitle:
+            customCertTitle || (isDistinction ? 'Certificate of Academic Excellence with Distinction' : undefined),
         };
 
         if (certificate) {
           await repo.createCertificate(certificate);
-        try {
-          await EnrollmentModel.updateOne(
-            { courseId: submission.courseId, learnerId: submission.learnerId },
-            { $set: { certificateId: certificate.certificateNumber, status: 'COMPLETED' } }
-          );
-        } catch {
-          // non-fatal
-        }
           try {
             await EnrollmentModel.updateOne(
               { courseId: assessment.courseId, learnerId },
@@ -354,9 +414,11 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
 
     res.json({
       message: passed
-        ? (certificate?.type === 'ACHIEVEMENT'
+        ? !shouldIssueCertificate
+          ? 'Assessment graded: PASSED! Your score has been recorded.'
+          : certificate?.type === 'ACHIEVEMENT'
             ? 'Assessment graded: PASSED WITH DISTINCTION! Achievement certificate awarded.'
-            : 'Assessment graded: PASSED! Course completion certificate issued.')
+            : 'Assessment graded: PASSED! Course completion certificate issued.'
         : 'Assessment graded: Result below passing threshold.',
       submission,
       percentageScore,
@@ -445,9 +507,9 @@ router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'I
 
     await submission.save();
 
-    // Auto-issue digital certificate if passing criteria are now satisfied
+    // Auto-issue digital certificate if passing criteria and certificate settings are satisfied
     let certificate: ICertificate | undefined;
-    if (submission.passed) {
+    if (submission.passed && assessment.issueCertificate !== false) {
       const existingCert = await CertificateModel.findOne({
         courseId: submission.courseId,
         learnerId: submission.learnerId,
@@ -457,7 +519,9 @@ router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'I
       if (existingCert) {
         certificate = existingCert;
       } else {
+        const learner = await repo.getUserById(submission.learnerId);
         const isDistinction = submission.percentageScore >= 90;
+        const customCertTitle = assessment.certificateTitle?.trim();
         const certNumber = `EDU-${new Date().getFullYear()}-${uuidv4().slice(0, 4).toUpperCase()}-${uuidv4().slice(0, 4).toUpperCase()}`;
         const verificationHash = require('crypto')
           .createHash('sha256')
@@ -470,7 +534,7 @@ router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'I
           verificationHash,
           tenantId: course?.tenantId || null,
           learnerId: submission.learnerId,
-          learnerName: req.user?.fullName || 'Academic Scholar',
+          learnerName: learner?.fullName || 'Academic Scholar',
           courseId: submission.courseId,
           courseTitle: course?.title || 'Certified Course',
           institutionName: course?.institutionName,
@@ -478,8 +542,9 @@ router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'I
           gradePercentage: submission.percentageScore,
           qrCodeData: `https://edusphere.io/verify/${certNumber}`,
           status: 'VALID',
-          type: isDistinction ? 'ACHIEVEMENT' : 'COMPLETION',
-          achievementTitle: isDistinction ? 'Certificate of Academic Excellence with Distinction' : undefined,
+          type: isDistinction || customCertTitle ? 'ACHIEVEMENT' : 'COMPLETION',
+          achievementTitle:
+            customCertTitle || (isDistinction ? 'Certificate of Academic Excellence with Distinction' : undefined),
         };
 
         await repo.createCertificate(certificate);

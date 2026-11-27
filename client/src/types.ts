@@ -160,6 +160,8 @@ export interface IAssessment {
   instructions: string;
   durationMinutes: number;
   passingScorePct: number;
+  issueCertificate?: boolean;
+  certificateTitle?: string;
   questions: IQuestion[];
 }
 

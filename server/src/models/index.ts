@@ -304,6 +304,8 @@ export interface IAssessmentDocument extends Document {
   instructions: string;
   durationMinutes: number;
   passingScorePct: number;
+  issueCertificate?: boolean;
+  certificateTitle?: string;
   questions: Array<{
     id: string;
     type: 'MCQ' | 'TRUE_FALSE' | 'ESSAY';
@@ -326,6 +328,8 @@ export const AssessmentSchema = new Schema<IAssessmentDocument>({
   instructions: String,
   durationMinutes: { type: Number, default: 30 },
   passingScorePct: { type: Number, default: 70 },
+  issueCertificate: { type: Boolean, default: true },
+  certificateTitle: { type: String },
   questions: [{
     id: String,
     type: { type: String, enum: ['MCQ', 'TRUE_FALSE', 'ESSAY'], default: 'MCQ' },

@@ -11,6 +11,7 @@ import {
   UserRole,
   IStudentIntervention,
   IInstitutionalAnnouncement,
+  INotification,
 } from '../types';
 
 export class ApiError extends Error {
@@ -45,6 +46,46 @@ const API_BASE = rawApiUrl
     : `${rawApiUrl.replace(/\/+$/, '')}/api`
   : '/api';
 
+export function getApiBaseUrl(): string {
+  return API_BASE;
+}
+
+export function getSocketBaseUrl(): string {
+  if (rawApiUrl) {
+    return rawApiUrl.replace(/\/+$/, '').replace(/\/api$/, '');
+  }
+  return typeof window !== 'undefined' ? window.location.origin : '';
+}
+
+export function getActiveTenantSlug(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const querySlug = new URLSearchParams(window.location.search).get('tenant')?.trim().toLowerCase();
+    if (querySlug && /^[a-z0-9-]{2,64}$/.test(querySlug)) {
+      sessionStorage.setItem('edusphere_tenant_slug', querySlug);
+      return querySlug;
+    }
+    const hostname = window.location.hostname.toLowerCase();
+    if (
+      hostname &&
+      hostname !== 'localhost' &&
+      hostname !== '127.0.0.1' &&
+      !hostname.endsWith('.pages.dev') &&
+      !hostname.endsWith('.onrender.com')
+    ) {
+      const parts = hostname.split('.');
+      const sub = parts.length >= 3 ? parts[0] : '';
+      if (sub && !['www', 'api', 'app', 'stream'].includes(sub) && /^[a-z0-9-]{2,64}$/.test(sub)) {
+        return sub;
+      }
+    }
+    const stored = sessionStorage.getItem('edusphere_tenant_slug');
+    return stored && /^[a-z0-9-]{2,64}$/.test(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
 function getAuthHeader(): Record<string, string> {
   const token = localStorage.getItem('edusphere_token');
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -55,9 +96,11 @@ function getRequestTimeoutMs() {
 }
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const tenantSlug = getActiveTenantSlug();
   const headers = {
     'Content-Type': 'application/json',
     ...getAuthHeader(),
+    ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
     ...options.headers,
   };
 
@@ -551,6 +594,145 @@ export const api = {
     return request('/principal/announcements', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+
+  // ============================================================================
+  // MULTI-TENANT PORTAL BRANDING & SUBDOMAIN RESOLUTION
+  // ============================================================================
+  async resolveTenantPortal(params?: {
+    slug?: string;
+    host?: string;
+  }): Promise<{ tenant: ITenant | null; resolvedBy: string }> {
+    const query = new URLSearchParams();
+    if (params?.slug) query.set('slug', params.slug);
+    if (params?.host) query.set('host', params.host);
+    const suffix = query.toString() ? `?${query.toString()}` : '';
+    return request(`/tenants/resolve${suffix}`);
+  },
+  async updateTenantCustomization(
+    tenantId: string,
+    payload: {
+      name?: string;
+      domains?: string[];
+      branding?: Partial<ITenant['branding']>;
+      settings?: Partial<ITenant['settings']>;
+    }
+  ): Promise<{ message: string; tenant: ITenant }> {
+    return request(`/tenants/${encodeURIComponent(tenantId)}/customization`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  // ============================================================================
+  // PDF CERTIFICATE DOWNLOAD & TIMED EXAM SESSIONS
+  // ============================================================================
+  getCertificatePdfUrl(code: string): string {
+    return `${API_BASE}/certificates/${encodeURIComponent(code)}/pdf`;
+  },
+  async downloadCertificatePdf(code: string): Promise<Blob> {
+    const res = await fetch(`${API_BASE}/certificates/${encodeURIComponent(code)}/pdf`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      throw new ApiError('Unable to generate PDF certificate at this time.', res.status, 'PDF_ERROR');
+    }
+    return res.blob();
+  },
+  async startAssessmentAttempt(assessmentId: string): Promise<{ attempt: any; resumed: boolean }> {
+    return request(`/assessments/${encodeURIComponent(assessmentId)}/start`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  // ============================================================================
+  // REAL-TIME NOTIFICATIONS
+  // ============================================================================
+  async getNotifications(): Promise<{ notifications: INotification[]; unreadCount: number }> {
+    return request('/notifications');
+  },
+  async markNotificationRead(id: string): Promise<{ notification: INotification }> {
+    return request(`/notifications/${encodeURIComponent(id)}/read`, {
+      method: 'PATCH',
+      body: JSON.stringify({}),
+    });
+  },
+  async markAllNotificationsRead(): Promise<{ message: string }> {
+    return request('/notifications/read-all', {
+      method: 'PATCH',
+      body: JSON.stringify({}),
+    });
+  },
+
+  // ============================================================================
+  // GEMINI AI TUTOR & QUIZ GENERATOR
+  // ============================================================================
+  async getAiStatus(): Promise<{ configured: boolean; model: string }> {
+    return request('/ai/status');
+  },
+  async askAiTutor(payload: {
+    courseId: string;
+    lessonId?: string;
+    lessonTitle?: string;
+    lessonContext?: string;
+    question: string;
+    language?: string;
+    history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+  }): Promise<{ reply: string; model: string }> {
+    return request('/ai/tutor', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  async generateAiQuiz(payload: {
+    topic: string;
+    sourceMaterial?: string;
+    level?: string;
+    count?: number;
+    includeTypes?: Array<'MCQ' | 'TRUE_FALSE' | 'ESSAY'>;
+    language?: string;
+  }): Promise<{ questions: any[]; model: string }> {
+    return request('/ai/generate-quiz', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  // ============================================================================
+  // GOOGLE CLASSROOM OAUTH2 SYNC
+  // ============================================================================
+  async getGoogleClassroomStatus(): Promise<{
+    configured: boolean;
+    connected: boolean;
+    email?: string;
+    connectedAt?: string;
+  }> {
+    return request('/integrations/google/status');
+  },
+  async getGoogleClassroomAuthUrl(): Promise<{ authUrl: string }> {
+    return request('/integrations/google/auth-url');
+  },
+  async getGoogleClassroomCourses(): Promise<{ courses: any[] }> {
+    return request('/integrations/google/courses');
+  },
+  async importGoogleClassroomCourse(payload: {
+    classroomId: string;
+    category?: string;
+    level?: string;
+    passingScorePct?: number;
+  }): Promise<{ message: string; course: ICourse; importedCourseworkCount: number }> {
+    return request('/integrations/google/import-course', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  async disconnectGoogleClassroom(): Promise<{ connected: boolean }> {
+    return request('/integrations/google/disconnect', {
+      method: 'POST',
+      body: JSON.stringify({}),
     });
   },
 };

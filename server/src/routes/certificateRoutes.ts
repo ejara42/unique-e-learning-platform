@@ -1,7 +1,9 @@
 import { Router, Request, Response } from 'express';
 import { repo } from '../data/dbRepository';
+import { config } from '../config';
 import { cacheService } from '../cache/cacheService';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { generateCertificatePdfBuffer } from '../services/certificatePdfService';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
 import { certificateCodeParamsSchema, certificateRevokeSchema, emptyQuerySchema, identifierParamsSchema } from '../validation/schemas';
 
@@ -15,6 +17,35 @@ router.get('/', requireAuth, validateQuery(emptyQuerySchema), async (req: AuthRe
     res.json({ certificates: userCerts });
   } catch (err: any) {
     res.status(500).json({ message: 'Error retrieving certificates', error: err.message });
+  }
+});
+
+// GET /api/certificates/:code/pdf - Generate & download verifiable institutional PDF diploma
+router.get('/:code/pdf', validateParams(certificateCodeParamsSchema), validateQuery(emptyQuerySchema), async (req: Request, res: Response) => {
+  try {
+    const code = String(req.params.code);
+    const certificate = await repo.getCertificateByCode(code);
+    if (!certificate) {
+      res.status(404).json({ message: 'Certificate not found for PDF generation.' });
+      return;
+    }
+
+    const tenant = certificate.tenantId ? await repo.getTenantById(certificate.tenantId).catch(() => null) : null;
+    const tenantOrigin = tenant?.domains?.[0] ? `https://${tenant.domains[0]}` : config.apiBaseUrl;
+    const verifyUrl = certificate.qrCodeData || `${tenantOrigin}/verify/${certificate.certificateNumber}`;
+
+    const pdfBuffer = await generateCertificatePdfBuffer({
+      certificate,
+      tenant,
+      verifyUrl,
+    });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${certificate.certificateNumber}.pdf"`);
+    res.setHeader('Content-Length', String(pdfBuffer.length));
+    res.send(pdfBuffer);
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to generate PDF certificate', error: err.message });
   }
 });
 
@@ -41,11 +72,15 @@ router.get('/verify/:code', validateParams(certificateCodeParamsSchema), validat
       return;
     }
 
+    const tenant = certificate.tenantId ? await repo.getTenantById(certificate.tenantId).catch(() => null) : null;
+    const branding = tenant?.branding || null;
+
     if (certificate.status === 'REVOKED') {
       const responsePayload = {
         valid: false,
         status: 'REVOKED',
         certificate,
+        branding,
         message: `This certificate was REVOKED on safety/academic grounds. Reason: ${certificate.revocationReason || 'Administrative revocation'}`,
       };
       await cacheService.set(cacheKey, { statusHttp: 200, body: responsePayload }, { ttlSeconds: 1800, tags: [`cert:${code}`] });
@@ -58,6 +93,7 @@ router.get('/verify/:code', validateParams(certificateCodeParamsSchema), validat
       valid: true,
       status: 'ACTIVE',
       certificate,
+      branding,
       message: 'Official Authenticated Credential issued by EduSphere platform.',
     };
     await cacheService.set(cacheKey, { statusHttp: 200, body: responsePayload }, { ttlSeconds: 3600, tags: [`cert:${code}`] });

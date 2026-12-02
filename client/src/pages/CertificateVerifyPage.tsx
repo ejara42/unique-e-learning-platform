@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useParams } from 'react-router-dom';
+import QRCode from 'qrcode';
 import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
@@ -52,9 +54,39 @@ const CertificateSkeleton: React.FC = () => (
   </div>
 );
 
-/* ─── QR image using public API ─────────────────────────────────────────── */
+/* ─── Offline QR code generator via qrcode library ──────────────────────── */
 const QrImage: React.FC<{ data: string; size?: number }> = ({ data, size = 100 }) => {
-  const src = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(data)}&color=1E293B&bgcolor=FFFFFF`;
+  const [src, setSrc] = useState<string>('');
+
+  useEffect(() => {
+    let active = true;
+    QRCode.toDataURL(data || 'https://edusphere.io/verify', {
+      width: size * 2,
+      margin: 1,
+      color: { dark: '#1E293B', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (active) setSrc(url);
+      })
+      .catch(() => {
+        if (active) setSrc('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [data, size]);
+
+  if (!src) {
+    return (
+      <div
+        style={{ width: size, height: size }}
+        className="rounded bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-mono text-slate-400"
+      >
+        QR
+      </div>
+    );
+  }
+
   return (
     <img
       src={src}
@@ -62,19 +94,18 @@ const QrImage: React.FC<{ data: string; size?: number }> = ({ data, size = 100 }
       width={size}
       height={size}
       className="block rounded"
-      onError={(e) => {
-        (e.currentTarget as HTMLImageElement).classList.add('hidden');
-      }}
     />
   );
 };
 
 /* ─── Main Component ────────────────────────────────────────────────────── */
 export const CertificateVerifyPage: React.FC = () => {
+  const { code: routeCode } = useParams<{ code?: string }>();
   const { verificationCode, setVerificationCode, setCurrentPage, currentUser } = useApp();
   const { toast, showToast, dismissToast } = useToast();
-  const [searchInput, setSearchInput] = useState(verificationCode || '');
-  const [hasSearched, setHasSearched] = useState(Boolean(verificationCode));
+  const initialCode = routeCode || verificationCode || (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('code') || '' : '');
+  const [searchInput, setSearchInput] = useState(initialCode);
+  const [hasSearched, setHasSearched] = useState(Boolean(initialCode));
   const [certData, setCertData] = useState<ICertificate | null>(null);
   const [isValid, setIsValid] = useState<boolean>(true);
   const [statusMessage, setStatusMessage] = useState<string>('');
@@ -112,10 +143,12 @@ export const CertificateVerifyPage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (verificationCode) {
-      fetchVerification(verificationCode);
+    const activeCode = routeCode || verificationCode || new URLSearchParams(window.location.search).get('code') || '';
+    if (activeCode) {
+      setSearchInput(activeCode);
+      void fetchVerification(activeCode);
     }
-  }, [verificationCode]);
+  }, [routeCode, verificationCode]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -452,11 +485,11 @@ export const CertificateVerifyPage: React.FC = () => {
                     </div>
 
                     {/* SHA-256 hash strip */}
-                    {(certData as any).hashStamp && (
+                    {((certData as any).verificationHash || (certData as any).hashStamp) && (
                       <div className="mt-5 px-3.5 py-2 bg-slate-100 rounded-lg border border-slate-200 flex items-center gap-2">
                         <Lock size={12} className="text-slate-500 shrink-0" />
                         <span className="text-[11px] text-slate-500 font-mono break-all">
-                          SHA-256: {(certData as any).hashStamp}
+                          SHA-256: {(certData as any).verificationHash || (certData as any).hashStamp}
                         </span>
                       </div>
                     )}
@@ -487,8 +520,24 @@ export const CertificateVerifyPage: React.FC = () => {
                     <Button
                       variant="primary"
                       size="sm"
-                      onClick={() => {
-                        showToast({ title: 'Download started', description: 'Preparing verified PDF document.', tone: 'info' });
+                      onClick={async () => {
+                        showToast({ title: 'Download started', description: 'Generating verified PDF certificate...', tone: 'info' });
+                        try {
+                          if (typeof api.downloadCertificatePdf === 'function') {
+                            const blob = await api.downloadCertificatePdf(certData.certificateNumber);
+                            const blobUrl = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = blobUrl;
+                            a.download = `${certData.certificateNumber}.pdf`;
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            URL.revokeObjectURL(blobUrl);
+                            return;
+                          }
+                        } catch {
+                          // fallback to print dialog
+                        }
                         window.print();
                       }}
                       icon={<Download size={14} />}

@@ -1,13 +1,83 @@
 import { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { repo } from '../data/dbRepository';
+import { TenantModel } from '../models';
 import { cacheService } from '../cache/cacheService';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { extractRequestedTenantSlug, getTenantContext } from '../middleware/tenant';
 import { ITenant, TenantStatus } from '../types';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
-import { identifierParamsSchema, tenantDirectoryQuerySchema, tenantRegistrationSchema, tenantStatusSchema } from '../validation/schemas';
+import {
+  emptyQuerySchema,
+  identifierParamsSchema,
+  tenantCustomizationSchema,
+  tenantDirectoryQuerySchema,
+  tenantRegistrationSchema,
+  tenantResolveQuerySchema,
+  tenantStatusSchema,
+} from '../validation/schemas';
 
 const router = Router();
+
+// GET /api/tenants/resolve - Resolve institution branding & config by subdomain, custom domain, or slug
+router.get('/resolve', validateQuery(tenantResolveQuerySchema), async (req: Request, res: Response) => {
+  try {
+    const querySlug = typeof req.query.slug === 'string' ? req.query.slug.trim().toLowerCase() : '';
+    const queryHost = typeof req.query.host === 'string' ? req.query.host.trim().toLowerCase() : '';
+    const ctxSlug = getTenantContext().tenantSlug || extractRequestedTenantSlug(req) || '';
+    const effectiveSlug = querySlug || ctxSlug;
+    const rawHost = queryHost || String(req.headers['x-forwarded-host'] || req.headers.host || '').split(':')[0].toLowerCase();
+
+    if (!effectiveSlug && !rawHost) {
+      res.json({ tenant: null, resolvedBy: 'none' });
+      return;
+    }
+
+    const cacheKey = `tenants:resolve:${effectiveSlug || rawHost}`;
+    const cached = await cacheService.get<{ tenant: ITenant | null; resolvedBy: string }>(cacheKey);
+    if (cached) {
+      res.setHeader('X-Cache-Status', 'HIT');
+      res.json(cached);
+      return;
+    }
+
+    let matched: ITenant | null = null;
+    if (effectiveSlug) {
+      matched = await repo.getTenantById(effectiveSlug);
+    }
+    if (!matched && rawHost) {
+      const doc = await TenantModel.findOne({ domains: rawHost }).lean();
+      matched = (doc as any) || null;
+    }
+
+    const safeTenant = matched
+      ? {
+          id: matched.id,
+          name: matched.name,
+          slug: matched.slug,
+          domains: matched.domains,
+          type: matched.type,
+          status: matched.status,
+          branding: matched.branding,
+          settings: {
+            allowIndependentEnrollment: matched.settings?.allowIndependentEnrollment ?? true,
+            requireEnrollmentApproval: matched.settings?.requireEnrollmentApproval ?? true,
+            enabledFeatures: matched.settings?.enabledFeatures || ['LIVE_CLASSES', 'PROCTORING', 'SCORM'],
+            defaultPassingPct: matched.settings?.defaultPassingPct ?? 75,
+            maxExamAttempts: matched.settings?.maxExamAttempts ?? 3,
+          },
+        }
+      : null;
+
+    const payload = { tenant: safeTenant, resolvedBy: effectiveSlug ? 'slug' : 'host' };
+    await cacheService.set(cacheKey, payload, { ttlSeconds: 600, tags: ['tenants:directory'] });
+
+    res.setHeader('X-Cache-Status', 'MISS');
+    res.json(payload);
+  } catch (err: any) {
+    res.status(500).json({ message: 'Error resolving institution portal', error: err.message });
+  }
+});
 
 // GET /api/tenants - List all or filtered by status
 router.get('/', validateQuery(tenantDirectoryQuerySchema), async (req: Request, res: Response) => {
@@ -166,5 +236,78 @@ router.patch('/:id/status', requireAuth, requireRole('PLATFORM_ADMIN'), validate
     res.status(500).json({ message: 'Failed to update institution status', error: err.message });
   }
 });
+
+// PATCH /api/tenants/:id/customization - Update institution logo, palette, subdomain & portal settings
+router.patch(
+  '/:id/customization',
+  requireAuth,
+  requireRole('INSTITUTION_ADMIN', 'PLATFORM_ADMIN'),
+  validateParams(identifierParamsSchema),
+  validateBody(tenantCustomizationSchema),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const targetId = String(req.params.id);
+      const isSuperAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN';
+      if (!isSuperAdmin && (!req.user?.institutionId || req.user.institutionId !== targetId)) {
+        res.status(403).json({
+          message: 'Forbidden: Institution Administrators can customize only their own institution.',
+        });
+        return;
+      }
+
+      const existing = await repo.getTenantById(targetId);
+      if (!existing) {
+        res.status(404).json({ message: 'Institution not found' });
+        return;
+      }
+
+      const { name, domains, branding, settings } = req.body;
+      const mergedBranding = {
+        ...existing.branding,
+        ...(branding || {}),
+      };
+      const mergedSettings = {
+        ...existing.settings,
+        ...(settings || {}),
+      };
+
+      const updates: Record<string, any> = {
+        branding: mergedBranding,
+        settings: mergedSettings,
+      };
+      if (name) updates.name = name;
+      if (Array.isArray(domains)) updates.domains = domains;
+
+      const updatedDoc = await TenantModel.findOneAndUpdate(
+        { id: existing.id },
+        { $set: updates },
+        { new: true }
+      ).lean();
+
+      await cacheService.invalidateByTag('tenants:directory');
+
+      await repo.createAuditLog({
+        id: `log-${uuidv4().slice(0, 8)}`,
+        tenantId: existing.id,
+        actorId: req.user?.id || 'admin',
+        actorName: req.user?.fullName || 'Institution Admin',
+        actorRole: req.user?.activeRole || 'INSTITUTION_ADMIN',
+        action: 'INSTITUTION_CUSTOMIZATION_UPDATED',
+        resourceType: 'TENANT',
+        resourceId: existing.id,
+        details: `Updated institution branding/settings for ${existing.name}`,
+        ipAddress: req.ip || '127.0.0.1',
+        timestamp: new Date().toISOString(),
+      });
+
+      res.json({
+        message: 'Institution customization updated successfully',
+        tenant: updatedDoc || { ...existing, ...updates },
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: 'Failed to update institution customization', error: err.message });
+    }
+  }
+);
 
 export default router;

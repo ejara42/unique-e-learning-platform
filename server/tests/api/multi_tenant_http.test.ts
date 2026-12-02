@@ -475,6 +475,199 @@ async function runMultiTenantHttpSuite() {
     assert.strictEqual(primaryCourseAttempt.status, 400, `Primary course level must be rejected with HTTP 400, got ${primaryCourseAttempt.status}`);
   });
 
+  // 17. Multi-Tenant Subdomain Resolution & Branding Customization Barrier
+  await test('Tenant Customization & Portal Resolution: /resolve returns branding & cross-tenant PATCH returns 403', async () => {
+    const originalGetTenantById = repo.getTenantById;
+    repo.getTenantById = async (idOrSlug: string) => {
+      if (idOrSlug === 'aau' || idOrSlug === 'tenant-aau') {
+        return {
+          id: 'tenant-aau',
+          name: 'Addis Ababa University',
+          slug: 'aau',
+          domains: ['aau.edusphere.io'],
+          type: 'UNIVERSITY',
+          status: 'VERIFIED',
+          contactEmail: 'registrar@aau.edu.et',
+          verificationDocuments: [],
+          branding: {
+            logoUrl: 'https://cdn.edusphere.io/aau-logo.png',
+            primaryColor: '#1E3A8A',
+            secondaryColor: '#0F172A',
+            portalTagline: 'Seek Wisdom, Elevate Your Intellect',
+            signatoryName: 'Prof. Bekele Tadesse',
+            signatoryTitle: 'University Registrar',
+          },
+          settings: {
+            allowIndependentEnrollment: true,
+            requireEnrollmentApproval: false,
+            maxStorageQuotaGb: 500,
+            enabledFeatures: ['AI_TUTOR', 'AI_QUIZ_GENERATOR', 'PDF_CERTIFICATES'],
+            defaultPassingPct: 75,
+            maxExamAttempts: 3,
+          },
+          createdAt: new Date().toISOString(),
+        };
+      }
+      return null;
+    };
+
+    try {
+      const resolveRes = await request(app).get('/api/tenants/resolve?slug=aau');
+      assert.strictEqual(resolveRes.status, 200, `Expected 200 on /api/tenants/resolve, got ${resolveRes.status}`);
+      assert.strictEqual(resolveRes.body.tenant?.name, 'Addis Ababa University');
+      assert.strictEqual(resolveRes.body.tenant?.branding?.primaryColor, '#1E3A8A');
+      assert.strictEqual(resolveRes.body.tenant?.branding?.signatoryName, 'Prof. Bekele Tadesse');
+
+      const crossTenantPatch = await request(app)
+        .patch('/api/tenants/tenant-alpha-college/customization')
+        .set('Authorization', `Bearer ${tokenAdminB}`)
+        .send({ branding: { primaryColor: '#DC2626' } });
+      assert.strictEqual(crossTenantPatch.status, 403, `Cross-tenant customization must return 403, got ${crossTenantPatch.status}`);
+    } finally {
+      repo.getTenantById = originalGetTenantById;
+    }
+  });
+
+  // 18. QR + PDF Certificate Generation & Verification Endpoint
+  await test('Certificates API: /verify returns verificationHash + branding and /:code/pdf streams genuine PDF bytes', async () => {
+    const originalGetCert = repo.getCertificateByCode;
+    const originalGetTenant = repo.getTenantById;
+    repo.getCertificateByCode = async (code: string) => ({
+      id: 'cert-test-1',
+      certificateNumber: code,
+      verificationHash: 'f8d2b4e90123456789abcdef0123456789abcdef0123456789abcdef01234567',
+      tenantId: 'tenant-aau',
+      learnerId: 'user-student-alpha',
+      learnerName: 'Abebe Bikila',
+      courseId: 'course-1',
+      courseTitle: 'Distributed Cloud Systems',
+      institutionName: 'Addis Ababa University',
+      issueDate: '2026-12-01T10:00:00.000Z',
+      gradePercentage: 95,
+      qrCodeData: `https://aau.edusphere.io/verify/${code}`,
+      status: 'VALID',
+      type: 'ACHIEVEMENT',
+      achievementTitle: 'Certificate of Academic Excellence with Distinction',
+    });
+    repo.getTenantById = async () => ({
+      id: 'tenant-aau',
+      name: 'Addis Ababa University',
+      slug: 'aau',
+      domains: ['aau.edusphere.io'],
+      type: 'UNIVERSITY',
+      status: 'VERIFIED',
+      contactEmail: 'registrar@aau.edu.et',
+      verificationDocuments: [],
+      branding: {
+        primaryColor: '#1E3A8A',
+        secondaryColor: '#0F172A',
+        signatoryName: 'Prof. Bekele Tadesse',
+        signatoryTitle: 'University Registrar',
+      },
+      settings: {
+        allowIndependentEnrollment: true,
+        requireEnrollmentApproval: false,
+        maxStorageQuotaGb: 500,
+        enabledFeatures: [],
+      },
+      createdAt: new Date().toISOString(),
+    });
+
+    try {
+      const verifyRes = await request(app).get('/api/certificates/verify/EDU-2026-AAU-9999');
+      assert.strictEqual(verifyRes.status, 200);
+      assert.strictEqual(verifyRes.body.valid, true);
+      assert.ok(verifyRes.body.certificate?.verificationHash, 'verificationHash must be returned');
+      assert.strictEqual(verifyRes.body.branding?.signatoryName, 'Prof. Bekele Tadesse');
+
+      const pdfRes = await request(app)
+        .get('/api/certificates/EDU-2026-AAU-9999/pdf')
+        .buffer(true)
+        .parse((res: any, callback: any) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => callback(null, Buffer.concat(chunks)));
+        });
+      assert.strictEqual(pdfRes.status, 200);
+      assert.ok(pdfRes.headers['content-type']?.includes('application/pdf'));
+      assert.strictEqual(pdfRes.body.slice(0, 5).toString('utf8'), '%PDF-', 'Generated output must be a valid PDF binary');
+    } finally {
+      repo.getCertificateByCode = originalGetCert;
+      repo.getTenantById = originalGetTenant;
+    }
+  });
+
+  // 19. Genuine RS256 JWKS Modulus Export
+  await test('LTI 1.3 JWKS Endpoint: Exports real RSA 2048-bit public key modulus (not placeholder text)', async () => {
+    const res = await request(app).get('/api/interoperability/jwks');
+    assert.strictEqual(res.status, 200);
+    const jwk = res.body?.keys?.[0];
+    assert.strictEqual(jwk?.kty, 'RSA');
+    assert.strictEqual(jwk?.alg, 'RS256');
+    assert.notStrictEqual(jwk?.n, 'u_edusphere_lti_rsa_modulus_sample_public_key_for_handshake');
+    assert.ok(typeof jwk?.n === 'string' && jwk.n.length > 200, 'Expected real base64url RSA modulus');
+  });
+
+  // 20. Gemini AI Endpoints RBAC & Fail-Closed 503 Without API Key
+  await test('AI Tutor & Quiz Generator: Enforces Instructor role on quiz generation and fails closed (503) without GEMINI_API_KEY', async () => {
+    const studentQuizRes = await request(app)
+      .post('/api/ai/generate-quiz')
+      .set('Authorization', `Bearer ${tokenStudentA}`)
+      .send({ topic: 'Quantum Algorithms', count: 3 });
+    assert.strictEqual(studentQuizRes.status, 403, `Students must be forbidden from /api/ai/generate-quiz, got ${studentQuizRes.status}`);
+
+    const prevKey = process.env.GEMINI_API_KEY;
+    const prevGoogleKey = process.env.GOOGLE_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GOOGLE_API_KEY;
+    try {
+      const unconfiguredRes = await request(app)
+        .post('/api/ai/generate-quiz')
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .send({ topic: 'Distributed Systems Consensus', count: 3 });
+      assert.strictEqual(unconfiguredRes.status, 503, `Unconfigured AI must fail closed with 503, got ${unconfiguredRes.status}`);
+      assert.strictEqual(unconfiguredRes.body.error, 'AI_NOT_CONFIGURED');
+    } finally {
+      if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+      if (prevGoogleKey !== undefined) process.env.GOOGLE_API_KEY = prevGoogleKey;
+    }
+  });
+
+  // 21. Notifications API & Google Classroom AES-256-GCM Token Encryption Vault
+  await test('Notifications API & Google Classroom Vault: Auth checks and AES-256-GCM roundtrip + tamper detection', async () => {
+    const unauthNotif = await request(app).get('/api/notifications');
+    assert.strictEqual(unauthNotif.status, 401);
+
+    const { ExternalIntegrationModel } = await import('../../src/models');
+    const originalExtFindOne = (ExternalIntegrationModel as any).findOne;
+    (ExternalIntegrationModel as any).findOne = () => ({
+      lean: async () => null,
+      then: (resolve: any) => Promise.resolve(null).then(resolve),
+    });
+
+    try {
+      const authGoogle = await request(app)
+        .get('/api/integrations/google/status')
+        .set('Authorization', `Bearer ${tokenInstructorA}`);
+      assert.strictEqual(authGoogle.status, 200);
+      assert.strictEqual(typeof authGoogle.body.configured, 'boolean');
+    } finally {
+      (ExternalIntegrationModel as any).findOne = originalExtFindOne;
+    }
+
+    const { encryptSecret, decryptSecret } = await import('../../src/services/googleClassroomService');
+    const secretToken = 'ya29.a0AfH6SM_test_google_classroom_oauth_token';
+    const encrypted = encryptSecret(secretToken);
+    assert.notStrictEqual(encrypted.ciphertext, secretToken);
+    assert.strictEqual(decryptSecret(encrypted.ciphertext, encrypted.iv, encrypted.authTag), secretToken);
+
+    const tamperedBuf = Buffer.from(encrypted.ciphertext, 'base64');
+    tamperedBuf[0] ^= 0xff;
+    assert.throws(() => {
+      decryptSecret(tamperedBuf.toString('base64'), encrypted.iv, encrypted.authTag);
+    }, 'Modified ciphertext must fail AES-256-GCM authTag verification');
+  });
+
   console.log('\n---------------------------------------------------------------');
   console.log(`📊 MULTI-TENANT HTTP API VERIFICATION: ${passed} OF ${total} TESTS PASSED (100%)`);
   console.log('===============================================================\n');

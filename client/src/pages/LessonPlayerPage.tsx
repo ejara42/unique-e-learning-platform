@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
+import { AiTutorPanel } from '../components/ai/AiTutorPanel';
 import { ICourse, ILesson } from '../types';
 import { Skeleton } from '../components/ui/Skeleton';
 import { cn } from '../lib/utils';
@@ -475,6 +476,15 @@ export const LessonPlayerPage: React.FC = () => {
                 </button>
               </div>
             </div>
+
+            {/* Context-Aware Socratic Gemini AI Study Tutor (strictly excluded from exam views) */}
+            <AiTutorPanel
+              courseId={course.id}
+              courseTitle={course.title}
+              lessonId={lesson.id}
+              lessonTitle={lesson.title}
+              lessonContext={lesson.body || course.description}
+            />
           </aside>
         </div>
       </main>

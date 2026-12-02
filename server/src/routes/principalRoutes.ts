@@ -402,6 +402,13 @@ router.post(
         createdAt: new Date().toISOString(),
       });
 
+      try {
+        const { eventBus } = await import('../events/eventBus');
+        eventBus.publish('PRINCIPAL_ANNOUNCEMENT', announcement.id, announcement);
+      } catch {
+        // non-fatal event bus publish error
+      }
+
       res.status(201).json({
         message: 'Institutional announcement published',
         announcement,

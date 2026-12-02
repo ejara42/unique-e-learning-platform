@@ -383,6 +383,76 @@ export const principalAnnouncementSchema = z.object({
   }).default('ALL'),
 }).strict();
 
+const hexColorSchema = z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/, 'Color must be a 6-digit hex code such as #2563EB');
+
+export const tenantCustomizationSchema = z.object({
+  name: sanitizedString(2, 150).optional(),
+  domains: z.array(z.string().trim().toLowerCase().min(3).max(160)).max(10).optional(),
+  branding: z.object({
+    logoUrl: z.string().trim().url().max(2048).optional().or(z.literal('')),
+    primaryColor: hexColorSchema.optional(),
+    secondaryColor: hexColorSchema.optional(),
+    portalTagline: z.string().trim().max(200).transform(sanitizeHtmlString).optional(),
+    welcomeMessage: z.string().trim().max(500).transform(sanitizeHtmlString).optional(),
+    signatoryName: z.string().trim().max(120).transform(sanitizeHtmlString).optional(),
+    signatoryTitle: z.string().trim().max(120).transform(sanitizeHtmlString).optional(),
+    sealImageUrl: z.string().trim().url().max(2048).optional().or(z.literal('')),
+  }).strict().optional(),
+  settings: z.object({
+    allowIndependentEnrollment: z.boolean().optional(),
+    requireEnrollmentApproval: z.boolean().optional(),
+    maxStorageQuotaGb: z.number().int().min(10).max(50000).optional(),
+    enabledFeatures: z.array(z.enum([
+      'LIVE_CLASSES',
+      'PROCTORING',
+      'SCORM',
+      'AI_TUTOR',
+      'AI_QUIZ_GENERATOR',
+      'GOOGLE_CLASSROOM',
+      'PDF_CERTIFICATES',
+    ])).max(12).optional(),
+    defaultPassingPct: z.number().int().min(40).max(100).optional(),
+    maxExamAttempts: z.number().int().min(1).max(20).optional(),
+    aiMonthlyTokenQuota: z.number().int().min(0).max(50_000_000).optional(),
+  }).strict().optional(),
+}).strict();
+
+export const tenantResolveQuerySchema = z.object({
+  slug: z.string().trim().toLowerCase().min(1).max(64).regex(/^[a-z0-9-]+$/).optional(),
+  tenant: z.string().trim().toLowerCase().min(1).max(64).regex(/^[a-z0-9-]+$/).optional(),
+  host: z.string().trim().toLowerCase().min(3).max(200).optional(),
+}).strict();
+
+export const aiTutorSchema = z.object({
+  courseId: z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/),
+  lessonId: z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),
+  lessonTitle: sanitizedString(1, 200).optional(),
+  lessonContext: z.string().trim().max(6000).transform(sanitizeHtmlString).optional(),
+  question: sanitizedString(2, 1500),
+  language: z.enum(['en', 'am', 'om', 'ar', 'fr']).default('en'),
+  history: z.array(z.object({
+    role: z.enum(['user', 'assistant']),
+    text: z.string().trim().max(2000),
+  }).strict()).max(12).optional(),
+}).strict();
+
+export const aiQuizGenerateSchema = z.object({
+  topic: sanitizedString(3, 250),
+  sourceMaterial: z.string().trim().max(8000).transform(sanitizeHtmlString).optional(),
+  level: z.string().trim().max(80).default('University Undergraduate'),
+  count: z.number().int().min(1).max(20).default(5),
+  includeTypes: z.array(z.enum(['MCQ', 'TRUE_FALSE', 'ESSAY'])).min(1).max(3).default(['MCQ', 'TRUE_FALSE']),
+  language: z.enum(['en', 'am', 'om', 'ar', 'fr']).default('en'),
+}).strict();
+
+export const googleImportCourseSchema = z.object({
+  classroomId: z.string().trim().min(1).max(128),
+  category: sanitizedString(2, 60).default('Computer Science'),
+  level: z.string().trim().max(60).default('University Undergraduate'),
+  issueCertificate: z.boolean().default(true),
+  passingScorePct: z.number().int().min(40).max(100).default(75),
+}).strict();
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type CreateCourseInput = z.infer<typeof createCourseSchema>;

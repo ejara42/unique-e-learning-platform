@@ -79,6 +79,21 @@ export const AssessmentExamPlayer: React.FC = () => {
           if (cancelled) return;
           setAssessment(res.assessment);
           setTimeLeft((res.assessment?.durationMinutes || 30) * 60);
+          if (res.assessment?.id && typeof api.startAssessmentAttempt === 'function') {
+            api
+              .startAssessmentAttempt(res.assessment.id)
+              .then((attemptRes) => {
+                if (cancelled || !attemptRes?.attempt?.expiresAt) return;
+                const remainingSec = Math.max(
+                  0,
+                  Math.floor((Date.parse(attemptRes.attempt.expiresAt) - Date.now()) / 1000)
+                );
+                if (!Number.isNaN(remainingSec) && remainingSec > 0) {
+                  setTimeLeft(remainingSec);
+                }
+              })
+              .catch(() => undefined);
+          }
 
           // Restore local draft if learner was previously working on this assessment
           try {

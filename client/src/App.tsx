@@ -176,6 +176,7 @@ export const App: React.FC = () => {
                 }
               />
 
+              <Route path="/verify/:code" element={<CertificateVerifyPage />} />
               <Route path="/verify-certificate" element={<CertificateVerifyPage />} />
               <Route path="/get-certificate" element={<CertificateVerifyPage />} />
 

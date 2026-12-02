@@ -1,8 +1,33 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { IUser, UserRole } from '../types';
+import { ITenant, IUser, UserRole } from '../types';
 import { api } from '../api';
 import { LanguageCode, translations, TranslationDict } from '../i18n';
+
+function readTenantSlugFromLocation(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const q = new URLSearchParams(window.location.search).get('tenant')?.trim().toLowerCase();
+    if (q && /^[a-z0-9-]{2,64}$/.test(q)) return q;
+    const host = window.location.hostname.toLowerCase();
+    if (
+      host &&
+      host !== 'localhost' &&
+      host !== '127.0.0.1' &&
+      !host.endsWith('.pages.dev') &&
+      !host.endsWith('.onrender.com')
+    ) {
+      const parts = host.split('.');
+      const sub = parts.length >= 3 ? parts[0] : '';
+      if (sub && !['www', 'api', 'app', 'stream'].includes(sub) && /^[a-z0-9-]{2,64}$/.test(sub)) {
+        return sub;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export type AppPage =
   | 'landing'
@@ -59,6 +84,11 @@ interface AppContextType {
   setLanguage: (lang: LanguageCode) => void;
   t: TranslationDict;
   isRTL: boolean;
+
+  // Multi-Tenant Portal Branding & Router helper
+  activeTenant: ITenant | null;
+  refreshTenantPortal: (slug?: string) => Promise<void>;
+  navigate: (path: string) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -110,7 +140,7 @@ const pathToPage = (pathname: string): AppPage => {
   if (pathname === '/live-classroom') return 'live-classroom';
   if (pathname.startsWith('/lessons/')) return 'lesson-player';
   if (pathname.startsWith('/exams/')) return 'exam-player';
-  if (pathname === '/verify-certificate' || pathname.startsWith('/verify-certificate') || pathname === '/get-certificate' || pathname.startsWith('/get-certificate')) return 'certificate-verify';
+  if (pathname === '/verify-certificate' || pathname.startsWith('/verify-certificate') || pathname === '/get-certificate' || pathname.startsWith('/get-certificate') || pathname.startsWith('/verify/')) return 'certificate-verify';
   if (pathname === '/principal' || pathname.startsWith('/principal/')) return 'principal-console';
   return 'landing';
 };
@@ -126,7 +156,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [verificationCode, setVerificationCode] = useState<string>('');
   const [activeLiveSessionId, setActiveLiveSessionId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
+  const [activeTenant, setActiveTenant] = useState<ITenant | null>(null);
   const toggleSidebar = () => setSidebarOpen(prev => !prev);
+
+  const applyTenantTheme = useCallback((tenant: ITenant | null) => {
+    if (typeof document === 'undefined') return;
+    const rootStyle = document.documentElement.style;
+    if (tenant?.branding?.primaryColor) {
+      rootStyle.setProperty('--tenant-primary', tenant.branding.primaryColor);
+    } else {
+      rootStyle.removeProperty('--tenant-primary');
+    }
+    if (tenant?.branding?.secondaryColor) {
+      rootStyle.setProperty('--tenant-secondary', tenant.branding.secondaryColor);
+    } else {
+      rootStyle.removeProperty('--tenant-secondary');
+    }
+    if (tenant?.name) {
+      document.title = `${tenant.name} | EduSphere Portal`;
+    }
+  }, []);
+
+  const refreshTenantPortal = useCallback(async (slugOverride?: string) => {
+    if (typeof api.resolveTenantPortal !== 'function') return;
+    try {
+      const requestedSlug = slugOverride || readTenantSlugFromLocation() || undefined;
+      const host = typeof window !== 'undefined' ? window.location.hostname : undefined;
+      const res = await api.resolveTenantPortal({ slug: requestedSlug, host });
+      if (res?.tenant) {
+        setActiveTenant(res.tenant);
+        applyTenantTheme(res.tenant);
+      }
+    } catch {
+      // keep default platform branding
+    }
+  }, [applyTenantTheme]);
 
   useEffect(() => {
     const nextPage = pathToPage(location.pathname);
@@ -175,10 +239,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentUser(null);
       });
 
+    void refreshTenantPortal();
+
     return () => {
       window.removeEventListener('edusphere:unauthorized', handleUnauthorized);
     };
-  }, []);
+  }, [refreshTenantPortal]);
+
+  useEffect(() => {
+    if (currentUser?.institutionId && (!activeTenant || activeTenant.id !== currentUser.institutionId)) {
+      if (!readTenantSlugFromLocation()) {
+        void refreshTenantPortal(currentUser.institutionId);
+      }
+    }
+  }, [currentUser?.institutionId, activeTenant, refreshTenantPortal]);
 
   const setLanguage = (lang: LanguageCode) => {
     setLanguageState(lang);
@@ -361,6 +435,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setLanguage,
         t,
         isRTL,
+        activeTenant,
+        refreshTenantPortal,
+        navigate,
       }}
     >
       <div

@@ -24,12 +24,20 @@ export interface ITenantDocument extends Document {
     logoUrl?: string;
     primaryColor: string;
     secondaryColor: string;
+    portalTagline?: string;
+    welcomeMessage?: string;
+    signatoryName?: string;
+    signatoryTitle?: string;
+    sealImageUrl?: string;
   };
   settings: {
     allowIndependentEnrollment: boolean;
     requireEnrollmentApproval: boolean;
     maxStorageQuotaGb: number;
     enabledFeatures: string[];
+    defaultPassingPct?: number;
+    maxExamAttempts?: number;
+    aiMonthlyTokenQuota?: number;
   };
   stats?: {
     totalStudents: number;
@@ -69,13 +77,21 @@ export const TenantSchema = new Schema<ITenantDocument>({
   branding: {
     logoUrl: String,
     primaryColor: { type: String, default: '#2563EB' },
-    secondaryColor: { type: String, default: '#1E40AF' }
+    secondaryColor: { type: String, default: '#1E40AF' },
+    portalTagline: String,
+    welcomeMessage: String,
+    signatoryName: String,
+    signatoryTitle: String,
+    sealImageUrl: String
   },
   settings: {
     allowIndependentEnrollment: { type: Boolean, default: true },
     requireEnrollmentApproval: { type: Boolean, default: true },
     maxStorageQuotaGb: { type: Number, default: 100 },
-    enabledFeatures: [{ type: String }]
+    enabledFeatures: [{ type: String }],
+    defaultPassingPct: { type: Number, default: 75 },
+    maxExamAttempts: { type: Number, default: 3 },
+    aiMonthlyTokenQuota: { type: Number, default: 500000 }
   },
   stats: {
     totalStudents: { type: Number, default: 0 },
@@ -1018,6 +1034,119 @@ InstitutionalAnnouncementSchema.index({ tenantId: 1, createdAt: -1 });
 
 export const InstitutionalAnnouncementModel = mongoose.models.InstitutionalAnnouncement ||
   mongoose.model<IInstitutionalAnnouncementDocument>('InstitutionalAnnouncement', InstitutionalAnnouncementSchema);
+
+// ============================================================================
+// 19. REAL-TIME NOTIFICATION LEDGER (Socket.IO + Persistence)
+// ============================================================================
+export interface INotificationDocument extends Document {
+  id: string;
+  userId: string;
+  tenantId?: string | null;
+  type: 'COURSE_APPROVED' | 'COURSE_REJECTED' | 'ASSESSMENT_GRADED' | 'CERTIFICATE_ISSUED' | 'ANNOUNCEMENT' | 'INTERVENTION' | 'ENROLLMENT' | 'SYSTEM';
+  title: string;
+  message: string;
+  actionUrl?: string;
+  read: boolean;
+  readAt?: string;
+  createdAt: string;
+}
+
+export const NotificationSchema = new Schema<INotificationDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  userId: { type: String, required: true, index: true },
+  tenantId: { type: String, default: null, index: true },
+  type: {
+    type: String,
+    enum: ['COURSE_APPROVED', 'COURSE_REJECTED', 'ASSESSMENT_GRADED', 'CERTIFICATE_ISSUED', 'ANNOUNCEMENT', 'INTERVENTION', 'ENROLLMENT', 'SYSTEM'],
+    default: 'SYSTEM',
+    index: true,
+  },
+  title: { type: String, required: true, trim: true },
+  message: { type: String, required: true, trim: true },
+  actionUrl: String,
+  read: { type: Boolean, default: false, index: true },
+  readAt: String,
+  createdAt: { type: String, default: () => new Date().toISOString(), index: true },
+}, { timestamps: true });
+
+NotificationSchema.index({ userId: 1, read: 1, createdAt: -1 });
+
+export const NotificationModel = mongoose.models.Notification ||
+  mongoose.model<INotificationDocument>('Notification', NotificationSchema);
+
+// ============================================================================
+// 20. ENCRYPTED EXTERNAL INTEGRATIONS (Google Classroom OAuth2 Vault)
+// ============================================================================
+export interface IExternalIntegrationDocument extends Document {
+  id: string;
+  provider: 'GOOGLE_CLASSROOM';
+  userId: string;
+  tenantId?: string | null;
+  email?: string;
+  encryptedAccessToken: string;
+  encryptedRefreshToken?: string;
+  tokenIv: string;
+  tokenAuthTag: string;
+  refreshTokenIv?: string;
+  refreshTokenAuthTag?: string;
+  expiresAt?: number;
+  scope?: string;
+  connectedAt: string;
+}
+
+export const ExternalIntegrationSchema = new Schema<IExternalIntegrationDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  provider: { type: String, enum: ['GOOGLE_CLASSROOM'], required: true, index: true },
+  userId: { type: String, required: true, index: true },
+  tenantId: { type: String, default: null, index: true },
+  email: String,
+  encryptedAccessToken: { type: String, required: true },
+  encryptedRefreshToken: String,
+  tokenIv: { type: String, required: true },
+  tokenAuthTag: { type: String, required: true },
+  refreshTokenIv: String,
+  refreshTokenAuthTag: String,
+  expiresAt: Number,
+  scope: String,
+  connectedAt: { type: String, default: () => new Date().toISOString() },
+}, { timestamps: true });
+
+ExternalIntegrationSchema.index({ provider: 1, userId: 1 }, { unique: true });
+
+export const ExternalIntegrationModel = mongoose.models.ExternalIntegration ||
+  mongoose.model<IExternalIntegrationDocument>('ExternalIntegration', ExternalIntegrationSchema);
+
+// ============================================================================
+// 21. AUTHORITATIVE TIMED EXAM ATTEMPT SESSIONS
+// ============================================================================
+export interface IAssessmentAttemptDocument extends Document {
+  id: string;
+  assessmentId: string;
+  courseId: string;
+  learnerId: string;
+  attemptNumber: number;
+  startedAt: string;
+  expiresAt: string;
+  submittedAt?: string;
+  status: 'IN_PROGRESS' | 'SUBMITTED' | 'EXPIRED';
+}
+
+export const AssessmentAttemptSchema = new Schema<IAssessmentAttemptDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  assessmentId: { type: String, required: true, index: true },
+  courseId: { type: String, required: true, index: true },
+  learnerId: { type: String, required: true, index: true },
+  attemptNumber: { type: Number, required: true, default: 1 },
+  startedAt: { type: String, required: true },
+  expiresAt: { type: String, required: true },
+  submittedAt: String,
+  status: { type: String, enum: ['IN_PROGRESS', 'SUBMITTED', 'EXPIRED'], default: 'IN_PROGRESS', index: true },
+}, { timestamps: true });
+
+AssessmentAttemptSchema.index({ assessmentId: 1, learnerId: 1, status: 1 });
+
+export const AssessmentAttemptModel = mongoose.models.AssessmentAttempt ||
+  mongoose.model<IAssessmentAttemptDocument>('AssessmentAttempt', AssessmentAttemptSchema);
 
 
 

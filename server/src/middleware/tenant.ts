@@ -15,13 +15,40 @@ export function getTenantContext(): TenantContext {
   return tenantStorage.getStore() || { tenantId: null, tenantSlug: null };
 }
 
+export function extractRequestedTenantSlug(req: Request): string | null {
+  const headerSlug = Array.isArray(req.headers['x-tenant-slug'])
+    ? req.headers['x-tenant-slug'][0]
+    : req.headers['x-tenant-slug'];
+  if (typeof headerSlug === 'string' && /^[a-z0-9-]{2,64}$/i.test(headerSlug.trim())) {
+    return headerSlug.trim().toLowerCase();
+  }
+
+  const queryTenant = typeof req.query?.tenant === 'string' ? req.query.tenant.trim() : '';
+  if (queryTenant && /^[a-z0-9-]{2,64}$/i.test(queryTenant)) {
+    return queryTenant.toLowerCase();
+  }
+
+  const rawHost = (Array.isArray(req.headers['x-forwarded-host'])
+    ? req.headers['x-forwarded-host'][0]
+    : req.headers['x-forwarded-host']) || req.headers.host || '';
+  const hostname = String(rawHost).split(':')[0].toLowerCase();
+  if (!hostname || hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.onrender.com') || hostname.endsWith('.pages.dev')) {
+    return null;
+  }
+
+  const parts = hostname.split('.');
+  const candidate = parts.length >= 3 ? parts[0] : '';
+  if (candidate && !['www', 'api', 'app', 'stream'].includes(candidate) && /^[a-z0-9-]{2,64}$/.test(candidate)) {
+    return candidate;
+  }
+  return null;
+}
+
 export function tenantMiddleware(req: Request, res: Response, next: NextFunction): void {
   const headerTenantId = Array.isArray(req.headers['x-tenant-id'])
     ? req.headers['x-tenant-id'][0]
     : req.headers['x-tenant-id'];
-  const host = req.headers.host || '';
-  const subdomain = host.split('.')[0];
-  const tenantSlug = subdomain && subdomain !== 'localhost' && subdomain !== 'www' ? subdomain : null;
+  const tenantSlug = extractRequestedTenantSlug(req);
 
   const context: TenantContext = {
     tenantId: null,

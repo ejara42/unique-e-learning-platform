@@ -23,6 +23,7 @@ import { ICourse } from '../../types';
 import { ImportedExamData } from '../../lib/examImport';
 import { Button, Badge, Modal } from '../ui';
 import { ExamImportModal } from './ExamImportModal';
+import { AiQuizGeneratorModal } from './AiQuizGeneratorModal';
 import { cn } from '../../lib/utils';
 
 export interface EditableQuestion {
@@ -88,6 +89,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
   onNotify,
 }) => {
   const [showImportModal, setShowImportModal] = useState(false);
+  const [showAiGeneratorModal, setShowAiGeneratorModal] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [previewIdx, setPreviewIdx] = useState(0);
   const [previewMode, setPreviewMode] = useState<'taking' | 'review'>('taking');
@@ -227,6 +229,15 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
             <span>Examination, Quiz &amp; Certificate Settings</span>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowAiGeneratorModal(true)}
+              icon={<Sparkles size={14} className="text-indigo-600" />}
+            >
+              AI Quiz Generator
+            </Button>
             <Button
               type="button"
               variant="secondary"
@@ -893,6 +904,19 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
           </div>
         )}
       </Modal>
+
+      <AiQuizGeneratorModal
+        isOpen={showAiGeneratorModal}
+        onClose={() => setShowAiGeneratorModal(false)}
+        onImportQuestions={(generatedQuestions) => {
+          setQuestions([...questions, ...generatedQuestions]);
+          onNotify?.(
+            'AI Questions Inserted',
+            `Added ${generatedQuestions.length} Gemini-generated question(s) into the exam builder.`,
+            'success'
+          );
+        }}
+      />
     </div>
   );
 };

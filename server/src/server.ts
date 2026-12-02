@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import http from 'http';
 import express from 'express';
 import cors from 'cors';
 import { config } from './config';
@@ -8,6 +9,10 @@ import { DatabaseUnavailableError } from './errors';
 import { requireAuth, requireRole, AuthRequest } from './middleware/auth';
 import authRoutes from './routes/authRoutes';
 import tenantRoutes from './routes/tenantRoutes';
+import notificationRoutes from './routes/notificationRoutes';
+import aiRoutes from './routes/aiRoutes';
+import googleClassroomRoutes from './routes/googleClassroomRoutes';
+import { socketService } from './services/socketService';
 import courseRoutes from './routes/courseRoutes';
 import assessmentRoutes from './routes/assessmentRoutes';
 import liveRoutes from './routes/liveRoutes';
@@ -143,7 +148,7 @@ const corsOptions: cors.CorsOptions = {
       return pattern.test(origin);
     });
 
-    if (isAuthorizedPagesOrigin) {
+    if (isAuthorizedPagesOrigin || /^https:\/\/[a-z0-9-]+\.edusphere\.io$/i.test(origin)) {
       return callback(null, true);
     }
 
@@ -304,6 +309,9 @@ app.get('/api/health', async (req, res) => {
 // Mount Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/tenants', tenantRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/ai', aiRoutes);
+app.use('/api/integrations/google', googleClassroomRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/assessments', assessmentRoutes);
 app.use('/api/live-sessions', liveRoutes);
@@ -405,10 +413,11 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
 });
 
 // Start Server and initialize MongoDB connection if not running in test mode
-let server: any = null;
+const server = http.createServer(app);
+socketService.initialize(server, allowedOrigins);
 
 if (process.env.NODE_ENV !== 'test') {
-  server = app.listen(config.port, async () => {
+  server.listen(config.port, async () => {
     console.log(`=======================================================`);
     console.log(`🚀 EduSphere Backend API Server is active!`);
     console.log(`📡 URL: http://localhost:${config.port}`);

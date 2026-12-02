@@ -22,6 +22,7 @@ import {
   buildSampleTextTemplate,
 } from '../../lib/examImport';
 import { Modal, Button, Badge } from '../ui';
+import { GoogleClassroomImportTab } from './GoogleClassroomImportTab';
 import { cn } from '../../lib/utils';
 
 export interface ExamImportModalProps {
@@ -31,7 +32,7 @@ export interface ExamImportModalProps {
   onImport: (data: ImportedExamData, mode: 'append' | 'replace') => void;
 }
 
-type ImportSourceTab = 'file' | 'paste' | 'url' | 'course';
+type ImportSourceTab = 'file' | 'paste' | 'url' | 'course' | 'google';
 
 export const ExamImportModal: React.FC<ExamImportModalProps> = ({
   isOpen,
@@ -206,12 +207,13 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
     >
       <div className="flex flex-col gap-5">
         {/* Source Mode Switcher */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 rounded-2xl bg-slate-100 border border-slate-200/80">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-1.5 rounded-2xl bg-slate-100 border border-slate-200/80">
           {[
             { id: 'file' as const, label: 'Upload File', icon: <UploadCloud size={15} /> },
             { id: 'paste' as const, label: 'Paste Text', icon: <FileText size={15} /> },
             { id: 'url' as const, label: 'Import URL', icon: <Globe size={15} /> },
             { id: 'course' as const, label: 'From Course', icon: <BookOpen size={15} /> },
+            { id: 'google' as const, label: 'Google Classroom', icon: <Sparkles size={15} /> },
           ].map((tab) => {
             const active = sourceTab === tab.id;
             return (
@@ -386,6 +388,11 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
               <div className="text-xs font-semibold text-blue-700">Loading course assessments…</div>
             )}
           </div>
+        )}
+
+        {/* TAB 5: GOOGLE CLASSROOM SYNC */}
+        {sourceTab === 'google' && (
+          <GoogleClassroomImportTab onCourseImported={() => resetState()} />
         )}
 
         {/* Parse Error */}

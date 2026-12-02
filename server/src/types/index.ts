@@ -33,12 +33,20 @@ export interface ITenant {
     logoUrl?: string;
     primaryColor: string;
     secondaryColor: string;
+    portalTagline?: string;
+    welcomeMessage?: string;
+    signatoryName?: string;
+    signatoryTitle?: string;
+    sealImageUrl?: string;
   };
   settings: {
     allowIndependentEnrollment: boolean;
     requireEnrollmentApproval: boolean;
     maxStorageQuotaGb: number;
     enabledFeatures: string[];
+    defaultPassingPct?: number;
+    maxExamAttempts?: number;
+    aiMonthlyTokenQuota?: number;
   };
   stats?: {
     totalStudents: number;

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '../context/AppContext';
+import { NotificationBell } from './NotificationBell';
 import { Logo } from './Logo';
 import { MinistryLogo } from './MinistryLogo';
 import { cn } from '../lib/utils';
@@ -35,6 +36,7 @@ export const Header: React.FC = () => {
     setLanguage,
     t,
     isRTL,
+    activeTenant,
   } = useApp();
 
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -243,14 +245,30 @@ export const Header: React.FC = () => {
           onClick={() => setCurrentPage('landing')}
           className="group flex items-center gap-3 bg-transparent border-0 p-0 cursor-pointer text-left shrink-0 outline-none"
         >
-          <Logo size={42} className="transition-transform duration-200 group-hover:scale-105" />
+          {activeTenant?.branding?.logoUrl ? (
+            <img
+              src={activeTenant.branding.logoUrl}
+              alt={`${activeTenant.name} logo`}
+              className="w-10 h-10 rounded-xl object-contain border border-slate-200 bg-white p-0.5 shadow-xs"
+            />
+          ) : (
+            <Logo size={42} className="transition-transform duration-200 group-hover:scale-105" />
+          )}
           <div>
-            <div className="text-slate-950 font-extrabold text-xl sm:text-2xl tracking-tight leading-none flex items-center">
-              <span>Edu</span>
-              <span className="gradient-text-brand font-extrabold">Sphere</span>
+            <div className="text-slate-950 font-extrabold text-xl sm:text-2xl tracking-tight leading-none flex items-center gap-1.5">
+              {activeTenant ? (
+                <span style={{ color: activeTenant.branding?.primaryColor || undefined }}>
+                  {activeTenant.name}
+                </span>
+              ) : (
+                <>
+                  <span>Edu</span>
+                  <span className="gradient-text-brand font-extrabold">Sphere</span>
+                </>
+              )}
             </div>
-            <div className="text-[10px] sm:text-[11px] text-slate-500 font-semibold uppercase tracking-wider mt-0.5">
-              Unified Multi-Tenant Platform
+            <div className="text-[10px] sm:text-[11px] text-slate-500 font-semibold uppercase tracking-wider mt-0.5 truncate max-w-[260px]">
+              {activeTenant?.branding?.portalTagline || 'Unified Multi-Tenant Platform'}
             </div>
           </div>
         </button>
@@ -285,6 +303,7 @@ export const Header: React.FC = () => {
           <div className="flex items-center gap-2.5">
             {currentUser ? (
               <div className="flex items-center gap-2.5">
+                <NotificationBell />
                 {/* User Info Chip */}
                 <div className="hidden xl:flex items-center gap-2.5 bg-slate-50/90 border border-slate-200/80 pl-1.5 pr-3.5 py-1 rounded-full shadow-xs">
                   <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-extrabold shadow-xs">

@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { api } from '../api';
+import { useApp } from '../context/AppContext';
 import { Sidebar } from '../components/Sidebar';
+import { TenantCustomizationPanel } from '../components/admin/TenantCustomizationPanel';
 import { ICourse, IStudentIntervention } from '../types';
 import { cn } from '../lib/utils';
 import {
@@ -17,17 +19,19 @@ import {
   CheckCircle2,
   FileCheck,
   UserCheck,
+  Palette,
 } from 'lucide-react';
 import { Button, StatCard, Badge, Modal, Input, EmptyState, LoadingState, ErrorState } from '../components/ui';
 
 export const PrincipalConsolePage: React.FC = () => {
+  const { currentUser } = useApp();
   const [overview, setOverview] = useState<any | null>(null);
   const [coursesQueue, setCoursesQueue] = useState<ICourse[]>([]);
   const [teachers, setTeachers] = useState<any[]>([]);
   const [atRiskStudents, setAtRiskStudents] = useState<any[]>([]);
   const [interventions, setInterventions] = useState<IStudentIntervention[]>([]);
 
-  const [activeTab, setActiveTab] = useState<'curriculum' | 'faculty' | 'interventions' | 'broadcast'>('curriculum');
+  const [activeTab, setActiveTab] = useState<'curriculum' | 'faculty' | 'interventions' | 'broadcast' | 'branding'>('curriculum');
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -318,6 +322,25 @@ export const PrincipalConsolePage: React.FC = () => {
               >
                 <Megaphone size={16} /> School Announcements
                 {activeTab === 'broadcast' && (
+                  <motion.span
+                    layoutId="principal-console-tab"
+                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                  />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('branding')}
+                className={cn(
+                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+                  activeTab === 'branding'
+                    ? 'text-blue-700 font-bold'
+                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                )}
+              >
+                <Palette size={16} /> Branding & Portal
+                {activeTab === 'branding' && (
                   <motion.span
                     layoutId="principal-console-tab"
                     transition={{ type: 'spring', stiffness: 450, damping: 35 }}
@@ -655,6 +678,11 @@ export const PrincipalConsolePage: React.FC = () => {
                   </div>
                 </form>
               </div>
+            )}
+
+            {/* TAB 5: Institution Portal Branding & Subdomain Studio */}
+            {activeTab === 'branding' && (
+              <TenantCustomizationPanel tenantId={currentUser?.institutionId || overview?.tenantId || 'tenant-aau'} />
             )}
           </>
         )}

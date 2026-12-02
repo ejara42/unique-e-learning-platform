@@ -62,20 +62,33 @@ router.post('/launch', validateBody(ltiLaunchSchema), async (req: Request, res: 
   }
 });
 
+let cachedLtiPublicJwk: Record<string, unknown> | null = null;
+
+async function getLtiPublicJwk(): Promise<Record<string, unknown>> {
+  if (cachedLtiPublicJwk) return cachedLtiPublicJwk;
+  const crypto = await import('crypto');
+  const configuredPem = (process.env.LTI_PUBLIC_KEY_PEM || '').replace(/\\n/g, '\n').trim();
+  const publicKey = configuredPem
+    ? crypto.createPublicKey(configuredPem)
+    : crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey;
+  const exported = publicKey.export({ format: 'jwk' }) as Record<string, unknown>;
+  cachedLtiPublicJwk = {
+    ...exported,
+    alg: 'RS256',
+    use: 'sig',
+    kid: process.env.LTI_KEY_ID || 'edusphere-lti-key-2026',
+  };
+  return cachedLtiPublicJwk;
+}
+
 // GET /api/interoperability/jwks - Public Keyset for LMS Integration (Canvas / Blackboard / Moodle)
-router.get('/jwks', (_req: Request, res: Response) => {
-  res.json({
-    keys: [
-      {
-        kty: 'RSA',
-        alg: 'RS256',
-        use: 'sig',
-        kid: 'edusphere-lti-key-2026',
-        n: 'u_edusphere_lti_rsa_modulus_sample_public_key_for_handshake',
-        e: 'AQAB',
-      },
-    ],
-  });
+router.get('/jwks', async (_req: Request, res: Response) => {
+  try {
+    const jwk = await getLtiPublicJwk();
+    res.json({ keys: [jwk] });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to export JWKS public key', error: err.message });
+  }
 });
 
 // ==============================================================================

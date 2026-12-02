@@ -3,7 +3,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { repo } from '../data/dbRepository';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
 import { ISubmission, ICertificate, IAssessment } from '../types';
-import { SubmissionModel, CertificateModel, EnrollmentModel } from '../models';
+import { SubmissionModel, CertificateModel, EnrollmentModel, AssessmentAttemptModel } from '../models';
+import { eventBus } from '../events/eventBus';
 import { validateBody, validateParams } from '../middleware/validate';
 import {
   assessmentSubmissionSchema,
@@ -12,6 +13,7 @@ import {
   identifierParamsSchema,
   createAssessmentSchema,
   courseIdParamsSchema,
+  emptyBodySchema,
 } from '../validation/schemas';
 
 const router = Router();
@@ -263,6 +265,81 @@ router.get('/:id/my-submission', requireAuth, validateParams(identifierParamsSch
   }
 });
 
+// POST /api/assessments/:id/start - Begin or resume an authoritative timed exam session
+router.post('/:id/start', requireAuth, validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const learnerId = req.user?.id || '';
+    let assessment = await repo.getAssessmentById(req.params.id as string);
+    if (!assessment) {
+      assessment = await repo.getAssessmentByCourseId(req.params.id as string);
+    }
+    if (!assessment) {
+      res.status(404).json({ message: 'Assessment not found' });
+      return;
+    }
+
+    const course = await repo.getCourseById(assessment.courseId);
+    if (!course || !course.isPublished) {
+      res.status(404).json({ message: 'Assessment course is unavailable' });
+      return;
+    }
+
+    const enrollments = await repo.getEnrollmentsByLearner(learnerId);
+    if (!enrollments.some(e => e.courseId === course.id && e.status === 'ENROLLED')) {
+      res.status(403).json({ message: 'Active course enrollment is required before starting this assessment.' });
+      return;
+    }
+
+    let maxAttempts = 5;
+    if (course.tenantId) {
+      const tenant = await repo.getTenantById(course.tenantId);
+      if (tenant?.settings?.maxExamAttempts) {
+        maxAttempts = tenant.settings.maxExamAttempts;
+      }
+    }
+
+    const existingActive = await AssessmentAttemptModel.findOne({
+      assessmentId: assessment.id,
+      learnerId,
+      status: 'IN_PROGRESS',
+    }).lean() as any;
+
+    if (existingActive) {
+      if (Date.now() <= Date.parse(existingActive.expiresAt)) {
+        res.json({ attempt: existingActive, resumed: true });
+        return;
+      }
+      await AssessmentAttemptModel.updateOne({ id: existingActive.id }, { $set: { status: 'EXPIRED' } });
+    }
+
+    const priorSubmissions = await SubmissionModel.countDocuments({ assessmentId: assessment.id, learnerId });
+    if (priorSubmissions >= maxAttempts) {
+      res.status(403).json({
+        error: 'MAX_ATTEMPTS_REACHED',
+        message: `Maximum allowed exam attempts (${maxAttempts}) reached for this course.`,
+      });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const durationMs = Math.max(1, assessment.durationMinutes || 30) * 60_000;
+    const attempt = await AssessmentAttemptModel.create({
+      id: `att-${uuidv4().slice(0, 10)}`,
+      assessmentId: assessment.id,
+      courseId: assessment.courseId,
+      learnerId,
+      attemptNumber: priorSubmissions + 1,
+      startedAt: new Date(nowMs).toISOString(),
+      expiresAt: new Date(nowMs + durationMs).toISOString(),
+      status: 'IN_PROGRESS',
+    });
+
+    res.status(201).json({ attempt, resumed: false });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to start assessment session', error: err.message });
+  }
+});
+
 // POST /api/assessments/:id/submit - Submit answers and auto-grade
 router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), validateBody(assessmentSubmissionSchema), async (req: AuthRequest, res: Response) => {
   try {
@@ -310,6 +387,25 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
 
     const { answers, proctoringFlags, startedAt } = req.body;
     const learnerId = req.user.id;
+
+    let activeAttempt: any = null;
+    try {
+      activeAttempt = await AssessmentAttemptModel.findOne({
+        assessmentId: assessment.id,
+        learnerId,
+        status: 'IN_PROGRESS',
+      }).lean();
+      if (activeAttempt && Date.now() > Date.parse(activeAttempt.expiresAt) + 60_000) {
+        await AssessmentAttemptModel.updateOne({ id: activeAttempt.id }, { $set: { status: 'EXPIRED' } });
+        res.status(409).json({
+          error: 'ATTEMPT_EXPIRED',
+          message: 'Assessment submission rejected: timed exam session has expired.',
+        });
+        return;
+      }
+    } catch {
+      // non-fatal if attempt model unavailable in unit contexts
+    }
 
     if (startedAt) {
       const parsedStartMs = Date.parse(startedAt);
@@ -366,6 +462,28 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
 
     await repo.createSubmission(submission);
 
+    if (activeAttempt) {
+      try {
+        await AssessmentAttemptModel.updateOne(
+          { id: activeAttempt.id },
+          { $set: { status: 'SUBMITTED', submittedAt: submission.submittedAt } }
+        );
+      } catch {
+        // non-fatal
+      }
+    }
+
+    if (submission.status === 'GRADED') {
+      eventBus.publish('ASSESSMENT_GRADED', submission.id, {
+        learnerId,
+        assessmentId: assessment.id,
+        assessmentTitle: assessment.title,
+        courseId: assessment.courseId,
+        percentageScore,
+        passed,
+      });
+    }
+
     // If passed and certificate issuance is enabled, auto-issue digital certificate with SHA-256 seal
     let certificate: ICertificate | undefined;
     const shouldIssueCertificate = assessment.issueCertificate !== false;
@@ -408,6 +526,7 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
 
         if (certificate) {
           await repo.createCertificate(certificate);
+          eventBus.publish('CERTIFICATE_ISSUED', certificate.certificateNumber, certificate);
           try {
             await EnrollmentModel.updateOne(
               { courseId: assessment.courseId, learnerId },
@@ -556,6 +675,7 @@ router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'I
         };
 
         await repo.createCertificate(certificate);
+        eventBus.publish('CERTIFICATE_ISSUED', certificate.certificateNumber, certificate);
         try {
           await EnrollmentModel.updateOne(
             { courseId: submission.courseId, learnerId: submission.learnerId },
@@ -566,6 +686,15 @@ router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'I
         }
       }
     }
+
+    eventBus.publish('ASSESSMENT_GRADED', submission.id, {
+      learnerId: submission.learnerId,
+      assessmentId: submission.assessmentId,
+      assessmentTitle: assessment.title,
+      courseId: submission.courseId,
+      percentageScore: submission.percentageScore,
+      passed: submission.passed,
+    });
 
     res.json({
       message: 'Submission successfully evaluated and graded.',

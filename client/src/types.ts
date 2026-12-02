@@ -35,8 +35,23 @@ export interface ITenant {
     verifiedAt?: string;
   }>;
   branding: {
+    logoUrl?: string;
     primaryColor: string;
     secondaryColor: string;
+    portalTagline?: string;
+    welcomeMessage?: string;
+    signatoryName?: string;
+    signatoryTitle?: string;
+    sealImageUrl?: string;
+  };
+  settings?: {
+    allowIndependentEnrollment?: boolean;
+    requireEnrollmentApproval?: boolean;
+    maxStorageQuotaGb?: number;
+    enabledFeatures?: string[];
+    defaultPassingPct?: number;
+    maxExamAttempts?: number;
+    aiMonthlyTokenQuota?: number;
   };
   stats?: {
     totalStudents: number;
@@ -235,5 +250,27 @@ export interface IInstitutionalAnnouncement {
   content: string;
   priority: 'LOW' | 'NORMAL' | 'URGENT';
   targetAudience: 'ALL' | 'STUDENTS' | 'FACULTY';
+  createdAt: string;
+}
+
+export interface INotification {
+  id: string;
+  userId: string;
+  tenantId?: string | null;
+  type:
+    | 'COURSE_APPROVED'
+    | 'COURSE_REJECTED'
+    | 'ASSESSMENT_GRADED'
+    | 'CERTIFICATE_ISSUED'
+    | 'ANNOUNCEMENT'
+    | 'INTERVENTION'
+    | 'ENROLLMENT'
+    | 'SYSTEM'
+    | string;
+  title: string;
+  message: string;
+  actionUrl?: string;
+  read: boolean;
+  readAt?: string;
   createdAt: string;
 }

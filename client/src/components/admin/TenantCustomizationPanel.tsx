@@ -15,7 +15,11 @@ const AVAILABLE_FEATURES = [
   { id: 'PDF_CERTIFICATES', label: 'PDF + QR Credentials' },
 ];
 
-export const TenantCustomizationPanel: React.FC<{ tenantId: string }> = ({ tenantId }) => {
+export const TenantCustomizationPanel: React.FC<{
+  tenantId: string;
+  applyThemeOnSave?: boolean;
+  onSaved?: (tenant: ITenant) => void;
+}> = ({ tenantId, applyThemeOnSave = true, onSaved }) => {
   const { activeTenant, refreshTenantPortal } = useApp();
   const [name, setName] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
@@ -113,7 +117,10 @@ export const TenantCustomizationPanel: React.FC<{ tenantId: string }> = ({ tenan
 
       if (res?.tenant) {
         hydrateFromTenant(res.tenant);
-        await refreshTenantPortal(res.tenant.slug || tenantId);
+        if (applyThemeOnSave) {
+          await refreshTenantPortal(res.tenant.slug || tenantId);
+        }
+        onSaved?.(res.tenant);
       }
       setFeedback({ type: 'success', message: 'Institution branding, subdomain & academic policy saved.' });
     } catch (err: any) {

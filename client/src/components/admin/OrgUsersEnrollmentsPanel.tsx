@@ -8,6 +8,7 @@ interface OrgUsersEnrollmentsPanelProps {
   tenants?: ITenant[];
   defaultTenantId?: string;
   allowTenantSwitch?: boolean;
+  allowAdminProvisioning?: boolean;
   onNotify?: (title: string, description: string, tone: 'success' | 'error' | 'warning' | 'info') => void;
 }
 
@@ -15,6 +16,7 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
   tenants = [],
   defaultTenantId = '',
   allowTenantSwitch = false,
+  allowAdminProvisioning = false,
   onNotify,
 }) => {
   const [selectedTenantId, setSelectedTenantId] = useState(defaultTenantId);
@@ -235,7 +237,9 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
               >
                 <option value="STUDENT">Student</option>
                 <option value="INSTRUCTOR">Instructor</option>
-                <option value="INSTITUTION_ADMIN">Organization Admin</option>
+                {allowAdminProvisioning && (
+                  <option value="INSTITUTION_ADMIN">Organization Admin</option>
+                )}
               </select>
             </div>
             <div>

@@ -82,11 +82,13 @@ export const TeacherCourseStudio: React.FC = () => {
 
   // Step 2: Content Modules
   const [modules, setModules] = useState<Array<{
+    id?: string;
     title: string;
     description?: string;
     learningObjectives?: string[];
     estimatedMinutes?: number;
     lessons: Array<{
+      id?: string;
       title: string;
       type: 'VIDEO' | 'DOCUMENT' | 'QUIZ';
       duration: number;
@@ -487,6 +489,7 @@ export const TeacherCourseStudio: React.FC = () => {
     setThumbnailUrl(course.thumbnailUrl || '');
     setPassingGrade(course.completionCriteria?.minimumPassingGradePct ?? 75);
     const loadedModules = (course.modules || []).map((m) => ({
+      id: m.id,
       title: m.title || '',
       description: m.description || '',
       learningObjectives:
@@ -497,6 +500,7 @@ export const TeacherCourseStudio: React.FC = () => {
       lessons:
         Array.isArray(m.lessons) && m.lessons.length > 0
           ? m.lessons.map((l: any) => ({
+              id: l.id,
               title: l.title || '',
               type: (l.contentType as any) || 'VIDEO',
               duration: l.durationMinutes || 15,
@@ -550,7 +554,10 @@ export const TeacherCourseStudio: React.FC = () => {
     }
   };
 
-  const handleSaveOrPublishCourse = async (publishNow = true) => {
+  const handleSaveOrPublishCourse = async (
+    publishNow = true,
+    targetApprovalStatus?: 'DRAFT' | 'UNDER_PRINCIPAL_REVIEW' | 'APPROVED'
+  ) => {
     if (!title.trim()) {
       showToast({ title: 'Course title missing', description: 'Add a course title in Step 1 before saving.', tone: 'error' });
       setCurrentStep(1);
@@ -559,7 +566,7 @@ export const TeacherCourseStudio: React.FC = () => {
 
     const validModules = modules
       .map((m, mIdx) => ({
-        id: `mod-${mIdx + 1}`,
+        id: m.id || `mod-${mIdx + 1}`,
         title: m.title.trim() || `Module ${mIdx + 1}`,
         description: m.description?.trim() || undefined,
         learningObjectives: (m.learningObjectives || []).map((o) => o.trim()).filter(Boolean),
@@ -568,7 +575,7 @@ export const TeacherCourseStudio: React.FC = () => {
         lessons: m.lessons
           .filter((l) => l.title.trim().length > 0)
           .map((l, lIdx) => ({
-            id: `les-${mIdx + 1}-${lIdx + 1}`,
+            id: l.id || `les-${mIdx + 1}-${lIdx + 1}`,
             title: l.title.trim(),
             order: lIdx + 1,
             contentType: l.type,
@@ -592,6 +599,8 @@ export const TeacherCourseStudio: React.FC = () => {
     if (isSubmitting) return;
 
     setIsSubmitting(true);
+    const resolvedApproval =
+      targetApprovalStatus || (publishNow ? 'APPROVED' : 'DRAFT');
     try {
       if (editingCourseId && typeof api.updateCourse === 'function') {
         const updatedRes = await api.updateCourse(editingCourseId, {
@@ -604,16 +613,21 @@ export const TeacherCourseStudio: React.FC = () => {
           modules: validModules as any,
           completionCriteria: { minimumPassingGradePct: passingGrade },
           isPublished: publishNow,
+          approvalStatus: resolvedApproval,
         });
         await loadStudioCourses();
         setSuccessMsg(
-          `Course "${updatedRes.course?.title || title}" updated (${publishNow ? 'Published' : 'Draft'})!`
+          `Course "${updatedRes.course?.title || title}" updated (${
+            publishNow ? 'Published' : resolvedApproval === 'UNDER_PRINCIPAL_REVIEW' ? 'Submitted for Review' : 'Draft'
+          })!`
         );
         showToast({
           title: 'Course Updated',
           description: publishNow
             ? 'Your course updates are saved and published.'
-            : 'Your course changes have been saved as a draft.',
+            : resolvedApproval === 'UNDER_PRINCIPAL_REVIEW'
+              ? 'Course updates submitted for administrative review.'
+              : 'Your course changes have been saved as a draft.',
           tone: 'success',
         });
         resetCourseBuilder();
@@ -631,6 +645,7 @@ export const TeacherCourseStudio: React.FC = () => {
         modules: validModules as any,
         completionCriteria: { minimumPassingGradePct: passingGrade },
         isPublished: publishNow,
+        approvalStatus: resolvedApproval as any,
       });
 
       const validQuestions = questions.filter((q) => q.prompt.trim().length > 0);
@@ -654,13 +669,19 @@ export const TeacherCourseStudio: React.FC = () => {
       setSuccessMsg(
         publishNow
           ? `Course "${title}" and official certification examination successfully published!`
-          : `Course "${title}" saved as Draft.`
+          : resolvedApproval === 'UNDER_PRINCIPAL_REVIEW'
+            ? `Course "${title}" submitted for review.`
+            : `Course "${title}" saved as Draft.`
       );
       showToast({
-        title: publishNow ? 'Course & Exam Published' : 'Course Saved as Draft',
+        title: publishNow
+          ? 'Course & Exam Published'
+          : resolvedApproval === 'UNDER_PRINCIPAL_REVIEW'
+            ? 'Course Submitted for Review'
+            : 'Course Saved as Draft',
         description: publishNow
           ? 'Your curriculum and proctored examination are live in the academic catalog.'
-          : 'Saved to My Authored Courses so you can continue editing or publish later.',
+          : 'Saved to My Authored Courses so you can continue editing, preview, or delete anytime.',
         tone: 'success',
       });
       if (publishNow) {
@@ -2178,11 +2199,21 @@ export const TeacherCourseStudio: React.FC = () => {
                       type="button"
                       variant="secondary"
                       size="md"
-                      onClick={() => handleSaveOrPublishCourse(false)}
+                      onClick={() => handleSaveOrPublishCourse(false, 'DRAFT')}
                       isLoading={isSubmitting}
                       icon={<Save size={15} />}
                     >
                       Save as Draft
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="md"
+                      onClick={() => handleSaveOrPublishCourse(false, 'UNDER_PRINCIPAL_REVIEW')}
+                      isLoading={isSubmitting}
+                      icon={<Send size={15} />}
+                    >
+                      Submit for Review
                     </Button>
                     <Button
                       type="button"

@@ -138,17 +138,29 @@ export class DatabaseRepository {
     search?: string;
     level?: string;
     tenantId?: string | null;
+    includeUnpublished?: boolean;
+    instructorId?: string;
   }, tenantContextId?: string | null): Promise<ICourse[]> {
     this.assertActiveStorage();
 
-    const query: Record<string, any> = { isPublished: true };
+    const query: Record<string, any> = {};
+    if (!filters?.includeUnpublished) {
+      query.isPublished = true;
+    }
+    if (filters?.instructorId) {
+      query.instructorId = filters.instructorId;
+    }
     if (filters?.category && filters.category !== 'All') {
       const category = filters.category.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       query.category = new RegExp(category, 'i');
     }
     if (filters?.level) query.level = filters.level;
 
-    if (tenantContextId) {
+    if (filters?.includeUnpublished) {
+      if (filters.tenantId !== undefined) {
+        query.tenantId = filters.tenantId;
+      }
+    } else if (tenantContextId) {
       query.$or = [
         { tenantId: tenantContextId, visibility: 'INSTITUTION_RESTRICTED' },
         { visibility: 'PUBLIC' },

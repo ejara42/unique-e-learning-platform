@@ -129,45 +129,33 @@ export const Sidebar: React.FC = () => {
                     <span>Onboard Institution</span>
                   </div>
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleNav(() => setCurrentPage('teacher-studio'))}
-                  className={navItemClass(currentPage === 'teacher-studio')}
-                >
-                  <div className="flex items-center gap-3">
-                    <BookOpen size={18} />
-                    <span>Course Studio</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleNav(() => setCurrentPage('live-classroom'))}
-                  className={navItemClass(currentPage === 'live-classroom')}
-                >
-                  <div className="flex items-center gap-3">
-                    <Video size={18} className={currentPage === 'live-classroom' ? 'text-white' : 'text-sky-400'} />
-                    <span>Live Classrooms</span>
-                  </div>
-                  <span className="inline-flex items-center gap-1 bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                    LIVE
-                  </span>
-                </button>
               </>
             ) : isInstitutionAdmin ? (
               <>
                 <button
                   type="button"
                   onClick={() => handleNav(() => setCurrentPage('institution-admin'))}
-                  className={navItemClass(currentPage === 'institution-admin' || currentPage === 'principal-console')}
+                  className={navItemClass(currentPage === 'institution-admin')}
+                >
+                  <div className="flex items-center gap-3">
+                    <Building2 size={18} />
+                    <span>Institution Admin</span>
+                  </div>
+                  {currentPage === 'institution-admin' && (
+                    <ChevronRight size={14} className="text-blue-200" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleNav(() => setCurrentPage('principal-console'))}
+                  className={navItemClass(currentPage === 'principal-console')}
                 >
                   <div className="flex items-center gap-3">
                     <GraduationCap size={18} />
-                    <span>Institution Admin</span>
+                    <span>Principal Oversight</span>
                   </div>
-                  {(currentPage === 'institution-admin' || currentPage === 'principal-console') && (
+                  {currentPage === 'principal-console' && (
                     <ChevronRight size={14} className="text-blue-200" />
                   )}
                 </button>
@@ -364,12 +352,20 @@ export const Sidebar: React.FC = () => {
                         'text-[10px] px-2 py-0.5 rounded font-bold tracking-wide uppercase',
                         isTeacher
                           ? 'text-emerald-300 bg-emerald-500/15'
-                          : isAdmin
+                          : isSuperAdmin
                             ? 'text-amber-300 bg-amber-500/15'
-                            : 'text-indigo-300 bg-indigo-500/15'
+                            : isInstitutionAdmin
+                              ? 'text-teal-300 bg-teal-500/15'
+                              : 'text-indigo-300 bg-indigo-500/15'
                       )}
                     >
-                      {isTeacher ? 'Faculty Instructor' : isAdmin ? 'Administrator' : 'Student'}
+                      {isTeacher
+                        ? 'Faculty Instructor'
+                        : isSuperAdmin
+                          ? 'Platform Super Admin'
+                          : isInstitutionAdmin
+                            ? 'Institution Admin'
+                            : 'Student'}
                     </span>
                   </div>
                 </div>

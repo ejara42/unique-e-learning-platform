@@ -1431,6 +1431,16 @@ async function runMultiTenantHttpSuite() {
       assert.strictEqual(myAuthoredRes.status, 200);
       assert.strictEqual(myAuthoredRes.body.courses.length, 2);
 
+      // Owning instructor can preview unpublished course; students receive 404
+      const previewDraftInst = await request(app)
+        .get('/api/courses/course-draft-a')
+        .set('Authorization', `Bearer ${tokenInstructorA}`);
+      assert.strictEqual(previewDraftInst.status, 200);
+      const previewDraftStu = await request(app)
+        .get('/api/courses/course-draft-a')
+        .set('Authorization', `Bearer ${tokenStudentA}`);
+      assert.strictEqual(previewDraftStu.status, 404);
+
       // Cross-instructor cannot edit or delete Instructor Alpha's course
       const crossEdit = await request(app)
         .put('/api/courses/course-pub-a')
@@ -1474,6 +1484,63 @@ async function runMultiTenantHttpSuite() {
       (LiveSessionModel as any).deleteMany = origLiveDel;
       (CourseReviewModel as any).deleteMany = origRevDel;
       (CourseAnnouncementModel as any).deleteMany = origAnnDel;
+    }
+  });
+
+  // 30. Role Separation & Scoped Telemetry: Principal/Institution Overview vs Super Admin Enrollments/Metrics
+  await test('Admin Separation: /principal/overview returns real tenantId/name and /admin/enrollments enforces tenant isolation', async () => {
+    const { EnrollmentModel, StudentInterventionModel } = await import('../../src/models');
+    const origGetTenantById = repo.getTenantById;
+    const origUserCount = (UserModel as any).countDocuments;
+    const origCourseCount = (CourseModel as any).countDocuments;
+    const origIntCount = (StudentInterventionModel as any).countDocuments;
+    const origEnrFind = (EnrollmentModel as any).find;
+
+    let lastEnrollmentFilter: any = null;
+    repo.getTenantById = async (id: string) =>
+      id === 'tenant-alpha-college'
+        ? ({ id: 'tenant-alpha-college', name: 'Alpha College of Computing', slug: 'alpha-college' } as any)
+        : null;
+    (UserModel as any).countDocuments = async () => 5;
+    (CourseModel as any).countDocuments = async () => 3;
+    (StudentInterventionModel as any).countDocuments = async () => 0;
+    (EnrollmentModel as any).find = (filter: any) => {
+      lastEnrollmentFilter = filter;
+      return {
+        sort: () => ({
+          limit: () => ({
+            lean: async () => [],
+          }),
+        }),
+      };
+    };
+
+    try {
+      const ovRes = await request(app)
+        .get('/api/principal/overview')
+        .set('Authorization', `Bearer ${tokenAdminA}`);
+      assert.strictEqual(ovRes.status, 200);
+      assert.strictEqual(ovRes.body.overview?.tenantId, 'tenant-alpha-college');
+      assert.strictEqual(ovRes.body.overview?.institutionName, 'Alpha College of Computing');
+
+      // Institution Admin cannot query another tenant's enrollments
+      const crossEnrRes = await request(app)
+        .get('/api/admin/enrollments?institutionId=tenant-beta-institute')
+        .set('Authorization', `Bearer ${tokenAdminA}`);
+      assert.strictEqual(crossEnrRes.status, 403);
+
+      // Platform Super Admin filters enrollments across specific tenant cleanly
+      const superEnrRes = await request(app)
+        .get('/api/admin/enrollments?institutionId=tenant-beta-institute')
+        .set('Authorization', `Bearer ${tokenPlatformSuperAdmin}`);
+      assert.strictEqual(superEnrRes.status, 200);
+      assert.deepStrictEqual(lastEnrollmentFilter, { tenantId: 'tenant-beta-institute' });
+    } finally {
+      repo.getTenantById = origGetTenantById;
+      (UserModel as any).countDocuments = origUserCount;
+      (CourseModel as any).countDocuments = origCourseCount;
+      (StudentInterventionModel as any).countDocuments = origIntCount;
+      (EnrollmentModel as any).find = origEnrFind;
     }
   });
 

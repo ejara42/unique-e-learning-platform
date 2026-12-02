@@ -30,11 +30,37 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
   const errorId = `${inputId}-error`;
   const helperId = `${inputId}-helper`;
 
-  const sizeStyles = {
-    sm: 'h-9 px-3 text-xs rounded-lg',
-    md: 'h-11 px-3.5 text-sm rounded-xl',
-    lg: 'h-12 px-4 text-base rounded-xl',
+  const sizeConfig = {
+    sm: {
+      base: 'h-9 text-xs rounded-lg',
+      padX: 'px-3',
+      pl: 'pl-3',
+      pr: 'pr-3',
+      plIcon: 'pl-10',
+      prIcon: 'pr-10',
+    },
+    md: {
+      base: 'h-11 text-sm rounded-xl',
+      padX: 'px-3.5',
+      pl: 'pl-3.5',
+      pr: 'pr-3.5',
+      plIcon: 'pl-11',
+      prIcon: 'pr-11',
+    },
+    lg: {
+      base: 'h-12 text-base rounded-xl',
+      padX: 'px-4',
+      pl: 'pl-4',
+      pr: 'pr-4',
+      plIcon: 'pl-11',
+      prIcon: 'pr-11',
+    },
   }[inputSize];
+
+  const paddingStyles =
+    leftIcon || rightIcon
+      ? `${leftIcon ? sizeConfig.plIcon : sizeConfig.pl} ${rightIcon ? sizeConfig.prIcon : sizeConfig.pr}`
+      : sizeConfig.padX;
 
   return (
     <div className={`flex flex-col gap-1.5 ${fullWidth ? 'w-full' : 'inline-flex'}`}>
@@ -51,7 +77,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
       <div className="relative flex items-center w-full group">
         {leftIcon && (
           <span
-            className="absolute left-3.5 text-slate-400 group-focus-within:text-blue-600 flex items-center justify-center pointer-events-none transition-colors"
+            className="absolute left-3.5 text-slate-400 group-focus-within:text-blue-600 flex items-center justify-center pointer-events-none transition-colors z-10"
             aria-hidden="true"
           >
             {leftIcon}
@@ -67,9 +93,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
           aria-describedby={error ? errorId : helperText ? helperId : undefined}
           className={cn(
             'w-full bg-white text-slate-900 border transition-all duration-200 outline-none placeholder:text-slate-400 shadow-xs',
-            leftIcon && 'pl-10',
-            rightIcon && 'pr-10',
-            sizeStyles,
+            sizeConfig.base,
+            paddingStyles,
             error
               ? 'border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
               : 'border-slate-200 hover:border-slate-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10',

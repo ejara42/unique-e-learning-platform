@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
 import { requireAuth, AuthRequest } from '../middleware/auth';
+import { repo } from '../data/dbRepository';
 import { cacheService } from '../cache/cacheService';
 import { isDisallowedPrimaryCourse } from '../services/primaryScopeCleanup';
 import { validateBody, validateParams } from '../middleware/validate';
@@ -53,23 +54,28 @@ router.get('/overview', requireAuth, requirePrincipalLeadership, async (req: Aut
       totalCourses,
       pendingApprovals,
       activeInterventions,
+      tenantRecord,
     ] = await Promise.all([
       UserModel.countDocuments({ ...query, activeRole: 'INSTRUCTOR' }),
       UserModel.countDocuments({ ...query, activeRole: 'STUDENT' }),
       CourseModel.countDocuments(courseQuery),
       CourseModel.countDocuments({ ...courseQuery, approvalStatus: { $in: ['UNDER_PRINCIPAL_REVIEW', 'DRAFT'] } }),
       StudentInterventionModel.countDocuments({ ...(institutionId ? { tenantId: institutionId } : {}), status: { $ne: 'RESOLVED' } }),
+      institutionId ? repo.getTenantById(institutionId).catch(() => null) : Promise.resolve(null),
     ]);
 
     res.json({
       overview: {
+        tenantId: institutionId,
         totalTeachers,
         totalStudents,
         totalCourses,
         pendingApprovals,
         activeInterventions,
         academicTerm: 'Academic Year 2026/2027 — Semester 1',
-        institutionName: req.user?.institutionId ? `Institution #${req.user.institutionId}` : 'EduSphere Unified Academic System',
+        institutionName:
+          tenantRecord?.name ||
+          (req.user?.institutionId ? `Institution #${req.user.institutionId}` : 'EduSphere Unified Academic System'),
       },
     });
   } catch (error: any) {

@@ -107,7 +107,10 @@ export const InstitutionRegisterPage: React.FC = () => {
   };
 
   const inputCls =
-    'w-full h-11 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400';
+    'w-full h-11 px-3.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400';
+
+  const iconInputCls =
+    'w-full h-11 pl-10 pr-3.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400';
 
   return (
     <div className="flex flex-col md:flex-row min-h-screen bg-slate-50 text-slate-900">
@@ -203,7 +206,7 @@ export const InstitutionRegisterPage: React.FC = () => {
                       value={institutionName}
                       onChange={(e) => setInstitutionName(e.target.value)}
                       placeholder="e.g. National Institute of Technology or Regional University"
-                      className={`${inputCls} pl-9`}
+                      className={iconInputCls}
                       required
                     />
                   </div>
@@ -238,7 +241,7 @@ export const InstitutionRegisterPage: React.FC = () => {
                         value={contactEmail}
                         onChange={(e) => setContactEmail(e.target.value)}
                         placeholder="admissions@university.edu"
-                        className={`${inputCls} pl-9`}
+                        className={iconInputCls}
                         required
                       />
                     </div>
@@ -257,7 +260,7 @@ export const InstitutionRegisterPage: React.FC = () => {
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
                         placeholder="e.g. Central University Avenue, Campus A"
-                        className={`${inputCls} pl-9`}
+                        className={iconInputCls}
                       />
                     </div>
                   </div>
@@ -273,7 +276,7 @@ export const InstitutionRegisterPage: React.FC = () => {
                         value={contactPhone}
                         onChange={(e) => setContactPhone(e.target.value)}
                         placeholder="+251 11 123 4567"
-                        className={`${inputCls} pl-9`}
+                        className={iconInputCls}
                       />
                     </div>
                   </div>

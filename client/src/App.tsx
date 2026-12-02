@@ -16,6 +16,9 @@ const MyCoursesPage = React.lazy(() => import('./pages/MyCoursesPage').then(modu
 const TeacherCourseStudio = React.lazy(() => import('./pages/TeacherCourseStudio').then(module => ({ default: module.TeacherCourseStudio })));
 const InstitutionRegisterPage = React.lazy(() => import('./pages/InstitutionRegisterPage').then(module => ({ default: module.InstitutionRegisterPage })));
 const AdminDashboard = React.lazy(() => import('./pages/AdminDashboard').then(module => ({ default: module.AdminDashboard })));
+const InstitutionAdminDashboard = React.lazy(() =>
+  import('./pages/InstitutionAdminDashboard').then(module => ({ default: module.InstitutionAdminDashboard }))
+);
 const LiveClassroomPage = React.lazy(() => import('./pages/LiveClassroomPage').then(module => ({ default: module.LiveClassroomPage })));
 const LessonPlayerPage = React.lazy(() => import('./pages/LessonPlayerPage').then(module => ({ default: module.LessonPlayerPage })));
 const AssessmentExamPlayer = React.lazy(() => import('./pages/AssessmentExamPlayer').then(module => ({ default: module.AssessmentExamPlayer })));
@@ -141,9 +144,9 @@ export const App: React.FC = () => {
                   <RoleGuard
                     allowedRoles={['INSTITUTION_ADMIN']}
                     workspaceName="Institution Admin Dashboard"
-                    description="Manage your organization's instructors, students, course approvals, exam reviews, enrollments, and custom branding."
+                    description="Dedicated workspace to manage your organization's instructors, students, enrollments, approvals, and custom branding."
                   >
-                    <PrincipalConsolePage />
+                    <InstitutionAdminDashboard />
                   </RoleGuard>
                 }
               />

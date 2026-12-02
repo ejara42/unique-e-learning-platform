@@ -107,25 +107,23 @@ router.get('/my-authored', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_A
       req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
     const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN';
 
-    const query: Record<string, any> = {
-      $nor: [
-        { title: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
-        { category: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
-        { level: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
-        { slug: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
-      ],
-    };
+    const docs = await repo.getCourses({
+      includeUnpublished: true,
+      ...(isPlatformAdmin
+        ? {}
+        : isInstitutionAdmin
+          ? { tenantId: req.user?.institutionId || null }
+          : { instructorId: req.user?.id || '' }),
+    });
 
-    if (!isPlatformAdmin) {
-      if (isInstitutionAdmin) {
-        query.tenantId = req.user?.institutionId || null;
-      } else {
-        query.instructorId = req.user?.id || '';
-      }
-    }
-
-    const docs = (await CourseModel.find(query).sort({ updatedAt: -1, createdAt: -1 }).lean()) as ICourse[];
-    const courses = docs.filter((c) => !isDisallowedPrimaryCourse(c));
+    const courses = (Array.isArray(docs) ? docs : [])
+      .filter((c) => {
+        if (isDisallowedPrimaryCourse(c)) return false;
+        if (isPlatformAdmin) return true;
+        if (isInstitutionAdmin) return Boolean(req.user?.institutionId && c.tenantId === req.user.institutionId);
+        return Boolean(req.user?.id && c.instructorId === req.user.id);
+      })
+      .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime());
     res.json({ courses });
   } catch (err: any) {
     res.status(500).json({ message: 'Error retrieving authored courses', error: err.message });
@@ -136,27 +134,32 @@ router.get('/my-authored', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_A
 router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
   try {
     const course = await repo.getCourseById(req.params.id as string);
-    if (!course || !course.isPublished || isDisallowedPrimaryCourse(course)) {
+    if (!course || isDisallowedPrimaryCourse(course)) {
       res.status(404).json({ message: 'Course not found' });
       return;
     }
 
     const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' &&
       req.user.globalRole === 'PLATFORM_SUPERADMIN';
+    const isCourseManager =
+      isPlatformAdmin ||
+      (req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId)) ||
+      (req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id));
+
+    if (!course.isPublished && !isCourseManager) {
+      res.status(404).json({ message: 'Course not found' });
+      return;
+    }
+
     const isOfferingTenantMember = Boolean(
       req.user?.institutionId &&
       course.tenantId &&
       req.user.institutionId === course.tenantId
     );
-    if (course.visibility !== 'PUBLIC' && !isOfferingTenantMember && !isPlatformAdmin) {
+    if (course.visibility !== 'PUBLIC' && !isOfferingTenantMember && !isPlatformAdmin && !isCourseManager) {
       res.status(req.user ? 403 : 401).json({ message: 'This course is restricted to its offering institution.' });
       return;
     }
-
-    const isCourseManager =
-      isPlatformAdmin ||
-      (req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId)) ||
-      (req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id));
 
     let isEnrolled = false;
     if (req.user?.id) {
@@ -224,7 +227,7 @@ router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), validat
 router.get('/:id/learn', requireAuth, validateParams(identifierParamsSchema), validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
   try {
     const course = await repo.getCourseById(req.params.id as string);
-    if (!course || !course.isPublished || isDisallowedPrimaryCourse(course)) {
+    if (!course || isDisallowedPrimaryCourse(course)) {
       res.status(404).json({ message: 'Course not found' });
       return;
     }
@@ -233,6 +236,11 @@ router.get('/:id/learn', requireAuth, validateParams(identifierParamsSchema), va
     const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
     const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
     const isCourseManager = isPlatformAdmin || isInstitutionAdmin || isOwnerInstructor;
+
+    if (!course.isPublished && !isCourseManager) {
+      res.status(404).json({ message: 'Course not found' });
+      return;
+    }
 
     if (course.visibility === 'INSTITUTION_RESTRICTED' && course.tenantId && !isPlatformAdmin && req.user?.institutionId !== course.tenantId) {
       res.status(403).json({
@@ -273,7 +281,9 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
       category,
       level,
       price,
+      thumbnailUrl,
       visibility,
+      approvalStatus,
       modules,
       completionCriteria,
       isPublished,
@@ -305,13 +315,14 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
       durationHours: 0,
       instructorId: req.user?.id || '',
       instructorName: req.user?.fullName || '',
-      thumbnailUrl: '',
+      thumbnailUrl: typeof thumbnailUrl === 'string' ? thumbnailUrl : '',
       visibility: visibility || 'PUBLIC',
       price: price || 0,
       rating: 0,
       ratingCount: 0,
       enrolledCount: 0,
       isPublished: isPublished === true,
+      approvalStatus: approvalStatus || (isPublished === true ? 'APPROVED' : 'DRAFT'),
       learningOutcomes: [],
       modules: modules || [],
       completionCriteria: completionCriteria || {
@@ -327,7 +338,12 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
     eventBus.publish('COURSE_CREATED', newCourse.id, newCourse);
 
     res.status(201).json({
-      message: 'Course created and published to academy curriculum!',
+      message:
+        isPublished === true
+          ? 'Course created and published to academy curriculum!'
+          : approvalStatus === 'UNDER_PRINCIPAL_REVIEW'
+            ? 'Course created and submitted for administrative review!'
+            : 'Course saved as draft!',
       course: newCourse,
     });
   } catch (err: any) {

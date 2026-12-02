@@ -101,6 +101,8 @@ describe('AdminDashboard Page', () => {
     expect(screen.getByText('Metropolitan Academy of Sciences')).toBeInTheDocument();
     expect(screen.getByText('Institution & Governance Console')).toBeInTheDocument();
     expect(screen.getByText('Ministry Accredited Control Plane')).toBeInTheDocument();
+    expect(screen.getByText('Super Admin Dashboard')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Customize/i })).toBeInTheDocument();
   });
 
   it('approves pending institution accreditation and triggers api.updateTenantStatus', async () => {

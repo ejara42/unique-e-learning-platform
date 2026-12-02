@@ -233,7 +233,16 @@ router.post('/users', requireAuth, requireRole('PLATFORM_ADMIN', 'INSTITUTION_AD
 router.get('/enrollments', requireAuth, requireRole('PLATFORM_ADMIN', 'INSTITUTION_ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const isSuperAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN';
-    const filter = isSuperAdmin ? {} : { tenantId: req.user?.institutionId || null };
+    const requestedTenant = typeof req.query.institutionId === 'string' ? req.query.institutionId.trim() : undefined;
+    if (!isSuperAdmin && requestedTenant && requestedTenant !== req.user?.institutionId) {
+      res.status(403).json({ message: 'Forbidden: Cannot list enrollments belonging to another organization.' });
+      return;
+    }
+    const filter = isSuperAdmin
+      ? requestedTenant
+        ? { tenantId: requestedTenant }
+        : {}
+      : { tenantId: req.user?.institutionId || null };
     const enrollments = await EnrollmentModel.find(filter).sort({ enrolledAt: -1 }).limit(200).lean();
     res.json({ enrollments });
   } catch (err: any) {

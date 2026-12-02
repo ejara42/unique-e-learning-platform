@@ -244,4 +244,17 @@ describe('AuthPage', () => {
     expect(await screen.findByPlaceholderText(/Enter your first and last name/i)).toBeVisible();
     expect(screen.getByRole('button', { name: /Complete Registration & Enter/i })).toBeVisible();
   });
+
+  it('preserves left and right icon padding classes on auth inputs so icons do not overlap typed text', () => {
+    renderAuth('signin');
+
+    const emailInput = screen.getByPlaceholderText(/e\.g\. yourname@domain\.edu/i);
+    const passwordInput = screen.getByPlaceholderText(/At least 8 characters with upper\/lowercase, number & symbol/i);
+
+    expect(emailInput.className).toContain('pl-11');
+    expect(emailInput.className).not.toContain('px-3.5');
+    expect(passwordInput.className).toContain('pl-11');
+    expect(passwordInput.className).toContain('pr-11');
+    expect(passwordInput.className).not.toContain('px-3.5');
+  });
 });

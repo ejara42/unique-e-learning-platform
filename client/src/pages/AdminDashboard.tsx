@@ -4,9 +4,9 @@ import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
 import { MinistryLogo } from '../components/MinistryLogo';
-import { ITenant, IAuditLog, IAssessment } from '../types';
+import { ITenant, IAuditLog } from '../types';
 import { OrgUsersEnrollmentsPanel } from '../components/admin/OrgUsersEnrollmentsPanel';
-import { ExamReviewPreviewModal } from '../components/exam/ExamReviewPreviewModal';
+import { TenantCustomizationPanel } from '../components/admin/TenantCustomizationPanel';
 import { cn } from '../lib/utils';
 import {
   Building2,
@@ -22,7 +22,7 @@ import {
   Check,
   X,
   Clock,
-  ClipboardCheck,
+  Palette,
   PauseCircle,
   PlayCircle,
 } from 'lucide-react';
@@ -42,16 +42,14 @@ export const AdminDashboard: React.FC = () => {
     activeLearners: 0,
   });
 
-  // Active Tab: 'institutions' | 'admissions' | 'org-users' | 'exam-reviews' | 'audit'
-  const [activeTab, setActiveTab] = useState<'institutions' | 'admissions' | 'org-users' | 'exam-reviews' | 'audit'>('institutions');
+  // Active Tab: 'institutions' | 'admissions' | 'org-users' | 'audit'
+  const [activeTab, setActiveTab] = useState<'institutions' | 'admissions' | 'org-users' | 'audit'>('institutions');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [examReviewQueue, setExamReviewQueue] = useState<IAssessment[]>([]);
-  const [previewReviewExam, setPreviewReviewExam] = useState<IAssessment | null>(null);
-  const [isExamReviewBusy, setIsExamReviewBusy] = useState(false);
 
   // Modals
   const [selectedTenantDossier, setSelectedTenantDossier] = useState<ITenant | null>(null);
+  const [customizingTenant, setCustomizingTenant] = useState<ITenant | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
 
   // New Institution Form State
@@ -81,12 +79,6 @@ export const AdminDashboard: React.FC = () => {
     if (typeof api.getAdmissions === 'function') {
       api.getAdmissions()
         .then((res) => setAdmissions(res.admissions || []))
-        .catch(() => {});
-    }
-
-    if (typeof api.getAssessmentReviewQueue === 'function') {
-      api.getAssessmentReviewQueue()
-        .then((res) => setExamReviewQueue(res.assessments || []))
         .catch(() => {});
     }
   };
@@ -132,43 +124,6 @@ export const AdminDashboard: React.FC = () => {
       loadData();
     } catch (e: any) {
       showToast({ title: 'Status update failed', description: e.message || 'Unable to update institution status.', tone: 'error' });
-    }
-  };
-
-  const handleReviewExamDecision = async (decision: 'APPROVE' | 'REJECT', reason?: string) => {
-    if (!previewReviewExam || typeof api.reviewAssessment !== 'function') return;
-    setIsExamReviewBusy(true);
-    try {
-      await api.reviewAssessment(previewReviewExam.id, { decision, reason });
-      showToast({
-        title: decision === 'APPROVE' ? 'Examination Approved' : 'Examination Rejected',
-        description:
-          decision === 'APPROVE'
-            ? 'Instructor or admin may now publish the approved exam to students.'
-            : 'Rejection reason recorded for instructor revision.',
-        tone: decision === 'APPROVE' ? 'success' : 'warning',
-      });
-      setPreviewReviewExam(null);
-      loadData();
-    } catch (err: any) {
-      showToast({ title: 'Review failed', description: err?.message || 'Unable to submit decision.', tone: 'error' });
-    } finally {
-      setIsExamReviewBusy(false);
-    }
-  };
-
-  const handlePublishApprovedExam = async (examId: string) => {
-    if (typeof api.publishApprovedAssessment !== 'function') return;
-    setIsExamReviewBusy(true);
-    try {
-      await api.publishApprovedAssessment(examId);
-      showToast({ title: 'Examination Published', description: 'Examination is now live for eligible students.', tone: 'success' });
-      setPreviewReviewExam(null);
-      loadData();
-    } catch (err: any) {
-      showToast({ title: 'Publish failed', description: err?.message || 'Could not publish exam.', tone: 'error' });
-    } finally {
-      setIsExamReviewBusy(false);
     }
   };
 
@@ -259,29 +214,28 @@ export const AdminDashboard: React.FC = () => {
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
         <ToastViewport toast={toast} onDismiss={dismissToast} />
 
-        {/* Console Header Bar */}
+        {/* Super Admin Console Header Bar (Distinct Dark Sovereign Control Plane) */}
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.24 }}
-          className="flex flex-wrap justify-between items-center gap-4 mb-7 p-6 sm:p-7 rounded-3xl border border-slate-200/85 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/45 shadow-soft"
+          className="flex flex-wrap justify-between items-center gap-4 mb-7 p-6 sm:p-7 rounded-3xl border border-indigo-900/60 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 text-white shadow-elevated"
         >
           <div>
             <div className="flex flex-wrap items-center gap-2.5 mb-2">
-              <span className="inline-flex items-center gap-1.5 bg-white border border-blue-200/80 text-slate-900 px-3 py-1 rounded-full text-xs font-bold shadow-xs">
+              <span className="inline-flex items-center gap-1.5 bg-white text-slate-950 px-3 py-1 rounded-full text-xs font-bold shadow-xs">
                 <MinistryLogo size={14} />
                 <span>Ministry Accredited Control Plane</span>
               </span>
-              <span className="text-xs font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-amber-200 bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 rounded-full">
                 Super Admin Dashboard
               </span>
-              <span className="text-xs text-slate-500 font-semibold">Multi-Tenant Architecture</span>
+              <span className="text-xs text-indigo-200 font-semibold">Global Multi-Tenant Root</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight m-0">
               Institution &amp; Governance Console
             </h1>
-            <p className="text-slate-600 text-sm mt-1 m-0">
-              Create, approve, and suspend organizations, manage platform administrators, and oversee global compliance.
+            <p className="text-slate-300 text-sm mt-1 m-0">
+              Platform-wide Super Admin workspace to onboard, approve, suspend, customize organizations, and provision Organization Admins.
             </p>
           </div>
 
@@ -407,39 +361,8 @@ export const AdminDashboard: React.FC = () => {
             )}
           >
             <Users size={16} />
-            <span>Users &amp; Enrollments</span>
+            <span>Org Admins &amp; Tenant Users</span>
             {activeTab === 'org-users' && (
-              <motion.span
-                layoutId="admin-console-tab"
-                transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
-              />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('exam-reviews')}
-            className={cn(
-              'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
-              activeTab === 'exam-reviews'
-                ? 'text-blue-700 font-bold'
-                : 'text-slate-500 hover:text-slate-900 font-semibold'
-            )}
-          >
-            <ClipboardCheck size={16} />
-            <span>Exam Approval Queue</span>
-            <span
-              className={cn(
-                'px-1.5 py-0.5 rounded-full text-xs font-bold',
-                examReviewQueue.filter((e) => e.status === 'PENDING_REVIEW').length > 0
-                  ? 'bg-amber-100 text-amber-700'
-                  : 'bg-slate-100 text-slate-700'
-              )}
-            >
-              {examReviewQueue.length}
-            </span>
-            {activeTab === 'exam-reviews' && (
               <motion.span
                 layoutId="admin-console-tab"
                 transition={{ type: 'spring', stiffness: 450, damping: 35 }}
@@ -600,6 +523,14 @@ export const AdminDashboard: React.FC = () => {
                                   <Button
                                     size="sm"
                                     variant="secondary"
+                                    onClick={() => setCustomizingTenant(t)}
+                                    icon={<Palette size={12} />}
+                                  >
+                                    Customize
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
                                     onClick={() => setSelectedTenantDossier(t)}
                                     icon={<Eye size={12} />}
                                   >
@@ -748,89 +679,40 @@ export const AdminDashboard: React.FC = () => {
           </div>
         )}
 
-        {/* TAB 2B: ORGANIZATION USERS & ENROLLMENTS */}
+        {/* TAB 2B: ORGANIZATION ADMINS & TENANT USERS */}
         {activeTab === 'org-users' && (
           <OrgUsersEnrollmentsPanel
             tenants={tenants}
             allowTenantSwitch
+            allowAdminProvisioning
             onNotify={(title, description, tone) => showToast({ title, description, tone })}
           />
         )}
 
-        {/* TAB 2C: EXAMINATION REVIEW & APPROVAL QUEUE */}
-        {activeTab === 'exam-reviews' && (
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-soft">
-            <div className="mb-4">
-              <h3 className="text-lg font-extrabold text-slate-950 m-0">
-                Examination Review &amp; Approval Queue
-              </h3>
-              <p className="text-slate-500 text-xs sm:text-sm mt-0.5 m-0">
-                Inspect submitted exams with answer keys, verify mark totals, and approve or return for revision before publishing.
-              </p>
-            </div>
-            {examReviewQueue.length === 0 ? (
-              <EmptyState
-                icon={<ClipboardCheck size={30} />}
-                title="No Examinations Pending Review"
-                description="Instructors submit Draft exams from Course Studio to enter this approval workflow."
-              />
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {examReviewQueue.map((exam) => {
-                  const totalMarks =
-                    exam.totalMarks ??
-                    (exam.questions || []).reduce((sum, q) => sum + (Number(q.points) || 0), 0);
-                  return (
-                    <div key={exam.id} className="rounded-xl border border-slate-200 p-4 bg-slate-50/70 flex flex-col justify-between gap-3">
-                      <div>
-                        <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <Badge variant={exam.status === 'APPROVED' ? 'verified' : 'primary'} size="sm">
-                            {exam.status}
-                          </Badge>
-                          <span className="text-xs font-bold text-slate-700">Total Marks: {totalMarks}</span>
-                        </div>
-                        <div className="font-extrabold text-sm text-slate-950">{exam.title}</div>
-                        <div className="text-xs text-slate-500 mt-1">
-                          {exam.questions?.length || 0} questions • {exam.durationMinutes} min • Pass {exam.passingScorePct}%
-                        </div>
-                      </div>
-                      <div className="flex gap-2 pt-2 border-t border-slate-200">
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          onClick={() => setPreviewReviewExam(exam)}
-                          icon={<Eye size={13} />}
-                        >
-                          Inspect &amp; Review
-                        </Button>
-                        {exam.status === 'APPROVED' && (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => handlePublishApprovedExam(exam.id)}
-                          >
-                            Publish Exam
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        <ExamReviewPreviewModal
-          isOpen={!!previewReviewExam}
-          assessment={previewReviewExam}
-          onClose={() => setPreviewReviewExam(null)}
-          canApproveOrReject={previewReviewExam?.status === 'PENDING_REVIEW'}
-          canPublishApproved={previewReviewExam?.status === 'APPROVED'}
-          onApprove={() => handleReviewExamDecision('APPROVE')}
-          onReject={(_id, reason) => handleReviewExamDecision('REJECT', reason)}
-          onPublishApproved={(id) => handlePublishApprovedExam(id)}
-        />
+        {/* MODAL: CUSTOMIZE ORGANIZATION BRANDING */}
+        <Modal
+          isOpen={Boolean(customizingTenant)}
+          onClose={() => setCustomizingTenant(null)}
+          title={customizingTenant ? `Customize ${customizingTenant.name}` : ''}
+          subtitle="Configure branding, certificate seal, grading policies, and modules for this organization."
+          maxWidth={820}
+        >
+          {customizingTenant && (
+            <TenantCustomizationPanel
+              tenantId={customizingTenant.id}
+              applyThemeOnSave={false}
+              onSaved={() => {
+                showToast({
+                  title: 'Organization Customization Saved',
+                  description: `Updated branding & portal policy for ${customizingTenant.name}.`,
+                  tone: 'success',
+                });
+                setCustomizingTenant(null);
+                loadData();
+              }}
+            />
+          )}
+        </Modal>
 
         {/* TAB 3: AUDIT FEED */}
         {activeTab === 'audit' && (

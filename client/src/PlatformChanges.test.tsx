@@ -28,6 +28,12 @@ vi.mock('./api', () => ({
     getAtRiskStudents: vi.fn(),
     getInterventions: vi.fn(),
     postPrincipalAnnouncement: vi.fn(),
+    getAssessmentReviewQueue: vi.fn(),
+    getAdmissions: vi.fn(),
+    getAdminUsers: vi.fn(),
+    getAdminEnrollments: vi.fn(),
+    resolveTenantPortal: vi.fn(),
+    updateTenantCustomization: vi.fn(),
   },
 }));
 
@@ -44,6 +50,11 @@ describe('Platform Functional & Scope Verification Suite', () => {
     vi.mocked(api.getCourses).mockResolvedValue({ courses: [] });
     vi.mocked(api.getTenants).mockResolvedValue({ tenants: [] });
     vi.mocked(api.getLiveSessions).mockResolvedValue({ sessions: [] });
+    vi.mocked(api.getAssessmentReviewQueue).mockResolvedValue({ assessments: [] });
+    vi.mocked(api.getAdmissions).mockResolvedValue({ admissions: [] });
+    vi.mocked(api.getAdminUsers).mockResolvedValue({ users: [] });
+    vi.mocked(api.getAdminEnrollments).mockResolvedValue({ enrollments: [] });
+    vi.mocked(api.resolveTenantPortal).mockResolvedValue({ tenant: null, resolvedBy: 'none' });
     vi.mocked(api.getMe).mockRejectedValue(new Error('Unauthenticated'));
   });
 
@@ -271,11 +282,12 @@ describe('Platform Functional & Scope Verification Suite', () => {
     expect(screen.getByRole('option', { name: /1-on-1 Academic Counseling/i })).toBeInTheDocument();
   });
 
-  it('keeps Super Admin (/admin) and Institution Admin (/institution-admin) dashboards strictly separated by role', async () => {
+  it('keeps Super Admin (/admin) and Institution Admin (/institution-admin) dashboards strictly separated by role and workspace', async () => {
+    await import('./pages/InstitutionAdminDashboard');
     await import('./pages/PrincipalConsolePage');
     await import('./pages/AdminDashboard');
 
-    // 1) INSTITUTION_ADMIN accesses /institution-admin cleanly, and is blocked from /admin
+    // 1) INSTITUTION_ADMIN accesses independent /institution-admin dashboard cleanly, and is blocked from /admin
     vi.mocked(api.getMe).mockResolvedValue({
       user: {
         id: 'inst-admin-1',
@@ -288,6 +300,7 @@ describe('Platform Functional & Scope Verification Suite', () => {
     });
     vi.mocked(api.getPrincipalOverview).mockResolvedValue({
       overview: {
+        tenantId: 'tenant-1',
         totalTeachers: 6,
         totalStudents: 150,
         totalCourses: 12,
@@ -298,15 +311,21 @@ describe('Platform Functional & Scope Verification Suite', () => {
       },
     });
     vi.mocked(api.getCurriculumReviewQueue).mockResolvedValue({ courses: [] });
-    vi.mocked(api.getTeacherSupervision).mockResolvedValue({ teachers: [] });
-    vi.mocked(api.getAtRiskStudents).mockResolvedValue({ atRiskStudents: [] });
-    vi.mocked(api.getInterventions).mockResolvedValue({ interventions: [] });
 
     const instView = wrap(<App />, '/institution-admin');
-    expect(await screen.findByText(/Academic Governance & Leadership Console/i, {}, { timeout: 10000 })).toBeInTheDocument();
-    expect(screen.getByText(/Institution Admin & Governance/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Organization Management Console/i, {}, { timeout: 10000 })).toBeInTheDocument();
+    expect(screen.getByText(/Institution Admin Dashboard/i)).toBeInTheDocument();
+    // Should not mix Super Admin header or cross-tenant switcher into Institution Admin
+    expect(screen.queryByText(/Ministry Accredited Control Plane/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Filter by Organization/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Organization Admin/i })).not.toBeInTheDocument();
+
+    // Switch to Organization Customization tab inside independent Institution Admin dashboard
+    fireEvent.click(screen.getByRole('button', { name: /Organization Customization/i }));
+    expect(await screen.findByText(/Institution Portal Branding & Subdomain Studio/i)).toBeInTheDocument();
     instView.unmount();
 
+    // INSTITUTION_ADMIN blocked from /admin Super Admin dashboard
     const blockedSuperView = wrap(<App />, '/admin');
     await waitFor(() => {
       expect(screen.queryByText(/Ministry Accredited Control Plane/i)).not.toBeInTheDocument();
@@ -314,7 +333,7 @@ describe('Platform Functional & Scope Verification Suite', () => {
     expect(screen.queryByText(/Institution & Governance Console/i)).not.toBeInTheDocument();
     blockedSuperView.unmount();
 
-    // 2) PLATFORM_ADMIN is blocked from /institution-admin
+    // 2) PLATFORM_ADMIN is blocked from /institution-admin and /principal
     vi.mocked(api.getMe).mockResolvedValue({
       user: {
         id: 'platform-root-1',
@@ -328,8 +347,14 @@ describe('Platform Functional & Scope Verification Suite', () => {
 
     const blockedInstView = wrap(<App />, '/institution-admin');
     await waitFor(() => {
-      expect(screen.queryByText(/Academic Governance & Leadership Console/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Organization Management Console/i)).not.toBeInTheDocument();
     });
     blockedInstView.unmount();
+
+    const blockedPrincipalView = wrap(<App />, '/principal');
+    await waitFor(() => {
+      expect(screen.queryByText(/Academic Governance & Leadership Console/i)).not.toBeInTheDocument();
+    });
+    blockedPrincipalView.unmount();
   }, 15000);
 });

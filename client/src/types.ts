@@ -75,6 +75,9 @@ export interface ILesson {
 export interface IModule {
   id: string;
   title: string;
+  description?: string;
+  learningObjectives?: string[];
+  estimatedMinutes?: number;
   order: number;
   lessons: ILesson[];
 }
@@ -117,7 +120,7 @@ export interface IEnrollment {
   courseId: string;
   learnerId: string;
   tenantId?: string | null;
-  status: 'PENDING_APPROVAL' | 'ENROLLED' | 'COMPLETED' | 'REJECTED';
+  status: 'PENDING_APPROVAL' | 'ENROLLED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED' | 'REJECTED';
   enrolledAt: string;
   completedAt?: string;
   progressPercentage: number;
@@ -129,20 +132,26 @@ export interface IEnrollment {
 
 export interface IQuestion {
   id: string;
-  type: 'MCQ' | 'TRUE_FALSE' | 'ESSAY';
+  type: 'MCQ' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'ESSAY';
   prompt: string;
   options?: string[];
   correctAnswerIndex?: number;
+  acceptableAnswers?: string[];
   points: number;
+  explanation?: string;
 }
 
 export interface ISubmissionAnswer {
   questionId: string;
   selectedOptionIndex?: number;
+  selectedOption?: number;
   essayAnswer?: string;
+  textAnswer?: string;
   isCorrect?: boolean;
   awardedPoints?: number;
+  scoreAwarded?: number;
   maxPoints?: number;
+  maxMarks?: number;
   instructorFeedback?: string;
 }
 
@@ -167,9 +176,25 @@ export interface IAssessmentSubmission {
   submittedAt: string;
 }
 
+export type AssessmentWorkflowStatus =
+  | 'DRAFT'
+  | 'PENDING_REVIEW'
+  | 'REJECTED'
+  | 'APPROVED'
+  | 'PUBLISHED'
+  | 'ARCHIVED';
+
 export interface IAssessment {
   id: string;
   courseId: string;
+  tenantId?: string | null;
+  moduleId?: string;
+  chapterTitle?: string;
+  status?: AssessmentWorkflowStatus;
+  quizMode?: 'PRACTICE' | 'GRADED' | 'MANDATORY';
+  maxAttempts?: number;
+  releaseResultsImmediately?: boolean;
+  totalMarks?: number;
   title: string;
   type: string;
   instructions: string;
@@ -177,6 +202,21 @@ export interface IAssessment {
   passingScorePct: number;
   issueCertificate?: boolean;
   certificateTitle?: string;
+  createdBy?: string;
+  createdByName?: string;
+  submittedForReviewAt?: string;
+  reviewedBy?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  rejectionReason?: string;
+  statusHistory?: Array<{
+    status: AssessmentWorkflowStatus;
+    changedBy: string;
+    changedByName: string;
+    changedByRole: string;
+    reason?: string;
+    timestamp: string;
+  }>;
   questions: IQuestion[];
 }
 

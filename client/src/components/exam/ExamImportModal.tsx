@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   UploadCloud,
   FileText,
@@ -10,12 +10,17 @@ import {
   Sparkles,
   Plus,
   Replace,
+  Trash2,
+  Edit3,
+  FileSpreadsheet,
+  Save,
 } from 'lucide-react';
 import { api } from '../../api';
-import { ICourse } from '../../types';
+import { ICourse, IAssessment } from '../../types';
 import {
   ImportedExamData,
   ImportedQuestion,
+  ImportValidationIssue,
   parseExamImportContent,
   buildSampleCsvTemplate,
   buildSampleJsonTemplate,
@@ -25,10 +30,15 @@ import { Modal, Button, Badge } from '../ui';
 import { GoogleClassroomImportTab } from './GoogleClassroomImportTab';
 import { cn } from '../../lib/utils';
 
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+
 export interface ExamImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   existingCourses?: ICourse[];
+  targetCourseId?: string;
+  targetModuleId?: string;
+  onDraftSaved?: (assessment: IAssessment) => void;
   onImport: (data: ImportedExamData, mode: 'append' | 'replace') => void;
 }
 
@@ -38,6 +48,9 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
   isOpen,
   onClose,
   existingCourses = [],
+  targetCourseId,
+  targetModuleId,
+  onDraftSaved,
   onImport,
 }) => {
   const [sourceTab, setSourceTab] = useState<ImportSourceTab>('file');
@@ -47,21 +60,77 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [importMode, setImportMode] = useState<'append' | 'replace'>('append');
 
+  const [assocCourseId, setAssocCourseId] = useState(targetCourseId || existingCourses[0]?.id || '');
+  const [assocModuleId, setAssocModuleId] = useState(targetModuleId || '');
+  const [draftTitle, setDraftTitle] = useState('');
+  const [editingPreviewIdx, setEditingPreviewIdx] = useState<number | null>(null);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+
   const [parsedPreview, setParsedPreview] = useState<ImportedExamData | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   const [isLoadingSource, setIsLoadingSource] = useState(false);
 
+  useEffect(() => {
+    if (targetCourseId) {
+      setAssocCourseId(targetCourseId);
+    } else if (!assocCourseId && existingCourses.length > 0) {
+      setAssocCourseId(existingCourses[0].id);
+    }
+  }, [targetCourseId, existingCourses]);
+
+  useEffect(() => {
+    if (targetModuleId !== undefined) {
+      setAssocModuleId(targetModuleId);
+    }
+  }, [targetModuleId]);
+
+  const activeAssocCourse = existingCourses.find((c) => c.id === assocCourseId);
+  const activeAssocModules = activeAssocCourse?.modules || [];
+
   const resetState = () => {
     setParsedPreview(null);
     setParseError(null);
+    setEditingPreviewIdx(null);
+  };
+
+  const recomputeDuplicatesAndSet = (nextData: ImportedExamData) => {
+    const seen = new Map<string, number>();
+    const nonDupIssues = (nextData.issues || []).filter((iss) => iss.code !== 'DUPLICATE_QUESTION');
+    const dupIssues: ImportValidationIssue[] = [];
+    let dupCount = 0;
+
+    nextData.questions.forEach((q, idx) => {
+      const key = q.prompt.trim().toLowerCase().replace(/\s+/g, ' ');
+      if (!key) return;
+      const prev = seen.get(key);
+      if (prev !== undefined) {
+        dupCount++;
+        dupIssues.push({
+          rowNumber: q.rowNumber || idx + 2,
+          severity: 'warning',
+          code: 'DUPLICATE_QUESTION',
+          message: `Question #${idx + 1} duplicates Question #${prev}. Edit or delete before saving.`,
+        });
+      } else {
+        seen.set(key, idx + 1);
+      }
+    });
+
+    setParsedPreview({
+      ...nextData,
+      issues: [...nonDupIssues, ...dupIssues],
+      duplicateCount: dupCount,
+    });
   };
 
   const handleParseText = (text: string, hint: 'auto' | 'json' | 'csv' | 'text' = formatHint) => {
     setParseError(null);
     setParsedPreview(null);
+    setEditingPreviewIdx(null);
     if (!text.trim()) return;
     try {
       const result = parseExamImportContent(text, hint);
+      if (result.title) setDraftTitle(result.title);
       setParsedPreview(result);
     } catch (err: any) {
       setParseError(err?.message || 'Unable to parse questions from the provided content.');
@@ -73,21 +142,144 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
     if (!file) return;
     setParseError(null);
     setParsedPreview(null);
-    try {
-      const text = await file.text();
-      setRawInput(text);
-      const ext = file.name.toLowerCase();
-      const hint: 'auto' | 'json' | 'csv' | 'text' = ext.endsWith('.json')
-        ? 'json'
-        : ext.endsWith('.csv')
-          ? 'csv'
-          : 'auto';
-      setFormatHint(hint);
-      handleParseText(text, hint);
-    } catch {
-      setParseError('Failed to read selected file.');
-    } finally {
+    setEditingPreviewIdx(null);
+
+    const ext = file.name.toLowerCase();
+    const isXlsx = ext.endsWith('.xlsx');
+    const isCsv = ext.endsWith('.csv');
+    const isJson = ext.endsWith('.json');
+    const isTxt = ext.endsWith('.txt');
+
+    if (!isXlsx && !isCsv && !isJson && !isTxt) {
+      setParseError('Unsupported file extension. Upload Excel (.xlsx) or CSV (.csv) examination templates (or JSON/TXT).');
       e.target.value = '';
+      return;
+    }
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setParseError('Uploaded file exceeds the 2 MB security limit.');
+      e.target.value = '';
+      return;
+    }
+
+    try {
+      if (isXlsx || (isCsv && typeof api.parseExamImportFile === 'function')) {
+        setIsLoadingSource(true);
+        const serverResult = await api.parseExamImportFile(file, assocCourseId || undefined);
+        const defaultTitle = file.name.replace(/\.(xlsx|csv)$/i, '').replace(/[_-]+/g, ' ').trim();
+        if (defaultTitle) setDraftTitle(defaultTitle);
+        setParsedPreview({
+          title: defaultTitle || undefined,
+          questions: serverResult.questions || [],
+          warnings: (serverResult.issues || [])
+            .filter((i) => i.severity === 'warning')
+            .map((i) => i.message),
+          issues: serverResult.issues || [],
+          duplicateCount: serverResult.duplicateCount || 0,
+          detectedFormat: serverResult.format,
+        });
+      } else {
+        const text = await file.text();
+        setRawInput(text);
+        const hint: 'auto' | 'json' | 'csv' | 'text' = isJson ? 'json' : isCsv ? 'csv' : 'auto';
+        setFormatHint(hint);
+        handleParseText(text, hint);
+      }
+    } catch (err: any) {
+      if (isCsv) {
+        try {
+          const text = await file.text();
+          setRawInput(text);
+          setFormatHint('csv');
+          handleParseText(text, 'csv');
+          return;
+        } catch {
+          // fall through to display original server error
+        }
+      }
+      setParseError(err?.message || 'Failed to validate and parse uploaded file.');
+    } finally {
+      setIsLoadingSource(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleDownloadSampleXlsx = async () => {
+    setParseError(null);
+    try {
+      const blob = await api.downloadSampleExamTemplateXlsx();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'edusphere-exam-import-template.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setParseError(err?.message || 'Unable to download sample Excel template.');
+    }
+  };
+
+  const handleDeletePreviewQuestion = (index: number) => {
+    if (!parsedPreview) return;
+    const nextQuestions = parsedPreview.questions.filter((_, i) => i !== index);
+    if (editingPreviewIdx === index) setEditingPreviewIdx(null);
+    recomputeDuplicatesAndSet({ ...parsedPreview, questions: nextQuestions });
+  };
+
+  const handleUpdatePreviewQuestion = (index: number, patch: Partial<ImportedQuestion>) => {
+    if (!parsedPreview) return;
+    const nextQuestions = parsedPreview.questions.map((q, i) => (i === index ? { ...q, ...patch } : q));
+    recomputeDuplicatesAndSet({ ...parsedPreview, questions: nextQuestions });
+  };
+
+  const handleSaveAsDraft = async () => {
+    if (!parsedPreview || parsedPreview.questions.length === 0) return;
+    const courseId = assocCourseId || targetCourseId;
+    if (!courseId) {
+      setParseError('Select a target course before saving the imported exam as a draft.');
+      return;
+    }
+
+    setIsSavingDraft(true);
+    setParseError(null);
+    try {
+      const selectedChapter = activeAssocModules.find((m) => m.id === assocModuleId);
+      const payload = {
+        courseId,
+        moduleId: assocModuleId || undefined,
+        chapterTitle: selectedChapter?.title || undefined,
+        status: 'DRAFT' as const,
+        title: draftTitle.trim() || parsedPreview.title || 'Imported Examination Draft',
+        type: parsedPreview.type || 'FINAL_EXAM',
+        instructions:
+          parsedPreview.instructions ||
+          'Imported examination draft. Review all questions before publishing to learners.',
+        durationMinutes: parsedPreview.durationMinutes || 45,
+        passingScorePct: parsedPreview.passingScorePct || 75,
+        issueCertificate: parsedPreview.issueCertificate ?? true,
+        certificateTitle: parsedPreview.certificateTitle,
+        questions: parsedPreview.questions.map((q) => ({
+          id: q.id,
+          type: q.type,
+          prompt: q.prompt,
+          options: q.type === 'ESSAY' ? [] : q.options,
+          correctAnswerIndex: q.type === 'ESSAY' ? 0 : q.correctAnswerIndex,
+          points: q.points,
+          explanation: q.explanation,
+        })),
+      };
+
+      const res = await api.createAssessment(payload);
+      onDraftSaved?.(res.assessment);
+      resetState();
+      setRawInput('');
+      onClose();
+    } catch (err: any) {
+      setParseError(err?.message || 'Unable to save imported exam draft.');
+    } finally {
+      setIsSavingDraft(false);
     }
   };
 
@@ -246,22 +438,29 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                 <UploadCloud size={22} />
               </div>
               <div className="text-sm font-extrabold text-slate-900">
-                Select Exam File (.csv, .json, or .txt)
+                Select Exam File (.xlsx Excel or .csv CSV)
               </div>
-              <div className="text-xs text-slate-500 mt-1 max-w-md">
-                Supports CSV spreadsheets, JSON quiz exports, and numbered plain-text/Aiken question files.
+              <div className="text-xs text-slate-500 mt-1 max-w-lg">
+                Standard columns: <strong>Question text</strong>, <strong>Question type</strong> (MCQ / TRUE_FALSE / ESSAY), <strong>Answer options</strong> (pipe-separated), <strong>Correct answer</strong>, <strong>Question mark</strong>, and <strong>Optional explanation</strong>. Max file size: 2 MB.
               </div>
               <input
                 type="file"
-                accept=".csv,.json,.txt,text/csv,application/json,text/plain"
+                accept=".xlsx,.csv,.json,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/json,text/plain"
                 onChange={handleFileSelected}
                 className="hidden"
               />
             </label>
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200">
-              <span className="font-semibold text-slate-600">Need a starting template?</span>
-              <div className="flex items-center gap-2">
+              <span className="font-semibold text-slate-600">Download standardized template:</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadSampleXlsx}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 border border-blue-600 text-white font-bold cursor-pointer"
+                >
+                  <FileSpreadsheet size={12} /> Download Sample Excel (.xlsx)
+                </button>
                 <button
                   type="button"
                   onClick={() => downloadFile('edusphere-exam-template.csv', buildSampleCsvTemplate(), 'text/csv')}
@@ -427,35 +626,238 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
               </div>
             </div>
 
-            {parsedPreview.warnings.length > 0 && (
-              <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                {parsedPreview.warnings.join(' ')}
+            {(parsedPreview.issues?.length || parsedPreview.warnings.length > 0) && (
+              <div className="text-xs bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 space-y-1">
+                <div className="font-bold text-amber-900 flex items-center gap-1.5">
+                  <AlertTriangle size={14} className="text-amber-600" />
+                  <span>
+                    Validation Findings ({parsedPreview.issues?.length || parsedPreview.warnings.length})
+                    {parsedPreview.duplicateCount ? ` • ${parsedPreview.duplicateCount} Duplicate(s)` : ''}
+                  </span>
+                </div>
+                <ul className="list-disc pl-4 space-y-0.5 text-amber-800 max-h-24 overflow-y-auto m-0">
+                  {(parsedPreview.issues && parsedPreview.issues.length > 0
+                    ? parsedPreview.issues.map((iss) => iss.message)
+                    : parsedPreview.warnings
+                  ).map((msg, i) => (
+                    <li key={i}>{msg}</li>
+                  ))}
+                </ul>
               </div>
             )}
 
-            <div className="max-h-44 overflow-y-auto space-y-2 pr-1">
-              {parsedPreview.questions.map((q, idx) => (
-                <div
-                  key={q.id || idx}
-                  className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs flex items-start justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="font-bold text-slate-900">
-                      {idx + 1}. {q.prompt}
-                    </div>
-                    {q.options.length > 0 && (
-                      <div className="text-slate-500 mt-1 truncate">
-                        Choices: {q.options.join(' • ')} (Key: {q.options[q.correctAnswerIndex] || 'A'})
+            {/* Editable & Deletable Question Preview List */}
+            <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
+              {parsedPreview.questions.map((q, idx) => {
+                const isEditing = editingPreviewIdx === idx;
+                return (
+                  <div
+                    key={q.id || idx}
+                    className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs space-y-2"
+                  >
+                    {isEditing ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-blue-700">Editing Question #{idx + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() => setEditingPreviewIdx(null)}
+                            className="text-xs font-bold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                          >
+                            Done Editing ✓
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          aria-label={`Edit question ${idx + 1} text`}
+                          value={q.prompt}
+                          onChange={(e) => handleUpdatePreviewQuestion(idx, { prompt: e.target.value })}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-900"
+                        />
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          <select
+                            aria-label={`Edit question ${idx + 1} type`}
+                            value={q.type}
+                            onChange={(e) => {
+                              const nextType = e.target.value as ImportedQuestion['type'];
+                              handleUpdatePreviewQuestion(idx, {
+                                type: nextType,
+                                options:
+                                  nextType === 'ESSAY'
+                                    ? []
+                                    : nextType === 'TRUE_FALSE'
+                                      ? ['True', 'False']
+                                      : q.options.length >= 2
+                                        ? q.options
+                                        : ['Option A', 'Option B'],
+                                correctAnswerIndex: 0,
+                              });
+                            }}
+                            className="px-2 py-1.5 rounded-lg border border-slate-300 text-xs"
+                          >
+                            <option value="MCQ">MCQ</option>
+                            <option value="TRUE_FALSE">TRUE_FALSE</option>
+                            <option value="ESSAY">ESSAY</option>
+                          </select>
+                          <input
+                            type="number"
+                            aria-label={`Edit question ${idx + 1} marks`}
+                            min={1}
+                            max={100}
+                            value={q.points}
+                            onChange={(e) =>
+                              handleUpdatePreviewQuestion(idx, {
+                                points: Math.max(1, Math.min(100, Number(e.target.value) || 1)),
+                              })
+                            }
+                            className="px-2 py-1.5 rounded-lg border border-slate-300 text-xs"
+                          />
+                          {q.type !== 'ESSAY' && (
+                            <select
+                              aria-label={`Edit question ${idx + 1} correct answer`}
+                              value={q.correctAnswerIndex}
+                              onChange={(e) =>
+                                handleUpdatePreviewQuestion(idx, { correctAnswerIndex: Number(e.target.value) })
+                              }
+                              className="px-2 py-1.5 rounded-lg border border-slate-300 text-xs"
+                            >
+                              {q.options.map((opt, oi) => (
+                                <option key={oi} value={oi}>
+                                  Key: {String.fromCharCode(65 + oi)} ({opt})
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+                        {q.type === 'MCQ' && (
+                          <input
+                            type="text"
+                            aria-label={`Edit question ${idx + 1} options`}
+                            value={q.options.join(' | ')}
+                            onChange={(e) =>
+                              handleUpdatePreviewQuestion(idx, {
+                                options: e.target.value
+                                  .split('|')
+                                  .map((o) => o.trim())
+                                  .filter(Boolean),
+                              })
+                            }
+                            placeholder="Option A | Option B | Option C"
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs"
+                          />
+                        )}
+                        <input
+                          type="text"
+                          aria-label={`Edit question ${idx + 1} explanation`}
+                          value={q.explanation || ''}
+                          onChange={(e) =>
+                            handleUpdatePreviewQuestion(idx, { explanation: e.target.value || undefined })
+                          }
+                          placeholder="Optional explanation..."
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900">
+                            {idx + 1}. {q.prompt}
+                          </div>
+                          {q.options.length > 0 && (
+                            <div className="text-slate-500 mt-1 truncate">
+                              Choices: {q.options.join(' • ')} (Key: {q.options[q.correctAnswerIndex] || 'A'})
+                            </div>
+                          )}
+                          {q.explanation && (
+                            <div className="text-[11px] text-emerald-700 mt-0.5 truncate">
+                              Explanation: {q.explanation}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Badge variant="neutral" size="sm">{q.type}</Badge>
+                          <span className="font-bold text-blue-700">{q.points}p</span>
+                          <button
+                            type="button"
+                            title="Edit imported question"
+                            aria-label={`Edit imported question ${idx + 1}`}
+                            onClick={() => setEditingPreviewIdx(idx)}
+                            className="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-blue-700 cursor-pointer"
+                          >
+                            <Edit3 size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            title="Delete imported question"
+                            aria-label={`Delete imported question ${idx + 1}`}
+                            onClick={() => handleDeletePreviewQuestion(idx)}
+                            className="p-1 rounded hover:bg-red-50 text-slate-400 hover:text-red-600 cursor-pointer"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <Badge variant="neutral" size="sm">{q.type}</Badge>
-                    <span className="font-bold text-blue-700">{q.points}p</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
+
+            {/* Course & Chapter Association + Draft Title */}
+            {existingCourses.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-emerald-200/70">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Draft Exam Title
+                  </label>
+                  <input
+                    type="text"
+                    value={draftTitle}
+                    onChange={(e) => setDraftTitle(e.target.value)}
+                    placeholder="Imported Examination Draft"
+                    className="w-full h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Associate Course
+                  </label>
+                  <select
+                    aria-label="Associate Course"
+                    value={assocCourseId}
+                    onChange={(e) => {
+                      setAssocCourseId(e.target.value);
+                      setAssocModuleId('');
+                    }}
+                    className="w-full h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900"
+                  >
+                    {existingCourses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Course Chapter / Module
+                  </label>
+                  <select
+                    aria-label="Course Chapter"
+                    value={assocModuleId}
+                    onChange={(e) => setAssocModuleId(e.target.value)}
+                    className="w-full h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900"
+                  >
+                    <option value="">Entire Course (General)</option>
+                    {activeAssocModules.map((mod, mIdx) => (
+                      <option key={mod.id || mIdx} value={mod.id}>
+                        Chapter {mIdx + 1}: {mod.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
 
             {/* Append vs Replace Selector */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-emerald-200/70">
@@ -490,10 +892,22 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
         )}
 
         {/* Footer Actions */}
-        <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-100">
+        <div className="flex flex-wrap justify-end gap-2.5 pt-2 border-t border-slate-100">
           <Button type="button" variant="secondary" size="md" onClick={onClose}>
             Cancel
           </Button>
+          {existingCourses.length > 0 && parsedPreview && parsedPreview.questions.length > 0 && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              isLoading={isSavingDraft}
+              onClick={handleSaveAsDraft}
+              icon={<Save size={15} />}
+            >
+              Save Imported Exam as Draft
+            </Button>
+          )}
           <Button
             type="button"
             variant="primary"

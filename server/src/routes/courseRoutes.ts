@@ -4,7 +4,7 @@ import { repo } from '../data/dbRepository';
 import { cacheService } from '../cache/cacheService';
 import { requireAuth, requireRole, optionalAuth, AuthRequest } from '../middleware/auth';
 import { ICourse, IEnrollment } from '../types';
-import { CourseReviewModel, CourseAnnouncementModel, CourseModel, EnrollmentModel, CertificateModel } from '../models';
+import { CourseReviewModel, CourseAnnouncementModel, CourseModel, EnrollmentModel, CertificateModel, SubmissionModel } from '../models';
 import { eventBus } from '../events/eventBus';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
 import {
@@ -97,7 +97,7 @@ router.get('/my-courses', requireAuth, validateQuery(emptyQuerySchema), async (r
   }
 });
 
-// GET /api/courses/:id - Course Detail view (Mockup 4)
+// GET /api/courses/:id - Course Detail view (Enrollment-gated lesson streams)
 router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
   try {
     const course = await repo.getCourseById(req.params.id as string);
@@ -118,7 +118,25 @@ router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), validat
       return;
     }
 
-    const cacheKey = `course:detail:${req.params.id}:${req.user?.institutionId || 'public'}`;
+    const isCourseManager =
+      isPlatformAdmin ||
+      (req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId)) ||
+      (req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id));
+
+    let isEnrolled = false;
+    if (req.user?.id) {
+      try {
+        const myEnrollments = await repo.getEnrollmentsByLearner(req.user.id);
+        isEnrolled = myEnrollments.some(
+          e => e.courseId === course.id && ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status)
+        );
+      } catch {
+        isEnrolled = false;
+      }
+    }
+
+    const hasFullLessonAccess = isCourseManager || isEnrolled;
+    const cacheKey = `course:detail:${req.params.id}:${req.user?.institutionId || 'public'}:${hasFullLessonAccess ? 'full' : 'preview'}`;
     const cached = await cacheService.get<any>(cacheKey);
 
     if (cached) {
@@ -127,19 +145,87 @@ router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), validat
       return;
     }
 
+    const sanitizedCourse = hasFullLessonAccess
+      ? course
+      : {
+          ...course,
+          modules: (course.modules || []).map((mod: any) => ({
+            ...mod,
+            lessons: (mod.lessons || []).map((lesson: any) =>
+              lesson.isFreePreview
+                ? lesson
+                : {
+                    id: lesson.id,
+                    title: lesson.title,
+                    order: lesson.order,
+                    contentType: lesson.contentType,
+                    durationMinutes: lesson.durationMinutes,
+                    isFreePreview: false,
+                    locked: true,
+                  }
+            ),
+          })),
+        };
+
     const assessment = await repo.getAssessmentByCourseId(course.id);
 
     const payload = {
-      course,
+      course: sanitizedCourse,
+      isEnrolled,
+      hasFullAccess: hasFullLessonAccess,
       assessmentPreview: assessment ? { id: assessment.id, title: assessment.title, durationMinutes: assessment.durationMinutes } : null,
     };
 
-    await cacheService.set(cacheKey, payload, { ttlSeconds: 600, tags: ['courses:catalog', `course:${course.id}`] });
+    await cacheService.set(cacheKey, payload, { ttlSeconds: 300, tags: ['courses:catalog', `course:${course.id}`] });
 
     res.setHeader('X-Cache-Status', 'MISS');
     res.json(payload);
   } catch (err: any) {
     res.status(500).json({ message: 'Error retrieving course details', error: err.message });
+  }
+});
+
+// GET /api/courses/:id/learn - Strictly Enrollment-Protected Course Chapters & Learning Materials
+router.get('/:id/learn', requireAuth, validateParams(identifierParamsSchema), validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const course = await repo.getCourseById(req.params.id as string);
+    if (!course || !course.isPublished) {
+      res.status(404).json({ message: 'Course not found' });
+      return;
+    }
+
+    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
+    const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
+    const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
+    const isCourseManager = isPlatformAdmin || isInstitutionAdmin || isOwnerInstructor;
+
+    if (course.visibility === 'INSTITUTION_RESTRICTED' && course.tenantId && !isPlatformAdmin && req.user?.institutionId !== course.tenantId) {
+      res.status(403).json({
+        error: 'TENANT_ACCESS_DENIED',
+        message: 'Access denied: This course belongs to a different organization.',
+      });
+      return;
+    }
+
+    const enrollments = await repo.getEnrollmentsByLearner(req.user?.id || '');
+    const activeEnrollment = enrollments.find(
+      e => e.courseId === course.id && ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status)
+    );
+
+    if (!isCourseManager && !activeEnrollment) {
+      res.status(403).json({
+        error: 'ENROLLMENT_REQUIRED',
+        message: 'Access denied: You must be actively enrolled in this course to access its chapters, videos, and materials.',
+      });
+      return;
+    }
+
+    res.json({
+      course,
+      enrollment: activeEnrollment || null,
+    });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Error retrieving protected course content', error: err.message });
   }
 });
 
@@ -351,7 +437,7 @@ router.post('/:id/enroll', requireAuth, validateParams(identifierParamsSchema), 
   }
 });
 
-// PATCH /api/courses/:id/progress - Mark lesson complete
+// PATCH /api/courses/:id/progress - Mark lesson complete (verifies active enrollment & mandatory chapter quiz locks)
 router.patch('/:id/progress', requireAuth, validateParams(identifierParamsSchema), validateBody(courseProgressSchema), async (req: AuthRequest, res: Response) => {
   try {
     const allowedProgressRoles = ['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'];
@@ -359,9 +445,52 @@ router.patch('/:id/progress', requireAuth, validateParams(identifierParamsSchema
       res.status(403).json({ message: 'Forbidden: Current role cannot modify course progress.' });
       return;
     }
+    const courseId = req.params.id as string;
     const { lessonId } = req.body;
     const learnerId = req.user?.id || '';
-    const enrollment = await repo.updateProgress(req.params.id as string, learnerId, lessonId);
+
+    const enrollments = await repo.getEnrollmentsByLearner(learnerId);
+    const activeEnrollment = enrollments.find(
+      e => e.courseId === courseId && ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status)
+    );
+    if (!activeEnrollment) {
+      res.status(403).json({
+        error: 'ENROLLMENT_REQUIRED',
+        message: 'Active enrollment is required to record course learning progress.',
+      });
+      return;
+    }
+
+    // Check mandatory chapter quiz gates before unlocking lessons in later chapters
+    const course = await repo.getCourseById(courseId).catch(() => null);
+    if (course && Array.isArray(course.modules) && course.modules.length > 1) {
+      const sortedModules = [...course.modules].sort((a, b) => (a.order || 0) - (b.order || 0));
+      const targetModuleIdx = sortedModules.findIndex(m => (m.lessons || []).some(l => l.id === lessonId));
+      if (targetModuleIdx > 0) {
+        const assessments = await repo.getAssessmentsByCourseId(courseId, false).catch(() => []);
+        const priorMandatory = sortedModules
+          .slice(0, targetModuleIdx)
+          .map(m => assessments.find(a => a.moduleId === m.id && a.quizMode === 'MANDATORY'))
+          .filter(Boolean);
+
+        for (const reqQuiz of priorMandatory) {
+          const passed = await SubmissionModel.exists({
+            assessmentId: reqQuiz!.id,
+            learnerId,
+            passed: true,
+          }).catch(() => true);
+          if (!passed) {
+            res.status(403).json({
+              error: 'MANDATORY_QUIZ_REQUIRED',
+              message: `Complete and pass "${reqQuiz!.title}" before advancing to the next chapter.`,
+            });
+            return;
+          }
+        }
+      }
+    }
+
+    const enrollment = await repo.updateProgress(courseId, learnerId, lessonId);
 
     if (!enrollment) {
       res.status(404).json({ message: 'Enrollment record not found' });

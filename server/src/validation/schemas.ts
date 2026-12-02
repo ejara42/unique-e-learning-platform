@@ -224,6 +224,9 @@ export const createCourseSchema = z.object({
   modules: z.array(z.object({
     id: z.string().trim().min(1).max(128),
     title: sanitizedString(2, 150),
+    description: z.string().trim().max(2000).transform(sanitizeHtmlString).optional(),
+    learningObjectives: z.array(sanitizedString(2, 300)).max(20).optional(),
+    estimatedMinutes: z.number().int().min(1).max(10000).optional(),
     order: z.number().int().positive(),
     lessons: z.array(z.object({
       id: z.string().trim().min(1).max(128),
@@ -316,8 +319,25 @@ export const tenantStatusSchema = z.object({
   remarks: z.string().trim().max(1000).transform(sanitizeHtmlString).optional(),
 }).strict();
 
+const assessmentQuestionInputSchema = z.object({
+  id: z.string().trim().min(1).max(128).optional(),
+  type: z.enum(['MCQ', 'TRUE_FALSE', 'SHORT_ANSWER', 'ESSAY']).default('MCQ'),
+  prompt: sanitizedString(2, 1000),
+  options: z.array(z.string().trim().min(1).max(500)).max(10).optional(),
+  correctAnswerIndex: z.number().int().min(0).max(10).optional(),
+  acceptableAnswers: z.array(z.string().trim().min(1).max(300)).max(20).optional(),
+  points: z.number().finite().positive('Question mark must be greater than zero').max(1000).default(1),
+  explanation: z.string().trim().max(1500).transform(sanitizeHtmlString).optional(),
+}).strict();
+
 export const createAssessmentSchema = z.object({
   courseId: z.string().trim().min(1, 'Course ID is required').max(128),
+  moduleId: z.string().trim().min(1).max(128).optional(),
+  chapterTitle: z.string().trim().max(160).transform(sanitizeHtmlString).optional(),
+  status: z.enum(['DRAFT', 'PENDING_REVIEW', 'REJECTED', 'APPROVED', 'PUBLISHED', 'ARCHIVED']).default('DRAFT'),
+  quizMode: z.enum(['PRACTICE', 'GRADED', 'MANDATORY']).default('GRADED'),
+  maxAttempts: z.number().int().min(0).max(50).default(3),
+  releaseResultsImmediately: z.boolean().default(true),
   title: sanitizedString(2, 150),
   type: z.enum(['QUIZ', 'ASSIGNMENT', 'MIDTERM', 'FINAL_EXAM']).default('MIDTERM'),
   instructions: z.string().max(2000).transform(sanitizeHtmlString).optional(),
@@ -325,14 +345,63 @@ export const createAssessmentSchema = z.object({
   passingScorePct: z.number().int().min(40).max(100).default(75),
   issueCertificate: z.boolean().optional(),
   certificateTitle: z.string().trim().max(160).transform(sanitizeHtmlString).optional(),
-  questions: z.array(z.object({
-    id: z.string().trim().min(1).max(128).optional(),
-    type: z.enum(['MCQ', 'TRUE_FALSE', 'ESSAY']).default('MCQ'),
-    prompt: sanitizedString(2, 1000),
-    options: z.array(z.string().trim().min(1).max(500)).max(10).optional(),
-    correctAnswerIndex: z.number().int().min(0).max(10).optional(),
-    points: z.number().finite().min(1).max(100).default(1),
-  }).strict()).min(1, 'At least one examination question is required').max(100),
+  questions: z.array(assessmentQuestionInputSchema).min(1, 'At least one examination question is required').max(100),
+}).strict();
+
+export const updateAssessmentSchema = z.object({
+  moduleId: z.string().trim().max(128).optional().or(z.literal('')),
+  chapterTitle: z.string().trim().max(160).transform(sanitizeHtmlString).optional(),
+  status: z.enum(['DRAFT', 'PENDING_REVIEW', 'REJECTED', 'APPROVED', 'PUBLISHED', 'ARCHIVED']).optional(),
+  quizMode: z.enum(['PRACTICE', 'GRADED', 'MANDATORY']).optional(),
+  maxAttempts: z.number().int().min(0).max(50).optional(),
+  releaseResultsImmediately: z.boolean().optional(),
+  title: sanitizedString(2, 150).optional(),
+  type: z.enum(['QUIZ', 'ASSIGNMENT', 'MIDTERM', 'FINAL_EXAM']).optional(),
+  instructions: z.string().max(2000).transform(sanitizeHtmlString).optional(),
+  durationMinutes: z.number().int().min(1).max(360).optional(),
+  passingScorePct: z.number().int().min(40).max(100).optional(),
+  issueCertificate: z.boolean().optional(),
+  certificateTitle: z.string().trim().max(160).transform(sanitizeHtmlString).optional(),
+  questions: z.array(assessmentQuestionInputSchema).min(1).max(100).optional(),
+}).strict();
+
+export const assessmentReviewDecisionSchema = z.object({
+  decision: z.enum(['APPROVE', 'REJECT']),
+  reason: z.string().trim().max(1500).transform(sanitizeHtmlString).optional(),
+}).strict().refine(
+  val => val.decision !== 'REJECT' || (val.reason && val.reason.trim().length >= 3),
+  { message: 'A clear rejection reason (at least 3 characters) is required when rejecting an examination.' }
+);
+
+export const assessmentAttemptSaveSchema = z.object({
+  currentQuestionIndex: z.number().int().min(0).max(200).optional(),
+  flaggedQuestionIds: z.array(z.string().trim().min(1).max(128)).max(200).optional(),
+  answers: z.array(z.object({
+    questionId: z.string().trim().min(1).max(128),
+    selectedOption: z.number().int().nonnegative().optional(),
+    textAnswer: z.string().max(5000).optional(),
+  }).strict()).max(200),
+}).strict();
+
+export const adminCreateUserSchema = z.object({
+  fullName: sanitizedString(2, 100),
+  email: z.string().trim().email().max(255).toLowerCase(),
+  password: strongPassword.optional(),
+  role: z.enum(['INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT']),
+  institutionId: z.string().trim().min(1).max(128).optional(),
+}).strict();
+
+export const adminManualEnrollmentSchema = z.object({
+  courseId: z.string().trim().min(1).max(128),
+  learnerId: z.string().trim().min(1).max(128).optional(),
+  learnerEmail: z.string().trim().email().max(255).toLowerCase().optional(),
+  status: z.enum(['PENDING_APPROVAL', 'ENROLLED', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'EXPIRED']).default('ENROLLED'),
+}).strict().refine(val => Boolean(val.learnerId || val.learnerEmail), {
+  message: 'Either learnerId or learnerEmail is required',
+});
+
+export const adminEnrollmentStatusSchema = z.object({
+  status: z.enum(['PENDING_APPROVAL', 'ENROLLED', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'EXPIRED', 'REJECTED']),
 }).strict();
 
 export const assessmentSubmissionSchema = z.object({

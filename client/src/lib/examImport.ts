@@ -2,11 +2,20 @@ export type ParsedQuestionType = 'MCQ' | 'TRUE_FALSE' | 'ESSAY';
 
 export interface ImportedQuestion {
   id: string;
+  rowNumber?: number;
   type: ParsedQuestionType;
   prompt: string;
   options: string[];
   correctAnswerIndex: number;
   points: number;
+  explanation?: string;
+}
+
+export interface ImportValidationIssue {
+  rowNumber?: number;
+  severity: 'error' | 'warning';
+  code: string;
+  message: string;
 }
 
 export interface ImportedExamData {
@@ -19,7 +28,9 @@ export interface ImportedExamData {
   certificateTitle?: string;
   questions: ImportedQuestion[];
   warnings: string[];
-  detectedFormat: 'json' | 'csv' | 'text';
+  issues?: ImportValidationIssue[];
+  duplicateCount?: number;
+  detectedFormat: 'xlsx' | 'json' | 'csv' | 'text';
 }
 
 const generateQuestionId = (idx: number) =>
@@ -185,8 +196,9 @@ export function parseExamJson(rawText: string): ImportedExamData {
       type
     );
 
-    const pointsRaw = Number(item?.points);
-    const points = Number.isFinite(pointsRaw) && pointsRaw >= 1 ? Math.min(100, Math.round(pointsRaw)) : 10;
+    const parsedPts = Number(item?.points ?? item?.mark);
+    const points = Number.isFinite(parsedPts) && parsedPts >= 1 ? Math.min(100, Math.round(parsedPts)) : 10;
+    const explanation = item?.explanation ? String(item.explanation).trim() : undefined;
 
     questions.push({
       id: typeof item?.id === 'string' && item.id.trim() ? item.id.trim() : generateQuestionId(idx),
@@ -195,6 +207,7 @@ export function parseExamJson(rawText: string): ImportedExamData {
       options,
       correctAnswerIndex,
       points,
+      explanation,
     });
   });
 
@@ -238,58 +251,99 @@ export function parseExamCsv(rawText: string): ImportedExamData {
     return -1;
   };
 
-  const idxType = col('type', 'questiontype');
-  const idxPrompt = col('prompt', 'question', 'questiontext', 'text');
+  const idxType = col('questiontype', 'type');
+  const idxPrompt = col('questiontext', 'prompt', 'question', 'text');
+  const idxAnswerOptions = col('answeroptions', 'options', 'choices', 'answerchoices');
   const idxOptA = col('optiona', 'a', 'choicea', 'opt1', 'option1');
   const idxOptB = col('optionb', 'b', 'choiceb', 'opt2', 'option2');
   const idxOptC = col('optionc', 'c', 'choicec', 'opt3', 'option3');
   const idxOptD = col('optiond', 'd', 'choiced', 'opt4', 'option4');
   const idxOptE = col('optione', 'e', 'choicee', 'opt5', 'option5');
   const idxAnswer = col('correctanswer', 'answer', 'correct', 'correctoption', 'key');
-  const idxPoints = col('points', 'score', 'marks');
+  const idxPoints = col('questionmark', 'points', 'score', 'mark', 'marks');
+  const idxExplanation = col('optionalexplanation', 'explanation', 'rationale', 'feedback');
 
   if (idxPrompt === -1) {
-    throw new Error('CSV header must include a "prompt" or "question" column.');
+    throw new Error('CSV header must include a "Question text" or "prompt" column.');
   }
 
   const warnings: string[] = [];
+  const issues: ImportValidationIssue[] = [];
   const questions: ImportedQuestion[] = [];
+  const seenPrompts = new Map<string, number>();
+  let duplicateCount = 0;
 
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r];
+    if (!row || row.every((c) => !c || !c.trim())) continue;
+
     const prompt = (row[idxPrompt] || '').trim();
     if (prompt.length < 2) {
-      warnings.push(`Skipped CSV row ${r + 1}: missing prompt.`);
+      const msg = `Row ${r + 1}: Missing question text.`;
+      warnings.push(msg);
+      issues.push({ rowNumber: r + 1, severity: 'error', code: 'MISSING_QUESTION', message: msg });
       continue;
     }
 
-    const rawOptions = [idxOptA, idxOptB, idxOptC, idxOptD, idxOptE]
-      .filter((i) => i !== -1)
-      .map((i) => (row[i] || '').trim())
-      .filter(Boolean);
+    const normKey = prompt.toLowerCase().replace(/\s+/g, ' ');
+    const firstRow = seenPrompts.get(normKey);
+    if (firstRow !== undefined) {
+      duplicateCount++;
+      const msg = `Row ${r + 1} duplicates Row ${firstRow}.`;
+      warnings.push(msg);
+      issues.push({ rowNumber: r + 1, severity: 'warning', code: 'DUPLICATE_QUESTION', message: msg });
+    } else {
+      seenPrompts.set(normKey, r + 1);
+    }
+
+    let rawOptions: string[] = [];
+    if (idxAnswerOptions !== -1 && (row[idxAnswerOptions] || '').trim()) {
+      const cell = row[idxAnswerOptions].trim();
+      const delim = cell.includes('|') ? '|' : cell.includes('\n') ? '\n' : ';';
+      rawOptions = cell.split(delim).map((s) => s.trim()).filter(Boolean);
+    } else {
+      rawOptions = [idxOptA, idxOptB, idxOptC, idxOptD, idxOptE]
+        .filter((i) => i !== -1)
+        .map((i) => (row[i] || '').trim())
+        .filter(Boolean);
+    }
 
     const type = normalizeQuestionType(idxType !== -1 ? row[idxType] : undefined, rawOptions);
+    if (type === 'MCQ' && rawOptions.length < 2) {
+      const msg = `Row ${r + 1}: MCQ has fewer than 2 answer options.`;
+      warnings.push(msg);
+      issues.push({ rowNumber: r + 1, severity: 'error', code: 'INVALID_OPTIONS', message: msg });
+    }
+
     const options =
       type === 'ESSAY'
         ? []
         : type === 'TRUE_FALSE'
           ? ['True', 'False']
           : rawOptions.length >= 2
-            ? rawOptions
+            ? rawOptions.slice(0, 6)
             : ['Option A', 'Option B'];
 
-    const rawAns = idxAnswer !== -1 ? row[idxAnswer] : '';
+    const rawAns = idxAnswer !== -1 ? (row[idxAnswer] || '').trim() : '';
+    if (type !== 'ESSAY' && !rawAns) {
+      const msg = `Row ${r + 1}: Missing Correct answer.`;
+      warnings.push(msg);
+      issues.push({ rowNumber: r + 1, severity: 'error', code: 'INVALID_ANSWER', message: msg });
+    }
     const correctAnswerIndex = resolveCorrectAnswerIndex(rawAns, options, type);
     const parsedPts = idxPoints !== -1 ? Number(row[idxPoints]) : 10;
     const points = Number.isFinite(parsedPts) && parsedPts >= 1 ? Math.min(100, Math.round(parsedPts)) : 10;
+    const explanation = idxExplanation !== -1 ? (row[idxExplanation] || '').trim() || undefined : undefined;
 
     questions.push({
       id: generateQuestionId(questions.length),
+      rowNumber: r + 1,
       type,
       prompt,
       options,
       correctAnswerIndex,
       points,
+      explanation,
     });
   }
 
@@ -300,6 +354,8 @@ export function parseExamCsv(rawText: string): ImportedExamData {
   return {
     questions,
     warnings,
+    issues,
+    duplicateCount,
     detectedFormat: 'csv',
   };
 }
@@ -486,10 +542,10 @@ export function parseExamImportContent(
 
 export function buildSampleCsvTemplate(): string {
   return [
-    'type,prompt,optionA,optionB,optionC,optionD,correctAnswer,points',
-    'MCQ,"Which HTTP status code indicates a newly created resource?",200,201,204,404,B,10',
-    'TRUE_FALSE,"HTTPS encrypts traffic in transit using TLS.",True,False,,,True,10',
-    'ESSAY,"Explain how multi-tenant tenantId isolation protects institutional records.",,,,,,20',
+    'Question text,Question type,Answer options,Correct answer,Question mark,Optional explanation',
+    '"Which HTTP status code indicates a newly created resource?",MCQ,"200 OK | 201 Created | 204 No Content | 404 Not Found","201 Created",10,"HTTP 201 Created confirms successful resource creation."',
+    '"HTTPS encrypts traffic in transit using TLS.",TRUE_FALSE,"True | False",True,10,"TLS provides confidentiality and integrity for HTTP."',
+    '"Explain how multi-tenant tenantId isolation protects institutional records.",ESSAY,,,20,"Award marks for tenant query scoping and access control."',
   ].join('\n');
 }
 

@@ -55,10 +55,22 @@ export const AssessmentExamPlayer: React.FC = () => {
 
   // Submission & Results State
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
+  const [lastAutosavedAt, setLastAutosavedAt] = useState<string | null>(null);
   const [result, setResult] = useState<{
     score: number;
+    totalScoreEarned?: number;
+    totalScoreMax?: number;
     passed: boolean;
     pendingManualGrading?: boolean;
+    resultsReleased?: boolean;
+    questionFeedback?: Array<{
+      questionId: string;
+      correct?: boolean;
+      scoreAwarded?: number;
+      maxMarks?: number;
+      explanation?: string;
+    }>;
     certificate?: ICertificate;
   } | null>(null);
 
@@ -73,29 +85,15 @@ export const AssessmentExamPlayer: React.FC = () => {
       setViewMode('taking');
       setCurrentQIndex(0);
       setResult(null);
+      setShowSubmitConfirm(false);
 
       Promise.resolve(api.getAssessment(effectiveAssessmentId))
         .then((res) => {
           if (cancelled) return;
           setAssessment(res.assessment);
           setTimeLeft((res.assessment?.durationMinutes || 30) * 60);
-          if (res.assessment?.id && typeof api.startAssessmentAttempt === 'function') {
-            api
-              .startAssessmentAttempt(res.assessment.id)
-              .then((attemptRes) => {
-                if (cancelled || !attemptRes?.attempt?.expiresAt) return;
-                const remainingSec = Math.max(
-                  0,
-                  Math.floor((Date.parse(attemptRes.attempt.expiresAt) - Date.now()) / 1000)
-                );
-                if (!Number.isNaN(remainingSec) && remainingSec > 0) {
-                  setTimeLeft(remainingSec);
-                }
-              })
-              .catch(() => undefined);
-          }
 
-          // Restore local draft if learner was previously working on this assessment
+          // Restore local draft first (then allow active server attempt to hydrate if present)
           try {
             const rawDraft = localStorage.getItem(`edusphere_exam_draft_${effectiveAssessmentId}`);
             if (rawDraft) {
@@ -112,6 +110,49 @@ export const AssessmentExamPlayer: React.FC = () => {
             setSelectedAnswers({});
             setTextAnswers({});
             setFlaggedQuestions({});
+          }
+
+          if (res.assessment?.id && typeof api.startAssessmentAttempt === 'function') {
+            api
+              .startAssessmentAttempt(res.assessment.id)
+              .then((attemptRes: any) => {
+                if (cancelled || !attemptRes?.attempt) return;
+                const attempt = attemptRes.attempt;
+                if (attempt.expiresAt) {
+                  const remainingSec = Math.max(
+                    0,
+                    Math.floor((Date.parse(attempt.expiresAt) - Date.now()) / 1000)
+                  );
+                  if (!Number.isNaN(remainingSec) && remainingSec > 0) {
+                    setTimeLeft(remainingSec);
+                  }
+                }
+                if (typeof attempt.currentQuestionIndex === 'number' && attempt.currentQuestionIndex >= 0) {
+                  setCurrentQIndex(attempt.currentQuestionIndex);
+                }
+                if (Array.isArray(attempt.flaggedQuestionIds) && attempt.flaggedQuestionIds.length > 0) {
+                  const flags: Record<string, boolean> = {};
+                  attempt.flaggedQuestionIds.forEach((qid: string) => {
+                    flags[qid] = true;
+                  });
+                  setFlaggedQuestions((prev) => ({ ...flags, ...prev }));
+                }
+                if (Array.isArray(attempt.answers) && attempt.answers.length > 0) {
+                  const restoredSel: Record<string, number> = {};
+                  const restoredTxt: Record<string, string> = {};
+                  attempt.answers.forEach((ans: any) => {
+                    if (typeof ans.selectedOption === 'number') {
+                      restoredSel[ans.questionId] = ans.selectedOption;
+                    }
+                    if (typeof ans.textAnswer === 'string' && ans.textAnswer.length > 0) {
+                      restoredTxt[ans.questionId] = ans.textAnswer;
+                    }
+                  });
+                  setSelectedAnswers((prev) => ({ ...restoredSel, ...prev }));
+                  setTextAnswers((prev) => ({ ...restoredTxt, ...prev }));
+                }
+              })
+              .catch(() => undefined);
           }
         })
         .catch((err) => {
@@ -150,7 +191,7 @@ export const AssessmentExamPlayer: React.FC = () => {
     };
   }, [effectiveAssessmentId, currentUser]);
 
-  // Persist exam draft answers/flags locally until submitted
+  // Persist exam draft answers/flags locally and autosave incrementally to backend
   useEffect(() => {
     if (!draftKey || !assessment || result) return;
     try {
@@ -163,7 +204,34 @@ export const AssessmentExamPlayer: React.FC = () => {
     } catch {
       // Ignore storage quota errors
     }
-  }, [draftKey, assessment, result, selectedAnswers, textAnswers, flaggedQuestions]);
+
+    if (typeof api.saveAssessmentAttemptProgress !== 'function') return;
+    const timer = window.setTimeout(() => {
+      const answers = assessment.questions.reduce<
+        Array<{ questionId: string; selectedOption?: number; textAnswer?: string }>
+      >((acc, q) => {
+        if (q.type === 'ESSAY' || q.type === 'SHORT_ANSWER') {
+          const txt = (textAnswers[q.id] || '').trim();
+          if (txt) acc.push({ questionId: q.id, textAnswer: txt });
+        } else if (selectedAnswers[q.id] !== undefined) {
+          acc.push({ questionId: q.id, selectedOption: selectedAnswers[q.id] });
+        }
+        return acc;
+      }, []);
+
+      const flaggedQuestionIds = Object.keys(flaggedQuestions).filter((qid) => flaggedQuestions[qid]);
+      api
+        .saveAssessmentAttemptProgress(assessment.id, {
+          currentQuestionIndex: currentQIndex,
+          flaggedQuestionIds,
+          answers,
+        })
+        .then(() => setLastAutosavedAt(new Date().toLocaleTimeString()))
+        .catch(() => undefined);
+    }, 650);
+
+    return () => window.clearTimeout(timer);
+  }, [draftKey, assessment, result, selectedAnswers, textAnswers, flaggedQuestions, currentQIndex]);
 
   // Anti-Cheating Telemetry & Window Blur Detection
   useEffect(() => {
@@ -197,12 +265,13 @@ export const AssessmentExamPlayer: React.FC = () => {
   const handleSubmit = async () => {
     if (!assessment) return;
     if (isSubmitting) return;
+    setShowSubmitConfirm(false);
     setIsSubmitting(true);
     try {
       const answersPayload = assessment.questions.reduce<
         Array<{ questionId: string; selectedOption?: number; textAnswer?: string }>
       >((acc, q) => {
-        if (q.type === 'ESSAY') {
+        if (q.type === 'ESSAY' || q.type === 'SHORT_ANSWER') {
           const text = (textAnswers[q.id] || '').trim();
           if (text) acc.push({ questionId: q.id, textAnswer: text });
         } else if (selectedAnswers[q.id] !== undefined) {
@@ -231,8 +300,12 @@ export const AssessmentExamPlayer: React.FC = () => {
 
       setResult({
         score: res.percentageScore ?? res.submission?.scorePct ?? 0,
+        totalScoreEarned: res.totalScoreEarned,
+        totalScoreMax: res.totalScoreMax,
         passed: Boolean(res.passed),
         pendingManualGrading: Boolean(res.pendingManualGrading),
+        resultsReleased: res.resultsReleased,
+        questionFeedback: res.questionFeedback,
         certificate: res.certificate,
       });
     } catch (e: any) {
@@ -304,7 +377,7 @@ export const AssessmentExamPlayer: React.FC = () => {
   };
 
   const handleClearResponse = (questionId: string, type: string) => {
-    if (type === 'ESSAY') {
+    if (type === 'ESSAY' || type === 'SHORT_ANSWER') {
       setTextAnswers((prev) => {
         const next = { ...prev };
         delete next[questionId];
@@ -327,14 +400,14 @@ export const AssessmentExamPlayer: React.FC = () => {
   };
 
   const isQuestionAnswered = (q: IAssessment['questions'][number]) => {
-    if (q.type === 'ESSAY') {
+    if (q.type === 'ESSAY' || q.type === 'SHORT_ANSWER') {
       return (textAnswers[q.id] || '').trim().length > 0;
     }
     return selectedAnswers[q.id] !== undefined;
   };
 
   const getAnswerPreview = (q: IAssessment['questions'][number]) => {
-    if (q.type === 'ESSAY') {
+    if (q.type === 'ESSAY' || q.type === 'SHORT_ANSWER') {
       const txt = (textAnswers[q.id] || '').trim();
       if (!txt) return null;
       return txt.length > 140 ? `${txt.slice(0, 140)}...` : txt;
@@ -437,31 +510,90 @@ export const AssessmentExamPlayer: React.FC = () => {
 
               <div className="mb-2.5">
                 <Badge
-                  variant={result.passed ? 'verified' : result.pendingManualGrading ? 'pending' : 'danger'}
+                  variant={
+                    result.resultsReleased === false
+                      ? 'pending'
+                      : result.passed
+                        ? 'verified'
+                        : result.pendingManualGrading
+                          ? 'pending'
+                          : 'danger'
+                  }
                   size="md"
                   className="uppercase tracking-wider"
                 >
-                  {result.passed
-                    ? 'Examination Passed'
-                    : result.pendingManualGrading
-                      ? 'Pending Instructor Essay Review'
-                      : 'Passing Threshold Not Reached'}
+                  {result.resultsReleased === false
+                    ? 'Submission Recorded'
+                    : result.passed
+                      ? 'Examination Passed'
+                      : result.pendingManualGrading
+                        ? 'Pending Instructor Essay Review'
+                        : 'Passing Threshold Not Reached'}
                 </Badge>
               </div>
 
-              <h1 className="text-4xl font-extrabold text-slate-950 m-0 mb-2.5 tracking-tight">
-                Score: {result.score}%
-              </h1>
+              {result.resultsReleased === false ? (
+                <>
+                  <h1 className="text-3xl font-extrabold text-slate-950 m-0 mb-2.5 tracking-tight">
+                    Answers Locked &amp; Submitted
+                  </h1>
+                  <p className="text-slate-600 text-sm max-w-md mx-auto mb-7 leading-relaxed">
+                    Your responses have been securely saved. Scores and answer feedback will be released once instructor review is complete.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h1 className="text-4xl font-extrabold text-slate-950 m-0 mb-1.5 tracking-tight">
+                    Score: {result.score}%
+                  </h1>
+                  {typeof result.totalScoreEarned === 'number' && typeof result.totalScoreMax === 'number' && (
+                    <div className="text-sm font-bold text-indigo-700 mb-2.5">
+                      Total Marks Awarded: {result.totalScoreEarned} / {result.totalScoreMax} Marks
+                    </div>
+                  )}
 
-              <p className="text-slate-600 text-sm max-w-md mx-auto mb-7 leading-relaxed">
-                {result.passed
-                  ? certEnabled
-                    ? 'Congratulations! You have demonstrated core mastery of this syllabus. Your verifiable digital certificate has been generated.'
-                    : 'Congratulations! You have successfully passed this quiz/assessment.'
-                  : result.pendingManualGrading
-                    ? `Your objective questions were scored automatically. Written essay responses are queued for faculty grading (passing requirement: ${assessment.passingScorePct}%).`
-                    : `A passing benchmark of ${assessment.passingScorePct}% is required. You may review module lectures and retake this exam.`}
-              </p>
+                  <p className="text-slate-600 text-sm max-w-md mx-auto mb-7 leading-relaxed">
+                    {result.passed
+                      ? certEnabled
+                        ? 'Congratulations! You have demonstrated core mastery of this syllabus. Your verifiable digital certificate has been generated.'
+                        : 'Congratulations! You have successfully passed this quiz/assessment.'
+                      : result.pendingManualGrading
+                        ? `Your objective questions were scored automatically. Written essay responses are queued for faculty grading (passing requirement: ${assessment.passingScorePct}%).`
+                        : `A passing benchmark of ${assessment.passingScorePct}% is required. You may review module lectures and retake this exam.`}
+                  </p>
+
+                  {Array.isArray(result.questionFeedback) && result.questionFeedback.length > 0 && (
+                    <div className="text-left border-t border-slate-200 pt-5 mb-6 space-y-2.5">
+                      <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                        Question Breakdown &amp; Feedback
+                      </div>
+                      {assessment.questions.map((q, qIdx) => {
+                        const fb = result.questionFeedback?.find((f) => f.questionId === q.id);
+                        return (
+                          <div
+                            key={q.id || qIdx}
+                            className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs sm:text-sm"
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span className="font-bold text-slate-900">
+                                Q{qIdx + 1}: {q.prompt}
+                              </span>
+                              <span className="font-bold text-slate-700 shrink-0">
+                                {fb?.scoreAwarded ?? 0} / {fb?.maxMarks ?? q.points} Marks
+                              </span>
+                            </div>
+                            {fb?.explanation && (
+                              <div className="text-xs text-slate-600 mt-1">
+                                <strong>Explanation:</strong> {fb.explanation}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              )}
 
               {/* Verifiable Certificate Preview if passed */}
               {result.passed && result.certificate && (
@@ -567,6 +699,11 @@ export const AssessmentExamPlayer: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2.5 sm:gap-3.5">
+              {lastAutosavedAt && (
+                <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                  Autosaved {lastAutosavedAt}
+                </span>
+              )}
               {/* Time Remaining Pill */}
               <div
                 className={cn(
@@ -782,7 +919,7 @@ export const AssessmentExamPlayer: React.FC = () => {
                   <Button
                     variant="primary"
                     size="md"
-                    onClick={handleSubmit}
+                    onClick={() => setShowSubmitConfirm(true)}
                     isLoading={isSubmitting}
                     icon={<CheckCircle2 size={16} />}
                   >
@@ -888,7 +1025,9 @@ export const AssessmentExamPlayer: React.FC = () => {
                       ? 'Multiple Choice'
                       : currentQ.type === 'TRUE_FALSE'
                         ? 'True / False'
-                        : 'Written Essay'}
+                        : currentQ.type === 'SHORT_ANSWER'
+                          ? 'Short Answer'
+                          : 'Written Essay'}
                   </Badge>
                 </div>
 
@@ -920,7 +1059,7 @@ export const AssessmentExamPlayer: React.FC = () => {
                   )}
 
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-xs text-blue-700 font-extrabold">
-                    {currentQ.points} Points
+                    {currentQ.points} Marks
                   </span>
                 </div>
               </div>
@@ -937,8 +1076,24 @@ export const AssessmentExamPlayer: React.FC = () => {
                   {currentQ.prompt}
                 </h2>
 
-                {/* ESSAY Input vs MCQ / TRUE_FALSE Radio Cards */}
-                {currentQ.type === 'ESSAY' ? (
+                {/* ESSAY / SHORT_ANSWER Input vs MCQ / TRUE_FALSE Radio Cards */}
+                {currentQ.type === 'SHORT_ANSWER' ? (
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs font-bold text-slate-600">
+                      Your Short Answer Response
+                    </label>
+                    <input
+                      type="text"
+                      value={textAnswers[currentQ.id] || ''}
+                      onChange={(e) => handleChangeTextAnswer(currentQ.id, e.target.value)}
+                      placeholder="Type your concise answer..."
+                      className="w-full h-11 px-4 rounded-xl border border-slate-300 bg-white text-sm sm:text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                    />
+                    <span className="text-xs text-slate-500">
+                      Responses are normalized cleanly during automated grading.
+                    </span>
+                  </div>
+                ) : currentQ.type === 'ESSAY' ? (
                   <div className="flex flex-col gap-2">
                     <textarea
                       value={textAnswers[currentQ.id] || ''}
@@ -1051,6 +1206,49 @@ export const AssessmentExamPlayer: React.FC = () => {
             </>
           )}
         </main>
+
+        {/* Pre-Submission Final Confirmation Dialog (Feature 8) */}
+        {showSubmitConfirm && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm Final Exam Submission"
+            className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 shadow-2xl space-y-4">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle size={22} className="text-amber-600 shrink-0" />
+                <h3 className="text-lg font-extrabold text-slate-950 m-0">
+                  Submit Final Examination?
+                </h3>
+              </div>
+              <p className="text-sm text-slate-600 leading-relaxed m-0">
+                You have answered <strong>{answeredCount}</strong> of{' '}
+                <strong>{totalQuestions}</strong> questions ({unansweredCount} unanswered). Answers
+                are locked immediately after submission.
+              </p>
+              <div className="flex justify-end gap-2.5 pt-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setShowSubmitConfirm(false)}
+                >
+                  Review Answers
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  isLoading={isSubmitting}
+                  onClick={handleSubmit}
+                >
+                  Submit Exam Now
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </>
   );

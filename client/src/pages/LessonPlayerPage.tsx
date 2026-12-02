@@ -21,6 +21,9 @@ import {
   Volume2,
   Award,
   Video,
+  Lock,
+  Target,
+  AlertTriangle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
@@ -41,20 +44,68 @@ export const LessonPlayerPage: React.FC = () => {
   const [completedLessons, setCompletedLessons] = useState<Record<string, boolean>>({});
   const [isTheaterMode, setIsTheaterMode] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'notes' | 'resources'>('overview');
+  const [accessDeniedMessage, setAccessDeniedMessage] = useState<string | null>(null);
+  const [chapterQuizStatuses, setChapterQuizStatuses] = useState<
+    Record<
+      string,
+      {
+        locked?: boolean;
+        lockReason?: string;
+        quizId?: string | null;
+        quizTitle?: string | null;
+        quizMode?: string | null;
+        passed?: boolean;
+        attemptsUsed?: number;
+        maxAttempts?: number;
+        bestScorePct?: number | null;
+      }
+    >
+  >({});
 
-  // TanStack Query for caching and instant updates
+  // TanStack Query for caching and instant updates (enrollment-protected learn endpoint first)
   const { data: courseData, isLoading } = useQuery({
     queryKey: ['course-detail', selectedCourseId],
     queryFn: async () => {
       if (!selectedCourseId) return null;
-      const res = await api.getCourse(selectedCourseId);
-      return res.course;
+      setAccessDeniedMessage(null);
+      try {
+        if (typeof api.getCourseProtectedLearn === 'function') {
+          const learnRes = await api.getCourseProtectedLearn(selectedCourseId);
+          return learnRes.course;
+        }
+        const res = await api.getCourse(selectedCourseId);
+        return res.course;
+      } catch (err: any) {
+        const msg = err?.message || 'Active course enrollment required.';
+        if (/enroll|access denied|forbidden|403/i.test(msg)) {
+          setAccessDeniedMessage(msg);
+          return null;
+        }
+        const fallbackRes = await api.getCourse(selectedCourseId);
+        return fallbackRes.course;
+      }
     },
     enabled: Boolean(selectedCourseId),
     staleTime: 60_000,
+    retry: false,
   });
 
   const course = courseData ?? null;
+
+  useEffect(() => {
+    if (!selectedCourseId || !course) return;
+    if (typeof api.getChaptersQuizProgress !== 'function') return;
+    api
+      .getChaptersQuizProgress(selectedCourseId)
+      .then((res) => {
+        const map: Record<string, any> = {};
+        (res?.chapters || []).forEach((ch) => {
+          map[ch.moduleId] = ch;
+        });
+        setChapterQuizStatuses(map);
+      })
+      .catch(() => undefined);
+  }, [selectedCourseId, course?.id]);
 
   const lessons: ILesson[] = useMemo(() => {
     if (!course) return [];
@@ -74,9 +125,28 @@ export const LessonPlayerPage: React.FC = () => {
     return lessons[0] ?? null;
   }, [course, selectedLessonId, lessons]);
 
+  const activeModule = useMemo(() => {
+    if (!course || !lesson) return course?.modules?.[0] ?? null;
+    return (
+      (course.modules || []).find((m) => (m.lessons || []).some((l) => l.id === lesson.id)) ??
+      course.modules?.[0] ??
+      null
+    );
+  }, [course, lesson]);
+
+  const moduleByLessonId = useMemo(() => {
+    const map: Record<string, string> = {};
+    (course?.modules || []).forEach((m) => {
+      (m.lessons || []).forEach((l) => {
+        if (m.id) map[l.id] = m.id;
+      });
+    });
+    return map;
+  }, [course]);
+
   // Mark lesson progress on first view
   useEffect(() => {
-    if (!selectedCourseId || !lesson) return;
+    if (!selectedCourseId || !lesson || accessDeniedMessage) return;
     if (completedLessons[lesson.id]) return;
 
     api.updateProgress(selectedCourseId, lesson.id)
@@ -84,9 +154,9 @@ export const LessonPlayerPage: React.FC = () => {
         setCompletedLessons(prev => ({ ...prev, [lesson.id]: true }));
       })
       .catch(() => {
-        setCompletedLessons(prev => ({ ...prev, [lesson.id]: true }));
+        // Keep locked or denied lessons unmarked on backend failure
       });
-  }, [selectedCourseId, lesson, completedLessons]);
+  }, [selectedCourseId, lesson, completedLessons, accessDeniedMessage]);
 
   const lessonIndex = Math.max(0, lessons.findIndex(item => item.id === lesson?.id));
   const completedCount = lessons.filter(item => completedLessons[item.id]).length;
@@ -94,18 +164,38 @@ export const LessonPlayerPage: React.FC = () => {
   const previousLesson = lessonIndex > 0 ? lessons[lessonIndex - 1] : null;
   const nextLesson = lessonIndex < lessons.length - 1 ? lessons[lessonIndex + 1] : null;
 
+  const isTargetLessonLocked = (target: ILesson | null): string | null => {
+    if (!target) return null;
+    const modId = moduleByLessonId[target.id];
+    const status = modId ? chapterQuizStatuses[modId] : undefined;
+    if (status?.locked) {
+      return status.lockReason || 'Complete the mandatory quiz in the previous chapter to unlock this chapter.';
+    }
+    return null;
+  };
+
   const handleNavigateLesson = (target: ILesson | null) => {
     if (!target) return;
+    const lockMsg = isTargetLessonLocked(target);
+    if (lockMsg) {
+      toast.error(lockMsg);
+      return;
+    }
     setSelectedLessonId(target.id);
   };
 
   const handleVideoEnded = () => {
     if (selectedCourseId && lesson) {
-      api.updateProgress(selectedCourseId, lesson.id);
-      setCompletedLessons(prev => ({ ...prev, [lesson.id]: true }));
-      toast.success('Lesson marked complete! Ready for next topic.', {
-        description: lesson.title,
-      });
+      api.updateProgress(selectedCourseId, lesson.id)
+        .then(() => {
+          setCompletedLessons(prev => ({ ...prev, [lesson.id]: true }));
+          toast.success('Lesson marked complete! Ready for next topic.', {
+            description: lesson.title,
+          });
+        })
+        .catch((err: any) => {
+          toast.error(err?.message || 'Unable to mark lesson complete.');
+        });
     }
   };
 
@@ -122,6 +212,38 @@ export const LessonPlayerPage: React.FC = () => {
     }
     toast.error('No examination has been authored for this course yet.');
   };
+
+  if (accessDeniedMessage) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white p-6 flex items-center justify-center">
+        <div className="max-w-lg w-full rounded-3xl bg-slate-900 border border-red-500/40 p-8 text-center shadow-2xl space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-red-500/15 text-red-400 flex items-center justify-center mx-auto">
+            <Lock className="w-7 h-7" />
+          </div>
+          <h1 className="text-xl font-extrabold text-white m-0">Course Access Restricted</h1>
+          <p className="text-sm text-slate-300 leading-relaxed m-0">
+            {accessDeniedMessage}
+          </p>
+          <div className="pt-2 flex justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setCurrentPage('course-detail')}
+              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer border-0"
+            >
+              Return to Course &amp; Enroll
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrentPage('landing')}
+              className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer border border-slate-700"
+            >
+              Browse Catalog
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // High-Fidelity Skeleton Loader
   if (isLoading || !course || !lesson) {
@@ -208,6 +330,51 @@ export const LessonPlayerPage: React.FC = () => {
         >
           {/* Main Media Player & Tab Panel */}
           <div className={cn(isTheaterMode ? 'w-full' : 'lg:col-span-2', 'space-y-6')}>
+            {/* Chapter Overview, Description & Learning Objectives (Feature 7) */}
+            {activeModule && (
+              <div className="rounded-2xl bg-slate-900/70 border border-indigo-500/30 p-4 sm:p-5 space-y-2.5">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-400">
+                      Chapter: {activeModule.title}
+                    </span>
+                    {activeModule.estimatedMinutes && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full">
+                        <Clock className="w-3 h-3" /> ~{activeModule.estimatedMinutes} min
+                      </span>
+                    )}
+                  </div>
+                  {activeModule.id && chapterQuizStatuses[activeModule.id]?.quizId && (
+                    <button
+                      type="button"
+                      onClick={() => startExam(chapterQuizStatuses[activeModule.id].quizId!)}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white border-0 cursor-pointer"
+                    >
+                      <Award className="w-3.5 h-3.5" />
+                      {chapterQuizStatuses[activeModule.id].passed ? 'Quiz Passed ✓' : 'Chapter Quiz'}
+                    </button>
+                  )}
+                </div>
+                {activeModule.description && (
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed m-0">
+                    {activeModule.description}
+                  </p>
+                )}
+                {activeModule.learningObjectives && activeModule.learningObjectives.length > 0 && (
+                  <div className="pt-1">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">
+                      <Target className="w-3.5 h-3.5" /> Learning Objectives
+                    </div>
+                    <ul className="m-0 pl-4 list-disc text-xs text-slate-300 space-y-1">
+                      {activeModule.learningObjectives.map((obj, idx) => (
+                        <li key={idx}>{obj}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Ambient Player Canvas */}
             <div className="relative rounded-3xl overflow-hidden bg-black border border-slate-800/90 shadow-[0_24px_80px_-15px_rgba(37,99,235,0.22)] group">
               <div className="relative aspect-video w-full flex items-center justify-center bg-black">
@@ -417,52 +584,95 @@ export const LessonPlayerPage: React.FC = () => {
               </div>
 
               <div className="space-y-4 max-h-[600px] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-800">
-                {course.modules?.map((mod, modIdx) => (
-                  <div key={mod.id || modIdx} className="space-y-2">
-                    <div className="text-xs font-bold text-slate-400 uppercase tracking-wider px-2">
-                      {mod.title}
-                    </div>
+                {course.modules?.map((mod, modIdx) => {
+                  const modProgress = mod.id ? chapterQuizStatuses[mod.id] : undefined;
+                  const isModLocked = Boolean(modProgress?.locked);
+                  return (
+                    <div key={mod.id || modIdx} className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 px-2">
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                          {mod.title}
+                        </span>
+                        {isModLocked && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400">
+                            <Lock className="w-3 h-3" /> Locked
+                          </span>
+                        )}
+                      </div>
 
-                    <div className="space-y-1">
-                      {mod.lessons?.map((les, lesIdx) => {
-                        const isCurrent = les.id === lesson.id;
-                        const isDone = completedLessons[les.id];
+                      <div className="space-y-1">
+                        {mod.lessons?.map((les, lesIdx) => {
+                          const isCurrent = les.id === lesson.id;
+                          const isDone = completedLessons[les.id];
 
-                        return (
-                          <button
-                            key={les.id || lesIdx}
-                            onClick={() => setSelectedLessonId(les.id)}
-                            className={cn(
-                              'w-full text-left p-3 rounded-2xl text-xs font-medium transition-all flex items-center justify-between gap-3',
-                              isCurrent
-                                ? 'bg-indigo-600/20 text-white border border-indigo-500/40 shadow-soft'
-                                : 'hover:bg-slate-800/60 text-slate-400 hover:text-slate-200'
-                            )}
-                          >
-                            <div className="flex items-center gap-2.5 truncate">
-                              {isDone ? (
-                                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                              ) : isCurrent ? (
-                                <PlayCircle className="w-4 h-4 text-indigo-400 shrink-0" />
-                              ) : (
-                                <span className="w-4 h-4 rounded-full border border-slate-700 flex items-center justify-center text-[10px] text-slate-500 shrink-0">
-                                  {lesIdx + 1}
-                                </span>
+                          return (
+                            <button
+                              key={les.id || lesIdx}
+                              onClick={() => handleNavigateLesson(les)}
+                              className={cn(
+                                'w-full text-left p-3 rounded-2xl text-xs font-medium transition-all flex items-center justify-between gap-3',
+                                isModLocked
+                                  ? 'bg-slate-900/40 text-slate-500 border border-slate-800/80 cursor-not-allowed'
+                                  : isCurrent
+                                    ? 'bg-indigo-600/20 text-white border border-indigo-500/40 shadow-soft'
+                                    : 'hover:bg-slate-800/60 text-slate-400 hover:text-slate-200'
                               )}
-                              <span className={cn('truncate', isCurrent && 'font-bold text-white')}>
-                                {les.title}
-                              </span>
-                            </div>
+                            >
+                              <div className="flex items-center gap-2.5 truncate">
+                                {isModLocked ? (
+                                  <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+                                ) : isDone ? (
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                                ) : isCurrent ? (
+                                  <PlayCircle className="w-4 h-4 text-indigo-400 shrink-0" />
+                                ) : (
+                                  <span className="w-4 h-4 rounded-full border border-slate-700 flex items-center justify-center text-[10px] text-slate-500 shrink-0">
+                                    {lesIdx + 1}
+                                  </span>
+                                )}
+                                <span className={cn('truncate', isCurrent && 'font-bold text-white')}>
+                                  {les.title}
+                                </span>
+                              </div>
 
-                            <span className="text-[11px] text-slate-500 shrink-0">
-                              {les.durationMinutes}m
+                              <span className="text-[11px] text-slate-500 shrink-0">
+                                {les.durationMinutes}m
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {modProgress?.quizId && (
+                        <button
+                          type="button"
+                          disabled={isModLocked}
+                          onClick={() => modProgress.quizId && startExam(modProgress.quizId)}
+                          className={cn(
+                            'w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between gap-2 border transition-all',
+                            modProgress.passed
+                              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                              : isModLocked
+                                ? 'bg-slate-900/40 border-slate-800 text-slate-500 cursor-not-allowed'
+                                : 'bg-indigo-500/15 border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/25 cursor-pointer'
+                          )}
+                        >
+                          <span className="inline-flex items-center gap-1.5 truncate">
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">
+                              Quiz: {modProgress.quizTitle || 'Chapter Assessment'}
                             </span>
-                          </button>
-                        );
-                      })}
+                          </span>
+                          <span className="text-[10px] shrink-0">
+                            {modProgress.passed
+                              ? `Passed (${modProgress.bestScorePct ?? 100}%)`
+                              : modProgress.quizMode || 'GRADED'}
+                          </span>
+                        </button>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Assessment Gate Banner */}

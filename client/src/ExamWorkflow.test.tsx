@@ -341,10 +341,12 @@ describe('Smart Exam, Quiz, Import & Certificate Workflow', () => {
     expect(await screen.findByText(/DNS typically uses port 53\./i)).toBeInTheDocument();
     fireEvent.click(screen.getByText('True'));
 
-    // Return to Review and finalize
+    // Return to Review and finalize via confirmation dialog
     fireEvent.click(screen.getByRole('button', { name: /Review Answers/i }));
     expect(await screen.findByRole('button', { name: /Confirm & Submit Final Exam/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Confirm & Submit Final Exam/i }));
+    expect(await screen.findByText(/Submit Final Examination\?/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Submit Exam Now/i }));
 
     await waitFor(() => {
       expect(api.submitAssessment).toHaveBeenCalledWith(

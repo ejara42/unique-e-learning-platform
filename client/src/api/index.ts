@@ -290,6 +290,12 @@ export const api = {
   },
   async createAssessment(data: {
     courseId: string;
+    moduleId?: string;
+    chapterTitle?: string;
+    status?: string;
+    quizMode?: 'PRACTICE' | 'GRADED' | 'MANDATORY';
+    maxAttempts?: number;
+    releaseResultsImmediately?: boolean;
     title: string;
     type?: string;
     instructions?: string;
@@ -304,6 +310,136 @@ export const api = {
       body: JSON.stringify(data),
     });
   },
+  async updateAssessment(
+    id: string,
+    data: Partial<{
+      moduleId: string;
+      chapterTitle: string;
+      status: string;
+      quizMode: 'PRACTICE' | 'GRADED' | 'MANDATORY';
+      maxAttempts: number;
+      releaseResultsImmediately: boolean;
+      title: string;
+      type: string;
+      instructions: string;
+      durationMinutes: number;
+      passingScorePct: number;
+      issueCertificate: boolean;
+      certificateTitle: string;
+      questions: any[];
+    }>
+  ): Promise<{ assessment: IAssessment; message: string }> {
+    return request(`/assessments/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+  async submitAssessmentForReview(id: string): Promise<{ assessment: IAssessment; message: string }> {
+    return request(`/assessments/${encodeURIComponent(id)}/submit-review`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+  async reviewAssessment(
+    id: string,
+    payload: { decision: 'APPROVE' | 'REJECT'; reason?: string }
+  ): Promise<{ assessment: IAssessment; message: string }> {
+    return request(`/assessments/${encodeURIComponent(id)}/review`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  async publishApprovedAssessment(id: string): Promise<{ assessment: IAssessment; message: string }> {
+    return request(`/assessments/${encodeURIComponent(id)}/publish`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+  async archiveAssessment(id: string): Promise<{ assessment: IAssessment; message: string }> {
+    return request(`/assessments/${encodeURIComponent(id)}/archive`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+  async getAssessmentReviewQueue(): Promise<{ assessments: IAssessment[] }> {
+    return request('/assessments/review-queue');
+  },
+  async getCourseProtectedLearn(courseId: string): Promise<{ course: ICourse; enrollment: IEnrollment | null }> {
+    return request(`/courses/${encodeURIComponent(courseId)}/learn`);
+  },
+  async getChaptersQuizProgress(courseId: string): Promise<{ chapters: any[] }> {
+    return request(`/assessments/course/${encodeURIComponent(courseId)}/chapters-progress`);
+  },
+  async saveAssessmentAttemptProgress(
+    assessmentId: string,
+    payload: {
+      currentQuestionIndex?: number;
+      flaggedQuestionIds?: string[];
+      answers: Array<{ questionId: string; selectedOption?: number; textAnswer?: string }>;
+    }
+  ): Promise<{ savedAt: string; answeredCount: number }> {
+    return request(`/assessments/${encodeURIComponent(assessmentId)}/attempt/save`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+  async deleteAssessment(id: string): Promise<{ message: string; assessmentId: string }> {
+    return request(`/assessments/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+  getExamTemplateXlsxUrl(): string {
+    return `${API_BASE}/assessments/import/template.xlsx`;
+  },
+  async downloadSampleExamTemplateXlsx(): Promise<Blob> {
+    const res = await fetch(`${API_BASE}/assessments/import/template.xlsx`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      throw new ApiError('Unable to download sample Excel template.', res.status, 'TEMPLATE_ERROR');
+    }
+    return res.blob();
+  },
+  async parseExamImportFile(
+    file: File,
+    courseId?: string
+  ): Promise<{
+    format: 'xlsx' | 'csv';
+    fileName: string;
+    fileSize: number;
+    totalRowsScanned: number;
+    questions: any[];
+    issues: Array<{ rowNumber: number; severity: 'error' | 'warning'; code: string; message: string }>;
+    duplicateCount: number;
+  }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (courseId) {
+      formData.append('courseId', courseId);
+    }
+
+    const tenantSlug = getActiveTenantSlug();
+    const res = await fetch(`${API_BASE}/assessments/import/parse`, {
+      method: 'POST',
+      headers: {
+        ...getAuthHeader(),
+        ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
+      },
+      body: formData,
+      credentials: 'include',
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new ApiError(
+        data?.message || 'Failed to parse uploaded examination file.',
+        res.status,
+        data?.error || 'PARSE_ERROR'
+      );
+    }
+    return data;
+  },
   async submitAssessment(
     id: string,
     payload: {
@@ -313,10 +449,21 @@ export const api = {
     }
   ): Promise<{
     submission: any;
-    percentageScore: number;
-    passed: boolean;
+    totalScoreEarned?: number;
+    totalScoreMax?: number;
+    percentageScore?: number;
+    passed?: boolean;
     pendingManualGrading?: boolean;
+    resultsReleased?: boolean;
     certificate?: ICertificate;
+    questionFeedback?: Array<{
+      questionId: string;
+      prompt: string;
+      scoreAwarded: number;
+      maxMarks: number;
+      correctAnswer?: string;
+      explanation?: string;
+    }>;
   }> {
     return request(`/assessments/${id}/submit`, {
       method: 'POST',
@@ -378,6 +525,79 @@ export const api = {
     recentActivities: IAuditLog[];
   }> {
     return request('/admin/metrics');
+  },
+
+  async getAdminUsers(params?: {
+    role?: string;
+    tenantId?: string;
+    search?: string;
+  }): Promise<{ users: IUser[] }> {
+    const query = new URLSearchParams();
+    if (params?.role) query.set('role', params.role);
+    if (params?.tenantId) query.set('institutionId', params.tenantId);
+    if (params?.search) query.set('search', params.search);
+    const qs = query.toString();
+    return request(`/admin/users${qs ? `?${qs}` : ''}`);
+  },
+
+  async createAdminUser(payload: {
+    name: string;
+    email: string;
+    password?: string;
+    role: 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'INDEPENDENT_LEARNER';
+    tenantId?: string;
+  }): Promise<{ user: IUser }> {
+    return request('/admin/users', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: payload.name,
+        email: payload.email,
+        ...(payload.password ? { password: payload.password } : {}),
+        role: payload.role === 'INDEPENDENT_LEARNER' ? 'STUDENT' : payload.role,
+        ...(payload.tenantId ? { institutionId: payload.tenantId } : {}),
+      }),
+    });
+  },
+
+  async getAdminEnrollments(params?: {
+    courseId?: string;
+    status?: string;
+    tenantId?: string;
+  }): Promise<{ enrollments: Array<IEnrollment & { student?: { id: string; name: string; email: string } | null; course?: { id: string; title: string } | null }> }> {
+    const query = new URLSearchParams();
+    if (params?.courseId) query.set('courseId', params.courseId);
+    if (params?.status) query.set('status', params.status);
+    if (params?.tenantId) query.set('institutionId', params.tenantId);
+    const qs = query.toString();
+    return request(`/admin/enrollments${qs ? `?${qs}` : ''}`);
+  },
+
+  async createManualEnrollment(payload: {
+    studentId?: string;
+    studentEmail?: string;
+    courseId: string;
+    status?: IEnrollment['status'];
+    expiresAt?: string;
+  }): Promise<{ enrollment: IEnrollment }> {
+    return request('/admin/enrollments', {
+      method: 'POST',
+      body: JSON.stringify({
+        courseId: payload.courseId,
+        ...(payload.studentId ? { learnerId: payload.studentId } : {}),
+        ...(payload.studentEmail ? { learnerEmail: payload.studentEmail } : {}),
+        ...(payload.status && payload.status !== 'REJECTED' ? { status: payload.status } : {}),
+      }),
+    });
+  },
+
+  async updateEnrollmentStatus(
+    enrollmentId: string,
+    status: IEnrollment['status']
+  ): Promise<{ enrollment: IEnrollment }> {
+    return request(`/admin/enrollments/${enrollmentId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
   },
   async getAdmissions(params?: { institutionId?: string; status?: string }): Promise<{ admissions: any[] }> {
     const query = new URLSearchParams();

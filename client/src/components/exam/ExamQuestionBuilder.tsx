@@ -28,15 +28,26 @@ import { cn } from '../../lib/utils';
 
 export interface EditableQuestion {
   id: string;
-  type: 'MCQ' | 'TRUE_FALSE' | 'ESSAY';
+  type: 'MCQ' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'ESSAY';
   prompt: string;
   options: string[];
   correctAnswerIndex: number;
+  acceptableAnswers?: string[];
   points: number;
+  explanation?: string;
 }
 
 export interface ExamQuestionBuilderProps {
   courseTitle?: string;
+  targetCourseId?: string;
+  targetModuleId?: string;
+  onDraftSaved?: (assessment: any) => void;
+  quizMode?: 'PRACTICE' | 'GRADED' | 'MANDATORY';
+  setQuizMode?: (val: 'PRACTICE' | 'GRADED' | 'MANDATORY') => void;
+  maxAttempts?: number;
+  setMaxAttempts?: (val: number) => void;
+  releaseResultsImmediately?: boolean;
+  setReleaseResultsImmediately?: (val: boolean) => void;
   examTitle: string;
   setExamTitle: (val: string) => void;
   examType: 'FINAL_EXAM' | 'MIDTERM' | 'QUIZ' | 'ASSIGNMENT';
@@ -64,6 +75,15 @@ export interface ExamQuestionBuilderProps {
 
 export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
   courseTitle,
+  targetCourseId,
+  targetModuleId,
+  onDraftSaved,
+  quizMode = 'GRADED',
+  setQuizMode,
+  maxAttempts = 3,
+  setMaxAttempts,
+  releaseResultsImmediately = true,
+  setReleaseResultsImmediately,
   examTitle,
   setExamTitle,
   examType,
@@ -99,14 +119,15 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
   const inputCls =
     'w-full h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400';
 
-  const handleAddQuestion = (type: 'MCQ' | 'TRUE_FALSE' | 'ESSAY' = 'MCQ') => {
+  const handleAddQuestion = (type: 'MCQ' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'ESSAY' = 'MCQ') => {
     const newQ: EditableQuestion = {
       id: `q-${Date.now().toString().slice(-4)}-${Math.random().toString(36).slice(2, 5)}`,
       type,
       prompt: '',
-      options: type === 'TRUE_FALSE' ? ['True', 'False'] : type === 'ESSAY' ? [] : ['', '', '', ''],
+      options: type === 'TRUE_FALSE' ? ['True', 'False'] : type === 'MCQ' ? ['', '', '', ''] : [],
       correctAnswerIndex: 0,
-      points: type === 'ESSAY' ? 25 : 10,
+      acceptableAnswers: type === 'SHORT_ANSWER' ? [] : undefined,
+      points: type === 'ESSAY' ? 20 : 10,
     };
     setQuestions([...questions, newQ]);
   };
@@ -393,6 +414,59 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
           )}
         </div>
 
+        {/* Optional Chapter Quiz Mode, Attempts & Release Governance */}
+        {(setQuizMode || setMaxAttempts || setReleaseResultsImmediately) && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 bg-white border border-slate-200 rounded-xl p-4">
+            {setQuizMode && (
+              <div>
+                <label className="block text-xs font-bold text-slate-950 mb-1.5">
+                  Assessment Mode
+                </label>
+                <select
+                  aria-label="Assessment Mode"
+                  value={quizMode}
+                  onChange={(e) => setQuizMode(e.target.value as any)}
+                  className={inputCls}
+                >
+                  <option value="GRADED">Graded Assessment</option>
+                  <option value="PRACTICE">Practice Quiz (Formative)</option>
+                  <option value="MANDATORY">Mandatory Gate (Unlocks Next Chapter)</option>
+                </select>
+              </div>
+            )}
+            {setMaxAttempts && (
+              <div>
+                <label className="block text-xs font-bold text-slate-950 mb-1.5">
+                  Max Allowed Attempts (0 = Unlimited)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  value={maxAttempts}
+                  onChange={(e) => setMaxAttempts(Math.max(0, Math.min(50, parseInt(e.target.value, 10) || 0)))}
+                  className={inputCls}
+                />
+              </div>
+            )}
+            {setReleaseResultsImmediately && (
+              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                <div>
+                  <div className="text-xs font-bold text-slate-900">Immediate Result Release</div>
+                  <div className="text-[11px] text-slate-500">Show score &amp; answer key after submit</div>
+                </div>
+                <input
+                  type="checkbox"
+                  aria-label="Immediate Result Release"
+                  checked={releaseResultsImmediately}
+                  onChange={(e) => setReleaseResultsImmediately(e.target.checked)}
+                  className="w-4 h-4 accent-blue-600 cursor-pointer"
+                />
+              </div>
+            )}
+          </div>
+        )}
+
         <div>
           <label className="block text-xs font-bold text-slate-950 mb-1.5">
             Candidate Instructions
@@ -450,11 +524,16 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
       {/* Questions Section Header */}
       <div className="flex items-center justify-between flex-wrap gap-2.5">
         <div>
-          <h3 className="text-base sm:text-lg font-extrabold text-slate-950 m-0">
-            Curated Questions ({questions.length})
-          </h3>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-950 m-0">
+              Curated Questions ({questions.length})
+            </h3>
+            <Badge variant="primary" size="sm">
+              Total Exam Marks: {questions.reduce((sum, item) => sum + (Number(item.points) || 0), 0)}
+            </Badge>
+          </div>
           <p className="text-slate-500 text-xs mt-0.5 mb-0">
-            Mark correct keys for instant grading or import questions from CSV, JSON, plain text, or another course.
+            Assign individual marks per question, choose types, or import external question banks.
           </p>
         </div>
 
@@ -464,6 +543,9 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
           </Button>
           <Button type="button" variant="secondary" size="sm" onClick={() => handleAddQuestion('TRUE_FALSE')} icon={<Plus size={14} />}>
             Add True/False
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => handleAddQuestion('SHORT_ANSWER')} icon={<Plus size={14} />}>
+            Add Short Answer
           </Button>
           <Button type="button" variant="secondary" size="sm" onClick={() => handleAddQuestion('ESSAY')} icon={<Plus size={14} />}>
             Add Essay
@@ -516,20 +598,21 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                     variant={q.type === 'MCQ' ? 'primary' : q.type === 'TRUE_FALSE' ? 'verified' : 'pending'}
                     size="sm"
                   >
-                    {q.type === 'MCQ' ? 'Multiple Choice' : q.type === 'TRUE_FALSE' ? 'True / False' : 'Essay Prompt'}
+                    {q.type === 'MCQ' ? 'Multiple Choice' : q.type === 'TRUE_FALSE' ? 'True / False' : q.type === 'SHORT_ANSWER' ? 'Short Answer' : 'Essay Prompt'}
                   </Badge>
                 </div>
 
                 <div className="flex items-center gap-2">
                   <div className="flex items-center gap-1.5 mr-1">
-                    <span className="text-xs font-semibold text-slate-600">Points:</span>
+                    <span className="text-xs font-semibold text-slate-600">Mark:</span>
                     <input
                       type="number"
+                      aria-label={`Question ${qIdx + 1} mark`}
                       value={q.points}
                       onChange={(e) => handleUpdateQuestion(qIdx, 'points', Math.max(1, parseInt(e.target.value, 10) || 1))}
                       min={1}
-                      max={100}
-                      className="w-14 h-8 rounded-lg border border-slate-300 text-xs font-bold text-center px-1 outline-none focus:border-blue-600"
+                      max={1000}
+                      className="w-16 h-8 rounded-lg border border-slate-300 text-xs font-bold text-center px-1 outline-none focus:border-blue-600"
                     />
                   </div>
 
@@ -689,6 +772,31 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                 </div>
               )}
 
+              {/* Short Answer Auto-Match Configuration */}
+              {q.type === 'SHORT_ANSWER' && (
+                <div className="bg-blue-50/70 border border-blue-200 px-3.5 py-3 rounded-xl space-y-2">
+                  <div className="text-xs font-bold text-slate-900">
+                    Accepted Short Answers (Optional — separate synonyms with "|", or leave empty for manual grading)
+                  </div>
+                  <input
+                    type="text"
+                    value={(q.acceptableAnswers || []).join(' | ')}
+                    onChange={(e) =>
+                      handleUpdateQuestion(
+                        qIdx,
+                        'acceptableAnswers',
+                        e.target.value
+                          .split('|')
+                          .map((item) => item.trim())
+                          .filter(Boolean)
+                      )
+                    }
+                    placeholder="e.g., Paxos | Raft consensus"
+                    className="w-full h-9 px-3 rounded-lg border border-blue-200 bg-white text-xs text-slate-900"
+                  />
+                </div>
+              )}
+
               {/* Essay Configuration Note */}
               {q.type === 'ESSAY' && (
                 <div className="bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl text-xs text-amber-800 flex items-center gap-2">
@@ -698,6 +806,20 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                   </span>
                 </div>
               )}
+
+              {/* Optional Explanation / Study Rationale */}
+              <div className="mt-3 pt-3 border-t border-slate-100">
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  Optional Explanation / Grading Rationale
+                </label>
+                <input
+                  type="text"
+                  value={q.explanation || ''}
+                  onChange={(e) => handleUpdateQuestion(qIdx, 'explanation', e.target.value)}
+                  placeholder="Optional answer explanation or grading rubric note..."
+                  className="w-full h-8 px-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 outline-none focus:border-blue-600 focus:bg-white"
+                />
+              </div>
             </div>
           ))
         )}
@@ -708,6 +830,9 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
         isOpen={showImportModal}
         onClose={() => setShowImportModal(false)}
         existingCourses={existingCourses}
+        targetCourseId={targetCourseId}
+        targetModuleId={targetModuleId}
+        onDraftSaved={onDraftSaved}
         onImport={handleImportComplete}
       />
 

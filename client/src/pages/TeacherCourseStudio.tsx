@@ -6,6 +6,8 @@ import { Sidebar } from '../components/Sidebar';
 import { ICourse, IAssessment, IAssessmentSubmission } from '../types';
 import { cn } from '../lib/utils';
 import { ExamQuestionBuilder, EditableQuestion } from '../components/exam/ExamQuestionBuilder';
+import { ExamImportModal } from '../components/exam/ExamImportModal';
+import { ExamReviewPreviewModal } from '../components/exam/ExamReviewPreviewModal';
 import {
   Check,
   ArrowRight,
@@ -27,6 +29,14 @@ import {
   ClipboardCheck,
   CheckCircle,
   MessageSquare,
+  Save,
+  Edit3,
+  Eye,
+  Send,
+  Target,
+  ChevronUp,
+  ChevronDown,
+  X,
 } from 'lucide-react';
 import { Button, Badge, StatCard, ToastViewport, useToast } from '../components/ui';
 
@@ -63,6 +73,9 @@ export const TeacherCourseStudio: React.FC = () => {
   // Step 2: Content Modules
   const [modules, setModules] = useState<Array<{
     title: string;
+    description?: string;
+    learningObjectives?: string[];
+    estimatedMinutes?: number;
     lessons: Array<{
       title: string;
       type: 'VIDEO' | 'DOCUMENT' | 'QUIZ';
@@ -73,9 +86,13 @@ export const TeacherCourseStudio: React.FC = () => {
   }>>([
     {
       title: '',
+      description: '',
+      learningObjectives: [''],
+      estimatedMinutes: 30,
       lessons: [{ title: '', type: 'VIDEO', duration: 15 }],
     },
   ]);
+  const [previewingModuleIdx, setPreviewingModuleIdx] = useState<number | null>(null);
 
   // Step 3: Examination & Certification Standards
   const [examTitle, setExamTitle] = useState('');
@@ -95,6 +112,9 @@ export const TeacherCourseStudio: React.FC = () => {
 
   // Standalone Exam, Quiz & Grading Studio State
   const [studioCourseId, setStudioCourseId] = useState('');
+  const [standaloneModuleId, setStandaloneModuleId] = useState('');
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const [showDashboardImportModal, setShowDashboardImportModal] = useState(false);
   const [courseAssessments, setCourseAssessments] = useState<IAssessment[]>([]);
   const [loadingAssessments, setLoadingAssessments] = useState(false);
   const [standaloneTitle, setStandaloneTitle] = useState('');
@@ -107,8 +127,13 @@ export const TeacherCourseStudio: React.FC = () => {
   const [standaloneIssueCert, setStandaloneIssueCert] = useState(true);
   const [standaloneCertTitle, setStandaloneCertTitle] = useState('');
   const [standaloneAntiCheat, setStandaloneAntiCheat] = useState(true);
+  const [standaloneQuizMode, setStandaloneQuizMode] = useState<'PRACTICE' | 'GRADED' | 'MANDATORY'>('GRADED');
+  const [standaloneMaxAttempts, setStandaloneMaxAttempts] = useState<number>(3);
+  const [standaloneReleaseImmediately, setStandaloneReleaseImmediately] = useState<boolean>(true);
   const [standaloneQuestions, setStandaloneQuestions] = useState<EditableQuestion[]>([]);
   const [isSavingStandaloneExam, setIsSavingStandaloneExam] = useState(false);
+  const [previewReviewExam, setPreviewReviewExam] = useState<IAssessment | null>(null);
+  const [isReviewWorkflowBusy, setIsReviewWorkflowBusy] = useState(false);
 
   // Submissions & Grading State
   const [selectedExamForSubmissions, setSelectedExamForSubmissions] = useState<IAssessment | null>(null);
@@ -127,6 +152,9 @@ export const TeacherCourseStudio: React.FC = () => {
       ...modules,
       {
         title: '',
+        description: '',
+        learningObjectives: [''],
+        estimatedMinutes: 30,
         lessons: [{ title: '', type: 'VIDEO', duration: 15 }],
       },
     ]);
@@ -183,16 +211,16 @@ export const TeacherCourseStudio: React.FC = () => {
     }
   }, [activeTab, studioCourseId]);
 
-  const handlePublishStandaloneExam = async () => {
+  const handleSaveStandaloneExam = async (saveStatus: 'DRAFT' | 'PUBLISHED' = 'PUBLISHED') => {
     if (!studioCourseId) {
-      showToast({ title: 'Select a course', description: 'Choose a course before publishing an exam or quiz.', tone: 'error' });
+      showToast({ title: 'Select a course', description: 'Choose a course before saving an exam or quiz.', tone: 'error' });
       return;
     }
     const validQuestions = standaloneQuestions.filter((q) => q.prompt.trim().length > 0);
     if (validQuestions.length === 0) {
       showToast({
         title: 'Add or import questions',
-        description: 'Add at least one valid question (or import an exam) before publishing.',
+        description: 'Add at least one valid question (or import an exam) before saving.',
         tone: 'error',
       });
       return;
@@ -201,6 +229,7 @@ export const TeacherCourseStudio: React.FC = () => {
     setIsSavingStandaloneExam(true);
     try {
       const selectedCourse = existingCourses.find((c) => c.id === studioCourseId);
+      const selectedModule = selectedCourse?.modules?.find((m) => m.id === standaloneModuleId);
       const fallbackTitle = `${selectedCourse?.title || 'Course'} - ${
         standaloneType === 'QUIZ'
           ? 'Knowledge Quiz'
@@ -211,38 +240,141 @@ export const TeacherCourseStudio: React.FC = () => {
               : 'Final Certification Exam'
       }`;
 
-      await api.createAssessment({
+      const payload = {
         courseId: studioCourseId,
+        moduleId: standaloneModuleId || undefined,
+        chapterTitle: selectedModule?.title || undefined,
+        status: saveStatus,
         title: standaloneTitle.trim() || fallbackTitle,
         type: standaloneType,
+        quizMode: standaloneType === 'QUIZ' ? standaloneQuizMode : undefined,
+        maxAttempts: standaloneMaxAttempts,
+        releaseResultsImmediately: standaloneReleaseImmediately,
         instructions: standaloneInstructions,
         durationMinutes: standaloneDuration,
         passingScorePct: standalonePassing,
         issueCertificate: standaloneIssueCert,
         certificateTitle: standaloneIssueCert ? standaloneCertTitle.trim() || undefined : undefined,
         questions: validQuestions,
-      });
+      };
+
+      if (editingDraftId && typeof api.updateAssessment === 'function') {
+        await api.updateAssessment(editingDraftId, {
+          moduleId: payload.moduleId || '',
+          chapterTitle: payload.chapterTitle,
+          status: saveStatus,
+          title: payload.title,
+          type: payload.type,
+          quizMode: payload.quizMode,
+          maxAttempts: payload.maxAttempts,
+          releaseResultsImmediately: payload.releaseResultsImmediately,
+          instructions: payload.instructions,
+          durationMinutes: payload.durationMinutes,
+          passingScorePct: payload.passingScorePct,
+          issueCertificate: payload.issueCertificate,
+          certificateTitle: payload.certificateTitle,
+          questions: payload.questions,
+        });
+      } else {
+        await api.createAssessment(payload);
+      }
 
       showToast({
-        title: 'Exam / Quiz Published',
-        description: standaloneIssueCert
-          ? 'Assessment published with exam certificate award enabled.'
-          : 'Assessment published to the course syllabus.',
+        title: saveStatus === 'DRAFT' ? 'Exam Saved as Draft' : 'Exam / Quiz Saved',
+        description:
+          saveStatus === 'DRAFT'
+            ? 'Saved as a Draft. Preview or submit for administrative review when ready.'
+            : standaloneIssueCert
+              ? 'Assessment saved with certification settings. Drafts require approval before student publish.'
+              : 'Assessment saved to course syllabus.',
         tone: 'success',
       });
 
+      setEditingDraftId(null);
       setStandaloneTitle('');
       setStandaloneCertTitle('');
       setStandaloneQuestions([]);
       await loadAssessmentsForCourse(studioCourseId);
     } catch (err: any) {
       showToast({
-        title: 'Failed to publish exam',
+        title: saveStatus === 'DRAFT' ? 'Failed to save draft' : 'Failed to save exam',
         description: err?.message || 'Unable to save assessment.',
         tone: 'error',
       });
     } finally {
       setIsSavingStandaloneExam(false);
+    }
+  };
+
+  const handleLoadDraftIntoBuilder = (exam: IAssessment) => {
+    setEditingDraftId(exam.id);
+    setStandaloneTitle(exam.title || '');
+    setStandaloneType((exam.type as any) || 'FINAL_EXAM');
+    setStandaloneQuizMode((exam.quizMode as any) || 'GRADED');
+    setStandaloneMaxAttempts(typeof exam.maxAttempts === 'number' ? exam.maxAttempts : 3);
+    setStandaloneReleaseImmediately(exam.releaseResultsImmediately !== false);
+    setStandaloneInstructions(exam.instructions || '');
+    setStandaloneDuration(exam.durationMinutes || 30);
+    setStandalonePassing(exam.passingScorePct || 75);
+    setStandaloneIssueCert(exam.issueCertificate !== false);
+    setStandaloneCertTitle(exam.certificateTitle || '');
+    setStandaloneModuleId(exam.moduleId || '');
+    setStandaloneQuestions(
+      (exam.questions || []).map((q) => ({
+        id: q.id,
+        type: q.type,
+        prompt: q.prompt,
+        options: q.options || [],
+        correctAnswerIndex: typeof q.correctAnswerIndex === 'number' ? q.correctAnswerIndex : 0,
+        acceptableAnswers: q.acceptableAnswers || [],
+        points: q.points || 10,
+        explanation: q.explanation,
+      }))
+    );
+    showToast({ title: 'Draft loaded into builder', description: `Editing "${exam.title}"`, tone: 'info' });
+  };
+
+  const handleSubmitExamForReview = async (examId: string) => {
+    setIsReviewWorkflowBusy(true);
+    try {
+      if (typeof api.submitAssessmentForReview === 'function') {
+        await api.submitAssessmentForReview(examId);
+      } else if (typeof api.updateAssessment === 'function') {
+        await api.updateAssessment(examId, { status: 'PENDING_REVIEW' });
+      }
+      showToast({
+        title: 'Submitted for Review',
+        description: 'Examination moved to Pending Review for academic/admin approval.',
+        tone: 'success',
+      });
+      setPreviewReviewExam(null);
+      await loadAssessmentsForCourse(studioCourseId);
+    } catch (err: any) {
+      showToast({
+        title: 'Submission failed',
+        description: err?.message || 'Could not submit examination for review.',
+        tone: 'error',
+      });
+    } finally {
+      setIsReviewWorkflowBusy(false);
+    }
+  };
+
+  const handlePublishDraftAssessment = async (examId: string) => {
+    setIsReviewWorkflowBusy(true);
+    try {
+      if (typeof api.publishApprovedAssessment === 'function') {
+        await api.publishApprovedAssessment(examId);
+      } else if (typeof api.updateAssessment === 'function') {
+        await api.updateAssessment(examId, { status: 'PUBLISHED' });
+      }
+      showToast({ title: 'Examination Published', description: 'Examination is now visible to enrolled learners.', tone: 'success' });
+      setPreviewReviewExam(null);
+      await loadAssessmentsForCourse(studioCourseId);
+    } catch (err: any) {
+      showToast({ title: 'Publish failed', description: err?.message || 'Could not publish exam. Approval may be required.', tone: 'error' });
+    } finally {
+      setIsReviewWorkflowBusy(false);
     }
   };
 
@@ -323,6 +455,9 @@ export const TeacherCourseStudio: React.FC = () => {
       .map((m, mIdx) => ({
         id: `mod-${mIdx + 1}`,
         title: m.title.trim() || `Module ${mIdx + 1}`,
+        description: m.description?.trim() || undefined,
+        learningObjectives: (m.learningObjectives || []).map((o) => o.trim()).filter(Boolean),
+        estimatedMinutes: m.estimatedMinutes && m.estimatedMinutes > 0 ? m.estimatedMinutes : undefined,
         order: mIdx + 1,
         lessons: m.lessons
           .filter((l) => l.title.trim().length > 0)
@@ -618,7 +753,7 @@ export const TeacherCourseStudio: React.FC = () => {
           <div className="flex flex-col gap-6 max-w-5xl">
             {/* Course Selector & Existing Exams */}
             <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
                 <div>
                   <Badge variant="primary" size="sm" className="mb-1.5">
                     Assessment &amp; Certificate Authoring
@@ -627,103 +762,238 @@ export const TeacherCourseStudio: React.FC = () => {
                     Manage Exams, Quizzes &amp; Exam Certificates
                   </h2>
                   <p className="text-slate-500 text-sm mt-1 mb-0">
-                    Prepare new quizzes or proctored exams, import question banks from external files/URLs, issue exam certificates, and grade essay submissions.
+                    Prepare new quizzes or proctored exams, import Excel/CSV question banks as drafts, associate chapters, and grade essay submissions.
                   </p>
                 </div>
 
-                <div className="w-full sm:w-72">
-                  <label className="block text-xs font-bold text-slate-950 mb-1.5">
-                    Target Course
-                  </label>
-                  <select
-                    value={studioCourseId}
-                    onChange={(e) => {
-                      setStudioCourseId(e.target.value);
-                      setSelectedExamForSubmissions(null);
-                    }}
-                    className={inputCls}
-                  >
-                    {existingCourses.length === 0 ? (
-                      <option value="">No courses available yet</option>
-                    ) : (
-                      existingCourses.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.title}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
+                  <div className="w-full sm:w-56">
+                    <label className="block text-xs font-bold text-slate-950 mb-1.5">
+                      Target Course
+                    </label>
+                    <select
+                      value={studioCourseId}
+                      onChange={(e) => {
+                        setStudioCourseId(e.target.value);
+                        setStandaloneModuleId('');
+                        setSelectedExamForSubmissions(null);
+                      }}
+                      className={inputCls}
+                    >
+                      {existingCourses.length === 0 ? (
+                        <option value="">No courses available yet</option>
+                      ) : (
+                        existingCourses.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.title}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
+
+                  <div className="w-full sm:w-52">
+                    <label className="block text-xs font-bold text-slate-950 mb-1.5">
+                      Chapter / Module (Optional)
+                    </label>
+                    <select
+                      aria-label="Target Chapter or Module"
+                      value={standaloneModuleId}
+                      onChange={(e) => setStandaloneModuleId(e.target.value)}
+                      className={inputCls}
+                    >
+                      <option value="">Entire Course (General)</option>
+                      {(existingCourses.find((c) => c.id === studioCourseId)?.modules || []).map((mod, idx) => (
+                        <option key={mod.id || idx} value={mod.id}>
+                          Ch {idx + 1}: {mod.title}
                         </option>
-                      ))
-                    )}
-                  </select>
+                      ))}
+                    </select>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    onClick={() => setShowDashboardImportModal(true)}
+                    icon={<UploadCloud size={15} />}
+                    className="whitespace-nowrap"
+                  >
+                    Import Exam
+                  </Button>
                 </div>
               </div>
 
               {/* Existing Assessments List */}
               <div className="border-t border-slate-100 pt-4">
                 <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">
-                  Published Exams &amp; Quizzes for Selected Course ({courseAssessments.length})
+                  Exams &amp; Drafts for Selected Course ({courseAssessments.length})
                 </div>
 
                 {loadingAssessments ? (
                   <p className="text-xs text-slate-500 py-3">Loading course assessments...</p>
                 ) : courseAssessments.length === 0 ? (
                   <div className="bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-xs text-slate-600">
-                    No exams or quizzes published for this course yet. Use the builder below to create or import one.
+                    No exams or quizzes created for this course yet. Click <strong>Import Exam</strong> above or use the builder below.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {courseAssessments.map((exam) => (
-                      <div
-                        key={exam.id}
-                        className={cn(
-                          'rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all',
-                          selectedExamForSubmissions?.id === exam.id
-                            ? 'border-blue-500 bg-blue-50/30 ring-2 ring-blue-500/15'
-                            : 'border-slate-200 bg-slate-50/70'
-                        )}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
-                            <Badge variant="primary" size="sm">
-                              {exam.type.replace('_', ' ')}
-                            </Badge>
-                            {exam.issueCertificate !== false ? (
-                              <Badge variant="verified" size="sm">
-                                <Award size={11} className="mr-1" /> Certificate ({exam.passingScorePct}%+)
-                              </Badge>
-                            ) : (
-                              <Badge variant="neutral" size="sm">
-                                Practice / Quiz Only
-                              </Badge>
+                    {courseAssessments.map((exam) => {
+                      const totalExamMarks =
+                        exam.totalMarks ??
+                        (exam.questions || []).reduce((sum, q) => sum + (Number(q.points) || 0), 0);
+                      const statusBadgeVariant =
+                        exam.status === 'PUBLISHED' || exam.status === 'APPROVED'
+                          ? 'verified'
+                          : exam.status === 'REJECTED'
+                            ? 'danger'
+                            : exam.status === 'PENDING_REVIEW'
+                              ? 'primary'
+                              : exam.status === 'ARCHIVED'
+                                ? 'neutral'
+                                : 'pending';
+                      const statusLabel =
+                        exam.status === 'PENDING_REVIEW'
+                          ? 'Pending Review'
+                          : exam.status === 'DRAFT'
+                            ? 'Draft'
+                            : exam.status === 'REJECTED'
+                              ? 'Rejected'
+                              : exam.status === 'APPROVED'
+                                ? 'Approved'
+                                : exam.status === 'ARCHIVED'
+                                  ? 'Archived'
+                                  : 'Published';
+                      const canEdit = !exam.status || exam.status === 'DRAFT' || exam.status === 'REJECTED';
+
+                      return (
+                        <div
+                          key={exam.id}
+                          className={cn(
+                            'rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all',
+                            selectedExamForSubmissions?.id === exam.id
+                              ? 'border-blue-500 bg-blue-50/30 ring-2 ring-blue-500/15'
+                              : 'border-slate-200 bg-slate-50/70'
+                          )}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <Badge variant="primary" size="sm">
+                                  {exam.type.replace('_', ' ')}
+                                </Badge>
+                                <Badge variant={statusBadgeVariant} size="sm">
+                                  {statusLabel}
+                                </Badge>
+                                {exam.type === 'QUIZ' && exam.quizMode && (
+                                  <Badge variant="neutral" size="sm">
+                                    {exam.quizMode}
+                                  </Badge>
+                                )}
+                              </div>
+                              {exam.issueCertificate !== false ? (
+                                <Badge variant="verified" size="sm">
+                                  <Award size={11} className="mr-1" /> Certificate ({exam.passingScorePct}%+)
+                                </Badge>
+                              ) : (
+                                <Badge variant="neutral" size="sm">
+                                  Total Marks: {totalExamMarks}
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="font-extrabold text-sm text-slate-950">{exam.title}</div>
+                            {exam.chapterTitle && (
+                              <div className="text-xs text-indigo-700 font-semibold mt-0.5">
+                                Chapter: {exam.chapterTitle}
+                              </div>
+                            )}
+                            {exam.certificateTitle && exam.issueCertificate !== false && (
+                              <div className="text-xs text-emerald-700 font-semibold mt-0.5">
+                                Certificate: {exam.certificateTitle}
+                              </div>
+                            )}
+                            {exam.status === 'REJECTED' && exam.rejectionReason && (
+                              <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-800">
+                                <strong>Revision requested:</strong> {exam.rejectionReason}
+                              </div>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-500 mt-1.5">
+                              <span>{exam.questions?.length || 0} Questions</span>
+                              <span>•</span>
+                              <span className="font-bold text-slate-700">Total Marks: {totalExamMarks}</span>
+                              <span>•</span>
+                              <span>{exam.durationMinutes} min</span>
+                              <span>•</span>
+                              <span>Pass: {exam.passingScorePct}%</span>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setPreviewReviewExam(exam)}
+                              icon={<Eye size={14} />}
+                              className="text-xs"
+                            >
+                              Preview
+                            </Button>
+
+                            {canEdit && (
+                              <>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => handleLoadDraftIntoBuilder(exam)}
+                                  icon={<Edit3 size={14} />}
+                                  className="text-xs"
+                                >
+                                  Edit Draft
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="primary"
+                                  onClick={() => handleSubmitExamForReview(exam.id)}
+                                  icon={<Send size={14} />}
+                                  className="text-xs"
+                                >
+                                  Submit for Review
+                                </Button>
+                              </>
+                            )}
+
+                            {exam.status === 'APPROVED' && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="primary"
+                                onClick={() => handlePublishDraftAssessment(exam.id)}
+                                icon={<CheckCircle size={14} />}
+                                className="text-xs"
+                              >
+                                Publish Exam
+                              </Button>
+                            )}
+
+                            {(exam.status === 'PUBLISHED' || exam.status === 'ARCHIVED') && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => handleInspectSubmissions(exam)}
+                                icon={<CheckCircle size={14} />}
+                                className="flex-1 text-xs"
+                              >
+                                Submissions &amp; Essay Grading
+                              </Button>
                             )}
                           </div>
-                          <div className="font-extrabold text-sm text-slate-950">{exam.title}</div>
-                          {exam.certificateTitle && exam.issueCertificate !== false && (
-                            <div className="text-xs text-emerald-700 font-semibold mt-0.5">
-                              Certificate: {exam.certificateTitle}
-                            </div>
-                          )}
-                          <div className="flex items-center gap-3 text-xs text-slate-500 mt-1.5">
-                            <span>{exam.questions?.length || 0} Questions</span>
-                            <span>•</span>
-                            <span>{exam.durationMinutes} min</span>
-                            <span>•</span>
-                            <span>Pass: {exam.passingScorePct}%</span>
-                          </div>
                         </div>
-
-                        <div className="flex items-center gap-2 pt-2 border-t border-slate-200/80">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => handleInspectSubmissions(exam)}
-                            icon={<CheckCircle size={14} />}
-                            className="flex-1 text-xs"
-                          >
-                            Submissions &amp; Essay Grading
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -889,6 +1159,16 @@ export const TeacherCourseStudio: React.FC = () => {
 
               <ExamQuestionBuilder
                 courseTitle={existingCourses.find((c) => c.id === studioCourseId)?.title}
+                targetCourseId={studioCourseId}
+                targetModuleId={standaloneModuleId}
+                onDraftSaved={() => {
+                  showToast({
+                    title: 'Imported Exam Saved as Draft',
+                    description: 'Draft stored cleanly and associated with your course.',
+                    tone: 'success',
+                  });
+                  void loadAssessmentsForCourse(studioCourseId);
+                }}
                 examTitle={standaloneTitle}
                 setExamTitle={setStandaloneTitle}
                 examType={standaloneType}
@@ -905,25 +1185,80 @@ export const TeacherCourseStudio: React.FC = () => {
                 setCertificateTitle={setStandaloneCertTitle}
                 antiCheatingEnabled={standaloneAntiCheat}
                 setAntiCheatingEnabled={setStandaloneAntiCheat}
+                quizMode={standaloneQuizMode}
+                setQuizMode={setStandaloneQuizMode}
+                maxAttempts={standaloneMaxAttempts}
+                setMaxAttempts={setStandaloneMaxAttempts}
+                releaseResultsImmediately={standaloneReleaseImmediately}
+                setReleaseResultsImmediately={setStandaloneReleaseImmediately}
                 questions={standaloneQuestions}
                 setQuestions={setStandaloneQuestions}
                 existingCourses={existingCourses}
                 onNotify={(t, d, tone) => showToast({ title: t, description: d, tone })}
               />
 
-              <div className="flex justify-end pt-5 mt-5 border-t border-slate-100">
+              <div className="flex flex-wrap justify-end gap-2.5 pt-5 mt-5 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  isLoading={isSavingStandaloneExam}
+                  onClick={() => handleSaveStandaloneExam('DRAFT')}
+                  icon={<Save size={16} />}
+                >
+                  Save Exam as Draft
+                </Button>
                 <Button
                   type="button"
                   variant="primary"
                   size="md"
                   isLoading={isSavingStandaloneExam}
-                  onClick={handlePublishStandaloneExam}
+                  onClick={() => handleSaveStandaloneExam('PUBLISHED')}
                   icon={<Award size={16} />}
                 >
                   Publish Exam / Quiz to Course
                 </Button>
               </div>
             </div>
+
+            <ExamReviewPreviewModal
+              isOpen={!!previewReviewExam}
+              assessment={previewReviewExam}
+              onClose={() => setPreviewReviewExam(null)}
+              canSubmitForReview={
+                previewReviewExam?.status === 'DRAFT' || previewReviewExam?.status === 'REJECTED'
+              }
+              canPublishApproved={previewReviewExam?.status === 'APPROVED'}
+              onSubmitForReview={(examId) => handleSubmitExamForReview(examId)}
+              onPublishApproved={(examId) => handlePublishDraftAssessment(examId)}
+            />
+
+            <ExamImportModal
+              isOpen={showDashboardImportModal}
+              onClose={() => setShowDashboardImportModal(false)}
+              existingCourses={existingCourses}
+              targetCourseId={studioCourseId}
+              targetModuleId={standaloneModuleId}
+              onDraftSaved={() => {
+                showToast({
+                  title: 'Imported Exam Saved as Draft',
+                  description: 'You can edit or publish this draft from your course dashboard.',
+                  tone: 'success',
+                });
+                void loadAssessmentsForCourse(studioCourseId);
+              }}
+              onImport={(data, mode) => {
+                if (data.title && !standaloneTitle.trim()) setStandaloneTitle(data.title);
+                setStandaloneQuestions((prev) =>
+                  mode === 'replace' ? data.questions : [...prev, ...data.questions]
+                );
+                showToast({
+                  title: 'Questions Loaded into Builder',
+                  description: `Loaded ${data.questions.length} imported questions for final review or draft saving.`,
+                  tone: 'success',
+                });
+              }}
+            />
           </div>
         ) : (
           <>
@@ -1209,6 +1544,14 @@ export const TeacherCourseStudio: React.FC = () => {
                         <div className="flex items-center gap-2">
                           <Button
                             size="sm"
+                            variant="secondary"
+                            onClick={() => setPreviewingModuleIdx(previewingModuleIdx === mIdx ? null : mIdx)}
+                            icon={<Eye size={13} />}
+                          >
+                            {previewingModuleIdx === mIdx ? 'Hide Preview' : 'Preview Chapter'}
+                          </Button>
+                          <Button
+                            size="sm"
                             variant="primary"
                             onClick={() => handleAddLesson(mIdx)}
                             icon={<Plus size={13} />}
@@ -1227,6 +1570,153 @@ export const TeacherCourseStudio: React.FC = () => {
                           )}
                         </div>
                       </div>
+
+                      {/* Chapter Description, Objectives & Estimated Time (Feature 7) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-3.5 bg-white border border-slate-200 rounded-xl p-3">
+                        <div className="sm:col-span-3">
+                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                            Chapter Description
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={mod.description || ''}
+                            placeholder="Summarize what students will learn in this chapter and how it connects to course goals..."
+                            onChange={(e) => {
+                              const updated = [...modules];
+                              updated[mIdx].description = e.target.value;
+                              setModules(updated);
+                            }}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 outline-none focus:border-blue-600 resize-y"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                            Estimated Time (min)
+                          </label>
+                          <div className="flex items-center gap-1.5">
+                            <Clock size={14} className="text-slate-400 shrink-0" />
+                            <input
+                              type="number"
+                              min={5}
+                              max={600}
+                              value={mod.estimatedMinutes ?? 30}
+                              onChange={(e) => {
+                                const updated = [...modules];
+                                updated[mIdx].estimatedMinutes = Math.max(1, parseInt(e.target.value, 10) || 15);
+                                setModules(updated);
+                              }}
+                              className="w-full h-9 px-2.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-900 outline-none focus:border-blue-600"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-4 border-t border-slate-100 pt-2.5">
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                              <Target size={12} className="text-indigo-600" />
+                              Learning Objectives (Measurable Outcomes)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const updated = [...modules];
+                                updated[mIdx].learningObjectives = [...(updated[mIdx].learningObjectives || []), ''];
+                                setModules(updated);
+                              }}
+                              className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg cursor-pointer transition-colors"
+                            >
+                              <Plus size={12} /> Add Objective
+                            </button>
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            {(mod.learningObjectives || []).map((obj, oIdx) => (
+                              <div key={oIdx} className="flex items-center gap-1.5">
+                                <span className="text-[11px] font-bold text-slate-400 w-5 text-center">{oIdx + 1}.</span>
+                                <input
+                                  type="text"
+                                  value={obj}
+                                  placeholder={`Learning objective ${oIdx + 1} (e.g. Implement relational indexing cleanly)`}
+                                  onChange={(e) => {
+                                    const updated = [...modules];
+                                    const list = [...(updated[mIdx].learningObjectives || [])];
+                                    list[oIdx] = e.target.value;
+                                    updated[mIdx].learningObjectives = list;
+                                    setModules(updated);
+                                  }}
+                                  className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 outline-none focus:border-blue-600"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={oIdx === 0}
+                                  onClick={() => {
+                                    const updated = [...modules];
+                                    const list = [...(updated[mIdx].learningObjectives || [])];
+                                    [list[oIdx - 1], list[oIdx]] = [list[oIdx], list[oIdx - 1]];
+                                    updated[mIdx].learningObjectives = list;
+                                    setModules(updated);
+                                  }}
+                                  className="p-1 rounded border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-35 cursor-pointer bg-white"
+                                  title="Move up"
+                                >
+                                  <ChevronUp size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={oIdx === (mod.learningObjectives?.length || 1) - 1}
+                                  onClick={() => {
+                                    const updated = [...modules];
+                                    const list = [...(updated[mIdx].learningObjectives || [])];
+                                    [list[oIdx], list[oIdx + 1]] = [list[oIdx + 1], list[oIdx]];
+                                    updated[mIdx].learningObjectives = list;
+                                    setModules(updated);
+                                  }}
+                                  className="p-1 rounded border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-35 cursor-pointer bg-white"
+                                  title="Move down"
+                                >
+                                  <ChevronDown size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const updated = [...modules];
+                                    updated[mIdx].learningObjectives = (updated[mIdx].learningObjectives || []).filter((_, i) => i !== oIdx);
+                                    setModules(updated);
+                                  }}
+                                  className="p-1 rounded border border-slate-200 text-red-500 hover:bg-red-50 cursor-pointer bg-white"
+                                  title="Delete objective"
+                                >
+                                  <X size={13} />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {previewingModuleIdx === mIdx && (
+                        <div className="mb-3.5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5 text-xs">
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <span className="font-extrabold text-indigo-950">
+                              Student Chapter Preview: {mod.title || `Module ${mIdx + 1}`}
+                            </span>
+                            <Badge variant="primary" size="sm">
+                              ~{mod.estimatedMinutes ?? 30} min
+                            </Badge>
+                          </div>
+                          <p className="text-slate-700 mb-2 leading-relaxed">
+                            {mod.description?.trim() || 'No chapter description provided yet.'}
+                          </p>
+                          {(mod.learningObjectives || []).filter((o) => o.trim()).length > 0 && (
+                            <ul className="m-0 pl-4 list-disc text-slate-800 space-y-1">
+                              {(mod.learningObjectives || [])
+                                .filter((o) => o.trim())
+                                .map((o, i) => (
+                                  <li key={i}>{o}</li>
+                                ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
 
                       {/* Lessons list */}
                       <div className="flex flex-col gap-2">

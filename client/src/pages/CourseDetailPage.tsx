@@ -452,6 +452,9 @@ export const CourseDetailPage: React.FC = () => {
                   <div className="flex flex-col gap-3.5">
                     {course.modules?.map((module, mIdx) => {
                       const isExpanded = expandedModule === 'all' || expandedModule === module.id;
+                      const chapterAssessments = courseAssessments.filter(
+                        (a) => a.moduleId && a.moduleId === module.id
+                      );
                       return (
                         <div
                           key={module.id}
@@ -479,12 +482,19 @@ export const CourseDetailPage: React.FC = () => {
                               </span>
                             </div>
 
-                            <span className="text-xs text-slate-500 font-semibold">
-                              {module.lessons.length} {module.lessons.length === 1 ? 'lesson' : 'lessons'}
-                            </span>
+                            <div className="flex items-center gap-2.5 text-xs text-slate-500 font-semibold">
+                              {module.estimatedMinutes && (
+                                <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
+                                  ~{module.estimatedMinutes} min
+                                </span>
+                              )}
+                              <span>
+                                {module.lessons.length} {module.lessons.length === 1 ? 'lesson' : 'lessons'}
+                              </span>
+                            </div>
                           </div>
 
-                          {/* Lesson Items Accordion Body */}
+                          {/* Chapter Overview, Learning Objectives & Lessons Accordion Body */}
                           <AnimatePresence initial={false}>
                             {isExpanded && (
                               <motion.div
@@ -492,52 +502,145 @@ export const CourseDetailPage: React.FC = () => {
                                 animate={{ opacity: 1, height: 'auto' }}
                                 exit={{ opacity: 0, height: 0 }}
                                 transition={{ duration: 0.2 }}
-                                className="px-4 pb-3.5 pt-1 bg-white border-t border-slate-100 divide-y divide-slate-100 overflow-hidden"
+                                className="px-4 pb-3.5 pt-2 bg-white border-t border-slate-100 divide-y divide-slate-100 overflow-hidden"
                               >
-                                {module.lessons.map((lesson) => (
+                                {(module.description || (module.learningObjectives && module.learningObjectives.length > 0)) && (
+                                  <div className="py-3 bg-indigo-50/40 border border-indigo-100 rounded-xl px-3.5 mb-2">
+                                    {module.description && (
+                                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed m-0 mb-2">
+                                        {module.description}
+                                      </p>
+                                    )}
+                                    {module.learningObjectives && module.learningObjectives.length > 0 && (
+                                      <div>
+                                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-800 mb-1">
+                                          Chapter Learning Objectives
+                                        </div>
+                                        <ul className="m-0 pl-4 list-disc text-xs text-slate-700 space-y-1">
+                                          {module.learningObjectives.map((obj, oIdx) => (
+                                            <li key={oIdx}>{obj}</li>
+                                          ))}
+                                        </ul>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+
+                                {module.lessons.map((lesson) => {
+                                  const canOpenLesson = isEnrolled || Boolean(lesson.isFreePreview);
+                                  return (
+                                    <div
+                                      key={lesson.id}
+                                      className="flex justify-between items-center py-3 text-sm flex-wrap gap-3"
+                                    >
+                                      <div className="flex items-center gap-2.5">
+                                        {!canOpenLesson ? (
+                                          <Lock size={15} className="text-slate-400 shrink-0" />
+                                        ) : lesson.contentType === 'QUIZ' ? (
+                                          <ShieldCheck size={16} className="text-blue-700 shrink-0" />
+                                        ) : (
+                                          <PlayCircle size={16} className="text-blue-700 shrink-0" />
+                                        )}
+                                        <span className={cn('font-semibold', canOpenLesson ? 'text-slate-950' : 'text-slate-600')}>
+                                          {lesson.title}
+                                        </span>
+                                        {lesson.isFreePreview && (
+                                          <Badge variant="verified" size="sm">
+                                            Preview
+                                          </Badge>
+                                        )}
+                                        {!canOpenLesson && (
+                                          <Badge variant="neutral" size="sm">
+                                            Enrolled Only
+                                          </Badge>
+                                        )}
+                                      </div>
+
+                                      <div className="flex items-center gap-3">
+                                        <span className="text-slate-500 text-xs font-medium">
+                                          {lesson.durationMinutes} min
+                                        </span>
+
+                                        {lesson.contentType === 'QUIZ' ? (
+                                          <Button
+                                            size="sm"
+                                            variant="primary"
+                                            onClick={() => {
+                                              if (!isEnrolled) {
+                                                showToast({
+                                                  title: 'Enrollment Required',
+                                                  description: 'Enroll in this course to unlock chapter quizzes and exams.',
+                                                  tone: 'warning',
+                                                });
+                                                return;
+                                              }
+                                              handleLaunchCourseExam();
+                                            }}
+                                          >
+                                            Take Exam
+                                          </Button>
+                                        ) : canOpenLesson ? (
+                                          <Button
+                                            size="sm"
+                                            variant="secondary"
+                                            onClick={() => openLesson(lesson.id)}
+                                          >
+                                            Watch
+                                          </Button>
+                                        ) : (
+                                          <Button
+                                            size="sm"
+                                            variant="secondary"
+                                            onClick={() =>
+                                              showToast({
+                                                title: 'Access Denied — Enrollment Required',
+                                                description: 'Enroll in this course to access protected videos and lessons.',
+                                                tone: 'warning',
+                                              })
+                                            }
+                                            icon={<Lock size={12} />}
+                                          >
+                                            Locked
+                                          </Button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+
+                                {chapterAssessments.map((assess) => (
                                   <div
-                                    key={lesson.id}
-                                    className="flex justify-between items-center py-3 text-sm flex-wrap gap-3"
+                                    key={assess.id}
+                                    className="flex justify-between items-center py-3 px-2 bg-blue-50/40 rounded-lg text-sm flex-wrap gap-3"
                                   >
-                                    <div className="flex items-center gap-2.5">
-                                      {lesson.contentType === 'QUIZ' ? (
-                                        <ShieldCheck size={16} className="text-blue-700 shrink-0" />
-                                      ) : (
-                                        <PlayCircle size={16} className="text-blue-700 shrink-0" />
-                                      )}
-                                      <span className="font-semibold text-slate-950">
-                                        {lesson.title}
-                                      </span>
-                                      {lesson.isFreePreview && (
-                                        <Badge variant="verified" size="sm">
-                                          Preview
-                                        </Badge>
-                                      )}
+                                    <div className="flex items-center gap-2">
+                                      <ShieldCheck size={16} className="text-indigo-700 shrink-0" />
+                                      <div>
+                                        <div className="font-bold text-slate-900 text-xs sm:text-sm">
+                                          Chapter Quiz: {assess.title}
+                                        </div>
+                                        <div className="text-[11px] text-slate-500">
+                                          {assess.quizMode || 'GRADED'} • {assess.durationMinutes} min • Pass: {assess.passingScorePct}%
+                                        </div>
+                                      </div>
                                     </div>
-
-                                    <div className="flex items-center gap-3">
-                                      <span className="text-slate-500 text-xs font-medium">
-                                        {lesson.durationMinutes} min
-                                      </span>
-
-                                      {lesson.contentType === 'QUIZ' ? (
-                                        <Button
-                                          size="sm"
-                                          variant="primary"
-                                          onClick={handleLaunchCourseExam}
-                                        >
-                                          Take Exam
-                                        </Button>
-                                      ) : (
-                                        <Button
-                                          size="sm"
-                                          variant="secondary"
-                                          onClick={() => openLesson(lesson.id)}
-                                        >
-                                          Watch
-                                        </Button>
-                                      )}
-                                    </div>
+                                    <Button
+                                      size="sm"
+                                      variant="primary"
+                                      onClick={() => {
+                                        if (!isEnrolled) {
+                                          showToast({
+                                            title: 'Enrollment Required',
+                                            description: 'Please enroll in this course before taking chapter quizzes.',
+                                            tone: 'warning',
+                                          });
+                                          return;
+                                        }
+                                        launchSpecificAssessment(assess.id);
+                                      }}
+                                    >
+                                      {isEnrolled ? 'Take Chapter Quiz' : 'Enroll to Unlock'}
+                                    </Button>
                                   </div>
                                 ))}
                               </motion.div>

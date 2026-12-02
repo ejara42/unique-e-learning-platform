@@ -4,7 +4,9 @@ import { api } from '../api';
 import { useApp } from '../context/AppContext';
 import { Sidebar } from '../components/Sidebar';
 import { TenantCustomizationPanel } from '../components/admin/TenantCustomizationPanel';
-import { ICourse, IStudentIntervention } from '../types';
+import { OrgUsersEnrollmentsPanel } from '../components/admin/OrgUsersEnrollmentsPanel';
+import { ExamReviewPreviewModal } from '../components/exam/ExamReviewPreviewModal';
+import { ICourse, IStudentIntervention, IAssessment } from '../types';
 import { cn } from '../lib/utils';
 import {
   GraduationCap,
@@ -20,6 +22,8 @@ import {
   FileCheck,
   UserCheck,
   Palette,
+  ClipboardCheck,
+  Eye,
 } from 'lucide-react';
 import { Button, StatCard, Badge, Modal, Input, EmptyState, LoadingState, ErrorState } from '../components/ui';
 
@@ -27,11 +31,14 @@ export const PrincipalConsolePage: React.FC = () => {
   const { currentUser } = useApp();
   const [overview, setOverview] = useState<any | null>(null);
   const [coursesQueue, setCoursesQueue] = useState<ICourse[]>([]);
+  const [examQueue, setExamQueue] = useState<IAssessment[]>([]);
+  const [previewExam, setPreviewExam] = useState<IAssessment | null>(null);
+  const [isExamReviewBusy, setIsExamReviewBusy] = useState(false);
   const [teachers, setTeachers] = useState<any[]>([]);
   const [atRiskStudents, setAtRiskStudents] = useState<any[]>([]);
   const [interventions, setInterventions] = useState<IStudentIntervention[]>([]);
 
-  const [activeTab, setActiveTab] = useState<'curriculum' | 'faculty' | 'interventions' | 'broadcast' | 'branding'>('curriculum');
+  const [activeTab, setActiveTab] = useState<'curriculum' | 'exams' | 'users' | 'faculty' | 'interventions' | 'broadcast' | 'branding'>('curriculum');
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -62,9 +69,12 @@ export const PrincipalConsolePage: React.FC = () => {
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      const [ovRes, curRes, tchRes, rskRes, intRes] = await Promise.all([
+      const [ovRes, curRes, exRes, tchRes, rskRes, intRes] = await Promise.all([
         api.getPrincipalOverview().catch(() => ({ overview: null })),
         api.getCurriculumReviewQueue().catch(() => ({ courses: [] })),
+        typeof api.getAssessmentReviewQueue === 'function'
+          ? api.getAssessmentReviewQueue().catch(() => ({ assessments: [] }))
+          : Promise.resolve({ assessments: [] }),
         api.getTeacherSupervision().catch(() => ({ teachers: [] })),
         api.getAtRiskStudents().catch(() => ({ atRiskStudents: [] })),
         api.getInterventions().catch(() => ({ interventions: [] })),
@@ -72,6 +82,7 @@ export const PrincipalConsolePage: React.FC = () => {
 
       setOverview(ovRes.overview);
       setCoursesQueue(curRes.courses || []);
+      setExamQueue(exRes.assessments || []);
       setTeachers(tchRes.teachers || []);
       setAtRiskStudents(rskRes.atRiskStudents || []);
       setInterventions(intRes.interventions || []);
@@ -265,6 +276,44 @@ export const PrincipalConsolePage: React.FC = () => {
               >
                 <FileCheck size={16} /> Curriculum Approval ({coursesQueue.length})
                 {activeTab === 'curriculum' && (
+                  <motion.span
+                    layoutId="principal-console-tab"
+                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                  />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('exams')}
+                className={cn(
+                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+                  activeTab === 'exams'
+                    ? 'text-blue-700 font-bold'
+                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                )}
+              >
+                <ClipboardCheck size={16} /> Exam Approval Queue ({examQueue.length})
+                {activeTab === 'exams' && (
+                  <motion.span
+                    layoutId="principal-console-tab"
+                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                  />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('users')}
+                className={cn(
+                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
+                  activeTab === 'users'
+                    ? 'text-blue-700 font-bold'
+                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                )}
+              >
+                <Users size={16} /> Users &amp; Enrollments
+                {activeTab === 'users' && (
                   <motion.span
                     layoutId="principal-console-tab"
                     transition={{ type: 'spring', stiffness: 450, damping: 35 }}
@@ -684,6 +733,101 @@ export const PrincipalConsolePage: React.FC = () => {
             {activeTab === 'branding' && (
               <TenantCustomizationPanel tenantId={currentUser?.institutionId || overview?.tenantId || 'tenant-aau'} />
             )}
+
+            {/* TAB 1B: Examination Review & Approval Queue */}
+            {activeTab === 'exams' && (
+              <div className="flex flex-col gap-3.5">
+                {examQueue.length === 0 ? (
+                  <EmptyState
+                    icon={<ClipboardCheck size={32} />}
+                    title="No examinations pending approval"
+                    description="All instructor-submitted exams in your organization have been reviewed."
+                  />
+                ) : (
+                  examQueue.map((exam) => {
+                    const totalMarks =
+                      exam.totalMarks ??
+                      (exam.questions || []).reduce((sum, q) => sum + (Number(q.points) || 0), 0);
+                    return (
+                      <div
+                        key={exam.id}
+                        className="bg-white rounded-2xl border border-slate-200 px-5 py-5 sm:px-6 flex items-center justify-between flex-wrap gap-4 shadow-xs"
+                      >
+                        <div className="min-w-[260px]">
+                          <div className="flex items-center gap-2 mb-1">
+                            <Badge variant="primary" size="sm">{exam.type.replace('_', ' ')}</Badge>
+                            <Badge variant={exam.status === 'APPROVED' ? 'verified' : 'pending'} size="sm">
+                              {exam.status}
+                            </Badge>
+                            <Badge variant="neutral" size="sm">Total Marks: {totalMarks}</Badge>
+                          </div>
+                          <h3 className="text-base font-bold text-slate-900 mt-0 mb-1">{exam.title}</h3>
+                          <div className="text-xs sm:text-sm text-slate-500">
+                            {exam.questions?.length || 0} Questions • {exam.durationMinutes} min • Pass: {exam.passingScorePct}%
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2.5">
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => setPreviewExam(exam)}
+                            leftIcon={<Eye size={14} />}
+                          >
+                            Preview &amp; Review
+                          </Button>
+                          {exam.status === 'APPROVED' && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={async () => {
+                                if (typeof api.publishApprovedAssessment !== 'function') return;
+                                await api.publishApprovedAssessment(exam.id);
+                                await loadData();
+                              }}
+                              leftIcon={<CheckCircle size={14} className="text-emerald-600" />}
+                            >
+                              Publish
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {/* TAB 1C: Organization Users & Manual Enrollments */}
+            {activeTab === 'users' && (
+              <OrgUsersEnrollmentsPanel defaultTenantId={currentUser?.institutionId || overview?.tenantId || ''} />
+            )}
+
+            <ExamReviewPreviewModal
+              isOpen={!!previewExam}
+              assessment={previewExam}
+              onClose={() => setPreviewExam(null)}
+              canApproveOrReject={previewExam?.status === 'PENDING_REVIEW'}
+              canPublishApproved={previewExam?.status === 'APPROVED'}
+              onApprove={async (examId) => {
+                if (typeof api.reviewAssessment !== 'function') return;
+                await api.reviewAssessment(examId, { decision: 'APPROVE' });
+                setPreviewExam(null);
+                await loadData();
+              }}
+              onReject={async (examId, reason) => {
+                if (typeof api.reviewAssessment !== 'function') return;
+                await api.reviewAssessment(examId, { decision: 'REJECT', reason });
+                setPreviewExam(null);
+                await loadData();
+              }}
+              onPublishApproved={async (examId) => {
+                if (typeof api.publishApprovedAssessment !== 'function') return;
+                await api.publishApprovedAssessment(examId);
+                setPreviewExam(null);
+                await loadData();
+              }}
+            />
           </>
         )}
 

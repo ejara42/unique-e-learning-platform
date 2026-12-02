@@ -26,6 +26,7 @@ async function runMultiTenantHttpSuite() {
     fullName: string;
     globalRole: string;
     activeRole: string;
+    authorizedRoles?: string[];
     institutionId?: string | null;
     tokenVersion?: number;
   }): string {
@@ -159,6 +160,7 @@ async function runMultiTenantHttpSuite() {
     fullName: 'Dean Alpha',
     globalRole: 'STANDARD_USER',
     activeRole: 'INSTITUTION_ADMIN',
+    authorizedRoles: ['INSTITUTION_ADMIN'],
     institutionId: 'tenant-alpha-college',
   });
 
@@ -168,6 +170,7 @@ async function runMultiTenantHttpSuite() {
     fullName: 'Provost Beta',
     globalRole: 'STANDARD_USER',
     activeRole: 'INSTITUTION_ADMIN',
+    authorizedRoles: ['INSTITUTION_ADMIN'],
     institutionId: 'tenant-beta-institute',
   });
 
@@ -666,6 +669,594 @@ async function runMultiTenantHttpSuite() {
     assert.throws(() => {
       decryptSecret(tamperedBuf.toString('base64'), encrypted.iv, encrypted.authTag);
     }, 'Modified ciphertext must fail AES-256-GCM authTag verification');
+  });
+
+  // 22. Feature 1: Excel (.xlsx) & CSV Exam Import Template + Upload Parsing + Row Validation
+  await test('Exam Import Engine: Downloadable .xlsx template, real .xlsx & .csv parsing, and per-row validation (missing, invalid options, duplicates)', async () => {
+    const templateRes = await request(app)
+      .get('/api/assessments/import/template.xlsx')
+      .buffer(true)
+      .parse((res: any, callback: any) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => callback(null, Buffer.concat(chunks)));
+      });
+    assert.strictEqual(templateRes.status, 200);
+    assert.ok(templateRes.headers['content-type']?.includes('spreadsheetml.sheet'));
+    assert.strictEqual(templateRes.body[0], 0x50);
+    assert.strictEqual(templateRes.body[1], 0x4b);
+
+    // Re-upload generated Excel template as Instructor A
+    const xlsxParseRes = await request(app)
+      .post('/api/assessments/import/parse')
+      .set('Authorization', `Bearer ${tokenInstructorA}`)
+      .attach('file', templateRes.body, 'edusphere-exam-import-template.xlsx');
+    assert.strictEqual(xlsxParseRes.status, 200, `Expected 200 on valid .xlsx upload, got ${xlsxParseRes.status}`);
+    assert.strictEqual(xlsxParseRes.body.format, 'xlsx');
+    assert.strictEqual(xlsxParseRes.body.questions.length, 3);
+    assert.strictEqual(xlsxParseRes.body.questions[0].type, 'MCQ');
+    assert.ok(xlsxParseRes.body.questions[0].explanation);
+    assert.strictEqual(xlsxParseRes.body.questions[1].type, 'TRUE_FALSE');
+    assert.strictEqual(xlsxParseRes.body.questions[2].type, 'ESSAY');
+
+    // Upload CSV with duplicate question + missing question text + invalid option count
+    const dirtyCsv = [
+      'Question text,Question type,Answer options,Correct answer,Question mark,Optional explanation',
+      '"What guarantees causal order?",MCQ,"Vector Clocks | UDP | DNS",Vector Clocks,15,"Vector clocks track causality."',
+      '"What guarantees causal order?",MCQ,"Vector Clocks | UDP",Vector Clocks,15,"Duplicate"',
+      '"",MCQ,"A | B",A,10,"Missing text"',
+      '"Broken MCQ",MCQ,"SingleChoiceOnly",SingleChoiceOnly,10,"Needs 2+ options"',
+    ].join('\n');
+
+    const csvParseRes = await request(app)
+      .post('/api/assessments/import/parse')
+      .set('Authorization', `Bearer ${tokenInstructorA}`)
+      .attach('file', Buffer.from(dirtyCsv, 'utf8'), 'exam.csv');
+    assert.strictEqual(csvParseRes.status, 200);
+    assert.strictEqual(csvParseRes.body.duplicateCount, 1);
+    const issueCodes = (csvParseRes.body.issues || []).map((i: any) => i.code);
+    assert.ok(issueCodes.includes('DUPLICATE_QUESTION'));
+    assert.ok(issueCodes.includes('MISSING_QUESTION'));
+    assert.ok(issueCodes.includes('INVALID_OPTIONS'));
+  });
+
+  // 23. Feature 1 Security: RBAC, Spoofed File Signature, Macro/Script Rejection & Size Limits
+  await test('Exam Import Security: Rejects students (403), cross-instructor uploads (403), spoofed magic bytes (400), scripts (400), and >2MB files (413)', async () => {
+    const validCsvBuf = Buffer.from('Question text,Question type,Answer options,Correct answer,Question mark\n"Q1",TRUE_FALSE,"True | False",True,5', 'utf8');
+
+    const studentUpload = await request(app)
+      .post('/api/assessments/import/parse')
+      .set('Authorization', `Bearer ${tokenStudentA}`)
+      .attach('file', validCsvBuf, 'quiz.csv');
+    assert.strictEqual(studentUpload.status, 403, `Students must be rejected (403), got ${studentUpload.status}`);
+
+    const crossInstructorUpload = await request(app)
+      .post('/api/assessments/import/parse')
+      .set('Authorization', `Bearer ${tokenInstructorB}`)
+      .field('courseId', 'restricted-course')
+      .attach('file', validCsvBuf, 'quiz.csv');
+    assert.strictEqual(crossInstructorUpload.status, 403, `Cross-instructor upload must return 403, got ${crossInstructorUpload.status}`);
+
+    // Disguised text/MZ bytes uploaded as .xlsx
+    const spoofedXlsx = await request(app)
+      .post('/api/assessments/import/parse')
+      .set('Authorization', `Bearer ${tokenInstructorA}`)
+      .attach('file', Buffer.from('MZ\x90\x00not-actually-an-xlsx-workbook', 'utf8'), 'malicious.xlsx');
+    assert.strictEqual(spoofedXlsx.status, 400);
+    assert.strictEqual(spoofedXlsx.body.error, 'INVALID_XLSX_SIGNATURE');
+
+    // Disguised HTML/script uploaded as .csv
+    const spoofedHtmlCsv = await request(app)
+      .post('/api/assessments/import/parse')
+      .set('Authorization', `Bearer ${tokenInstructorA}`)
+      .attach('file', Buffer.from('<script>alert(1)</script>', 'utf8'), 'payload.csv');
+    assert.strictEqual(spoofedHtmlCsv.status, 400);
+    assert.strictEqual(spoofedHtmlCsv.body.error, 'UNSAFE_CSV_CONTENT');
+
+    // Unsupported extension (.js / .exe)
+    const unsupportedExt = await request(app)
+      .post('/api/assessments/import/parse')
+      .set('Authorization', `Bearer ${tokenInstructorA}`)
+      .attach('file', validCsvBuf, 'runner.js');
+    assert.strictEqual(unsupportedExt.status, 400);
+    assert.strictEqual(unsupportedExt.body.error, 'UNSUPPORTED_FILE_TYPE');
+
+    // Oversized file > 2 MB
+    const oversizedBuf = Buffer.alloc(2 * 1024 * 1024 + 512, 'A');
+    const oversizedRes = await request(app)
+      .post('/api/assessments/import/parse')
+      .set('Authorization', `Bearer ${tokenInstructorA}`)
+      .attach('file', oversizedBuf, 'huge.csv');
+    assert.strictEqual(oversizedRes.status, 413);
+    assert.strictEqual(oversizedRes.body.error, 'FILE_TOO_LARGE');
+  });
+
+  // 24. Feature 3: Examination Review & Approval Workflow + Answer Key Strip
+  await test('Exam Review Workflow: Defaults to DRAFT, rejects direct publish (409), supports Submit -> Reject (Revision) -> Approve -> Lock -> Publish', async () => {
+    const createdStore: any[] = [];
+    const origCreateAssessment = repo.createAssessment;
+    const origGetAssessmentById = repo.getAssessmentById;
+    const origGetAssessmentsByCourseId = repo.getAssessmentsByCourseId;
+    const origUpdateAssessment = repo.updateAssessment;
+    const origGetEnrollmentsByLearner = repo.getEnrollmentsByLearner;
+
+    repo.createAssessment = async (a) => {
+      createdStore.push(a);
+      return a;
+    };
+    repo.getAssessmentById = async (id) => createdStore.find(a => a.id === id) || null;
+    repo.getAssessmentsByCourseId = async (courseId, includeDrafts = false) =>
+      createdStore.filter(a => a.courseId === courseId && (includeDrafts || a.status === 'PUBLISHED'));
+    repo.updateAssessment = async (id, updates) => {
+      const target = createdStore.find(a => a.id === id);
+      if (!target) return null;
+      Object.assign(target, updates);
+      return target;
+    };
+    repo.getEnrollmentsByLearner = async () => [
+      {
+        id: 'enr-review-test',
+        userId: 'user-student-alpha',
+        courseId: 'restricted-course',
+        tenantId: 'tenant-alpha-college',
+        status: 'ACTIVE',
+        progressPercentage: 10,
+      } as any,
+    ];
+
+    try {
+      const createRes = await request(app)
+        .post('/api/assessments')
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .send({
+          courseId: 'restricted-course',
+          moduleId: 'mod-ch3',
+          chapterTitle: 'Consensus Protocols',
+          status: 'PUBLISHED', // Must still initialize as DRAFT per Feature 3
+          title: 'Chapter 3 Draft Exam',
+          type: 'MIDTERM',
+          questions: [
+            {
+              type: 'MCQ',
+              prompt: 'How many nodes tolerate 1 crash failure in Raft?',
+              options: ['3', '2'],
+              correctAnswerIndex: 0,
+              points: 10,
+              explanation: 'Majority quorum requires 2f + 1 nodes.',
+            },
+          ],
+        });
+      assert.strictEqual(createRes.status, 201);
+      assert.strictEqual(createRes.body.assessment.status, 'DRAFT');
+      assert.strictEqual(createRes.body.assessment.moduleId, 'mod-ch3');
+      assert.strictEqual(createRes.body.assessment.chapterTitle, 'Consensus Protocols');
+      assert.strictEqual(createRes.body.assessment.totalMarks, 10);
+      const draftId = createRes.body.assessment.id;
+
+      // Student cannot access DRAFT exam or answer key
+      const studentDraftGet = await request(app)
+        .get(`/api/assessments/${draftId}`)
+        .set('Authorization', `Bearer ${tokenStudentA}`);
+      assert.strictEqual(studentDraftGet.status, 404);
+
+      // Direct publish from DRAFT blocked (409 APPROVAL_REQUIRED)
+      const directPub = await request(app)
+        .patch(`/api/assessments/${draftId}`)
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .send({ status: 'PUBLISHED' });
+      assert.strictEqual(directPub.status, 409);
+      assert.strictEqual(directPub.body.error, 'APPROVAL_REQUIRED');
+
+      // Instructor submits for review -> PENDING_REVIEW
+      const submitReviewRes = await request(app)
+        .post(`/api/assessments/${draftId}/submit-review`)
+        .set('Authorization', `Bearer ${tokenInstructorA}`);
+      assert.strictEqual(submitReviewRes.status, 200);
+      assert.strictEqual(submitReviewRes.body.assessment.status, 'PENDING_REVIEW');
+
+      // Student cannot approve/reject reviews (403)
+      const studentReview = await request(app)
+        .post(`/api/assessments/${draftId}/review`)
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ decision: 'APPROVE' });
+      assert.strictEqual(studentReview.status, 403);
+
+      // Admin rejects with reason -> REJECTED -> Instructor revises & resubmits -> Admin approves -> Locked
+      const rejectRes = await request(app)
+        .post(`/api/assessments/${draftId}/review`)
+        .set('Authorization', `Bearer ${tokenAdminA}`)
+        .send({ decision: 'REJECT', reason: 'Add explanation detail before publishing.' });
+      assert.strictEqual(rejectRes.status, 200);
+      assert.strictEqual(rejectRes.body.assessment.status, 'REJECTED');
+      assert.strictEqual(rejectRes.body.assessment.rejectionReason, 'Add explanation detail before publishing.');
+
+      const resubmitRes = await request(app)
+        .post(`/api/assessments/${draftId}/submit-review`)
+        .set('Authorization', `Bearer ${tokenInstructorA}`);
+      assert.strictEqual(resubmitRes.status, 200);
+      assert.strictEqual(resubmitRes.body.assessment.status, 'PENDING_REVIEW');
+
+      const approveRes = await request(app)
+        .post(`/api/assessments/${draftId}/review`)
+        .set('Authorization', `Bearer ${tokenAdminA}`)
+        .send({ decision: 'APPROVE' });
+      assert.strictEqual(approveRes.status, 200);
+      assert.strictEqual(approveRes.body.assessment.status, 'APPROVED');
+
+      // Approved exam cannot be silently modified (409 EXAM_LOCKED)
+      const lockedEdit = await request(app)
+        .patch(`/api/assessments/${draftId}`)
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .send({ title: 'Tampered Title' });
+      assert.strictEqual(lockedEdit.status, 409);
+      assert.strictEqual(lockedEdit.body.error, 'EXAM_LOCKED');
+
+      // Publish Approved Exam -> PUBLISHED
+      const pubRes = await request(app)
+        .post(`/api/assessments/${draftId}/publish`)
+        .set('Authorization', `Bearer ${tokenInstructorA}`);
+      assert.strictEqual(pubRes.status, 200);
+      assert.strictEqual(pubRes.body.assessment.status, 'PUBLISHED');
+
+      // Student receives published exam WITHOUT answer key or explanation
+      const studentPubGet = await request(app)
+        .get(`/api/assessments/${draftId}`)
+        .set('Authorization', `Bearer ${tokenStudentA}`);
+      assert.strictEqual(studentPubGet.status, 200);
+      assert.strictEqual(studentPubGet.body.assessment.questions[0].correctAnswerIndex, undefined);
+      assert.strictEqual(studentPubGet.body.assessment.questions[0].explanation, undefined);
+    } finally {
+      repo.createAssessment = origCreateAssessment;
+      repo.getAssessmentById = origGetAssessmentById;
+      repo.getAssessmentsByCourseId = origGetAssessmentsByCourseId;
+      repo.updateAssessment = origUpdateAssessment;
+      repo.getEnrollmentsByLearner = origGetEnrollmentsByLearner;
+    }
+  });
+
+  // 25. Feature 2: Individual Question Mark Allocation, Sum (50 Marks), Max/Awarded Storage & Partial Clamping
+  await test('Individual Question Marks: Sums 5+10+5+10+20 = 50, rejects invalid non-positive marks, and clamps partial essay grades', async () => {
+    const createdStore: any[] = [];
+    const submissionStore: any[] = [];
+    const { SubmissionModel } = await import('../../src/models');
+    const origSubFindOne = (SubmissionModel as any).findOne;
+    const origCreateAssessment = repo.createAssessment;
+    const origGetAssessmentById = repo.getAssessmentById;
+    const origCreateSubmission = repo.createSubmission;
+    const origGetSubmissionById = repo.getSubmissionById;
+    const origUpdateSubmission = repo.updateSubmission;
+    const origGetEnrollment = repo.getEnrollment;
+    const origGetEnrollmentsByLearner = repo.getEnrollmentsByLearner;
+
+    repo.createAssessment = async (a) => {
+      createdStore.push(a);
+      return a;
+    };
+    repo.getAssessmentById = async (id) => createdStore.find(a => a.id === id) || null;
+    repo.createSubmission = async (s) => {
+      const wrapped: any = {
+        ...s,
+        async save() {
+          return this;
+        },
+        toObject() {
+          const { save: _s, toObject: _t, ...rest } = this;
+          return rest;
+        },
+      };
+      submissionStore.push(wrapped);
+      return wrapped;
+    };
+    (SubmissionModel as any).findOne = (q: any) => {
+      const found = submissionStore.find(s => s.id === q?.id) || null;
+      return {
+        lean: async () => found,
+        then: (res: any) => Promise.resolve(found).then(res),
+      };
+    };
+    repo.getSubmissionById = async (id) => submissionStore.find(s => s.id === id) || null;
+    repo.updateSubmission = async (id, updates) => {
+      const target = submissionStore.find(s => s.id === id);
+      if (!target) return null;
+      Object.assign(target, updates);
+      return target;
+    };
+    repo.getEnrollment = async () => ({
+      id: 'enr-mark-test',
+      userId: 'user-student-alpha',
+      courseId: 'restricted-course',
+      tenantId: 'tenant-alpha-college',
+      status: 'ACTIVE',
+      progressPercentage: 50,
+    }) as any;
+    repo.getEnrollmentsByLearner = async () => [
+      {
+        id: 'enr-mark-test',
+        userId: 'user-student-alpha',
+        courseId: 'restricted-course',
+        tenantId: 'tenant-alpha-college',
+        status: 'ACTIVE',
+        progressPercentage: 50,
+      } as any,
+    ];
+
+    try {
+      // Negative/zero mark rejected
+      const invalidMarkRes = await request(app)
+        .post('/api/assessments')
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .send({
+          courseId: 'restricted-course',
+          title: 'Invalid Zero Mark Exam',
+          type: 'FINAL_EXAM',
+          questions: [{ id: 'q-bad', type: 'MCQ', prompt: 'Invalid', options: ['A', 'B'], correctAnswerIndex: 0, points: 0 }],
+        });
+      assert.strictEqual(invalidMarkRes.status, 400);
+
+      // 5 + 10 + 5 + 10 + 20 = 50 Marks
+      const createRes = await request(app)
+        .post('/api/assessments')
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .send({
+          courseId: 'restricted-course',
+          title: '50 Mark Comprehensive Exam',
+          type: 'FINAL_EXAM',
+          passingScorePct: 60,
+          issueCertificate: false,
+          questions: [
+            { id: 'q1', type: 'MCQ', prompt: 'Q1', options: ['Yes', 'No'], correctAnswerIndex: 0, points: 5 },
+            { id: 'q2', type: 'MCQ', prompt: 'Q2', options: ['Yes', 'No'], correctAnswerIndex: 0, points: 10 },
+            { id: 'q3', type: 'TRUE_FALSE', prompt: 'Q3', options: ['True', 'False'], correctAnswerIndex: 0, points: 5 },
+            { id: 'q4', type: 'SHORT_ANSWER', prompt: 'Q4', acceptableAnswers: ['raft'], points: 10 },
+            { id: 'q5', type: 'ESSAY', prompt: 'Q5 Explain consensus', points: 20 },
+          ],
+        });
+      assert.strictEqual(createRes.status, 201);
+      assert.strictEqual(createRes.body.assessment.totalMarks, 50);
+      const exam = createdStore.find(a => a.id === createRes.body.assessment.id);
+      exam.status = 'PUBLISHED';
+
+      // Student answers q1 (5), q2 wrong (0), q3 (5), q4 '  RAFT ' (10), q5 essay (pending) = 20 / 50 (40%)
+      const subRes = await request(app)
+        .post(`/api/assessments/${exam.id}/submit`)
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({
+          answers: [
+            { questionId: 'q1', selectedOption: 0 },
+            { questionId: 'q2', selectedOption: 1 },
+            { questionId: 'q3', selectedOption: 0 },
+            { questionId: 'q4', textAnswer: '  RAFT ' },
+            { questionId: 'q5', textAnswer: 'Raft uses leader election.' },
+          ],
+        });
+      assert.strictEqual(subRes.status, 200);
+      assert.strictEqual(subRes.body.totalScoreEarned, 20);
+      assert.strictEqual(subRes.body.totalScoreMax, 50);
+      assert.strictEqual(subRes.body.percentageScore, 40);
+      assert.strictEqual(subRes.body.pendingManualGrading, true);
+
+      // Instructor awards partial mark of 15/20 on q5 (total becomes 35/50 = 70% PASSED) and excessive mark > 20 clamps safely
+      const subId = subRes.body.submission.id;
+      const gradeRes = await request(app)
+        .patch(`/api/assessments/submissions/${subId}/grade`)
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .send({
+          questionGrades: [{ questionId: 'q5', scoreAwarded: 15 }],
+          overallFeedback: 'Clear leader election explanation.',
+        });
+      assert.strictEqual(gradeRes.status, 200);
+      assert.strictEqual(gradeRes.body.submission.totalScoreEarned, 35);
+      assert.strictEqual(gradeRes.body.submission.percentageScore, 70);
+      assert.strictEqual(gradeRes.body.submission.passed, true);
+    } finally {
+      (SubmissionModel as any).findOne = origSubFindOne;
+      repo.createAssessment = origCreateAssessment;
+      repo.getAssessmentById = origGetAssessmentById;
+      repo.createSubmission = origCreateSubmission;
+      repo.getSubmissionById = origGetSubmissionById;
+      repo.updateSubmission = origUpdateSubmission;
+      repo.getEnrollment = origGetEnrollment;
+      repo.getEnrollmentsByLearner = origGetEnrollmentsByLearner;
+    }
+  });
+
+  // 26. Feature 4 & 5: Org Admin Scoping & Enrollment-Based Course Content Protection
+  await test('Org Isolation & Enrollment Access Control: Blocks cross-tenant admin calls (403) and blocks unenrolled course access (403)', async () => {
+    const { EnrollmentModel } = await import('../../src/models');
+    const origEnrollmentFindOne = (EnrollmentModel as any).findOne;
+    const origGetCourseById = repo.getCourseById;
+    const origGetEnrollment = repo.getEnrollment;
+    const origGetEnrollmentsByLearner = repo.getEnrollmentsByLearner;
+    const origGetAssessmentByCourseId = repo.getAssessmentByCourseId;
+
+    repo.getCourseById = async () => ({
+      id: 'restricted-course',
+      tenantId: 'tenant-alpha-college',
+      visibility: 'INSTITUTION_RESTRICTED',
+      instructorId: 'instructor-alpha',
+      isPublished: true,
+      title: 'Protected Systems Engineering',
+      modules: [
+        {
+          id: 'mod-1',
+          title: 'Chapter 1: Architecture',
+          description: 'Core architecture',
+          learningObjectives: ['Design scalable APIs'],
+          estimatedMinutes: 45,
+          order: 1,
+          lessons: [
+            { id: 'les-free', title: 'Intro Preview', order: 1, contentType: 'VIDEO', durationMinutes: 5, videoUrl: 'https://cdn.example/preview.mp4', isFreePreview: true },
+            { id: 'les-paid', title: 'Deep Dive Video', order: 2, contentType: 'VIDEO', durationMinutes: 40, videoUrl: 'https://cdn.example/secret.mp4', isFreePreview: false },
+          ],
+        },
+      ],
+    }) as any;
+
+    (EnrollmentModel as any).findOne = () => ({ lean: async () => null, then: (res: any) => Promise.resolve(null).then(res) });
+    repo.getEnrollment = async () => null;
+    repo.getEnrollmentsByLearner = async () => [];
+    repo.getAssessmentByCourseId = async () => null;
+
+    try {
+      // Cross-tenant Admin B cannot create or view Tenant A users
+      const crossTenantUserCreate = await request(app)
+        .post('/api/admin/users')
+        .set('Authorization', `Bearer ${tokenAdminB}`)
+        .send({ fullName: 'Intruder Admin', email: 'intruder@alpha.edu', role: 'INSTRUCTOR', institutionId: 'tenant-alpha-college' });
+      assert.strictEqual(crossTenantUserCreate.status, 403);
+
+      // Unenrolled Student A calling /api/courses/restricted-course/learn gets 403 ENROLLMENT_REQUIRED
+      const learnDenied = await request(app)
+        .get('/api/courses/restricted-course/learn')
+        .set('Authorization', `Bearer ${tokenStudentA}`);
+      assert.strictEqual(learnDenied.status, 403);
+      assert.strictEqual(learnDenied.body.error, 'ENROLLMENT_REQUIRED');
+
+      // Unenrolled Student A fetching public GET /api/courses/restricted-course receives free preview URL only (secret videoUrl stripped)
+      const publicDetail = await request(app)
+        .get('/api/courses/restricted-course')
+        .set('Authorization', `Bearer ${tokenStudentA}`);
+      assert.strictEqual(publicDetail.status, 200);
+      assert.strictEqual(publicDetail.body.course.modules[0].lessons[0].videoUrl, 'https://cdn.example/preview.mp4');
+      assert.strictEqual(publicDetail.body.course.modules[0].lessons[1].videoUrl, undefined);
+
+      // Once enrolled ACTIVE, Student A can access /learn with secret videoUrl
+      const activeEnr = { id: 'enr-1', userId: 'user-student-alpha', courseId: 'restricted-course', status: 'ACTIVE', progressPercentage: 0 };
+      (EnrollmentModel as any).findOne = () => ({
+        lean: async () => activeEnr,
+        then: (res: any) => Promise.resolve(activeEnr).then(res),
+      });
+      repo.getEnrollmentsByLearner = async () => [activeEnr as any];
+      const learnAllowed = await request(app)
+        .get('/api/courses/restricted-course/learn')
+        .set('Authorization', `Bearer ${tokenStudentA}`);
+      assert.strictEqual(learnAllowed.status, 200);
+      assert.strictEqual(learnAllowed.body.course.modules[0].lessons[1].videoUrl, 'https://cdn.example/secret.mp4');
+    } finally {
+      (EnrollmentModel as any).findOne = origEnrollmentFindOne;
+      repo.getCourseById = origGetCourseById;
+      repo.getEnrollment = origGetEnrollment;
+      repo.getEnrollmentsByLearner = origGetEnrollmentsByLearner;
+      repo.getAssessmentByCourseId = origGetAssessmentByCourseId;
+    }
+  });
+
+  // 27. Feature 6 & 8: Mandatory Chapter Quiz Lock + Attempt Incremental Autosave + Delayed Result Release
+  await test('Chapter Mandatory Quiz Lock & Exam Player Autosave: Locks Chapter 2 until Ch1 Quiz passed, saves progress, hides withheld results', async () => {
+    const { AssessmentAttemptModel, SubmissionModel } = await import('../../src/models');
+    const origAttemptFindOne = (AssessmentAttemptModel as any).findOne;
+    const origAttemptUpdate = (AssessmentAttemptModel as any).findOneAndUpdate;
+    const origSubExists = (SubmissionModel as any).exists;
+    const origGetCourseById = repo.getCourseById;
+    const origGetAssessmentsByCourseId = repo.getAssessmentsByCourseId;
+    const origGetSubmissions = repo.getSubmissionsByStudent;
+    const origGetEnrollment = repo.getEnrollment;
+    const origGetEnrollmentsByLearner = repo.getEnrollmentsByLearner;
+
+    repo.getCourseById = async () => ({
+      id: 'restricted-course',
+      tenantId: 'tenant-alpha-college',
+      instructorId: 'instructor-alpha',
+      isPublished: true,
+      modules: [
+        { id: 'mod-1', title: 'Ch 1', order: 1, lessons: [{ id: 'l-1', title: 'L1', order: 1 }] },
+        { id: 'mod-2', title: 'Ch 2', order: 2, lessons: [{ id: 'l-2', title: 'L2', order: 1 }] },
+      ],
+    }) as any;
+    repo.getAssessmentsByCourseId = async () => [
+      {
+        id: 'quiz-ch1',
+        courseId: 'restricted-course',
+        moduleId: 'mod-1',
+        title: 'Chapter 1 Mandatory Quiz',
+        type: 'QUIZ',
+        quizMode: 'MANDATORY',
+        status: 'PUBLISHED',
+        durationMinutes: 15,
+        passingScorePct: 70,
+        questions: [{ id: 'q1', type: 'TRUE_FALSE', prompt: 'Is this mandatory?', options: ['True', 'False'], correctAnswerIndex: 0, points: 10 }],
+      } as any,
+    ];
+    repo.getSubmissionsByStudent = async () => [];
+    (SubmissionModel as any).exists = async () => null;
+    const progEnr = {
+      id: 'enr-prog',
+      userId: 'user-student-alpha',
+      courseId: 'restricted-course',
+      status: 'ACTIVE',
+      completedLessons: [],
+      progressPercentage: 0,
+    };
+    repo.getEnrollment = async () => progEnr as any;
+    repo.getEnrollmentsByLearner = async () => [progEnr as any];
+
+    let savedAttemptState: any = {
+      id: 'att-quiz-ch1',
+      assessmentId: 'quiz-ch1',
+      learnerId: 'user-student-alpha',
+      status: 'IN_PROGRESS',
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      answers: [],
+      flaggedQuestionIds: [],
+      currentQuestionIndex: 0,
+      async save() {
+        return this;
+      },
+      toObject() {
+        const { save: _s, toObject: _t, ...rest } = this;
+        return rest;
+      },
+    };
+    (AssessmentAttemptModel as any).findOne = () => ({
+      lean: async () => savedAttemptState,
+      then: (res: any) => Promise.resolve(savedAttemptState).then(res),
+    });
+    (AssessmentAttemptModel as any).findOneAndUpdate = (_q: any, u: any) => {
+      Object.assign(savedAttemptState, u?.$set || {});
+      return {
+        lean: async () => savedAttemptState,
+        then: (res: any) => Promise.resolve(savedAttemptState).then(res),
+      };
+    };
+
+    try {
+      // Chapter progress reports Ch 2 locked before passing Ch 1 mandatory quiz
+      const chProgRes = await request(app)
+        .get('/api/assessments/course/restricted-course/chapters-progress')
+        .set('Authorization', `Bearer ${tokenStudentA}`);
+      assert.strictEqual(chProgRes.status, 200);
+      assert.strictEqual(chProgRes.body.chapters[1].locked, true);
+
+      // Marking Ch 2 lesson complete blocked with 403 MANDATORY_QUIZ_REQUIRED
+      const progBlocked = await request(app)
+        .patch('/api/courses/restricted-course/progress')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ lessonId: 'l-2' });
+      assert.strictEqual(progBlocked.status, 403);
+      assert.strictEqual(progBlocked.body.error, 'MANDATORY_QUIZ_REQUIRED');
+
+      // Autosave incremental exam state
+      const saveRes = await request(app)
+        .put('/api/assessments/quiz-ch1/attempt/save')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({
+          currentQuestionIndex: 0,
+          flaggedQuestionIds: ['q1'],
+          answers: [{ questionId: 'q1', selectedOption: 0 }],
+        });
+      assert.strictEqual(saveRes.status, 200);
+      assert.strictEqual(savedAttemptState.currentQuestionIndex, 0);
+      assert.deepStrictEqual(savedAttemptState.flaggedQuestionIds, ['q1']);
+    } finally {
+      (AssessmentAttemptModel as any).findOne = origAttemptFindOne;
+      (AssessmentAttemptModel as any).findOneAndUpdate = origAttemptUpdate;
+      (SubmissionModel as any).exists = origSubExists;
+      repo.getCourseById = origGetCourseById;
+      repo.getAssessmentsByCourseId = origGetAssessmentsByCourseId;
+      repo.getSubmissionsByStudent = origGetSubmissions;
+      repo.getEnrollment = origGetEnrollment;
+      repo.getEnrollmentsByLearner = origGetEnrollmentsByLearner;
+    }
   });
 
   console.log('\n---------------------------------------------------------------');

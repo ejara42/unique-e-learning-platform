@@ -1,18 +1,36 @@
 import { Router, Response } from 'express';
+import { v4 as uuidv4 } from 'uuid';
+import bcrypt from 'bcryptjs';
 import { repo } from '../data/dbRepository';
-import { AdmissionModel } from '../models';
+import { AdmissionModel, EnrollmentModel, UserModel } from '../models';
 import { getTenantContext } from '../middleware/tenant';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
-import { adminAdmissionsQuerySchema, admissionStatusSchema, emptyQuerySchema, identifierParamsSchema } from '../validation/schemas';
+import {
+  adminAdmissionsQuerySchema,
+  adminCreateUserSchema,
+  adminEnrollmentStatusSchema,
+  adminManualEnrollmentSchema,
+  admissionStatusSchema,
+  emptyQuerySchema,
+  identifierParamsSchema,
+} from '../validation/schemas';
 
 const router = Router();
 
-// GET /api/admin/metrics - System Overview & KPI Metrics (Protected)
-router.get('/metrics', requireAuth, requireRole('PLATFORM_ADMIN', 'INSTITUTION_ADMIN'), validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
+// GET /api/admin/metrics - System Overview & KPI Metrics (Platform Super Admin Protected)
+router.get('/metrics', requireAuth, requireRole('PLATFORM_ADMIN'), validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
   try {
     const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN';
     const context = getTenantContext();
+    const headerTenantId =
+      typeof req.headers['x-tenant-id'] === 'string' ? req.headers['x-tenant-id'].trim() : '';
+    if (!isPlatformAdmin && ((headerTenantId && headerTenantId !== req.user?.institutionId) || (context.tenantId && context.tenantId !== req.user?.institutionId))) {
+      res.status(403).json({
+        message: 'Forbidden: You cannot access administrative metrics for another organization.',
+      });
+      return;
+    }
     const effectiveTenantId = isPlatformAdmin ? context.tenantId : req.user?.institutionId || null;
 
     const allTenants = await repo.getTenants();
@@ -137,6 +155,170 @@ router.patch('/admissions/:id/status', requireAuth, requireRole('INSTITUTION_ADM
     });
   } catch (err: any) {
     res.status(500).json({ message: 'Failed to update admission status', error: err.message });
+  }
+});
+
+// GET /api/admin/users - Organization-scoped user roster (SuperAdmin sees all/filtered; Company Admin sees own tenant)
+router.get('/users', requireAuth, requireRole('PLATFORM_ADMIN', 'INSTITUTION_ADMIN'), async (req: AuthRequest, res: Response) => {
+  try {
+    const isSuperAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN';
+    const requestedTenant = typeof req.query.institutionId === 'string' ? req.query.institutionId : undefined;
+    if (!isSuperAdmin && requestedTenant && requestedTenant !== req.user?.institutionId) {
+      res.status(403).json({ message: 'Forbidden: Cannot list users belonging to another organization.' });
+      return;
+    }
+
+    const effectiveTenantId = isSuperAdmin ? requestedTenant : req.user?.institutionId || undefined;
+    const allUsers = await repo.getUsers();
+    const scoped = (effectiveTenantId ? allUsers.filter(u => u.institutionId === effectiveTenantId) : allUsers).map(
+      ({ passwordHash, ...safeUser }) => safeUser
+    );
+
+    res.json({ users: scoped });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to fetch organization users', error: err.message });
+  }
+});
+
+// POST /api/admin/users - Provision Instructor, Student, or Company Admin within an organization
+router.post('/users', requireAuth, requireRole('PLATFORM_ADMIN', 'INSTITUTION_ADMIN'), validateBody(adminCreateUserSchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const isSuperAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN';
+    const { fullName, email, password, role, institutionId } = req.body;
+
+    if (!isSuperAdmin && institutionId && institutionId !== req.user?.institutionId) {
+      res.status(403).json({ message: 'Forbidden: Cannot assign users into another organization.' });
+      return;
+    }
+
+    if (!isSuperAdmin && role === 'INSTITUTION_ADMIN') {
+      res.status(403).json({ message: 'Only Super Administrators may provision additional Organization Administrators.' });
+      return;
+    }
+
+    const existing = await repo.getUserByEmail(email);
+    if (existing) {
+      res.status(409).json({ message: 'A user with this email address already exists.' });
+      return;
+    }
+
+    const targetTenantId = isSuperAdmin ? (institutionId || null) : (req.user?.institutionId || null);
+    const passwordHash = await bcrypt.hash(password || `Edu@${uuidv4().slice(0, 8)}!`, 10);
+
+    const createdUser = await repo.createUser({
+      id: `user-${uuidv4().slice(0, 8)}`,
+      email,
+      passwordHash,
+      fullName,
+      globalRole: 'STANDARD_USER',
+      activeRole: role,
+      authorizedRoles: [role],
+      institutionId: targetTenantId,
+      tokenVersion: 0,
+      security: {
+        isEmailVerified: true,
+        twoFactorEnabled: false,
+      },
+      createdAt: new Date().toISOString(),
+    });
+
+    const { passwordHash: _omit, ...safeUser } = createdUser;
+    res.status(201).json({ message: `Provisioned ${role.toLowerCase()} cleanly.`, user: safeUser });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to create organization user', error: err.message });
+  }
+});
+
+// GET /api/admin/enrollments - Organization-scoped enrollment roster
+router.get('/enrollments', requireAuth, requireRole('PLATFORM_ADMIN', 'INSTITUTION_ADMIN'), async (req: AuthRequest, res: Response) => {
+  try {
+    const isSuperAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN';
+    const filter = isSuperAdmin ? {} : { tenantId: req.user?.institutionId || null };
+    const enrollments = await EnrollmentModel.find(filter).sort({ enrolledAt: -1 }).limit(200).lean();
+    res.json({ enrollments });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to list enrollments', error: err.message });
+  }
+});
+
+// POST /api/admin/enrollments - Manually assign/enroll a student into an organization course
+router.post('/enrollments', requireAuth, requireRole('PLATFORM_ADMIN', 'INSTITUTION_ADMIN'), validateBody(adminManualEnrollmentSchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const isSuperAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN';
+    const { courseId, learnerId, learnerEmail, status } = req.body;
+
+    const course = await repo.getCourseById(courseId);
+    if (!course) {
+      res.status(404).json({ message: 'Target course not found' });
+      return;
+    }
+
+    if (!isSuperAdmin && course.tenantId && req.user?.institutionId !== course.tenantId) {
+      res.status(403).json({ message: 'Forbidden: Cannot enroll learners into another organization course.' });
+      return;
+    }
+
+    const user = learnerId
+      ? await repo.getUserById(learnerId)
+      : await repo.getUserByEmail(learnerEmail || '');
+
+    if (!user) {
+      res.status(404).json({ message: 'Target learner account not found' });
+      return;
+    }
+
+    const existing = await EnrollmentModel.findOne({ courseId: course.id, learnerId: user.id }).lean() as any;
+    if (existing) {
+      const updated = await EnrollmentModel.findOneAndUpdate(
+        { id: existing.id },
+        { $set: { status } },
+        { new: true }
+      ).lean();
+      res.json({ message: 'Enrollment status updated.', enrollment: updated });
+      return;
+    }
+
+    const created = await repo.createEnrollment({
+      id: `enr-${uuidv4().slice(0, 8)}`,
+      courseId: course.id,
+      learnerId: user.id,
+      tenantId: course.tenantId || user.institutionId || null,
+      status: status || 'ENROLLED',
+      enrolledAt: new Date().toISOString(),
+      progressPercentage: 0,
+      completedLessonIds: [],
+    });
+
+    res.status(201).json({ message: `Enrolled ${user.fullName} into ${course.title}.`, enrollment: created });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to assign manual enrollment', error: err.message });
+  }
+});
+
+// PATCH /api/admin/enrollments/:id/status - Manage enrollment lifecycle (Active/Completed/Cancelled/Expired)
+router.patch('/enrollments/:id/status', requireAuth, requireRole('PLATFORM_ADMIN', 'INSTITUTION_ADMIN'), validateParams(identifierParamsSchema), validateBody(adminEnrollmentStatusSchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const isSuperAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN';
+    const existing = await EnrollmentModel.findOne({ id: req.params.id as string }).lean() as any;
+    if (!existing) {
+      res.status(404).json({ message: 'Enrollment record not found' });
+      return;
+    }
+
+    if (!isSuperAdmin && existing.tenantId && req.user?.institutionId !== existing.tenantId) {
+      res.status(403).json({ message: 'Forbidden: Cannot modify enrollments belonging to another organization.' });
+      return;
+    }
+
+    const updated = await EnrollmentModel.findOneAndUpdate(
+      { id: existing.id },
+      { $set: { status: req.body.status } },
+      { new: true }
+    ).lean();
+
+    res.json({ message: `Enrollment updated to ${req.body.status}.`, enrollment: updated });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to update enrollment status', error: err.message });
   }
 });
 

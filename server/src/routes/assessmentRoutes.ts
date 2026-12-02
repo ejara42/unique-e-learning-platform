@@ -1,9 +1,10 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import multer from 'multer';
 import { repo } from '../data/dbRepository';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
-import { ISubmission, ICertificate, IAssessment } from '../types';
-import { SubmissionModel, CertificateModel, EnrollmentModel, AssessmentAttemptModel } from '../models';
+import { ISubmission, ICertificate, IAssessment, IAssessmentStatusHistoryEntry, AssessmentWorkflowStatus } from '../types';
+import { AssessmentModel, SubmissionModel, CertificateModel, EnrollmentModel, AssessmentAttemptModel } from '../models';
 import { eventBus } from '../events/eventBus';
 import { validateBody, validateParams } from '../middleware/validate';
 import {
@@ -12,17 +13,225 @@ import {
   manualGradingSchema,
   identifierParamsSchema,
   createAssessmentSchema,
+  updateAssessmentSchema,
+  assessmentReviewDecisionSchema,
+  assessmentAttemptSaveSchema,
   courseIdParamsSchema,
   emptyBodySchema,
 } from '../validation/schemas';
+import {
+  ExamImportValidationError,
+  MAX_EXAM_UPLOAD_BYTES,
+  generateSampleExamXlsxBuffer,
+  validateAndParseExamUpload,
+} from '../services/examImportService';
 
 const router = Router();
 
-// POST /api/assessments - Instructor or Admin creates an assessment/exam for a course
+function canUserManageCourse(req: AuthRequest, course: { tenantId?: string | null; instructorId?: string }): boolean {
+  const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
+  const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
+  const isCourseInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && (course.instructorId === req.user.id || !course.instructorId));
+  return isPlatformAdmin || isInstitutionAdmin || isCourseInstructor;
+}
+
+function hasActiveEnrollment(enrollments: Array<{ courseId: string; status: string }>, courseId: string): boolean {
+  return enrollments.some(
+    e => e.courseId === courseId && ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status)
+  );
+}
+
+function computeTotalMarks(questions: Array<{ points?: number }>): number {
+  return questions.reduce((sum, q) => sum + (Number.isFinite(Number(q.points)) && Number(q.points) > 0 ? Number(q.points) : 0), 0);
+}
+
+function appendStatusHistory(
+  existingHistory: IAssessmentStatusHistoryEntry[] | undefined,
+  status: AssessmentWorkflowStatus,
+  req: AuthRequest,
+  reason?: string
+): IAssessmentStatusHistoryEntry[] {
+  return [
+    ...(Array.isArray(existingHistory) ? existingHistory : []),
+    {
+      status,
+      changedBy: req.user?.id || 'system',
+      changedByName: req.user?.fullName || 'Authorized User',
+      changedByRole: req.user?.activeRole || 'INSTRUCTOR',
+      ...(reason ? { reason } : {}),
+      timestamp: new Date().toISOString(),
+    },
+  ];
+}
+
+function serializeAssessmentForCaller(assessment: IAssessment, isInstructorOrReviewer: boolean) {
+  const computedTotalMarks = assessment.totalMarks ?? computeTotalMarks(assessment.questions || []);
+  const questions = isInstructorOrReviewer
+    ? assessment.questions
+    : (assessment.questions || []).map((q) => ({
+        id: q.id,
+        type: q.type,
+        prompt: q.prompt,
+        options: q.options,
+        points: q.points,
+      }));
+
+  return {
+    id: assessment.id,
+    courseId: assessment.courseId,
+    tenantId: assessment.tenantId || null,
+    moduleId: assessment.moduleId,
+    chapterTitle: assessment.chapterTitle,
+    status: assessment.status || 'PUBLISHED',
+    quizMode: assessment.quizMode || 'GRADED',
+    maxAttempts: assessment.maxAttempts ?? 3,
+    releaseResultsImmediately: assessment.releaseResultsImmediately !== false,
+    totalMarks: computedTotalMarks,
+    title: assessment.title,
+    type: assessment.type,
+    instructions: assessment.instructions,
+    durationMinutes: assessment.durationMinutes,
+    passingScorePct: assessment.passingScorePct,
+    issueCertificate: assessment.issueCertificate !== false,
+    certificateTitle: assessment.certificateTitle,
+    ...(isInstructorOrReviewer
+      ? {
+          createdBy: assessment.createdBy,
+          createdByName: assessment.createdByName,
+          submittedForReviewAt: assessment.submittedForReviewAt,
+          reviewedBy: assessment.reviewedBy,
+          reviewedByName: assessment.reviewedByName,
+          reviewedAt: assessment.reviewedAt,
+          rejectionReason: assessment.rejectionReason,
+          statusHistory: assessment.statusHistory || [],
+        }
+      : {}),
+    questions,
+  };
+}
+
+const examFileUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: MAX_EXAM_UPLOAD_BYTES,
+    files: 1,
+  },
+}).single('file');
+
+function handleExamUploadMultipart(req: Request, res: Response, next: NextFunction): void {
+  examFileUpload(req, res, (err: any) => {
+    if (!err) {
+      next();
+      return;
+    }
+    if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+      res.status(413).json({
+        error: 'FILE_TOO_LARGE',
+        message: `Uploaded examination file exceeds the ${Math.round(MAX_EXAM_UPLOAD_BYTES / (1024 * 1024))} MB security limit.`,
+      });
+      return;
+    }
+    res.status(400).json({
+      error: 'UPLOAD_ERROR',
+      message: err?.message || 'Unable to process uploaded examination file.',
+    });
+  });
+}
+
+// GET /api/assessments/import/template.xlsx - Download standardized sample Excel import template
+router.get('/import/template.xlsx', async (_req: Request, res: Response) => {
+  try {
+    const buffer = await generateSampleExamXlsxBuffer();
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="edusphere-exam-import-template.xlsx"');
+    res.setHeader('Content-Length', String(buffer.length));
+    res.send(buffer);
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to generate Excel exam template', error: err.message });
+  }
+});
+
+// POST /api/assessments/import/parse - Securely upload, verify, and parse .xlsx / .csv exam questions
+router.post(
+  '/import/parse',
+  requireAuth,
+  requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'),
+  handleExamUploadMultipart,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const file = (req as any).file as Express.Multer.File | undefined;
+      if (!file) {
+        res.status(400).json({
+          error: 'MISSING_FILE',
+          message: 'Please attach an Excel (.xlsx) or CSV (.csv) file under field "file".',
+        });
+        return;
+      }
+
+      const courseId = typeof req.body?.courseId === 'string' ? req.body.courseId.trim() : '';
+      if (courseId) {
+        const course = await repo.getCourseById(courseId);
+        if (!course) {
+          res.status(404).json({ message: 'Target course not found' });
+          return;
+        }
+        if (!canUserManageCourse(req, course)) {
+          res.status(403).json({
+            message: 'Forbidden: You do not have permission to import examination questions for this course.',
+          });
+          return;
+        }
+      }
+
+      const parsed = await validateAndParseExamUpload({
+        fileName: file.originalname,
+        buffer: file.buffer,
+      });
+
+      res.json(parsed);
+    } catch (err: any) {
+      if (err instanceof ExamImportValidationError) {
+        res.status(err.statusCode).json({
+          error: err.code,
+          message: err.message,
+        });
+        return;
+      }
+      res.status(500).json({ message: 'Failed to parse uploaded examination file', error: err.message });
+    }
+  }
+);
+
+// GET /api/assessments/review-queue - Academic Reviewer / Admin queue of exams pending approval
+router.get(
+  '/review-queue',
+  requireAuth,
+  requireRole('INSTITUTION_ADMIN', 'PLATFORM_ADMIN'),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const isPlatformAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN';
+      const filter: Record<string, unknown> = { status: 'PENDING_REVIEW' };
+      if (!isPlatformAdmin && req.user?.institutionId) {
+        filter.tenantId = req.user.institutionId;
+      }
+      const pending = await AssessmentModel.find(filter).sort({ submittedForReviewAt: -1, updatedAt: -1 }).lean();
+      res.json({ assessments: pending });
+    } catch (err: any) {
+      res.status(500).json({ message: 'Failed to load examination review queue', error: err.message });
+    }
+  }
+);
+
+// POST /api/assessments - Instructor or Admin creates an assessment/exam (always initialized in DRAFT status)
 router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateBody(createAssessmentSchema), async (req: AuthRequest, res: Response) => {
   try {
     const {
       courseId,
+      moduleId,
+      chapterTitle,
+      quizMode,
+      maxAttempts,
+      releaseResultsImmediately,
       title,
       type,
       instructions,
@@ -39,14 +248,14 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
       return;
     }
 
-    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN';
-    const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && req.user.institutionId === course.tenantId;
-    const isCourseInstructor = req.user?.activeRole === 'INSTRUCTOR' && (course.instructorId === req.user.id || !course.instructorId);
-
-    if (!isPlatformAdmin && !isInstitutionAdmin && !isCourseInstructor) {
+    if (!canUserManageCourse(req, course)) {
       res.status(403).json({ message: 'Forbidden: You do not have permission to author assessments for this course' });
       return;
     }
+
+    const matchedModule = moduleId
+      ? course.modules?.find(m => m.id === moduleId)
+      : undefined;
 
     const formattedQuestions = questions.map((q: any, idx: number) => ({
       id: q.id || `q-${idx + 1}-${uuidv4().slice(0, 6)}`,
@@ -54,18 +263,32 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
       prompt: q.prompt,
       options: q.options || [],
       correctAnswerIndex: typeof q.correctAnswerIndex === 'number' ? q.correctAnswerIndex : 0,
-      points: q.points || 1,
+      acceptableAnswers: Array.isArray(q.acceptableAnswers) ? q.acceptableAnswers : undefined,
+      points: Number(q.points) > 0 ? Number(q.points) : 1,
+      explanation: q.explanation?.trim() || undefined,
     }));
 
+    const totalMarks = computeTotalMarks(formattedQuestions);
     const resolvedType = type || 'FINAL_EXAM';
     const resolvedIssueCertificate =
       typeof issueCertificate === 'boolean'
         ? issueCertificate
         : resolvedType === 'FINAL_EXAM' || resolvedType === 'MIDTERM';
 
+    // Feature 3: Every newly created or imported examination starts in DRAFT status
+    const initialStatus: AssessmentWorkflowStatus = 'DRAFT';
+
     const newAssessment: IAssessment = {
       id: `assessment-${uuidv4().slice(0, 8)}`,
       courseId,
+      tenantId: course.tenantId || req.user?.institutionId || null,
+      moduleId: moduleId?.trim() || undefined,
+      chapterTitle: matchedModule?.title || chapterTitle?.trim() || undefined,
+      status: initialStatus,
+      quizMode: quizMode || 'GRADED',
+      maxAttempts: typeof maxAttempts === 'number' ? maxAttempts : quizMode === 'PRACTICE' ? 0 : 3,
+      releaseResultsImmediately: typeof releaseResultsImmediately === 'boolean' ? releaseResultsImmediately : true,
+      totalMarks,
       title: title || `${course.title} Examination`,
       type: resolvedType,
       instructions: instructions || 'Please complete all questions before the countdown timer expires. Tab switching is logged.',
@@ -73,13 +296,16 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
       passingScorePct: passingScorePct || 75,
       issueCertificate: resolvedIssueCertificate,
       certificateTitle: certificateTitle?.trim() || undefined,
+      createdBy: req.user?.id,
+      createdByName: req.user?.fullName,
+      statusHistory: appendStatusHistory([], initialStatus, req, 'Examination created as Draft'),
       questions: formattedQuestions,
     };
 
     await repo.createAssessment(newAssessment);
 
     res.status(201).json({
-      message: 'Examination successfully created and published!',
+      message: 'Examination saved as Draft. Preview and submit for academic review before publishing.',
       assessment: newAssessment,
     });
   } catch (err: any) {
@@ -87,7 +313,330 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
   }
 });
 
-// GET /api/assessments/course/:courseId/list - List all quizzes & exams authored for a course
+// PATCH /api/assessments/:id - Update DRAFT or REJECTED assessment (locked when APPROVED/PUBLISHED with active exams)
+router.patch('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(updateAssessmentSchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const existing = await repo.getAssessmentById(req.params.id as string);
+    if (!existing) {
+      res.status(404).json({ message: 'Assessment not found' });
+      return;
+    }
+
+    const course = await repo.getCourseById(existing.courseId);
+    if (!course) {
+      res.status(404).json({ message: 'Associated course not found' });
+      return;
+    }
+
+    if (!canUserManageCourse(req, course)) {
+      res.status(403).json({ message: 'Forbidden: You do not have permission to update this assessment' });
+      return;
+    }
+
+    const currentStatus = existing.status || 'PUBLISHED';
+    const isMutatingContent = Boolean(
+      req.body.questions ||
+      req.body.title ||
+      req.body.passingScorePct !== undefined ||
+      req.body.durationMinutes !== undefined ||
+      req.body.instructions !== undefined
+    );
+
+    if (isMutatingContent && ['APPROVED', 'PUBLISHED', 'ARCHIVED'].includes(currentStatus)) {
+      res.status(409).json({
+        error: 'EXAM_LOCKED',
+        message: `Cannot edit questions or marks while examination is ${currentStatus}. Revisions are permitted only for DRAFT or REJECTED examinations.`,
+      });
+      return;
+    }
+
+    if (req.body.status === 'PUBLISHED' && currentStatus !== 'APPROVED' && req.user?.globalRole !== 'PLATFORM_SUPERADMIN') {
+      res.status(409).json({
+        error: 'APPROVAL_REQUIRED',
+        message: 'Examinations must be Approved by an administrator or reviewer before publishing to students.',
+      });
+      return;
+    }
+
+    const updates: Partial<IAssessment> = { ...req.body };
+    if (req.body.moduleId !== undefined) {
+      const cleanModuleId = String(req.body.moduleId).trim();
+      if (!cleanModuleId) {
+        updates.moduleId = undefined;
+        updates.chapterTitle = undefined;
+      } else {
+        const mod = course.modules?.find(m => m.id === cleanModuleId);
+        updates.moduleId = cleanModuleId;
+        updates.chapterTitle = mod?.title || req.body.chapterTitle;
+      }
+    }
+
+    if (Array.isArray(req.body.questions)) {
+      const formatted = req.body.questions.map((q: any, idx: number) => ({
+        id: q.id || `q-${idx + 1}-${uuidv4().slice(0, 6)}`,
+        type: q.type || 'MCQ',
+        prompt: q.prompt,
+        options: q.options || [],
+        correctAnswerIndex: typeof q.correctAnswerIndex === 'number' ? q.correctAnswerIndex : 0,
+        acceptableAnswers: Array.isArray(q.acceptableAnswers) ? q.acceptableAnswers : undefined,
+        points: Number(q.points) > 0 ? Number(q.points) : 1,
+        explanation: q.explanation?.trim() || undefined,
+      }));
+      updates.questions = formatted;
+      updates.totalMarks = computeTotalMarks(formatted);
+    }
+
+    if (req.body.status && req.body.status !== currentStatus) {
+      updates.statusHistory = appendStatusHistory(existing.statusHistory, req.body.status, req);
+    }
+
+    const updated = await repo.updateAssessment(existing.id, updates);
+    res.json({
+      message: updates.status === 'PUBLISHED' ? 'Approved examination published!' : 'Assessment updated successfully.',
+      assessment: updated,
+    });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to update assessment', error: err.message });
+  }
+});
+
+// POST /api/assessments/:id/submit-review - Instructor submits Draft or Rejected exam for review
+router.post('/:id/submit-review', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const existing = await repo.getAssessmentById(req.params.id as string);
+    if (!existing) {
+      res.status(404).json({ message: 'Assessment not found' });
+      return;
+    }
+    const course = await repo.getCourseById(existing.courseId);
+    if (course && !canUserManageCourse(req, course)) {
+      res.status(403).json({ message: 'Forbidden: Only course authors or administrators can submit this examination.' });
+      return;
+    }
+    const currentStatus = existing.status || 'DRAFT';
+    if (!['DRAFT', 'REJECTED'].includes(currentStatus)) {
+      res.status(409).json({
+        message: `Only DRAFT or REJECTED examinations can be submitted for review (current status: ${currentStatus}).`,
+      });
+      return;
+    }
+
+    const updated = await repo.updateAssessment(existing.id, {
+      status: 'PENDING_REVIEW',
+      submittedForReviewAt: new Date().toISOString(),
+      rejectionReason: undefined,
+      statusHistory: appendStatusHistory(existing.statusHistory, 'PENDING_REVIEW', req, 'Submitted for academic review'),
+    });
+
+    res.json({
+      message: 'Examination submitted for academic approval review.',
+      assessment: updated,
+    });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to submit examination for review', error: err.message });
+  }
+});
+
+// POST /api/assessments/:id/review - Admin / Academic Reviewer approves or rejects submitted exam
+router.post('/:id/review', requireAuth, requireRole('INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(assessmentReviewDecisionSchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const existing = await repo.getAssessmentById(req.params.id as string);
+    if (!existing) {
+      res.status(404).json({ message: 'Assessment not found' });
+      return;
+    }
+    const course = await repo.getCourseById(existing.courseId);
+    if (
+      req.user?.globalRole !== 'PLATFORM_SUPERADMIN' &&
+      course?.tenantId &&
+      req.user?.institutionId !== course.tenantId
+    ) {
+      res.status(403).json({ message: 'Forbidden: Cannot review examinations belonging to another organization.' });
+      return;
+    }
+
+    const { decision, reason } = req.body as { decision: 'APPROVE' | 'REJECT'; reason?: string };
+    const nextStatus: AssessmentWorkflowStatus = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+    const reviewedAt = new Date().toISOString();
+
+    const updated = await repo.updateAssessment(existing.id, {
+      status: nextStatus,
+      reviewedBy: req.user?.id,
+      reviewedByName: req.user?.fullName,
+      reviewedAt,
+      rejectionReason: decision === 'REJECT' ? reason : undefined,
+      statusHistory: appendStatusHistory(existing.statusHistory, nextStatus, req, reason),
+    });
+
+    if (existing.createdBy) {
+      try {
+        const { dispatchPersistentNotification } = await import('./notificationRoutes');
+        await dispatchPersistentNotification({
+          userId: existing.createdBy,
+          tenantId: course?.tenantId || null,
+          type: decision === 'APPROVE' ? 'COURSE_APPROVED' : 'COURSE_REJECTED',
+          title: decision === 'APPROVE' ? 'Examination Approved' : 'Examination Revision Requested',
+          message:
+            decision === 'APPROVE'
+              ? `"${existing.title}" has been approved and is ready to publish.`
+              : `"${existing.title}" was rejected: ${reason}`,
+          actionUrl: '/teacher-studio',
+        });
+      } catch {
+        // non-fatal notification dispatch
+      }
+    }
+
+    res.json({
+      message: decision === 'APPROVE' ? 'Examination approved.' : 'Examination rejected with feedback.',
+      assessment: updated,
+    });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to review examination', error: err.message });
+  }
+});
+
+// POST /api/assessments/:id/publish - Publish an APPROVED examination to enrolled students
+router.post('/:id/publish', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const existing = await repo.getAssessmentById(req.params.id as string);
+    if (!existing) {
+      res.status(404).json({ message: 'Assessment not found' });
+      return;
+    }
+    const course = await repo.getCourseById(existing.courseId);
+    if (course && !canUserManageCourse(req, course)) {
+      res.status(403).json({ message: 'Forbidden: Not authorized to publish this examination.' });
+      return;
+    }
+    if ((existing.status || 'DRAFT') !== 'APPROVED') {
+      res.status(409).json({
+        error: 'APPROVAL_REQUIRED',
+        message: 'Only APPROVED examinations can be published to students. Submit for review first.',
+      });
+      return;
+    }
+
+    const updated = await repo.updateAssessment(existing.id, {
+      status: 'PUBLISHED',
+      statusHistory: appendStatusHistory(existing.statusHistory, 'PUBLISHED', req, 'Published to enrolled learners'),
+    });
+
+    res.json({
+      message: 'Examination published and unlocked for eligible enrolled learners.',
+      assessment: updated,
+    });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to publish examination', error: err.message });
+  }
+});
+
+// POST /api/assessments/:id/archive - Archive an examination
+router.post('/:id/archive', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const existing = await repo.getAssessmentById(req.params.id as string);
+    if (!existing) {
+      res.status(404).json({ message: 'Assessment not found' });
+      return;
+    }
+    const course = await repo.getCourseById(existing.courseId);
+    if (course && !canUserManageCourse(req, course)) {
+      res.status(403).json({ message: 'Forbidden' });
+      return;
+    }
+
+    const updated = await repo.updateAssessment(existing.id, {
+      status: 'ARCHIVED',
+      statusHistory: appendStatusHistory(existing.statusHistory, 'ARCHIVED', req, 'Archived'),
+    });
+    res.json({ message: 'Examination archived.', assessment: updated });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to archive examination', error: err.message });
+  }
+});
+
+// DELETE /api/assessments/:id - Remove an authored draft or assessment (Instructor/Admin only)
+router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const existing = await repo.getAssessmentById(req.params.id as string);
+    if (!existing) {
+      res.status(404).json({ message: 'Assessment not found' });
+      return;
+    }
+    const course = await repo.getCourseById(existing.courseId);
+    if (course && !canUserManageCourse(req, course)) {
+      res.status(403).json({ message: 'Forbidden: You do not have permission to delete this assessment' });
+      return;
+    }
+    await repo.deleteAssessment(existing.id);
+    res.json({ message: 'Assessment deleted successfully', assessmentId: existing.id });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to delete assessment', error: err.message });
+  }
+});
+
+// GET /api/assessments/course/:courseId/chapters-progress - Chapter quiz results & mandatory gate locks
+router.get('/course/:courseId/chapters-progress', requireAuth, validateParams(courseIdParamsSchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const courseId = req.params.courseId as string;
+    const learnerId = req.user?.id || '';
+    const course = await repo.getCourseById(courseId);
+    if (!course) {
+      res.status(404).json({ message: 'Course not found' });
+      return;
+    }
+
+    const publishedAssessments = await repo.getAssessmentsByCourseId(courseId, false);
+    let submissions: any[] = [];
+    try {
+      submissions = await SubmissionModel.find({ courseId, learnerId }).lean();
+    } catch {
+      submissions = [];
+    }
+
+    const modules = [...(course.modules || [])].sort((a, b) => (a.order || 0) - (b.order || 0));
+    let blockedByPreviousMandatory = false;
+
+    const chapters = modules.map((mod) => {
+      const modQuiz = publishedAssessments.find(a => a.moduleId === mod.id);
+      const quizSubs = modQuiz ? submissions.filter(s => s.assessmentId === modQuiz.id) : [];
+      const bestSub = quizSubs.reduce<any>(
+        (best, cur) => (!best || (cur.percentageScore || 0) > (best.percentageScore || 0) ? cur : best),
+        null
+      );
+      const passedQuiz = Boolean(bestSub?.passed);
+      const isLocked = blockedByPreviousMandatory;
+      if (modQuiz?.quizMode === 'MANDATORY' && !passedQuiz) {
+        blockedByPreviousMandatory = true;
+      }
+
+      return {
+        moduleId: mod.id,
+        title: mod.title,
+        locked: isLocked,
+        quiz: modQuiz
+          ? {
+              id: modQuiz.id,
+              title: modQuiz.title,
+              quizMode: modQuiz.quizMode || 'GRADED',
+              passingScorePct: modQuiz.passingScorePct,
+              maxAttempts: modQuiz.maxAttempts ?? 3,
+              attemptsUsed: quizSubs.length,
+              passed: passedQuiz,
+              bestScorePct: bestSub?.percentageScore ?? null,
+              totalMarks: modQuiz.totalMarks ?? computeTotalMarks(modQuiz.questions || []),
+            }
+          : null,
+      };
+    });
+
+    res.json({ chapters });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to retrieve chapter quiz progression', error: err.message });
+  }
+});
+
+// GET /api/assessments/course/:courseId/list - List all quizzes & exams (drafts/review visible only to instructors/admins)
 router.get('/course/:courseId/list', requireAuth, validateParams(courseIdParamsSchema), async (req: AuthRequest, res: Response) => {
   try {
     const courseId = req.params.courseId as string;
@@ -97,40 +646,15 @@ router.get('/course/:courseId/list', requireAuth, validateParams(courseIdParamsS
       return;
     }
 
-    const assessments = await repo.getAssessmentsByCourseId(courseId);
-    const isInstructorOrAdmin =
-      (req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN') ||
-      (req.user?.activeRole === 'INSTRUCTOR' && (course.instructorId === req.user?.id || !course.instructorId)) ||
-      (req.user?.activeRole === 'INSTITUTION_ADMIN' && req.user?.institutionId === course.tenantId);
-
-    const sanitized = assessments.map((assessment) => ({
-      id: assessment.id,
-      courseId: assessment.courseId,
-      title: assessment.title,
-      type: assessment.type,
-      instructions: assessment.instructions,
-      durationMinutes: assessment.durationMinutes,
-      passingScorePct: assessment.passingScorePct,
-      issueCertificate: assessment.issueCertificate !== false,
-      certificateTitle: assessment.certificateTitle,
-      questions: isInstructorOrAdmin
-        ? assessment.questions
-        : assessment.questions.map((q) => ({
-            id: q.id,
-            type: q.type,
-            prompt: q.prompt,
-            options: q.options,
-            points: q.points,
-          })),
-    }));
-
-    res.json({ assessments: sanitized });
+    const isInstructorOrAdmin = canUserManageCourse(req, course);
+    const assessments = await repo.getAssessmentsByCourseId(courseId, isInstructorOrAdmin);
+    res.json({ assessments: assessments.map(a => serializeAssessmentForCaller(a, isInstructorOrAdmin)) });
   } catch (err: any) {
     res.status(500).json({ message: 'Error retrieving assessments for course', error: err.message });
   }
 });
 
-// GET /api/assessments/course/:courseId - Fetch the exam for a specific course
+// GET /api/assessments/course/:courseId - Fetch published exam for a specific course
 router.get('/course/:courseId', requireAuth, validateParams(courseIdParamsSchema), async (req: AuthRequest, res: Response) => {
   try {
     const courseId = req.params.courseId as string;
@@ -140,58 +664,31 @@ router.get('/course/:courseId', requireAuth, validateParams(courseIdParamsSchema
       return;
     }
 
-    const assessment = await repo.getAssessmentByCourseId(courseId);
+    const isInstructorOrAdmin = canUserManageCourse(req, course);
+    const assessment = await repo.getAssessmentByCourseId(courseId, isInstructorOrAdmin);
     if (!assessment) {
       res.json({ assessment: null });
       return;
     }
 
-    const isInstructorOrAdmin = (req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN') ||
-      (req.user?.activeRole === 'INSTRUCTOR' && course.instructorId === req.user?.id) ||
-      (req.user?.activeRole === 'INSTITUTION_ADMIN' && req.user?.institutionId === course.tenantId);
-
-    const questions = isInstructorOrAdmin
-      ? assessment.questions
-      : assessment.questions.map(q => ({
-        id: q.id,
-        type: q.type,
-        prompt: q.prompt,
-        options: q.options,
-        points: q.points,
-      }));
-
-    res.json({
-      assessment: {
-        id: assessment.id,
-        courseId: assessment.courseId,
-        title: assessment.title,
-        type: assessment.type,
-        instructions: assessment.instructions,
-        durationMinutes: assessment.durationMinutes,
-        passingScorePct: assessment.passingScorePct,
-        issueCertificate: assessment.issueCertificate !== false,
-        certificateTitle: assessment.certificateTitle,
-        questions,
-      },
-    });
+    res.json({ assessment: serializeAssessmentForCaller(assessment, isInstructorOrAdmin) });
   } catch (err: any) {
     res.status(500).json({ message: 'Error retrieving assessment for course', error: err.message });
   }
 });
 
-// GET /api/assessments/:id - Fetch exam questions (strips correct answer keys for integrity)
+// GET /api/assessments/:id - Fetch exam questions (strips answer keys & blocks unpublished exams for learners)
 router.get('/:id', requireAuth, validateParams(identifierParamsSchema), async (req: AuthRequest, res: Response) => {
   try {
     let assessment = await repo.getAssessmentById(req.params.id as string);
     if (!assessment) {
-      assessment = await repo.getAssessmentByCourseId(req.params.id as string);
+      assessment = await repo.getAssessmentByCourseId(req.params.id as string, false);
     }
     if (!assessment) {
       res.status(404).json({ message: 'Assessment not found. The instructor has not yet authored an assessment for this course.' });
       return;
     }
 
-    // Tenant isolation verification: Verify course tenant restriction
     const course = await repo.getCourseById(assessment.courseId);
     if (!course || !course.isPublished) {
       res.status(404).json({ message: 'Assessment course is unavailable' });
@@ -199,17 +696,20 @@ router.get('/:id', requireAuth, validateParams(identifierParamsSchema), async (r
     }
 
     const userId = req.user?.id || '';
+    const isManager = canUserManageCourse(req, course);
+    const currentStatus = assessment.status || 'PUBLISHED';
+    if (currentStatus !== 'PUBLISHED' && !isManager) {
+      res.status(404).json({ message: 'Examination is not yet approved and published for student access.' });
+      return;
+    }
+
     const enrollments = await repo.getEnrollmentsByLearner(userId);
-    const canManageCourse = (req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN') ||
-      (req.user?.activeRole === 'INSTRUCTOR' && course.instructorId === userId);
-    if (!canManageCourse && !enrollments.some(enrollment =>
-      enrollment.courseId === course.id && enrollment.status === 'ENROLLED'
-    )) {
+    if (!isManager && !hasActiveEnrollment(enrollments, course.id)) {
       res.status(403).json({ message: 'Active course enrollment is required to access this assessment.' });
       return;
     }
 
-    if (course && course.visibility === 'INSTITUTION_RESTRICTED' && course.tenantId) {
+    if (course.visibility === 'INSTITUTION_RESTRICTED' && course.tenantId) {
       const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN';
       const isAuthorizedTenant = req.user?.institutionId === course.tenantId;
       if (!isPlatformAdmin && !isAuthorizedTenant) {
@@ -218,29 +718,7 @@ router.get('/:id', requireAuth, validateParams(identifierParamsSchema), async (r
       }
     }
 
-    // Strip correctAnswerIndex
-    const safeQuestions = assessment.questions.map(q => ({
-      id: q.id,
-      type: q.type,
-      prompt: q.prompt,
-      options: q.options,
-      points: q.points,
-    }));
-
-    res.json({
-      assessment: {
-        id: assessment.id,
-        courseId: assessment.courseId,
-        title: assessment.title,
-        type: assessment.type,
-        instructions: assessment.instructions,
-        durationMinutes: assessment.durationMinutes,
-        passingScorePct: assessment.passingScorePct,
-        issueCertificate: assessment.issueCertificate !== false,
-        certificateTitle: assessment.certificateTitle,
-        questions: safeQuestions,
-      },
-    });
+    res.json({ assessment: serializeAssessmentForCaller(assessment, isManager) });
   } catch (err: any) {
     res.status(500).json({ message: 'Error retrieving assessment', error: err.message });
   }
@@ -273,8 +751,8 @@ router.post('/:id/start', requireAuth, validateParams(identifierParamsSchema), v
     if (!assessment) {
       assessment = await repo.getAssessmentByCourseId(req.params.id as string);
     }
-    if (!assessment) {
-      res.status(404).json({ message: 'Assessment not found' });
+    if (!assessment || (assessment.status && assessment.status !== 'PUBLISHED')) {
+      res.status(404).json({ message: 'Assessment is unavailable or not yet published' });
       return;
     }
 
@@ -285,13 +763,15 @@ router.post('/:id/start', requireAuth, validateParams(identifierParamsSchema), v
     }
 
     const enrollments = await repo.getEnrollmentsByLearner(learnerId);
-    if (!enrollments.some(e => e.courseId === course.id && e.status === 'ENROLLED')) {
+    if (!hasActiveEnrollment(enrollments, course.id)) {
       res.status(403).json({ message: 'Active course enrollment is required before starting this assessment.' });
       return;
     }
 
-    let maxAttempts = 5;
-    if (course.tenantId) {
+    let maxAttempts = assessment.maxAttempts ?? 5;
+    if (assessment.quizMode === 'PRACTICE' && assessment.maxAttempts === 0) {
+      maxAttempts = 9999;
+    } else if (course.tenantId && !assessment.maxAttempts) {
       const tenant = await repo.getTenantById(course.tenantId);
       if (tenant?.settings?.maxExamAttempts) {
         maxAttempts = tenant.settings.maxExamAttempts;
@@ -313,10 +793,10 @@ router.post('/:id/start', requireAuth, validateParams(identifierParamsSchema), v
     }
 
     const priorSubmissions = await SubmissionModel.countDocuments({ assessmentId: assessment.id, learnerId });
-    if (priorSubmissions >= maxAttempts) {
+    if (maxAttempts > 0 && priorSubmissions >= maxAttempts) {
       res.status(403).json({
         error: 'MAX_ATTEMPTS_REACHED',
-        message: `Maximum allowed exam attempts (${maxAttempts}) reached for this course.`,
+        message: `Maximum allowed attempts (${maxAttempts}) reached for this assessment.`,
       });
       return;
     }
@@ -332,11 +812,62 @@ router.post('/:id/start', requireAuth, validateParams(identifierParamsSchema), v
       startedAt: new Date(nowMs).toISOString(),
       expiresAt: new Date(nowMs + durationMs).toISOString(),
       status: 'IN_PROGRESS',
+      currentQuestionIndex: 0,
+      flaggedQuestionIds: [],
+      answers: [],
     });
 
     res.status(201).json({ attempt, resumed: false });
   } catch (err: any) {
     res.status(500).json({ message: 'Failed to start assessment session', error: err.message });
+  }
+});
+
+// PUT /api/assessments/:id/attempt/save - Incremental autosave during one-question-at-a-time navigation
+router.put('/:id/attempt/save', requireAuth, validateParams(identifierParamsSchema), validateBody(assessmentAttemptSaveSchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const learnerId = req.user?.id || '';
+    const assessmentIdParam = req.params.id as string;
+    const attempt = await AssessmentAttemptModel.findOne({
+      assessmentId: assessmentIdParam,
+      learnerId,
+      status: 'IN_PROGRESS',
+    });
+
+    if (!attempt) {
+      res.status(404).json({ message: 'No active in-progress examination attempt found' });
+      return;
+    }
+
+    if (Date.now() > Date.parse(attempt.expiresAt) + 60_000) {
+      attempt.status = 'EXPIRED';
+      await attempt.save();
+      res.status(409).json({
+        error: 'ATTEMPT_EXPIRED',
+        message: 'Cannot save answers: examination time limit has expired.',
+      });
+      return;
+    }
+
+    const { answers, flaggedQuestionIds, currentQuestionIndex } = req.body;
+    const nowIso = new Date().toISOString();
+    attempt.answers = (answers || []).map((a: any) => ({
+      questionId: a.questionId,
+      selectedOption: a.selectedOption,
+      textAnswer: a.textAnswer,
+      updatedAt: nowIso,
+    }));
+    if (Array.isArray(flaggedQuestionIds)) attempt.flaggedQuestionIds = flaggedQuestionIds;
+    if (typeof currentQuestionIndex === 'number') attempt.currentQuestionIndex = currentQuestionIndex;
+    await attempt.save();
+
+    res.json({
+      savedAt: nowIso,
+      answeredCount: attempt.answers.length,
+      attempt: attempt.toObject(),
+    });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Failed to autosave examination progress', error: err.message });
   }
 });
 
@@ -351,14 +882,13 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
 
     let assessment = await repo.getAssessmentById(req.params.id as string);
     if (!assessment) {
-      assessment = await repo.getAssessmentByCourseId(req.params.id as string);
+      assessment = await repo.getAssessmentByCourseId(req.params.id as string, false);
     }
-    if (!assessment) {
-      res.status(404).json({ message: 'Assessment not found' });
+    if (!assessment || (assessment.status && assessment.status !== 'PUBLISHED')) {
+      res.status(404).json({ message: 'Assessment is unavailable or not yet published' });
       return;
     }
 
-    // Tenant isolation verification: Verify course tenant restriction
     const course = await repo.getCourseById(assessment.courseId);
     if (!course || !course.isPublished) {
       res.status(404).json({ message: 'Assessment course is unavailable' });
@@ -366,12 +896,12 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
     }
 
     const enrollments = await repo.getEnrollmentsByLearner(req.user?.id || '');
-    if (!enrollments.some(enrollment => enrollment.courseId === course.id && enrollment.status === 'ENROLLED')) {
+    if (!hasActiveEnrollment(enrollments, course.id)) {
       res.status(403).json({ message: 'Active course enrollment is required to submit this assessment.' });
       return;
     }
 
-    if (course && course.visibility === 'INSTITUTION_RESTRICTED' && course.tenantId) {
+    if (course.visibility === 'INSTITUTION_RESTRICTED' && course.tenantId) {
       const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN';
       const isAuthorizedTenant = req.user?.institutionId === course.tenantId;
       if (!isPlatformAdmin && !isAuthorizedTenant) {
@@ -404,7 +934,7 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
         return;
       }
     } catch {
-      // non-fatal if attempt model unavailable in unit contexts
+      // non-fatal if attempt model unavailable in offline unit mocks
     }
 
     if (startedAt) {
@@ -415,19 +945,36 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
       }
     }
 
+    // Merge server-saved attempt answers as fallback if caller omitted any previously saved response
+    const savedAnswers: any[] = Array.isArray(activeAttempt?.answers) ? activeAttempt.answers : [];
+    const providedAnswers: any[] = Array.isArray(answers) ? answers : [];
+
     let totalScoreEarned = 0;
     let totalScoreMax = 0;
-    const needsManualReview = assessment.questions.some(question => question.type === 'ESSAY');
+    const needsManualReview = assessment.questions.some(
+      question => question.type === 'ESSAY' || (question.type === 'SHORT_ANSWER' && !(question.acceptableAnswers?.length))
+    );
 
     const gradedAnswers = assessment.questions.map(q => {
-      totalScoreMax += q.points;
-      const submitted = answers?.find((a: any) => a.questionId === q.id);
+      const qMaxMarks = Number(q.points) > 0 ? Number(q.points) : 1;
+      totalScoreMax += qMaxMarks;
+      const submitted =
+        providedAnswers.find((a: any) => a.questionId === q.id) ||
+        savedAnswers.find((a: any) => a.questionId === q.id);
+
       let pointsAwarded = 0;
 
       if (q.type === 'MCQ' || q.type === 'TRUE_FALSE') {
         if (submitted && submitted.selectedOption === q.correctAnswerIndex) {
-          pointsAwarded = q.points;
-          totalScoreEarned += q.points;
+          pointsAwarded = qMaxMarks;
+          totalScoreEarned += qMaxMarks;
+        }
+      } else if (q.type === 'SHORT_ANSWER' && q.acceptableAnswers && q.acceptableAnswers.length > 0) {
+        const cleanedText = String(submitted?.textAnswer || '').trim().toLowerCase();
+        const isExactMatch = cleanedText.length > 0 && q.acceptableAnswers.some(ans => ans.trim().toLowerCase() === cleanedText);
+        if (isExactMatch) {
+          pointsAwarded = qMaxMarks;
+          totalScoreEarned += qMaxMarks;
         }
       } else {
         pointsAwarded = 0;
@@ -438,6 +985,7 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
         selectedOption: submitted?.selectedOption,
         textAnswer: submitted?.textAnswer,
         scoreAwarded: pointsAwarded,
+        maxMarks: qMaxMarks,
       };
     });
 
@@ -449,7 +997,8 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
       assessmentId: assessment.id,
       courseId: assessment.courseId,
       learnerId,
-      startedAt: startedAt || new Date(Date.now() - 1800000).toISOString(),
+      tenantId: course.tenantId || null,
+      startedAt: activeAttempt?.startedAt || startedAt || new Date(Date.now() - 1800000).toISOString(),
       submittedAt: new Date().toISOString(),
       answers: gradedAnswers,
       totalScoreEarned,
@@ -484,7 +1033,7 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
       });
     }
 
-    // If passed and certificate issuance is enabled, auto-issue digital certificate with SHA-256 seal
+    // Only issue certificate on final/certification exams or assessments with issueCertificate enabled
     let certificate: ICertificate | undefined;
     const shouldIssueCertificate = assessment.issueCertificate !== false;
     if (passed && shouldIssueCertificate) {
@@ -539,6 +1088,7 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
       }
     }
 
+    const releaseNow = assessment.releaseResultsImmediately !== false;
     res.json({
       message: passed
         ? !shouldIssueCertificate
@@ -546,11 +1096,39 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
           : certificate?.type === 'ACHIEVEMENT'
             ? 'Assessment graded: PASSED WITH DISTINCTION! Achievement certificate awarded.'
             : 'Assessment graded: PASSED! Course completion certificate issued.'
-        : 'Assessment graded: Result below passing threshold.',
-      submission,
-      percentageScore,
-      passed,
-      certificate,
+        : 'Assessment submitted cleanly.',
+      submission: releaseNow
+        ? submission
+        : {
+            id: submission.id,
+            submittedAt: submission.submittedAt,
+            status: submission.status,
+            resultsWithheld: true,
+          },
+      totalScoreEarned: releaseNow ? totalScoreEarned : undefined,
+      totalScoreMax: releaseNow ? totalScoreMax : undefined,
+      percentageScore: releaseNow ? percentageScore : undefined,
+      passed: releaseNow ? passed : undefined,
+      pendingManualGrading: needsManualReview,
+      resultsReleased: releaseNow,
+      certificate: releaseNow ? certificate : undefined,
+      questionFeedback:
+        releaseNow && !needsManualReview
+          ? assessment.questions.map((q) => {
+              const g = gradedAnswers.find((a) => a.questionId === q.id);
+              return {
+                questionId: q.id,
+                prompt: q.prompt,
+                scoreAwarded: g?.scoreAwarded || 0,
+                maxMarks: g?.maxMarks || q.points,
+                correctAnswer:
+                  q.type === 'MCQ' || q.type === 'TRUE_FALSE'
+                    ? q.options?.[q.correctAnswerIndex ?? 0]
+                    : q.acceptableAnswers?.[0],
+                explanation: q.explanation,
+              };
+            })
+          : undefined,
     });
   } catch (err: any) {
     res.status(500).json({ message: 'Submission failed', error: err.message });
@@ -613,16 +1191,21 @@ router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'I
     let totalScoreEarned = 0;
 
     submission.answers = submission.answers.map((ans: any) => {
+      const questionDef = assessment.questions.find((q) => q.id === ans.questionId);
+      const maxAllowed = Number(questionDef?.points ?? ans.maxMarks ?? 100);
       const gradeItem = questionGrades.find((g: any) => g.questionId === ans.questionId);
       if (gradeItem) {
-        ans.scoreAwarded = gradeItem.scoreAwarded;
+        const clampedScore = Math.max(0, Math.min(maxAllowed, Number(gradeItem.scoreAwarded) || 0));
+        ans.scoreAwarded = clampedScore;
+        ans.maxMarks = maxAllowed;
         ans.feedback = gradeItem.feedback;
       }
-      totalScoreEarned += (ans.scoreAwarded || 0);
+      totalScoreEarned += Number(ans.scoreAwarded || 0);
       return ans;
     });
 
     submission.totalScoreEarned = totalScoreEarned;
+    submission.totalScoreMax = computeTotalMarks(assessment.questions) || submission.totalScoreMax;
     submission.percentageScore = submission.totalScoreMax > 0
       ? Math.round((totalScoreEarned / submission.totalScoreMax) * 100)
       : 0;

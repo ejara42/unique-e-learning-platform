@@ -261,17 +261,25 @@ export class DatabaseRepository {
     return (doc as any) || null;
   }
 
-  async getAssessmentByCourseId(courseId: string): Promise<IAssessment | null> {
+  async getAssessmentByCourseId(courseId: string, includeDrafts = false): Promise<IAssessment | null> {
     this.assertActiveStorage();
 
-    const doc = await AssessmentModel.findOne({ courseId }).sort({ createdAt: -1 }).lean();
+    const filter: Record<string, unknown> = { courseId };
+    if (!includeDrafts) {
+      filter.status = { $nin: ['DRAFT', 'PENDING_REVIEW', 'REJECTED', 'APPROVED', 'ARCHIVED'] };
+    }
+    const doc = await AssessmentModel.findOne(filter).sort({ createdAt: -1 }).lean();
     return (doc as any) || null;
   }
 
-  async getAssessmentsByCourseId(courseId: string): Promise<IAssessment[]> {
+  async getAssessmentsByCourseId(courseId: string, includeDrafts = false): Promise<IAssessment[]> {
     this.assertActiveStorage();
 
-    const docs = await AssessmentModel.find({ courseId }).sort({ createdAt: -1 }).lean();
+    const filter: Record<string, unknown> = { courseId };
+    if (!includeDrafts) {
+      filter.status = { $nin: ['DRAFT', 'PENDING_REVIEW', 'REJECTED', 'APPROVED', 'ARCHIVED'] };
+    }
+    const docs = await AssessmentModel.find(filter).sort({ createdAt: -1 }).lean();
     return (docs as any) || [];
   }
 
@@ -280,6 +288,24 @@ export class DatabaseRepository {
 
     await AssessmentModel.create(assessmentData);
     return assessmentData;
+  }
+
+  async updateAssessment(id: string, updates: Partial<IAssessment>): Promise<IAssessment | null> {
+    this.assertActiveStorage();
+
+    const doc = await AssessmentModel.findOneAndUpdate(
+      { id },
+      { $set: updates },
+      { new: true }
+    ).lean();
+    return (doc as any) || null;
+  }
+
+  async deleteAssessment(id: string): Promise<boolean> {
+    this.assertActiveStorage();
+
+    const res = await AssessmentModel.deleteOne({ id });
+    return (res.deletedCount || 0) > 0;
   }
 
   async createSubmission(submissionData: ISubmission): Promise<ISubmission> {

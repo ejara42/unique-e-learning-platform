@@ -247,6 +247,9 @@ export const CourseSchema = new Schema<ICourseDocument>({
   modules: [{
     id: String,
     title: String,
+    description: String,
+    learningObjectives: [{ type: String }],
+    estimatedMinutes: Number,
     order: Number,
     lessons: [{
       id: String,
@@ -278,7 +281,7 @@ export interface IEnrollmentDocument extends Document {
   courseId: string;
   learnerId: string;
   tenantId?: string | null;
-  status: 'PENDING_APPROVAL' | 'ENROLLED' | 'COMPLETED' | 'REJECTED';
+  status: 'PENDING_APPROVAL' | 'ENROLLED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED' | 'REJECTED';
   enrolledAt: string;
   completedAt?: string;
   progressPercentage: number;
@@ -294,7 +297,7 @@ export const EnrollmentSchema = new Schema<IEnrollmentDocument>({
   tenantId: { type: String, default: null, index: true },
   status: {
     type: String,
-    enum: ['PENDING_APPROVAL', 'ENROLLED', 'COMPLETED', 'REJECTED'],
+    enum: ['PENDING_APPROVAL', 'ENROLLED', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'EXPIRED', 'REJECTED'],
     default: 'ENROLLED',
     index: true
   },
@@ -315,6 +318,14 @@ EnrollmentSchema.index({ learnerId: 1, status: 1 });
 export interface IAssessmentDocument extends Document {
   id: string;
   courseId: string;
+  tenantId?: string | null;
+  moduleId?: string;
+  chapterTitle?: string;
+  status?: 'DRAFT' | 'PENDING_REVIEW' | 'REJECTED' | 'APPROVED' | 'PUBLISHED' | 'ARCHIVED';
+  quizMode?: 'PRACTICE' | 'GRADED' | 'MANDATORY';
+  maxAttempts?: number;
+  releaseResultsImmediately?: boolean;
+  totalMarks?: number;
   title: string;
   type: 'QUIZ' | 'ASSIGNMENT' | 'MIDTERM' | 'FINAL_EXAM';
   instructions: string;
@@ -322,19 +333,49 @@ export interface IAssessmentDocument extends Document {
   passingScorePct: number;
   issueCertificate?: boolean;
   certificateTitle?: string;
+  createdBy?: string;
+  createdByName?: string;
+  submittedForReviewAt?: string;
+  reviewedBy?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  rejectionReason?: string;
+  statusHistory?: Array<{
+    status: string;
+    changedBy: string;
+    changedByName: string;
+    changedByRole: string;
+    reason?: string;
+    timestamp: string;
+  }>;
   questions: Array<{
     id: string;
-    type: 'MCQ' | 'TRUE_FALSE' | 'ESSAY';
+    type: 'MCQ' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'ESSAY';
     prompt: string;
     options?: string[];
     correctAnswerIndex?: number;
+    acceptableAnswers?: string[];
     points: number;
+    explanation?: string;
   }>;
 }
 
 export const AssessmentSchema = new Schema<IAssessmentDocument>({
   id: { type: String, required: true, unique: true, index: true },
   courseId: { type: String, required: true, index: true },
+  tenantId: { type: String, default: null, index: true },
+  moduleId: { type: String, index: true },
+  chapterTitle: { type: String },
+  status: {
+    type: String,
+    enum: ['DRAFT', 'PENDING_REVIEW', 'REJECTED', 'APPROVED', 'PUBLISHED', 'ARCHIVED'],
+    default: 'DRAFT',
+    index: true,
+  },
+  quizMode: { type: String, enum: ['PRACTICE', 'GRADED', 'MANDATORY'], default: 'GRADED' },
+  maxAttempts: { type: Number, default: 3 },
+  releaseResultsImmediately: { type: Boolean, default: true },
+  totalMarks: { type: Number, default: 0 },
   title: { type: String, required: true },
   type: {
     type: String,
@@ -346,13 +387,30 @@ export const AssessmentSchema = new Schema<IAssessmentDocument>({
   passingScorePct: { type: Number, default: 70 },
   issueCertificate: { type: Boolean, default: true },
   certificateTitle: { type: String },
+  createdBy: String,
+  createdByName: String,
+  submittedForReviewAt: String,
+  reviewedBy: String,
+  reviewedByName: String,
+  reviewedAt: String,
+  rejectionReason: String,
+  statusHistory: [{
+    status: String,
+    changedBy: String,
+    changedByName: String,
+    changedByRole: String,
+    reason: String,
+    timestamp: String,
+  }],
   questions: [{
     id: String,
-    type: { type: String, enum: ['MCQ', 'TRUE_FALSE', 'ESSAY'], default: 'MCQ' },
+    type: { type: String, enum: ['MCQ', 'TRUE_FALSE', 'SHORT_ANSWER', 'ESSAY'], default: 'MCQ' },
     prompt: String,
     options: [String],
     correctAnswerIndex: Number,
-    points: { type: Number, default: 1 }
+    acceptableAnswers: [String],
+    points: { type: Number, default: 1 },
+    explanation: String
   }]
 }, { timestamps: true });
 
@@ -364,6 +422,7 @@ export interface ISubmissionDocument extends Document {
   assessmentId: string;
   courseId: string;
   learnerId: string;
+  tenantId?: string | null;
   startedAt: string;
   submittedAt: string;
   answers: Array<{
@@ -371,6 +430,7 @@ export interface ISubmissionDocument extends Document {
     selectedOption?: number;
     textAnswer?: string;
     scoreAwarded?: number;
+    maxMarks?: number;
     feedback?: string;
   }>;
   totalScoreEarned: number;
@@ -393,6 +453,7 @@ export const SubmissionSchema = new Schema<ISubmissionDocument>({
   assessmentId: { type: String, required: true, index: true },
   courseId: { type: String, required: true, index: true },
   learnerId: { type: String, required: true, index: true },
+  tenantId: { type: String, default: null, index: true },
   startedAt: String,
   submittedAt: String,
   answers: [{
@@ -400,6 +461,7 @@ export const SubmissionSchema = new Schema<ISubmissionDocument>({
     selectedOption: Number,
     textAnswer: String,
     scoreAwarded: Number,
+    maxMarks: Number,
     feedback: String
   }],
   totalScoreEarned: Number,
@@ -1129,6 +1191,14 @@ export interface IAssessmentAttemptDocument extends Document {
   expiresAt: string;
   submittedAt?: string;
   status: 'IN_PROGRESS' | 'SUBMITTED' | 'EXPIRED';
+  currentQuestionIndex?: number;
+  flaggedQuestionIds?: string[];
+  answers?: Array<{
+    questionId: string;
+    selectedOption?: number;
+    textAnswer?: string;
+    updatedAt?: string;
+  }>;
 }
 
 export const AssessmentAttemptSchema = new Schema<IAssessmentAttemptDocument>({
@@ -1141,6 +1211,14 @@ export const AssessmentAttemptSchema = new Schema<IAssessmentAttemptDocument>({
   expiresAt: { type: String, required: true },
   submittedAt: String,
   status: { type: String, enum: ['IN_PROGRESS', 'SUBMITTED', 'EXPIRED'], default: 'IN_PROGRESS', index: true },
+  currentQuestionIndex: { type: Number, default: 0 },
+  flaggedQuestionIds: [{ type: String }],
+  answers: [{
+    questionId: String,
+    selectedOption: Number,
+    textAnswer: String,
+    updatedAt: String,
+  }],
 }, { timestamps: true });
 
 AssessmentAttemptSchema.index({ assessmentId: 1, learnerId: 1, status: 1 });

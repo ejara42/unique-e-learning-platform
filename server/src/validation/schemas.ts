@@ -206,10 +206,14 @@ export const updateProfileSchema = z.object({
 // Course Schemas
 // =============================================================================
 
-const DISALLOWED_PRIMARY_LEVEL_PATTERN = /\b(primary|elementary|k-?12|kindergarten|pre-?school)\b/i;
+const DISALLOWED_PRIMARY_LEVEL_PATTERN =
+  /\b(primary|elementary|k-?12|kindergarten|pre-?school)\b|grades?\s*[1-8](?:\s*[-–]\s*[1-8])?(?![0-9])/i;
 
 export const createCourseSchema = z.object({
-  title: sanitizedString(3, 120),
+  title: sanitizedString(3, 120).refine(
+    (val) => !DISALLOWED_PRIMARY_LEVEL_PATTERN.test(val),
+    'Course title must target secondary school (Grades 9-12), vocational, college, university, or independent study'
+  ),
   description: z.string().trim().max(5000).transform(sanitizeHtmlString).optional(),
   category: sanitizedString(2, 60).refine(
     (val) => !DISALLOWED_PRIMARY_LEVEL_PATTERN.test(val),

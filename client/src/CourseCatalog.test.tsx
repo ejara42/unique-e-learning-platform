@@ -128,4 +128,56 @@ describe('CourseCatalog Component', () => {
     expect(screen.getByText('Network failure connecting to catalog service')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Retry Connection/i })).toBeInTheDocument();
   });
+
+  it('excludes legacy primary/elementary/Grades 1-8 courses while preserving Grades 9-12 and university courses', async () => {
+    vi.mocked(api.getCourses).mockResolvedValueOnce({
+      courses: [
+        ...mockCourses,
+        {
+          id: 'c-primary-math',
+          title: 'Primary School Mathematics (Grades 4-6)',
+          tagline: 'Elementary arithmetic',
+          category: 'PRIMARY EDUCATION (GRADES 1-8)',
+          level: 'Primary / Elementary',
+          price: 0,
+          enrolledCount: 340,
+          rating: 4.9,
+          ratingCount: 340,
+          instructorName: 'Legacy Teacher',
+        },
+        {
+          id: 'c-primary-sci',
+          title: 'General Science & Environmental Discovery',
+          tagline: 'Primary science',
+          category: 'PRIMARY EDUCATION (GRADES 1-8)',
+          level: 'Primary / Elementary',
+          price: 0,
+          enrolledCount: 290,
+          rating: 4.8,
+          ratingCount: 290,
+          instructorName: 'Legacy Teacher',
+        },
+        {
+          id: 'c-hs-physics',
+          title: 'High School Physics (Grades 9-12)',
+          tagline: 'Mechanics and electromagnetism',
+          category: 'Secondary High School (Grades 9-12)',
+          level: 'High School / Secondary',
+          price: 0,
+          enrolledCount: 510,
+          rating: 4.8,
+          ratingCount: 120,
+          instructorName: 'Prof. Solomon',
+        },
+      ] as any,
+    });
+
+    renderCatalog();
+
+    expect(await screen.findByText('High School Physics (Grades 9-12)')).toBeInTheDocument();
+    expect(screen.queryByText(/Primary School Mathematics/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/General Science & Environmental Discovery/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/PRIMARY EDUCATION/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Primary \/ Elementary/i)).not.toBeInTheDocument();
+  });
 });

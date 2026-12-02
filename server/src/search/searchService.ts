@@ -6,6 +6,7 @@ import {
 } from './searchInterface';
 import { CourseModel } from '../models';
 import { repo } from '../data/dbRepository';
+import { isDisallowedPrimaryCourse } from '../services/primaryScopeCleanup';
 
 function levenshteinDistance(a: string, b: string): number {
   const m = a.length;
@@ -44,7 +45,7 @@ export class EnterpriseSearchService implements ISearchProvider {
     try {
       const allCourses = await repo.getCourses();
       for (const c of allCourses) {
-        if (c.isPublished) {
+        if (c.isPublished && !isDisallowedPrimaryCourse(c)) {
           this.indexedCourses.set(c.id, {
             id: c.id,
             title: c.title,
@@ -72,7 +73,7 @@ export class EnterpriseSearchService implements ISearchProvider {
   }
 
   async indexCourse(course: CourseSearchDocument): Promise<void> {
-    if (course.isPublished) {
+    if (course.isPublished && !isDisallowedPrimaryCourse(course)) {
       this.indexedCourses.set(course.id, { ...course });
     } else {
       this.indexedCourses.delete(course.id);

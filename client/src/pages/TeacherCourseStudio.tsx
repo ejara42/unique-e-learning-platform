@@ -5,6 +5,7 @@ import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
 import { ICourse, IAssessment, IAssessmentSubmission } from '../types';
 import { cn } from '../lib/utils';
+import { isDisallowedPrimaryCourse } from '../lib/courseScope';
 import { ExamQuestionBuilder, EditableQuestion } from '../components/exam/ExamQuestionBuilder';
 import { ExamImportModal } from '../components/exam/ExamImportModal';
 import { ExamReviewPreviewModal } from '../components/exam/ExamReviewPreviewModal';
@@ -50,7 +51,7 @@ export const TeacherCourseStudio: React.FC = () => {
   useEffect(() => {
     api.getCourses()
       .then((res) => {
-        const list = res.courses || [];
+        const list = (res.courses || []).filter((c) => !isDisallowedPrimaryCourse(c));
         setExistingCourses(list);
         if (list.length > 0 && !studioCourseId) {
           setStudioCourseId(list[0].id);

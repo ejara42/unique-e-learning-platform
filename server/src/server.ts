@@ -427,6 +427,19 @@ if (process.env.NODE_ENV !== 'test') {
     try {
       await connectMongoDB();
 
+      // Automatically purge any legacy primary/elementary/Grades 1-8 courses from MongoDB
+      try {
+        const { purgePrimarySchoolCoursesFromDatabase } = await import('./services/primaryScopeCleanup');
+        const purgeReport = await purgePrimarySchoolCoursesFromDatabase();
+        if (purgeReport.deletedCourses > 0) {
+          console.log(
+            `🧹 [EduSphere Scope Cleanup] Removed ${purgeReport.deletedCourses} legacy primary-school course(s) from MongoDB (${purgeReport.deletedCourseIds.join(', ')}).`
+          );
+        }
+      } catch (purgeErr: any) {
+        console.warn('[EduSphere Scope Cleanup] Primary course cleanup warning:', purgeErr?.message);
+      }
+
       // Initialize real-time MongoDB Change Streams for intelligent cache invalidation
       try {
         const { mongoChangeStreamWatcher } = await import('./cache/mongoChangeStreamWatcher');

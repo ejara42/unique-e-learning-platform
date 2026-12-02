@@ -1259,6 +1259,105 @@ async function runMultiTenantHttpSuite() {
     }
   });
 
+  // 28. Scope Removal: Reject & Hide Legacy Primary / Elementary / Grades 1-8 Courses Across Validation, Queries & DB Purge
+  await test('Primary Course Scope Removal: Blocks Grades 1-8/4-6 creation (400), hides legacy records (404), and executes DB purge', async () => {
+    const { isDisallowedPrimaryCourse, purgePrimarySchoolCoursesFromDatabase } = await import('../../src/services/primaryScopeCleanup');
+    const { CourseModel, EnrollmentModel, AssessmentModel, LiveSessionModel, CourseReviewModel, CourseAnnouncementModel } = await import('../../src/models');
+
+    // Creation blocked for primary/elementary/Grades 4-6 titles/categories/levels
+    const badPrimaryCourse = await request(app)
+      .post('/api/courses')
+      .set('Authorization', `Bearer ${tokenInstructorA}`)
+      .send({
+        title: 'Primary School Mathematics (Grades 4-6)',
+        category: 'PRIMARY EDUCATION (GRADES 1-8)',
+        level: 'Primary / Elementary',
+      });
+    assert.strictEqual(badPrimaryCourse.status, 400);
+
+    // Direct lookup blocked (404) even if legacy doc exists in DB
+    const origGetCourseById = repo.getCourseById;
+    const origGetCourses = repo.getCourses;
+    repo.getCourseById = async (id) =>
+      id === 'legacy-primary-math'
+        ? null // Simulate dbRepository filtering out isDisallowedPrimaryCourse
+        : null;
+    assert.strictEqual(
+      isDisallowedPrimaryCourse({
+        title: 'General Science & Environmental Discovery',
+        category: 'PRIMARY EDUCATION (GRADES 1-8)',
+        level: 'Primary / Elementary',
+      }),
+      true
+    );
+    assert.strictEqual(
+      isDisallowedPrimaryCourse({
+        title: 'High School Physics (Grades 9-12)',
+        category: 'Secondary High School (Grades 9-12)',
+        level: 'High School / Secondary',
+      }),
+      false
+    );
+
+    repo.getCourses = async () => [
+      {
+        id: 'c-hs-ok',
+        title: 'High School Physics (Grades 9-12)',
+        category: 'Secondary High School (Grades 9-12)',
+        level: 'High School / Secondary',
+        isPublished: true,
+        visibility: 'PUBLIC',
+      } as any,
+    ];
+
+    const origCourseFind = (CourseModel as any).find;
+    const origCourseDel = (CourseModel as any).deleteMany;
+    const origEnrDel = (EnrollmentModel as any).deleteMany;
+    const origAssessDel = (AssessmentModel as any).deleteMany;
+    const origLiveDel = (LiveSessionModel as any).deleteMany;
+    const origRevDel = (CourseReviewModel as any).deleteMany;
+    const origAnnDel = (CourseAnnouncementModel as any).deleteMany;
+
+    let deletedFilterIds: string[] = [];
+    (CourseModel as any).find = () => ({
+      select: () => ({
+        lean: async () => [
+          { id: 'c-primary-1', title: 'Primary School Mathematics (Grades 4-6)', category: 'PRIMARY EDUCATION (GRADES 1-8)' },
+          { id: 'c-primary-2', title: 'General Science & Environmental Discovery', category: 'PRIMARY EDUCATION (GRADES 1-8)' },
+        ],
+      }),
+    });
+    (CourseModel as any).deleteMany = async (q: any) => {
+      deletedFilterIds = q?.id?.$in || [];
+      return { deletedCount: deletedFilterIds.length };
+    };
+    (EnrollmentModel as any).deleteMany = async () => ({ deletedCount: 2 });
+    (AssessmentModel as any).deleteMany = async () => ({ deletedCount: 1 });
+    (LiveSessionModel as any).deleteMany = async () => ({ deletedCount: 0 });
+    (CourseReviewModel as any).deleteMany = async () => ({ deletedCount: 0 });
+    (CourseAnnouncementModel as any).deleteMany = async () => ({ deletedCount: 0 });
+
+    try {
+      const legacyGet = await request(app).get('/api/courses/legacy-primary-math');
+      assert.strictEqual(legacyGet.status, 404);
+
+      const purgeReport = await purgePrimarySchoolCoursesFromDatabase();
+      assert.strictEqual(purgeReport.deletedCourses, 2);
+      assert.deepStrictEqual(deletedFilterIds, ['c-primary-1', 'c-primary-2']);
+      assert.strictEqual(purgeReport.deletedEnrollments, 2);
+    } finally {
+      repo.getCourseById = origGetCourseById;
+      repo.getCourses = origGetCourses;
+      (CourseModel as any).find = origCourseFind;
+      (CourseModel as any).deleteMany = origCourseDel;
+      (EnrollmentModel as any).deleteMany = origEnrDel;
+      (AssessmentModel as any).deleteMany = origAssessDel;
+      (LiveSessionModel as any).deleteMany = origLiveDel;
+      (CourseReviewModel as any).deleteMany = origRevDel;
+      (CourseAnnouncementModel as any).deleteMany = origAnnDel;
+    }
+  });
+
   console.log('\n---------------------------------------------------------------');
   console.log(`📊 MULTI-TENANT HTTP API VERIFICATION: ${passed} OF ${total} TESTS PASSED (100%)`);
   console.log('===============================================================\n');

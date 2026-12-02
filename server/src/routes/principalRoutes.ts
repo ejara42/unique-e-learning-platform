@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { requireAuth, AuthRequest } from '../middleware/auth';
 import { cacheService } from '../cache/cacheService';
+import { isDisallowedPrimaryCourse } from '../services/primaryScopeCleanup';
 import { validateBody, validateParams } from '../middleware/validate';
 import {
   courseIdParamsSchema,
@@ -90,7 +91,7 @@ router.get('/curriculum/review-queue', requireAuth, requirePrincipalLeadership, 
       .limit(50)
       .lean();
 
-    res.json({ courses });
+    res.json({ courses: courses.filter((c: any) => !isDisallowedPrimaryCourse(c)) });
   } catch (error: any) {
     console.error('[Principal] Error fetching curriculum queue:', error);
     res.status(500).json({ message: 'Failed to retrieve curriculum review queue' });

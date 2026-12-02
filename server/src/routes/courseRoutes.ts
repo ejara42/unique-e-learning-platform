@@ -6,6 +6,7 @@ import { requireAuth, requireRole, optionalAuth, AuthRequest } from '../middlewa
 import { ICourse, IEnrollment } from '../types';
 import { CourseReviewModel, CourseAnnouncementModel, CourseModel, EnrollmentModel, CertificateModel, SubmissionModel } from '../models';
 import { eventBus } from '../events/eventBus';
+import { isDisallowedPrimaryCourse } from '../services/primaryScopeCleanup';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
 import {
   createCourseSchema,
@@ -91,7 +92,9 @@ router.get('/my-courses', requireAuth, validateQuery(emptyQuerySchema), async (r
       })
     );
 
-    res.json({ enrollments: enriched });
+    res.json({
+      enrollments: enriched.filter((enr) => enr.course && !isDisallowedPrimaryCourse(enr.course)),
+    });
   } catch (err: any) {
     res.status(500).json({ message: 'Error retrieving your courses', error: err.message });
   }
@@ -101,7 +104,7 @@ router.get('/my-courses', requireAuth, validateQuery(emptyQuerySchema), async (r
 router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
   try {
     const course = await repo.getCourseById(req.params.id as string);
-    if (!course || !course.isPublished) {
+    if (!course || !course.isPublished || isDisallowedPrimaryCourse(course)) {
       res.status(404).json({ message: 'Course not found' });
       return;
     }
@@ -189,7 +192,7 @@ router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), validat
 router.get('/:id/learn', requireAuth, validateParams(identifierParamsSchema), validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
   try {
     const course = await repo.getCourseById(req.params.id as string);
-    if (!course || !course.isPublished) {
+    if (!course || !course.isPublished || isDisallowedPrimaryCourse(course)) {
       res.status(404).json({ message: 'Course not found' });
       return;
     }

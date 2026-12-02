@@ -12,6 +12,7 @@ import {
 } from '../models';
 import { connectionState } from './mongoConnection';
 import { DatabaseUnavailableError } from '../errors';
+import { DISALLOWED_PRIMARY_COURSE_REGEX, isDisallowedPrimaryCourse } from '../services/primaryScopeCleanup';
 import {
   ITenant,
   IUser,
@@ -156,18 +157,32 @@ export class DatabaseRepository {
       query.visibility = 'PUBLIC';
     }
 
+    const andClauses: any[] = [
+      {
+        $nor: [
+          { title: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
+          { category: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
+          { level: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
+          { slug: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
+        ],
+      },
+    ];
+
     if (filters?.search) {
       const term = filters.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      query.$and = [{
+      andClauses.push({
         $or: [
           { title: new RegExp(term, 'i') },
           { description: new RegExp(term, 'i') },
           { category: new RegExp(term, 'i') },
         ],
-      }];
+      });
     }
 
-    return await CourseModel.find(query).lean() as any;
+    query.$and = andClauses;
+
+    const results = (await CourseModel.find(query).lean()) as ICourse[];
+    return results.filter((course) => !isDisallowedPrimaryCourse(course));
   }
 
   async getCourseById(id: string, tenantContextId?: string | null): Promise<ICourse | null> {
@@ -176,6 +191,9 @@ export class DatabaseRepository {
     const doc = await CourseModel.findOne({ $or: [{ id }, { slug: id }] }).lean();
     if (!doc) return null;
     const course = doc as any;
+    if (isDisallowedPrimaryCourse(course)) {
+      return null;
+    }
     if (tenantContextId && course.visibility === 'INSTITUTION_RESTRICTED' && course.tenantId !== tenantContextId) {
       return null;
     }

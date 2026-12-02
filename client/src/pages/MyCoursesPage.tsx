@@ -7,6 +7,7 @@ import { IEnrollment } from '../types';
 import { cn } from '../lib/utils';
 import { EmptyState, Button, Badge, LoadingState, ErrorState } from '../components/ui';
 import { BookOpen, Play, Award, Compass, Search } from 'lucide-react';
+import { isDisallowedPrimaryCourse } from '../lib/courseScope';
 
 export const MyCoursesPage: React.FC = () => {
   const { currentUser, openCourse, openVerification, setCurrentPage } = useApp();
@@ -24,7 +25,11 @@ export const MyCoursesPage: React.FC = () => {
 
     try {
       const response = await api.getMyCourses();
-      setEnrollments(response.enrollments || []);
+      setEnrollments(
+        (response.enrollments || []).filter(
+          (enr) => !enr.course || !isDisallowedPrimaryCourse(enr.course)
+        )
+      );
     } catch (error: any) {
       setEnrollments([]);
       const authFailed =

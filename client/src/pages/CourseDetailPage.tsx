@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { ICourse, IAssessment } from '../types';
 import { cn } from '../lib/utils';
+import { isDisallowedPrimaryCourse } from '../lib/courseScope';
 import {
   Star,
   Clock,
@@ -72,6 +73,13 @@ export const CourseDetailPage: React.FC = () => {
         ]);
 
         if (!isMounted) return;
+
+        if (!courseRes.course || isDisallowedPrimaryCourse(courseRes.course)) {
+          setCourse(null);
+          setCourseAssessments([]);
+          setLoadError('Course not found or no longer offered on EduSphere.');
+          return;
+        }
 
         setCourse(courseRes.course);
         setExpandedModule(courseRes.course?.modules?.[0]?.id ?? null);

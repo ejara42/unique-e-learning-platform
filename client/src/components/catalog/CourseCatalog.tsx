@@ -20,6 +20,7 @@ import { ICourse } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { CourseCardSkeleton } from '../ui/Skeleton';
 import { cn } from '../../lib/utils';
+import { isDisallowedPrimaryCourse } from '../../lib/courseScope';
 
 export interface CourseCatalogProps {
   initialCategory?: string;
@@ -101,12 +102,15 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
       const response = await api.getCourses({
         category: selectedCategory !== 'All' ? selectedCategory : undefined,
       });
-      return response.courses || [];
+      return (response.courses || []).filter((course) => !isDisallowedPrimaryCourse(course));
     },
     staleTime: 60_000,
   });
 
-  const allCourses: ICourse[] = data || [];
+  const allCourses: ICourse[] = useMemo(
+    () => (data || []).filter((course) => !isDisallowedPrimaryCourse(course)),
+    [data]
+  );
 
   // Dynamic Categories derived from dataset + defaults
   const categories = useMemo(() => {

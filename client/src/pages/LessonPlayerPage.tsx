@@ -31,6 +31,7 @@ import { AiTutorPanel } from '../components/ai/AiTutorPanel';
 import { ICourse, ILesson } from '../types';
 import { Skeleton } from '../components/ui/Skeleton';
 import { cn } from '../lib/utils';
+import { isDisallowedPrimaryCourse } from '../lib/courseScope';
 
 export const LessonPlayerPage: React.FC = () => {
   const {
@@ -71,9 +72,17 @@ export const LessonPlayerPage: React.FC = () => {
       try {
         if (typeof api.getCourseProtectedLearn === 'function') {
           const learnRes = await api.getCourseProtectedLearn(selectedCourseId);
+          if (learnRes.course && isDisallowedPrimaryCourse(learnRes.course)) {
+            setAccessDeniedMessage('This course is no longer offered on EduSphere.');
+            return null;
+          }
           return learnRes.course;
         }
         const res = await api.getCourse(selectedCourseId);
+        if (res.course && isDisallowedPrimaryCourse(res.course)) {
+          setAccessDeniedMessage('This course is no longer offered on EduSphere.');
+          return null;
+        }
         return res.course;
       } catch (err: any) {
         const msg = err?.message || 'Active course enrollment required.';

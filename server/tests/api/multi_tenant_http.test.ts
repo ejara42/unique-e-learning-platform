@@ -2,11 +2,6 @@ process.env.NODE_ENV = 'test';
 import assert from 'assert';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { app } from '../../src/server';
-import { config } from '../../src/config';
-import { UserModel, CourseModel, LiveSessionModel } from '../../src/models';
-import { connectionState } from '../../src/data/mongoConnection';
-import { repo } from '../../src/data/dbRepository';
 
 /**
  * ==============================================================================
@@ -18,19 +13,25 @@ import { repo } from '../../src/data/dbRepository';
  * ==============================================================================
  */
 
-function generateToken(payload: {
-  id: string;
-  email: string;
-  fullName: string;
-  globalRole: string;
-  activeRole: string;
-  institutionId?: string | null;
-  tokenVersion?: number;
-}): string {
-  return jwt.sign({ ...payload, tokenVersion: payload.tokenVersion ?? 0 }, config.jwtSecret, { expiresIn: '1h' });
-}
-
 async function runMultiTenantHttpSuite() {
+  const { app } = await import('../../src/server');
+  const { config } = await import('../../src/config');
+  const { UserModel, CourseModel, LiveSessionModel } = await import('../../src/models');
+  const { connectionState } = await import('../../src/data/mongoConnection');
+  const { repo } = await import('../../src/data/dbRepository');
+
+  function generateToken(payload: {
+    id: string;
+    email: string;
+    fullName: string;
+    globalRole: string;
+    activeRole: string;
+    institutionId?: string | null;
+    tokenVersion?: number;
+  }): string {
+    return jwt.sign({ ...payload, tokenVersion: payload.tokenVersion ?? 0 }, config.jwtSecret, { expiresIn: '1h' });
+  }
+
   console.log('\n===============================================================');
   console.log('🌐 REAL HTTP API & MULTI-TENANT AUTHORIZATION TEST SUITE');
   console.log('===============================================================\n');
@@ -69,7 +70,7 @@ async function runMultiTenantHttpSuite() {
     });
 
     (CourseModel as any).findOne = (query: any) => {
-      const requestedId = query?.$or?.find((candidate: any) => candidate.id)?.id || null;
+      const requestedId = query?.id || query?.$or?.find((candidate: any) => candidate.id)?.id || null;
       const restrictedCourse = requestedId === 'restricted-course'
         ? {
             id: 'restricted-course',
@@ -442,6 +443,36 @@ async function runMultiTenantHttpSuite() {
       .get('/api/principal/overview')
       .set('Authorization', `Bearer ${tokenStudentA}`);
     assert.strictEqual(studentRes.status, 403, `Expected 403 for student accessing principal overview, got ${studentRes.status}`);
+  });
+
+  // 16. Cross-Tenant Principal Curriculum Gate & Removed Parent Audience Enforcement
+  await test('Principal Tenant Isolation & Schema Hardening: Cross-tenant curriculum review blocked (403) and PARENTS/Primary rejected (400)', async () => {
+    const crossTenantApproval = await request(app)
+      .patch('/api/principal/curriculum/restricted-course/approval')
+      .set('Authorization', `Bearer ${tokenAdminB}`)
+      .send({ action: 'APPROVE', remarks: 'Cross-tenant hijack attempt' });
+    assert.strictEqual(crossTenantApproval.status, 403, `Cross-tenant principal approval must return 403, got ${crossTenantApproval.status}`);
+    assert.ok(crossTenantApproval.headers['x-request-id'], 'X-Request-Id trace header must be set on API responses');
+
+    const parentBroadcast = await request(app)
+      .post('/api/principal/announcements')
+      .set('Authorization', `Bearer ${tokenAdminA}`)
+      .send({
+        title: 'Notice',
+        content: 'Attempt to target removed parent role',
+        targetAudience: 'PARENTS',
+      });
+    assert.strictEqual(parentBroadcast.status, 400, `PARENTS audience must be rejected with HTTP 400, got ${parentBroadcast.status}`);
+
+    const primaryCourseAttempt = await request(app)
+      .post('/api/courses')
+      .set('Authorization', `Bearer ${tokenInstructorA}`)
+      .send({
+        title: 'Elementary Reading',
+        category: 'Languages',
+        level: 'Primary / Elementary',
+      });
+    assert.strictEqual(primaryCourseAttempt.status, 400, `Primary course level must be rejected with HTTP 400, got ${primaryCourseAttempt.status}`);
   });
 
   console.log('\n---------------------------------------------------------------');

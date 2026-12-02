@@ -1,11 +1,12 @@
 import React from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { Loader2, Compass, AlertTriangle } from 'lucide-react';
+import { Loader2, Compass } from 'lucide-react';
 import { useApp } from './context/AppContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { RoleGuard } from './components/RoleGuard';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 const LandingPage = React.lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const AuthPage = React.lazy(() => import('./pages/AuthPage').then(module => ({ default: module.AuthPage })));
@@ -20,32 +21,6 @@ const LessonPlayerPage = React.lazy(() => import('./pages/LessonPlayerPage').the
 const AssessmentExamPlayer = React.lazy(() => import('./pages/AssessmentExamPlayer').then(module => ({ default: module.AssessmentExamPlayer })));
 const CertificateVerifyPage = React.lazy(() => import('./pages/CertificateVerifyPage').then(module => ({ default: module.CertificateVerifyPage })));
 const PrincipalConsolePage = React.lazy(() => import('./pages/PrincipalConsolePage').then(module => ({ default: module.PrincipalConsolePage })));
-
-class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
-  state = { hasError: false };
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-[60vh] flex flex-col items-center justify-center px-6 py-16 text-center bg-mesh-hero">
-          <div className="max-w-md rounded-3xl border border-red-200/80 bg-white/95 backdrop-blur-md p-8 shadow-elevated">
-            <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 border border-red-100 flex items-center justify-center mx-auto mb-4">
-              <AlertTriangle size={22} />
-            </div>
-            <h2 className="text-lg font-extrabold text-slate-950 mb-2">Something went wrong.</h2>
-            <p className="text-sm text-slate-600">Please refresh the page or return to the homepage.</p>
-          </div>
-        </div>
-      );
-    }
-
-    return this.props.children;
-  }
-}
 
 const NotFoundPage: React.FC = () => {
   const { setCurrentPage } = useApp();
@@ -89,7 +64,7 @@ export const App: React.FC = () => {
       {!isDistractionFree && !isAuthPage && <Header />}
 
       <div id="main-content" tabIndex={-1} className="flex-1 flex flex-col outline-none">
-        <AppErrorBoundary>
+        <ErrorBoundary>
           <React.Suspense
             fallback={
               <div className="flex flex-col items-center justify-center gap-3 py-24 px-5 text-sm font-semibold text-slate-500">
@@ -207,7 +182,7 @@ export const App: React.FC = () => {
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </React.Suspense>
-        </AppErrorBoundary>
+        </ErrorBoundary>
       </div>
 
       {!isDistractionFree && !isAuthPage && <Footer />}

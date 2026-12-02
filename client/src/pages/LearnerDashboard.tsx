@@ -180,7 +180,7 @@ export const LearnerDashboard: React.FC = () => {
                     No active enrollments found
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mb-4">
-                    Browse our multi-tier course catalog to register for primary, secondary, college, or university coursework.
+                    Browse our multi-tier course catalog to register for secondary high school, college, university, or vocational coursework.
                   </p>
                   <Button
                     variant="primary"

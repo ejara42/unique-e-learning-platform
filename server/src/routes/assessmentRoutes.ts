@@ -311,6 +311,14 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
     const { answers, proctoringFlags, startedAt } = req.body;
     const learnerId = req.user.id;
 
+    if (startedAt) {
+      const parsedStartMs = Date.parse(startedAt);
+      if (Number.isNaN(parsedStartMs) || parsedStartMs > Date.now() + 60_000) {
+        res.status(400).json({ message: 'Invalid assessment start timestamp provided.' });
+        return;
+      }
+    }
+
     let totalScoreEarned = 0;
     let totalScoreMax = 0;
     const needsManualReview = assessment.questions.some(question => question.type === 'ESSAY');
@@ -443,9 +451,9 @@ router.get('/:id/submissions', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTI
       res.status(404).json({ message: 'Assessment course not found' });
       return;
     }
-    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN';
-    const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && req.user.institutionId === course.tenantId;
-    const isInstructor = req.user?.activeRole === 'INSTRUCTOR' && (course.instructorId === req.user.id || !course.instructorId);
+    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
+    const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
+    const isInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
 
     if (!isPlatformAdmin && !isInstitutionAdmin && !isInstructor) {
       res.status(403).json({ message: 'Forbidden: You do not have permission to review submissions for this course.' });
@@ -473,9 +481,9 @@ router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'I
       return;
     }
     const course = await repo.getCourseById(submission.courseId);
-    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN';
-    const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && req.user.institutionId === course?.tenantId;
-    const isInstructor = req.user?.activeRole === 'INSTRUCTOR' && (course?.instructorId === req.user?.id || !course?.instructorId);
+    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
+    const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course?.tenantId);
+    const isInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course?.instructorId === req.user?.id);
 
     if (!isPlatformAdmin && !isInstitutionAdmin && !isInstructor) {
       res.status(403).json({ message: 'Forbidden: You do not have permission to grade this submission.' });

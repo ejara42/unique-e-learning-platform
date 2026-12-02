@@ -78,7 +78,7 @@ router.get('/', optionalAuth, validateQuery(liveSessionQuerySchema), async (req:
 });
 
 // GET /api/live-sessions/:id - Get session details
-router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), async (req: AuthRequest, res: Response) => {
+router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), async (req: AuthRequest, res: Response, next) => {
   try {
     const session = await repo.getLiveSessionById(req.params.id as string);
     if (!session) {
@@ -91,6 +91,10 @@ router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), async (
     }
     res.json({ session });
   } catch (err: any) {
+    if (err?.name === 'DatabaseUnavailableError' || err?.statusCode === 503) {
+      next(err);
+      return;
+    }
     res.status(500).json({ message: 'Error retrieving live session', error: err.message });
   }
 });

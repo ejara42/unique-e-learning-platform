@@ -206,11 +206,19 @@ export const updateProfileSchema = z.object({
 // Course Schemas
 // =============================================================================
 
+const DISALLOWED_PRIMARY_LEVEL_PATTERN = /\b(primary|elementary|k-?12|kindergarten|pre-?school)\b/i;
+
 export const createCourseSchema = z.object({
   title: sanitizedString(3, 120),
   description: z.string().trim().max(5000).transform(sanitizeHtmlString).optional(),
-  category: sanitizedString(2, 60),
-  level: z.string().trim().max(60).optional(),
+  category: sanitizedString(2, 60).refine(
+    (val) => !DISALLOWED_PRIMARY_LEVEL_PATTERN.test(val),
+    'Course category must target secondary school, vocational, college, university, or independent study'
+  ),
+  level: z.string().trim().max(60).refine(
+    (val) => !DISALLOWED_PRIMARY_LEVEL_PATTERN.test(val),
+    'Course level must be Secondary High School (Grades 9-12) or higher'
+  ).optional(),
   price: z.number().finite().min(0, 'Price must be non-negative').max(100000).optional(),
   visibility: z.enum(['PUBLIC', 'INSTITUTION_RESTRICTED']).optional(),
   modules: z.array(z.object({
@@ -348,6 +356,31 @@ export const manualGradingSchema = z.object({
     feedback: z.string().trim().max(1000).optional(),
   }).strict()).min(1).max(200),
   overallFeedback: z.string().trim().max(2000).optional(),
+}).strict();
+
+export const curriculumApprovalSchema = z.object({
+  action: z.enum(['APPROVE', 'REJECT'], {
+    message: "Action must be either 'APPROVE' or 'REJECT'",
+  }),
+  remarks: z.string().trim().max(1000).transform(sanitizeHtmlString).optional(),
+}).strict();
+
+export const studentInterventionSchema = z.object({
+  studentId: z.string().trim().min(1, 'studentId is required').max(128).regex(/^[A-Za-z0-9_-]+$/),
+  reason: sanitizedString(3, 500),
+  interventionType: z.enum(['ACADEMIC_COUNSELING', 'PEER_TUTORING', 'REMEDIAL_CLASS'], {
+    message: 'Valid intervention types are ACADEMIC_COUNSELING, PEER_TUTORING, or REMEDIAL_CLASS',
+  }).default('ACADEMIC_COUNSELING'),
+  notes: z.string().trim().max(2000).transform(sanitizeHtmlString).optional(),
+}).strict();
+
+export const principalAnnouncementSchema = z.object({
+  title: sanitizedString(2, 150),
+  content: sanitizedString(3, 5000),
+  priority: z.enum(['NORMAL', 'URGENT']).default('NORMAL'),
+  targetAudience: z.enum(['ALL', 'STUDENTS', 'FACULTY'], {
+    message: 'Valid target audiences are ALL, STUDENTS, or FACULTY',
+  }).default('ALL'),
 }).strict();
 
 export type LoginInput = z.infer<typeof loginSchema>;

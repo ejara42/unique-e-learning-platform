@@ -3,7 +3,13 @@ import jwt from 'jsonwebtoken';
 import { config } from '../src/config';
 import { optionalAuth, requireRole, AuthRequest } from '../src/middleware/auth';
 import { repo } from '../src/data/dbRepository';
-import { registerSchema, tenantRegistrationSchema } from '../src/validation/schemas';
+import {
+  registerSchema,
+  tenantRegistrationSchema,
+  createCourseSchema,
+  studentInterventionSchema,
+  principalAnnouncementSchema,
+} from '../src/validation/schemas';
 import { UserRole } from '../src/types';
 
 let passedTests = 0;
@@ -175,6 +181,37 @@ async function runSuite() {
       contactEmail: 'dean@ashs.edu',
     });
     assert.strictEqual(validTenantParse.success, true, 'HIGH_SCHOOL tenant type must be accepted');
+  });
+
+  // Test 7: Course & Principal governance schemas exclude Primary school & Parent options
+  await runTest('Course & Principal Schemas: Primary school tiers and Parent audiences rejected', async () => {
+    const primaryCourse = createCourseSchema.safeParse({
+      title: 'Primary Arithmetic',
+      category: 'Primary Education',
+      level: 'Primary / Elementary',
+    });
+    assert.strictEqual(primaryCourse.success, false, 'Primary school course level/category must be rejected');
+
+    const secondaryCourse = createCourseSchema.safeParse({
+      title: 'Secondary Physics Mechanics',
+      category: 'Mathematics & Natural Sciences',
+      level: 'High School / Secondary',
+    });
+    assert.strictEqual(secondaryCourse.success, true, 'Secondary course level must be accepted');
+
+    const parentAnn = principalAnnouncementSchema.safeParse({
+      title: 'Term Update',
+      content: 'Important campus notice for students and faculty.',
+      targetAudience: 'PARENTS',
+    });
+    assert.strictEqual(parentAnn.success, false, 'PARENTS announcement audience must be rejected');
+
+    const parentConf = studentInterventionSchema.safeParse({
+      studentId: 'stu-1',
+      reason: 'Low attendance',
+      interventionType: 'PARENT_CONFERENCE',
+    });
+    assert.strictEqual(parentConf.success, false, 'PARENT_CONFERENCE intervention type must be rejected');
   });
 
   console.log(`\nResults: ${passedTests}/${totalTests} tests passed (${Math.round((passedTests / totalTests) * 100)}%)\n`);

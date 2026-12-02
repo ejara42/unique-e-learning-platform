@@ -84,8 +84,9 @@ describe('LearnerDashboard Page', () => {
 
     expect(await screen.findByText('No active enrollments found')).toBeInTheDocument();
     expect(
-      screen.getByText(/Browse our multi-tier course catalog to register/i)
+      screen.getByText(/secondary high school, college, university, or vocational coursework/i)
     ).toBeInTheDocument();
+    expect(screen.queryByText(/primary/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Browse Catalog/i })).toBeInTheDocument();
   });
 });

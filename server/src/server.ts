@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express from 'express';
 import cors from 'cors';
 import { config } from './config';
@@ -31,34 +32,43 @@ import { emptyQuerySchema, transcodeJobParamsSchema, transcodeLessonParamsSchema
 const app = express();
 
 const authRequestWindowMs = 15 * 60 * 1000;
-const authRequestBuckets = new Map<string, { count: number; resetAt: number }>();
+const apiRateWindowMs = 60 * 1000;
 
-// Periodic TTL cleanup to prevent unbounded memory growth
-const authCleanupInterval = setInterval(() => {
-  const now = Date.now();
-  for (const [key, value] of authRequestBuckets.entries()) {
-    if (value.resetAt <= now) {
-      authRequestBuckets.delete(key);
+function createWindowRateLimiter(windowMs: number, maxRequests: number, errorMessage: string) {
+  const buckets = new Map<string, { count: number; resetAt: number }>();
+
+  const cleanupInterval = setInterval(() => {
+    const now = Date.now();
+    for (const [key, value] of buckets.entries()) {
+      if (value.resetAt <= now) {
+        buckets.delete(key);
+      }
     }
-  }
-}, authRequestWindowMs);
-authCleanupInterval.unref();
+  }, windowMs);
+  cleanupInterval.unref();
 
-function authRateLimiter(maxRequests = 20) {
   return (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
     const now = Date.now();
-    const existing = authRequestBuckets.get(ip);
+    const existing = buckets.get(ip);
 
     if (!existing || existing.resetAt <= now) {
-      authRequestBuckets.set(ip, { count: 1, resetAt: now + authRequestWindowMs });
+      buckets.set(ip, { count: 1, resetAt: now + windowMs });
+      res.setHeader('X-RateLimit-Limit', String(maxRequests));
+      res.setHeader('X-RateLimit-Remaining', String(Math.max(0, maxRequests - 1)));
       next();
       return;
     }
 
     existing.count += 1;
+    const remaining = Math.max(0, maxRequests - existing.count);
+    res.setHeader('X-RateLimit-Limit', String(maxRequests));
+    res.setHeader('X-RateLimit-Remaining', String(remaining));
+
     if (existing.count > maxRequests) {
-      res.status(429).json({ message: 'Too many authentication requests. Please retry shortly.' });
+      const retryAfterSecs = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSecs));
+      res.status(429).json({ message: errorMessage, retryAfterSeconds: retryAfterSecs });
       return;
     }
 
@@ -66,8 +76,25 @@ function authRateLimiter(maxRequests = 20) {
   };
 }
 
+const authRateLimiter = createWindowRateLimiter(
+  authRequestWindowMs,
+  20,
+  'Too many authentication requests. Please retry shortly.'
+);
+
+const apiMutationRateLimiter = createWindowRateLimiter(
+  apiRateWindowMs,
+  180,
+  'Request rate threshold exceeded. Please pause briefly and try again.'
+);
+
 app.disable('x-powered-by');
 app.use((req, res, next) => {
+  const incomingRequestId = typeof req.headers['x-request-id'] === 'string' && /^[A-Za-z0-9._-]{4,64}$/.test(req.headers['x-request-id'])
+    ? req.headers['x-request-id']
+    : `req-${crypto.randomUUID().slice(0, 12)}`;
+  (req as any).requestId = incomingRequestId;
+  res.setHeader('X-Request-Id', incomingRequestId);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -140,7 +167,14 @@ app.use(express.json({
 // NoSQL Injection Mitigation (OWASP A03:2021)
 app.use(mongoSanitize);
 
-app.use('/api/auth', authRateLimiter(20));
+app.use('/api/auth', authRateLimiter);
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS' || req.path.startsWith('/auth')) {
+    next();
+    return;
+  }
+  apiMutationRateLimiter(req, res, next);
+});
 app.use(tenantMiddleware);
 
 // ==============================================================================
@@ -249,7 +283,7 @@ app.get('/api/health', async (req, res) => {
     database: {
       provider: 'MongoDB 8.x / Mongoose ODM',
       connected: connectionState.isConnected,
-      activeDatabase: connectionState.databaseName || (config.isProduction ? 'NONE' : 'in-memory-synchronized'),
+      activeDatabase: connectionState.databaseName || 'UNAVAILABLE',
       error: connectionState.error,
     },
     multiTenancy: {

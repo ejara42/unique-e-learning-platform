@@ -223,9 +223,9 @@ router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', '
       return;
     }
 
-    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN';
+    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
     const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
-    const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && (course.instructorId === req.user.id || !course.instructorId);
+    const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
 
     if (!isPlatformAdmin && !isInstitutionAdmin && !isOwnerInstructor) {
       res.status(403).json({ message: 'Forbidden: You do not have permission to modify this course.' });
@@ -254,9 +254,9 @@ router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN'
       return;
     }
 
-    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN';
+    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
     const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
-    const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && (course.instructorId === req.user.id || !course.instructorId);
+    const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
 
     if (!isPlatformAdmin && !isInstitutionAdmin && !isOwnerInstructor) {
       res.status(403).json({ message: 'Forbidden: You do not have permission to delete this course.' });

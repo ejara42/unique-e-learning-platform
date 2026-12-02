@@ -249,6 +249,9 @@ export const api = {
   async getMyCourses(): Promise<{ enrollments: IEnrollment[] }> {
     return request('/courses/my-courses');
   },
+  async getMyAuthoredCourses(): Promise<{ courses: ICourse[] }> {
+    return request('/courses/my-authored');
+  },
   async createCourse(courseData: Partial<ICourse>): Promise<{ course: ICourse }> {
     return request('/courses', {
       method: 'POST',

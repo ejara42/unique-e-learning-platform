@@ -270,4 +270,66 @@ describe('Platform Functional & Scope Verification Suite', () => {
     expect(screen.queryByRole('option', { name: /Parent \/ Guardian Conference/i })).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: /1-on-1 Academic Counseling/i })).toBeInTheDocument();
   });
+
+  it('keeps Super Admin (/admin) and Institution Admin (/institution-admin) dashboards strictly separated by role', async () => {
+    await import('./pages/PrincipalConsolePage');
+    await import('./pages/AdminDashboard');
+
+    // 1) INSTITUTION_ADMIN accesses /institution-admin cleanly, and is blocked from /admin
+    vi.mocked(api.getMe).mockResolvedValue({
+      user: {
+        id: 'inst-admin-1',
+        fullName: 'Dean Dawit',
+        email: 'dean@uni.edu',
+        activeRole: 'INSTITUTION_ADMIN',
+        authorizedRoles: ['INSTITUTION_ADMIN'],
+        institutionId: 'tenant-1',
+      } as any,
+    });
+    vi.mocked(api.getPrincipalOverview).mockResolvedValue({
+      overview: {
+        totalTeachers: 6,
+        totalStudents: 150,
+        totalCourses: 12,
+        pendingApprovals: 1,
+        activeInterventions: 0,
+        academicTerm: 'Academic Year 2026/2027',
+        institutionName: 'Addis Engineering University',
+      },
+    });
+    vi.mocked(api.getCurriculumReviewQueue).mockResolvedValue({ courses: [] });
+    vi.mocked(api.getTeacherSupervision).mockResolvedValue({ teachers: [] });
+    vi.mocked(api.getAtRiskStudents).mockResolvedValue({ atRiskStudents: [] });
+    vi.mocked(api.getInterventions).mockResolvedValue({ interventions: [] });
+
+    const instView = wrap(<App />, '/institution-admin');
+    expect(await screen.findByText(/Academic Governance & Leadership Console/i, {}, { timeout: 10000 })).toBeInTheDocument();
+    expect(screen.getByText(/Institution Admin & Governance/i)).toBeInTheDocument();
+    instView.unmount();
+
+    const blockedSuperView = wrap(<App />, '/admin');
+    await waitFor(() => {
+      expect(screen.queryByText(/Ministry Accredited Control Plane/i)).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Institution & Governance Console/i)).not.toBeInTheDocument();
+    blockedSuperView.unmount();
+
+    // 2) PLATFORM_ADMIN is blocked from /institution-admin
+    vi.mocked(api.getMe).mockResolvedValue({
+      user: {
+        id: 'platform-root-1',
+        fullName: 'Platform Root',
+        email: 'root@edusphere.io',
+        activeRole: 'PLATFORM_ADMIN',
+        authorizedRoles: ['PLATFORM_ADMIN'],
+        institutionId: null,
+      } as any,
+    });
+
+    const blockedInstView = wrap(<App />, '/institution-admin');
+    await waitFor(() => {
+      expect(screen.queryByText(/Academic Governance & Leadership Console/i)).not.toBeInTheDocument();
+    });
+    blockedInstView.unmount();
+  }, 15000);
 });

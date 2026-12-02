@@ -224,7 +224,9 @@ export const createCourseSchema = z.object({
     'Course level must be Secondary High School (Grades 9-12) or higher'
   ).optional(),
   price: z.number().finite().min(0, 'Price must be non-negative').max(100000).optional(),
+  thumbnailUrl: z.string().url().max(2048).optional().or(z.literal('')),
   visibility: z.enum(['PUBLIC', 'INSTITUTION_RESTRICTED']).optional(),
+  approvalStatus: z.enum(['DRAFT', 'UNDER_PRINCIPAL_REVIEW']).optional(),
   modules: z.array(z.object({
     id: z.string().trim().min(1).max(128),
     title: sanitizedString(2, 150),
@@ -239,6 +241,7 @@ export const createCourseSchema = z.object({
       contentType: z.enum(['VIDEO', 'DOCUMENT', 'QUIZ']),
       durationMinutes: z.number().int().min(0).max(1440),
       contentUrl: z.string().url().max(2048).optional(),
+      videoUrl: z.string().url().max(2048).optional(),
       body: z.string().max(20000).transform(sanitizeHtmlString).optional(),
       isFreePreview: z.boolean().optional(),
     }).strict()).max(100),

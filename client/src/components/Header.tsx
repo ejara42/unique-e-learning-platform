@@ -107,6 +107,7 @@ export const Header: React.FC = () => {
     'my-courses',
     'teacher-studio',
     'admin-dashboard',
+    'institution-admin',
     'principal-console',
     'institution-register',
   ].includes(currentPage);
@@ -322,8 +323,10 @@ export const Header: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    if (currentUser.activeRole === 'PLATFORM_ADMIN' || currentUser.activeRole === 'INSTITUTION_ADMIN') {
+                    if (currentUser.activeRole === 'PLATFORM_ADMIN') {
                       setCurrentPage('admin-dashboard');
+                    } else if (currentUser.activeRole === 'INSTITUTION_ADMIN') {
+                      setCurrentPage('institution-admin');
                     } else if (currentUser.activeRole === 'INSTRUCTOR') {
                       setCurrentPage('teacher-studio');
                     } else {
@@ -336,9 +339,11 @@ export const Header: React.FC = () => {
                   <span>
                     {currentUser.activeRole === 'INSTRUCTOR'
                       ? 'Teacher Studio'
-                      : currentUser.activeRole === 'PLATFORM_ADMIN' || currentUser.activeRole === 'INSTITUTION_ADMIN'
-                        ? 'Admin Console'
-                        : t.myDashboard}
+                      : currentUser.activeRole === 'PLATFORM_ADMIN'
+                        ? 'Super Admin'
+                        : currentUser.activeRole === 'INSTITUTION_ADMIN'
+                          ? 'Institution Admin'
+                          : t.myDashboard}
                   </span>
                 </button>
 
@@ -457,8 +462,10 @@ export const Header: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    if (currentUser.activeRole === 'PLATFORM_ADMIN' || currentUser.activeRole === 'INSTITUTION_ADMIN') {
+                    if (currentUser.activeRole === 'PLATFORM_ADMIN') {
                       setCurrentPage('admin-dashboard');
+                    } else if (currentUser.activeRole === 'INSTITUTION_ADMIN') {
+                      setCurrentPage('institution-admin');
                     } else if (currentUser.activeRole === 'INSTRUCTOR') {
                       setCurrentPage('teacher-studio');
                     } else {
@@ -472,9 +479,11 @@ export const Header: React.FC = () => {
                   <span>
                     {currentUser.activeRole === 'INSTRUCTOR'
                       ? 'Teacher Studio'
-                      : currentUser.activeRole === 'PLATFORM_ADMIN' || currentUser.activeRole === 'INSTITUTION_ADMIN'
-                        ? 'Admin Console'
-                        : t.myDashboard}
+                      : currentUser.activeRole === 'PLATFORM_ADMIN'
+                        ? 'Super Admin'
+                        : currentUser.activeRole === 'INSTITUTION_ADMIN'
+                          ? 'Institution Admin'
+                          : t.myDashboard}
                   </span>
                 </button>
                 <button

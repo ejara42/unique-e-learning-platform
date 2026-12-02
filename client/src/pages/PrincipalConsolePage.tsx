@@ -191,7 +191,7 @@ export const PrincipalConsolePage: React.FC = () => {
           <div>
             <div className="flex flex-wrap items-center gap-2.5 mb-2">
               <span className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200/80 text-blue-700 px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
-                <GraduationCap size={14} /> Institutional Principal
+                <GraduationCap size={14} /> Institution Admin &amp; Governance
               </span>
               <span className="text-xs text-slate-600 font-semibold">
                 {overview?.academicTerm || 'Academic Year 2026/2027'}
@@ -201,7 +201,7 @@ export const PrincipalConsolePage: React.FC = () => {
               Academic Governance &amp; Leadership Console
             </h1>
             <p className="text-slate-600 text-xs sm:text-sm mt-1.5 mb-0">
-              Supervise instructional quality, approve course curricula, audit faculty workload, and lead early academic interventions.
+              Dedicated Institution Admin dashboard for organization branding, user enrollments, course &amp; exam approvals, and academic interventions.
             </p>
           </div>
 

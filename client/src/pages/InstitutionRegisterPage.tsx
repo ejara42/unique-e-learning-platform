@@ -18,7 +18,7 @@ import {
 import { Button, ToastViewport, useToast } from '../components/ui';
 
 export const InstitutionRegisterPage: React.FC = () => {
-  const { setCurrentPage } = useApp();
+  const { currentUser, setCurrentPage } = useApp();
   const { toast, showToast, dismissToast } = useToast();
 
   const [institutionName, setInstitutionName] = useState('');
@@ -116,7 +116,7 @@ export const InstitutionRegisterPage: React.FC = () => {
 
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8">
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
           className="max-w-3xl mx-auto"
@@ -151,14 +151,25 @@ export const InstitutionRegisterPage: React.FC = () => {
                 {successMsg}
               </p>
               <div className="flex justify-center gap-3 flex-wrap">
-                <Button
-                  onClick={() => setCurrentPage('admin-dashboard')}
-                  variant="primary"
-                  size="md"
-                  icon={<ArrowRight size={15} />}
-                >
-                  Go to Institution Approval Queue
-                </Button>
+                {currentUser?.activeRole === 'PLATFORM_ADMIN' ? (
+                  <Button
+                    onClick={() => setCurrentPage('admin-dashboard')}
+                    variant="primary"
+                    size="md"
+                    icon={<ArrowRight size={15} />}
+                  >
+                    Go to Institution Approval Queue
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={() => setCurrentPage(currentUser?.activeRole === 'INSTITUTION_ADMIN' ? 'institution-admin' : 'login')}
+                    variant="primary"
+                    size="md"
+                    icon={<ArrowRight size={15} />}
+                  >
+                    {currentUser?.activeRole === 'INSTITUTION_ADMIN' ? 'Go to Institution Admin Dashboard' : 'Proceed to Sign In'}
+                  </Button>
+                )}
                 <Button
                   onClick={() => {
                     setSuccessMsg('');

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
@@ -66,6 +66,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    setMode(initialMode);
+    setErrorMsg('');
+    setSuccessMsg('');
+    setFieldErrors({});
+  }, [initialMode]);
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,9 +190,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-white">
-      {/* Left National Branded Storytelling Panel */}
+      {/* Left National Branded Storytelling Panel (below form on mobile so Sign In/Register is immediately visible) */}
       <aside
-        className="relative overflow-hidden w-full lg:w-[480px] xl:w-[530px] bg-mesh-dark text-white p-8 sm:p-12 lg:p-14 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-800/80 flex-shrink-0"
+        className="order-2 lg:order-1 relative overflow-hidden w-full lg:w-[480px] xl:w-[530px] bg-mesh-dark text-white p-8 sm:p-12 lg:p-14 flex flex-col justify-between border-t lg:border-t-0 lg:border-r border-slate-800/80 flex-shrink-0"
         aria-label="Platform credentials and institutional identity"
       >
         <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern-dark opacity-45 pointer-events-none" />
@@ -259,15 +266,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
 
       {/* Right Form Panel */}
       <main
-        id="main-content"
-        className="relative flex-1 flex flex-col justify-center items-center p-6 sm:p-10 lg:p-12 bg-mesh-hero min-h-screen"
+        aria-label="Authentication form"
+        className="order-1 lg:order-2 relative flex-1 flex flex-col justify-center items-center p-5 sm:p-10 lg:p-12 bg-mesh-hero lg:min-h-screen"
         tabIndex={-1}
       >
         <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern opacity-40 pointer-events-none" />
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28 }}
+        <div
           className="relative z-10 w-full max-w-[490px] bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-3xl shadow-elevated p-6 sm:p-9"
         >
           {/* Header Tagline */}
@@ -320,18 +324,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 }}
                 className={`relative flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-bold transition-colors duration-150 outline-none cursor-pointer ${
                   mode === 'signin'
-                    ? 'text-slate-950'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-slate-950 shadow-xs border border-slate-200/70'
+                    : 'text-slate-600 hover:text-slate-900 border border-transparent'
                 }`}
               >
-                {mode === 'signin' && (
-                  <motion.span
-                    layoutId="auth-mode-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 bg-white rounded-lg shadow-xs border border-slate-200/70"
-                    aria-hidden="true"
-                  />
-                )}
                 <LogIn size={16} className={`relative z-10 ${mode === 'signin' ? 'text-blue-600' : 'text-slate-500'}`} />
                 <span className="relative z-10">{t.signIn}</span>
               </button>
@@ -347,18 +343,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 }}
                 className={`relative flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-bold transition-colors duration-150 outline-none cursor-pointer ${
                   mode === 'signup'
-                    ? 'text-slate-950'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-slate-950 shadow-xs border border-slate-200/70'
+                    : 'text-slate-600 hover:text-slate-900 border border-transparent'
                 }`}
               >
-                {mode === 'signup' && (
-                  <motion.span
-                    layoutId="auth-mode-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 bg-white rounded-lg shadow-xs border border-slate-200/70"
-                    aria-hidden="true"
-                  />
-                )}
                 <UserPlus size={16} className={`relative z-10 ${mode === 'signup' ? 'text-blue-600' : 'text-slate-500'}`} />
                 <span className="relative z-10">{t.signUp}</span>
               </button>
@@ -737,7 +725,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
               </div>
             </form>
           )}
-        </motion.div>
+        </div>
       </main>
     </div>
   );

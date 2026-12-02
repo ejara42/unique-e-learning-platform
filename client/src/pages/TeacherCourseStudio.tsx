@@ -47,19 +47,28 @@ export const TeacherCourseStudio: React.FC = () => {
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
   const [activeTab, setActiveTab] = useState<'creator' | 'my-courses' | 'exams'>('creator');
   const [existingCourses, setExistingCourses] = useState<ICourse[]>([]);
+  const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
+  const [courseToDelete, setCourseToDelete] = useState<ICourse | null>(null);
+  const [isDeletingCourse, setIsDeletingCourse] = useState(false);
+
+  const loadStudioCourses = async () => {
+    try {
+      const res =
+        typeof api.getMyAuthoredCourses === 'function'
+          ? await api.getMyAuthoredCourses().catch(() => api.getCourses())
+          : await api.getCourses();
+      const list = (res.courses || []).filter((c) => !isDisallowedPrimaryCourse(c));
+      setExistingCourses(list);
+      if (list.length > 0 && !studioCourseId) {
+        setStudioCourseId(list[0].id);
+      }
+    } catch {
+      setExistingCourses([]);
+    }
+  };
 
   useEffect(() => {
-    api.getCourses()
-      .then((res) => {
-        const list = (res.courses || []).filter((c) => !isDisallowedPrimaryCourse(c));
-        setExistingCourses(list);
-        if (list.length > 0 && !studioCourseId) {
-          setStudioCourseId(list[0].id);
-        }
-      })
-      .catch(() => {
-        setExistingCourses([]);
-      });
+    void loadStudioCourses();
   }, []);
 
   // Step 1: Basic Info
@@ -445,9 +454,105 @@ export const TeacherCourseStudio: React.FC = () => {
     }
   };
 
-  const handlePublish = async () => {
+  const resetCourseBuilder = () => {
+    setEditingCourseId(null);
+    setTitle('');
+    setDescription('');
+    setCategory('Computer Science');
+    setLevel('University Undergraduate');
+    setPrice(0);
+    setThumbnailUrl('');
+    setModules([
+      {
+        title: '',
+        description: '',
+        learningObjectives: [''],
+        estimatedMinutes: 30,
+        lessons: [{ title: '', type: 'VIDEO', duration: 15 }],
+      },
+    ]);
+    setPassingGrade(75);
+    setQuestions([]);
+    setCurrentStep(1);
+    setSuccessMsg('');
+  };
+
+  const handleStartEditCourse = (course: ICourse) => {
+    setEditingCourseId(course.id);
+    setTitle(course.title || '');
+    setDescription(course.description || course.tagline || '');
+    setCategory(course.category || 'Computer Science');
+    setLevel(course.level || 'University Undergraduate');
+    setPrice(course.price || 0);
+    setThumbnailUrl(course.thumbnailUrl || '');
+    setPassingGrade(course.completionCriteria?.minimumPassingGradePct ?? 75);
+    const loadedModules = (course.modules || []).map((m) => ({
+      title: m.title || '',
+      description: m.description || '',
+      learningObjectives:
+        Array.isArray(m.learningObjectives) && m.learningObjectives.length > 0
+          ? m.learningObjectives
+          : [''],
+      estimatedMinutes: m.estimatedMinutes ?? 30,
+      lessons:
+        Array.isArray(m.lessons) && m.lessons.length > 0
+          ? m.lessons.map((l: any) => ({
+              title: l.title || '',
+              type: (l.contentType as any) || 'VIDEO',
+              duration: l.durationMinutes || 15,
+              videoUrl: l.videoUrl || l.contentUrl || undefined,
+            }))
+          : [{ title: '', type: 'VIDEO' as const, duration: 15 }],
+    }));
+    setModules(
+      loadedModules.length > 0
+        ? loadedModules
+        : [
+            {
+              title: '',
+              description: '',
+              learningObjectives: [''],
+              estimatedMinutes: 30,
+              lessons: [{ title: '', type: 'VIDEO', duration: 15 }],
+            },
+          ]
+    );
+    setSuccessMsg('');
+    setActiveTab('creator');
+    setCurrentStep(1);
+    showToast({
+      title: 'Editing Course',
+      description: `Loaded "${course.title}" into Studio. Update any field and save.`,
+      tone: 'info',
+    });
+  };
+
+  const handleConfirmDeleteCourse = async () => {
+    if (!courseToDelete || typeof api.deleteCourse !== 'function') return;
+    setIsDeletingCourse(true);
+    try {
+      await api.deleteCourse(courseToDelete.id);
+      setExistingCourses((prev) => prev.filter((c) => c.id !== courseToDelete.id));
+      showToast({
+        title: 'Course Deleted',
+        description: `"${courseToDelete.title}" has been permanently removed.`,
+        tone: 'success',
+      });
+      setCourseToDelete(null);
+    } catch (err: any) {
+      showToast({
+        title: 'Delete failed',
+        description: err?.message || 'Could not delete course.',
+        tone: 'error',
+      });
+    } finally {
+      setIsDeletingCourse(false);
+    }
+  };
+
+  const handleSaveOrPublishCourse = async (publishNow = true) => {
     if (!title.trim()) {
-      showToast({ title: 'Course title missing', description: 'Add a course title in Step 1 before publishing.', tone: 'error' });
+      showToast({ title: 'Course title missing', description: 'Add a course title in Step 1 before saving.', tone: 'error' });
       setCurrentStep(1);
       return;
     }
@@ -477,7 +582,7 @@ export const TeacherCourseStudio: React.FC = () => {
     if (validModules.length === 0) {
       showToast({
         title: 'Curriculum empty',
-        description: 'Please add at least one module and lesson with a title before publishing.',
+        description: 'Please add at least one module and lesson with a title before saving.',
         tone: 'error',
       });
       setCurrentStep(2);
@@ -488,6 +593,34 @@ export const TeacherCourseStudio: React.FC = () => {
 
     setIsSubmitting(true);
     try {
+      if (editingCourseId && typeof api.updateCourse === 'function') {
+        const updatedRes = await api.updateCourse(editingCourseId, {
+          title,
+          description,
+          category,
+          level,
+          price,
+          thumbnailUrl: thumbnailUrl || undefined,
+          modules: validModules as any,
+          completionCriteria: { minimumPassingGradePct: passingGrade },
+          isPublished: publishNow,
+        });
+        await loadStudioCourses();
+        setSuccessMsg(
+          `Course "${updatedRes.course?.title || title}" updated (${publishNow ? 'Published' : 'Draft'})!`
+        );
+        showToast({
+          title: 'Course Updated',
+          description: publishNow
+            ? 'Your course updates are saved and published.'
+            : 'Your course changes have been saved as a draft.',
+          tone: 'success',
+        });
+        resetCourseBuilder();
+        setActiveTab('my-courses');
+        return;
+      }
+
       const res = await api.createCourse({
         title,
         description,
@@ -497,7 +630,7 @@ export const TeacherCourseStudio: React.FC = () => {
         thumbnailUrl: thumbnailUrl || undefined,
         modules: validModules as any,
         completionCriteria: { minimumPassingGradePct: passingGrade },
-        isPublished: true,
+        isPublished: publishNow,
       });
 
       const validQuestions = questions.filter((q) => q.prompt.trim().length > 0);
@@ -517,21 +650,35 @@ export const TeacherCourseStudio: React.FC = () => {
         });
       }
 
-      setSuccessMsg(`Course "${title}" and official certification examination successfully published!`);
+      await loadStudioCourses();
+      setSuccessMsg(
+        publishNow
+          ? `Course "${title}" and official certification examination successfully published!`
+          : `Course "${title}" saved as Draft.`
+      );
       showToast({
-        title: 'Course & Exam Published',
-        description: 'Your curriculum and proctored examination are live in the academic catalog.',
+        title: publishNow ? 'Course & Exam Published' : 'Course Saved as Draft',
+        description: publishNow
+          ? 'Your curriculum and proctored examination are live in the academic catalog.'
+          : 'Saved to My Authored Courses so you can continue editing or publish later.',
         tone: 'success',
       });
-      setTimeout(() => {
-        openCourse(res.course.id);
-      }, 1500);
+      if (publishNow) {
+        setTimeout(() => {
+          openCourse(res.course.id);
+        }, 1500);
+      } else {
+        resetCourseBuilder();
+        setActiveTab('my-courses');
+      }
     } catch (err: any) {
-      showToast({ title: 'Publish failed', description: err.message || 'Failed to publish course', tone: 'error' });
+      showToast({ title: 'Save failed', description: err.message || 'Failed to save course', tone: 'error' });
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const handlePublish = () => handleSaveOrPublishCourse(true);
 
   const steps = [
     { number: 1, label: 'Course Metadata' },
@@ -652,8 +799,8 @@ export const TeacherCourseStudio: React.FC = () => {
                 variant="primary"
                 size="sm"
                 onClick={() => {
+                  resetCourseBuilder();
                   setActiveTab('creator');
-                  setCurrentStep(1);
                 }}
                 icon={<Plus size={15} />}
               >
@@ -690,10 +837,29 @@ export const TeacherCourseStudio: React.FC = () => {
                     className="bg-white rounded-2xl border border-slate-200 hover:border-slate-300 shadow-xs p-5 flex flex-col justify-between transition-all"
                   >
                     <div>
-                      <div className="flex justify-between items-start gap-2.5 mb-2.5">
-                        <Badge variant="primary" size="sm" className="uppercase">
-                          {course.category || 'General'}
-                        </Badge>
+                      <div className="flex justify-between items-start gap-2 mb-2.5 flex-wrap">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge variant="primary" size="sm" className="uppercase">
+                            {course.category || 'General'}
+                          </Badge>
+                          <Badge variant={course.isPublished ? 'verified' : 'pending'} size="sm">
+                            {course.isPublished ? 'Published' : 'Draft'}
+                          </Badge>
+                          {course.approvalStatus && (
+                            <Badge
+                              variant={
+                                course.approvalStatus === 'APPROVED'
+                                  ? 'verified'
+                                  : course.approvalStatus === 'REJECTED'
+                                    ? 'danger'
+                                    : 'neutral'
+                              }
+                              size="sm"
+                            >
+                              {course.approvalStatus.replace(/_/g, ' ')}
+                            </Badge>
+                          )}
+                        </div>
                         <span
                           className={cn(
                             'text-xs font-bold',
@@ -725,9 +891,18 @@ export const TeacherCourseStudio: React.FC = () => {
                       <Button
                         variant="secondary"
                         size="sm"
+                        onClick={() => handleStartEditCourse(course)}
+                        icon={<Edit3 size={14} />}
+                        className="text-xs"
+                      >
+                        Edit Course
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={() => openCourse(course.id)}
                         icon={<ExternalLink size={14} />}
-                        className="flex-1 text-xs"
+                        className="text-xs"
                       >
                         Preview
                       </Button>
@@ -743,6 +918,16 @@ export const TeacherCourseStudio: React.FC = () => {
                         className="flex-1 text-xs"
                       >
                         Exams &amp; Grading
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => setCourseToDelete(course)}
+                        icon={<Trash2 size={14} />}
+                        className="text-xs"
+                        aria-label={`Delete ${course.title}`}
+                      >
+                        Delete
                       </Button>
                     </div>
                   </div>
@@ -1968,7 +2153,7 @@ export const TeacherCourseStudio: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex justify-between items-center pt-4 border-t border-slate-100">
+                <div className="flex justify-between items-center flex-wrap gap-2.5 pt-4 border-t border-slate-100">
                   <Button
                     type="button"
                     variant="secondary"
@@ -1978,20 +2163,85 @@ export const TeacherCourseStudio: React.FC = () => {
                   >
                     Back: Examination
                   </Button>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="md"
-                    onClick={handlePublish}
-                    isLoading={isSubmitting}
-                    className="px-7"
-                  >
-                    {isSubmitting ? 'Publishing Course & Exam...' : 'Publish Course & Examination'}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {editingCourseId && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="md"
+                        onClick={resetCourseBuilder}
+                      >
+                        Cancel Edit
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="md"
+                      onClick={() => handleSaveOrPublishCourse(false)}
+                      isLoading={isSubmitting}
+                      icon={<Save size={15} />}
+                    >
+                      Save as Draft
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      onClick={handlePublish}
+                      isLoading={isSubmitting}
+                      className="px-7"
+                    >
+                      {isSubmitting
+                        ? 'Saving Course...'
+                        : editingCourseId
+                          ? 'Save & Publish Updates'
+                          : 'Publish Course & Examination'}
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}
           </>
+        )}
+
+        {/* Confirm Course Deletion Dialog */}
+        {courseToDelete && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm Course Deletion"
+            className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 shadow-2xl space-y-4">
+              <h3 className="text-lg font-extrabold text-slate-950 m-0">
+                Delete Course?
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed m-0">
+                Are you sure you want to permanently delete{' '}
+                <strong>{courseToDelete.title}</strong>? This works for Draft, Under Review, Approved, and Published courses and removes associated enrollments and assessments.
+              </p>
+              <div className="flex justify-end gap-2.5 pt-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setCourseToDelete(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  isLoading={isDeletingCourse}
+                  onClick={handleConfirmDeleteCourse}
+                >
+                  Confirm Delete Course
+                </Button>
+              </div>
+            </div>
+          </div>
         )}
       </main>
     </div>

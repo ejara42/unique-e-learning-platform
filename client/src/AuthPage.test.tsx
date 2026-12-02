@@ -216,4 +216,32 @@ describe('AuthPage', () => {
       expect(api.register).toHaveBeenCalledWith('Hanna Tesfaye', 'hanna@university.edu', 'SecurePass#2026', 'STUDENT');
     });
   });
+
+  it('renders auth form visibly on initial mount and syncs immediately when initialMode switches between signin and signup', async () => {
+    const view = render(
+      <MemoryRouter initialEntries={['/login']}>
+        <AppProvider>
+          <AuthPage initialMode="signin" />
+        </AppProvider>
+      </MemoryRouter>
+    );
+
+    const signInBtn = screen.getByRole('button', { name: /Sign In to Account/i });
+    expect(signInBtn).toBeVisible();
+    const formEl = signInBtn.closest('form');
+    expect(formEl).toBeTruthy();
+    expect(formEl?.closest('main')).toBeVisible();
+    expect(screen.queryByPlaceholderText(/Enter your first and last name/i)).not.toBeInTheDocument();
+
+    view.rerender(
+      <MemoryRouter initialEntries={['/register']}>
+        <AppProvider>
+          <AuthPage initialMode="signup" />
+        </AppProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByPlaceholderText(/Enter your first and last name/i)).toBeVisible();
+    expect(screen.getByRole('button', { name: /Complete Registration & Enter/i })).toBeVisible();
+  });
 });

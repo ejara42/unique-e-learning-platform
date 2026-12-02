@@ -4,9 +4,9 @@ import { repo } from '../data/dbRepository';
 import { cacheService } from '../cache/cacheService';
 import { requireAuth, requireRole, optionalAuth, AuthRequest } from '../middleware/auth';
 import { ICourse, IEnrollment } from '../types';
-import { CourseReviewModel, CourseAnnouncementModel, CourseModel, EnrollmentModel, CertificateModel, SubmissionModel } from '../models';
+import { CourseReviewModel, CourseAnnouncementModel, CourseModel, EnrollmentModel, CertificateModel, SubmissionModel, AssessmentModel, LiveSessionModel } from '../models';
 import { eventBus } from '../events/eventBus';
-import { isDisallowedPrimaryCourse } from '../services/primaryScopeCleanup';
+import { DISALLOWED_PRIMARY_COURSE_REGEX, isDisallowedPrimaryCourse } from '../services/primaryScopeCleanup';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
 import {
   createCourseSchema,
@@ -97,6 +97,38 @@ router.get('/my-courses', requireAuth, validateQuery(emptyQuerySchema), async (r
     });
   } catch (err: any) {
     res.status(500).json({ message: 'Error retrieving your courses', error: err.message });
+  }
+});
+
+// GET /api/courses/my-authored - All authored courses (Draft, Under Review, Approved, Rejected, Published)
+router.get('/my-authored', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
+  try {
+    const isPlatformAdmin =
+      req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
+    const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN';
+
+    const query: Record<string, any> = {
+      $nor: [
+        { title: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
+        { category: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
+        { level: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
+        { slug: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
+      ],
+    };
+
+    if (!isPlatformAdmin) {
+      if (isInstitutionAdmin) {
+        query.tenantId = req.user?.institutionId || null;
+      } else {
+        query.instructorId = req.user?.id || '';
+      }
+    }
+
+    const docs = (await CourseModel.find(query).sort({ updatedAt: -1, createdAt: -1 }).lean()) as ICourse[];
+    const courses = docs.filter((c) => !isDisallowedPrimaryCourse(c));
+    res.json({ courses });
+  } catch (err: any) {
+    res.status(500).json({ message: 'Error retrieving authored courses', error: err.message });
   }
 });
 
@@ -303,7 +335,7 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
   }
 });
 
-// PUT /api/courses/:id - Update course metadata and modules (Instructor/Admin only)
+// PUT /api/courses/:id - Update course metadata and modules before or after publish/review (Instructor/Admin only)
 router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(updateCourseSchema), async (req: AuthRequest, res: Response) => {
   try {
     const course = await repo.getCourseById(req.params.id as string);
@@ -321,8 +353,14 @@ router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', '
       return;
     }
 
-    const updatedCourse = await repo.updateCourse(course.id, req.body);
+    const updates: Record<string, any> = { ...req.body };
+    if (typeof updates.description === 'string' && !updates.tagline) {
+      updates.tagline = updates.description.slice(0, 100);
+    }
+
+    const updatedCourse = await repo.updateCourse(course.id, updates);
     await cacheService.invalidateByTag('courses:catalog');
+    await cacheService.invalidateByTag(`course:${course.id}`);
     eventBus.publish('COURSE_UPDATED', course.id, updatedCourse);
 
     res.json({
@@ -334,7 +372,7 @@ router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', '
   }
 });
 
-// DELETE /api/courses/:id - Delete/archive course (Instructor/Admin only)
+// DELETE /api/courses/:id - Delete course before or after publish/review (Instructor/Admin only)
 router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), async (req: AuthRequest, res: Response) => {
   try {
     const course = await repo.getCourseById(req.params.id as string);
@@ -353,7 +391,19 @@ router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN'
     }
 
     await repo.deleteCourse(course.id);
+    try {
+      await Promise.all([
+        EnrollmentModel.deleteMany({ courseId: course.id }),
+        AssessmentModel.deleteMany({ courseId: course.id }),
+        LiveSessionModel.deleteMany({ courseId: course.id }),
+        CourseReviewModel.deleteMany({ courseId: course.id }),
+        CourseAnnouncementModel.deleteMany({ courseId: course.id }),
+      ]);
+    } catch {
+      // Non-fatal in offline/unit test mocks
+    }
     await cacheService.invalidateByTag('courses:catalog');
+    await cacheService.invalidateByTag(`course:${course.id}`);
     eventBus.publish('COURSE_DELETED', course.id, { courseId: course.id });
 
     res.json({

@@ -39,6 +39,7 @@ export type AppPage =
   | 'teacher-studio'
   | 'institution-register'
   | 'admin-dashboard'
+  | 'institution-admin'
   | 'live-classroom'
   | 'lesson-player'
   | 'exam-player'
@@ -113,6 +114,8 @@ const pageToPath = (page: AppPage, context: { selectedCourseId: string | null; s
       return '/institution/register';
     case 'admin-dashboard':
       return '/admin';
+    case 'institution-admin':
+      return '/institution-admin';
     case 'live-classroom':
       return '/live-classroom';
     case 'lesson-player':
@@ -137,6 +140,7 @@ const pathToPage = (pathname: string): AppPage => {
   if (pathname === '/teacher-studio') return 'teacher-studio';
   if (pathname === '/institution/register') return 'institution-register';
   if (pathname === '/admin') return 'admin-dashboard';
+  if (pathname === '/institution-admin') return 'institution-admin';
   if (pathname === '/live-classroom') return 'live-classroom';
   if (pathname.startsWith('/lessons/')) return 'lesson-player';
   if (pathname.startsWith('/exams/')) return 'exam-player';
@@ -270,12 +274,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.setItem('edusphere_token', res.token);
     }
     setCurrentUser(res.user);
-    if (res.user.activeRole === 'PLATFORM_ADMIN' || res.user.activeRole === 'INSTITUTION_ADMIN') {
-      if (res.user.institutionalRole === 'PRINCIPAL') {
-        setCurrentPage('principal-console');
-      } else {
-        setCurrentPage('admin-dashboard');
-      }
+    if (res.user.activeRole === 'PLATFORM_ADMIN') {
+      setCurrentPage('admin-dashboard');
+    } else if (res.user.activeRole === 'INSTITUTION_ADMIN') {
+      setCurrentPage(res.user.institutionalRole === 'PRINCIPAL' ? 'principal-console' : 'institution-admin');
     } else if (res.user.activeRole === 'INSTRUCTOR') {
       setCurrentPage('teacher-studio');
     } else {
@@ -311,12 +313,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         localStorage.setItem('edusphere_token', res.token);
       }
       setCurrentUser(res.user);
-      if (role === 'PLATFORM_ADMIN' || role === 'INSTITUTION_ADMIN') {
-        if (res.user.institutionalRole === 'PRINCIPAL') {
-          setCurrentPage('principal-console');
-        } else {
-          setCurrentPage('admin-dashboard');
-        }
+      if (role === 'PLATFORM_ADMIN') {
+        setCurrentPage('admin-dashboard');
+      } else if (role === 'INSTITUTION_ADMIN') {
+        setCurrentPage(res.user.institutionalRole === 'PRINCIPAL' ? 'principal-console' : 'institution-admin');
       } else if (role === 'INSTRUCTOR') {
         setCurrentPage('teacher-studio');
       } else {

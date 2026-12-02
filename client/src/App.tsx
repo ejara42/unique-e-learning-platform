@@ -75,8 +75,8 @@ export const App: React.FC = () => {
           >
             <Routes>
               <Route path="/" element={<LandingPage />} />
-              <Route path="/login" element={<AuthPage initialMode="signin" />} />
-              <Route path="/register" element={<AuthPage initialMode="signup" />} />
+              <Route path="/login" element={<AuthPage key="auth-signin" initialMode="signin" />} />
+              <Route path="/register" element={<AuthPage key="auth-signup" initialMode="signup" />} />
 
               <Route
                 path="/dashboard"
@@ -126,11 +126,24 @@ export const App: React.FC = () => {
                 path="/admin"
                 element={
                   <RoleGuard
-                    allowedRoles={['INSTITUTION_ADMIN', 'PLATFORM_ADMIN']}
-                    workspaceName="Platform & Institutional Administration Console"
-                    description="Manage multi-tenant institutions, review student admissions, approve course offerings, and audit security telemetry."
+                    allowedRoles={['PLATFORM_ADMIN']}
+                    workspaceName="Platform Super Admin Console"
+                    description="Create, approve, and suspend tenant organizations, manage platform administrators, and audit global compliance telemetry."
                   >
                     <AdminDashboard />
+                  </RoleGuard>
+                }
+              />
+
+              <Route
+                path="/institution-admin"
+                element={
+                  <RoleGuard
+                    allowedRoles={['INSTITUTION_ADMIN']}
+                    workspaceName="Institution Admin Dashboard"
+                    description="Manage your organization's instructors, students, course approvals, exam reviews, enrollments, and custom branding."
+                  >
+                    <PrincipalConsolePage />
                   </RoleGuard>
                 }
               />
@@ -139,7 +152,7 @@ export const App: React.FC = () => {
                 path="/principal"
                 element={
                   <RoleGuard
-                    allowedRoles={['INSTITUTION_ADMIN', 'PLATFORM_ADMIN']}
+                    allowedRoles={['INSTITUTION_ADMIN']}
                     workspaceName="Principal Leadership & Governance Console"
                     description="Curriculum quality gate, teacher supervision, student intervention telemetry, and institutional announcements."
                   >

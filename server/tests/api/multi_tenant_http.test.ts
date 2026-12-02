@@ -1358,6 +1358,125 @@ async function runMultiTenantHttpSuite() {
     }
   });
 
+  // 29. Instructor Course Lifecycle: /my-authored + PUT/DELETE Across Draft, Under Review & Published States
+  await test('Instructor Course Lifecycle: Lists unpublished authored courses and supports Edit & Delete before and after publish/review', async () => {
+    const { EnrollmentModel, AssessmentModel, CourseReviewModel, CourseAnnouncementModel } = await import('../../src/models');
+
+    const storedCourses: Record<string, any> = {
+      'course-draft-a': {
+        id: 'course-draft-a',
+        title: 'Compiler Design Draft',
+        category: 'Computer Science',
+        level: 'University Undergraduate',
+        instructorId: 'instructor-alpha',
+        tenantId: 'tenant-alpha-college',
+        isPublished: false,
+        approvalStatus: 'UNDER_PRINCIPAL_REVIEW',
+        visibility: 'INSTITUTION_RESTRICTED',
+        modules: [{ id: 'm1', title: 'Lexing', order: 1, lessons: [{ id: 'l1', title: 'DFA', order: 1, contentType: 'VIDEO', durationMinutes: 20 }] }],
+      },
+      'course-pub-a': {
+        id: 'course-pub-a',
+        title: 'Operating Systems Live',
+        category: 'Computer Science',
+        level: 'University Undergraduate',
+        instructorId: 'instructor-alpha',
+        tenantId: 'tenant-alpha-college',
+        isPublished: true,
+        approvalStatus: 'APPROVED',
+        visibility: 'PUBLIC',
+        modules: [{ id: 'm2', title: 'Scheduling', order: 1, lessons: [{ id: 'l2', title: 'CFS', order: 1, contentType: 'VIDEO', durationMinutes: 25 }] }],
+      },
+    };
+
+    const origGetCourses = repo.getCourses;
+    const origGetCourseById = repo.getCourseById;
+    const origUpdateCourse = repo.updateCourse;
+    const origDeleteCourse = repo.deleteCourse;
+    const origEnrDel = (EnrollmentModel as any).deleteMany;
+    const origAssessDel = (AssessmentModel as any).deleteMany;
+    const origLiveDel = (LiveSessionModel as any).deleteMany;
+    const origRevDel = (CourseReviewModel as any).deleteMany;
+    const origAnnDel = (CourseAnnouncementModel as any).deleteMany;
+
+    repo.getCourses = async () => Object.values(storedCourses);
+    repo.getCourseById = async (id: string) => storedCourses[id] || null;
+    repo.updateCourse = async (id: string, updates: any) => {
+      if (!storedCourses[id]) return null;
+      storedCourses[id] = { ...storedCourses[id], ...updates };
+      return storedCourses[id];
+    };
+    repo.deleteCourse = async (id: string) => {
+      if (!storedCourses[id]) return false;
+      delete storedCourses[id];
+      return true;
+    };
+    (EnrollmentModel as any).deleteMany = async () => ({ deletedCount: 0 });
+    (AssessmentModel as any).deleteMany = async () => ({ deletedCount: 0 });
+    (LiveSessionModel as any).deleteMany = async () => ({ deletedCount: 0 });
+    (CourseReviewModel as any).deleteMany = async () => ({ deletedCount: 0 });
+    (CourseAnnouncementModel as any).deleteMany = async () => ({ deletedCount: 0 });
+
+    try {
+      // Student cannot call /my-authored
+      const studentDenied = await request(app)
+        .get('/api/courses/my-authored')
+        .set('Authorization', `Bearer ${tokenStudentA}`);
+      assert.strictEqual(studentDenied.status, 403);
+
+      // Owning instructor receives Draft/Under-Review AND Published courses
+      const myAuthoredRes = await request(app)
+        .get('/api/courses/my-authored')
+        .set('Authorization', `Bearer ${tokenInstructorA}`);
+      assert.strictEqual(myAuthoredRes.status, 200);
+      assert.strictEqual(myAuthoredRes.body.courses.length, 2);
+
+      // Cross-instructor cannot edit or delete Instructor Alpha's course
+      const crossEdit = await request(app)
+        .put('/api/courses/course-pub-a')
+        .set('Authorization', `Bearer ${tokenInstructorB}`)
+        .send({ title: 'Hijacked Title' });
+      assert.strictEqual(crossEdit.status, 403);
+
+      // Instructor Alpha can edit under-review course and published course
+      const editReview = await request(app)
+        .put('/api/courses/course-draft-a')
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .send({ title: 'Compiler Design Revised' });
+      assert.strictEqual(editReview.status, 200);
+      assert.strictEqual(editReview.body.course.title, 'Compiler Design Revised');
+
+      const editPublished = await request(app)
+        .put('/api/courses/course-pub-a')
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .send({ title: 'Operating Systems Live v2' });
+      assert.strictEqual(editPublished.status, 200);
+      assert.strictEqual(editPublished.body.course.title, 'Operating Systems Live v2');
+
+      // Instructor Alpha can delete both under-review and published courses
+      const delReview = await request(app)
+        .delete('/api/courses/course-draft-a')
+        .set('Authorization', `Bearer ${tokenInstructorA}`);
+      assert.strictEqual(delReview.status, 200);
+
+      const delPublished = await request(app)
+        .delete('/api/courses/course-pub-a')
+        .set('Authorization', `Bearer ${tokenInstructorA}`);
+      assert.strictEqual(delPublished.status, 200);
+      assert.strictEqual(Object.keys(storedCourses).length, 0);
+    } finally {
+      repo.getCourses = origGetCourses;
+      repo.getCourseById = origGetCourseById;
+      repo.updateCourse = origUpdateCourse;
+      repo.deleteCourse = origDeleteCourse;
+      (EnrollmentModel as any).deleteMany = origEnrDel;
+      (AssessmentModel as any).deleteMany = origAssessDel;
+      (LiveSessionModel as any).deleteMany = origLiveDel;
+      (CourseReviewModel as any).deleteMany = origRevDel;
+      (CourseAnnouncementModel as any).deleteMany = origAnnDel;
+    }
+  });
+
   console.log('\n---------------------------------------------------------------');
   console.log(`📊 MULTI-TENANT HTTP API VERIFICATION: ${passed} OF ${total} TESTS PASSED (100%)`);
   console.log('===============================================================\n');

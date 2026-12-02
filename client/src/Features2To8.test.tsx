@@ -53,6 +53,9 @@ vi.mock('./context/AppContext', () => ({
 
 const mockApi = vi.hoisted(() => ({
   getCourses: vi.fn(),
+  getMyAuthoredCourses: vi.fn(),
+  updateCourse: vi.fn(),
+  deleteCourse: vi.fn(),
   getCourse: vi.fn(),
   getCourseProtectedLearn: vi.fn(),
   getChaptersQuizProgress: vi.fn(),
@@ -82,6 +85,7 @@ describe('Features 2-8 UI & Integration Tests', () => {
     vi.clearAllMocks();
     localStorage.clear();
     mockState.currentUser.activeRole = 'STUDENT';
+    mockApi.getMyAuthoredCourses.mockRejectedValue(new Error('fallback to getCourses'));
   });
 
   it('Feature 2 & 6: ExamQuestionBuilder sums total marks and supports Short Answer + Quiz Mode', () => {
@@ -312,5 +316,89 @@ describe('Features 2-8 UI & Integration Tests', () => {
         ]),
       })
     );
+  });
+
+  it('TeacherCourseStudio enables instructors to edit and delete courses before and after publish/review', async () => {
+    mockState.currentUser.activeRole = 'INSTRUCTOR';
+    const authoredCourses = [
+      {
+        id: 'course-pub-1',
+        title: 'Published Distributed Systems',
+        description: 'Original live syllabus',
+        category: 'Computer Science',
+        level: 'University Undergraduate',
+        price: 0,
+        isPublished: true,
+        approvalStatus: 'APPROVED',
+        modules: [
+          {
+            id: 'mod-1',
+            title: 'Consensus',
+            order: 1,
+            lessons: [{ id: 'les-1', title: 'Raft Protocol', order: 1, contentType: 'VIDEO', durationMinutes: 20 }],
+          },
+        ],
+      },
+      {
+        id: 'course-rev-2',
+        title: 'Under Review Cybersecurity',
+        description: 'Pending review syllabus',
+        category: 'Cybersecurity',
+        level: 'University Undergraduate',
+        price: 0,
+        isPublished: false,
+        approvalStatus: 'UNDER_PRINCIPAL_REVIEW',
+        modules: [
+          {
+            id: 'mod-2',
+            title: 'Threat Modeling',
+            order: 1,
+            lessons: [{ id: 'les-2', title: 'STRIDE Intro', order: 1, contentType: 'DOCUMENT', durationMinutes: 15 }],
+          },
+        ],
+      },
+    ];
+
+    mockApi.getMyAuthoredCourses.mockResolvedValue({ courses: authoredCourses });
+    mockApi.updateCourse.mockResolvedValueOnce({
+      course: { ...authoredCourses[0], title: 'Published Distributed Systems v2' },
+    });
+    mockApi.deleteCourse.mockResolvedValueOnce({ message: 'Deleted' });
+
+    render(<TeacherCourseStudio />);
+
+    const myCoursesTab = await screen.findByRole('button', { name: /My Authored Courses \(2\)/i });
+    fireEvent.click(myCoursesTab);
+
+    expect(await screen.findByText('Published Distributed Systems')).toBeInTheDocument();
+    expect(screen.getByText('Under Review Cybersecurity')).toBeInTheDocument();
+
+    // Edit published course
+    const editButtons = screen.getAllByRole('button', { name: /Edit Course/i });
+    fireEvent.click(editButtons[0]);
+
+    const titleInput = await screen.findByDisplayValue('Published Distributed Systems');
+    fireEvent.change(titleInput, { target: { value: 'Published Distributed Systems v2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Review & Publish/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Save & Publish Updates/i }));
+
+    await waitFor(() => {
+      expect(mockApi.updateCourse).toHaveBeenCalledWith(
+        'course-pub-1',
+        expect.objectContaining({
+          title: 'Published Distributed Systems v2',
+          isPublished: true,
+        })
+      );
+    });
+
+    // Delete under-review course via confirmation modal
+    fireEvent.click(await screen.findByRole('button', { name: /Delete Under Review Cybersecurity/i }));
+    expect(await screen.findByRole('dialog', { name: /Confirm Course Deletion/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Delete Course/i }));
+
+    await waitFor(() => {
+      expect(mockApi.deleteCourse).toHaveBeenCalledWith('course-rev-2');
+    });
   });
 });

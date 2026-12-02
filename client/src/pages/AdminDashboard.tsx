@@ -272,13 +272,16 @@ export const AdminDashboard: React.FC = () => {
                 <MinistryLogo size={14} />
                 <span>Ministry Accredited Control Plane</span>
               </span>
+              <span className="text-xs font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
+                Super Admin Dashboard
+              </span>
               <span className="text-xs text-slate-500 font-semibold">Multi-Tenant Architecture</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
               Institution &amp; Governance Console
             </h1>
             <p className="text-slate-600 text-sm mt-1 m-0">
-              Review accreditation dossiers, onboard universities and academies, and oversee multi-tenant isolation.
+              Create, approve, and suspend organizations, manage platform administrators, and oversee global compliance.
             </p>
           </div>
 

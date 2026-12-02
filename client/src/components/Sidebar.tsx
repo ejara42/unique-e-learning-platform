@@ -22,7 +22,8 @@ export const Sidebar: React.FC = () => {
   const role = currentUser?.activeRole || 'STUDENT';
 
   const isTeacher = role === 'INSTRUCTOR';
-  const isAdmin = role === 'PLATFORM_ADMIN' || role === 'INSTITUTION_ADMIN';
+  const isSuperAdmin = role === 'PLATFORM_ADMIN';
+  const isInstitutionAdmin = role === 'INSTITUTION_ADMIN';
 
   const handleNav = (action: () => void) => {
     action();
@@ -104,7 +105,7 @@ export const Sidebar: React.FC = () => {
           <div className="flex flex-col">
             <div className={sectionLabelClass}>Main Workspace</div>
 
-            {isAdmin ? (
+            {isSuperAdmin ? (
               <>
                 <button
                   type="button"
@@ -113,21 +114,9 @@ export const Sidebar: React.FC = () => {
                 >
                   <div className="flex items-center gap-3">
                     <LayoutDashboard size={18} />
-                    <span>Admin Console</span>
+                    <span>Super Admin Console</span>
                   </div>
                   {currentPage === 'admin-dashboard' && <ChevronRight size={14} className="text-blue-200" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleNav(() => setCurrentPage('principal-console'))}
-                  className={navItemClass(currentPage === 'principal-console')}
-                >
-                  <div className="flex items-center gap-3">
-                    <GraduationCap size={18} />
-                    <span>Principal Console</span>
-                  </div>
-                  {currentPage === 'principal-console' && <ChevronRight size={14} className="text-blue-200" />}
                 </button>
 
                 <button
@@ -139,6 +128,48 @@ export const Sidebar: React.FC = () => {
                     <Building2 size={18} />
                     <span>Onboard Institution</span>
                   </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleNav(() => setCurrentPage('teacher-studio'))}
+                  className={navItemClass(currentPage === 'teacher-studio')}
+                >
+                  <div className="flex items-center gap-3">
+                    <BookOpen size={18} />
+                    <span>Course Studio</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleNav(() => setCurrentPage('live-classroom'))}
+                  className={navItemClass(currentPage === 'live-classroom')}
+                >
+                  <div className="flex items-center gap-3">
+                    <Video size={18} className={currentPage === 'live-classroom' ? 'text-white' : 'text-sky-400'} />
+                    <span>Live Classrooms</span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+                    LIVE
+                  </span>
+                </button>
+              </>
+            ) : isInstitutionAdmin ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleNav(() => setCurrentPage('institution-admin'))}
+                  className={navItemClass(currentPage === 'institution-admin' || currentPage === 'principal-console')}
+                >
+                  <div className="flex items-center gap-3">
+                    <GraduationCap size={18} />
+                    <span>Institution Admin</span>
+                  </div>
+                  {(currentPage === 'institution-admin' || currentPage === 'principal-console') && (
+                    <ChevronRight size={14} className="text-blue-200" />
+                  )}
                 </button>
 
                 <button

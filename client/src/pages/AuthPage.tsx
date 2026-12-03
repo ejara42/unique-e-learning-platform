@@ -267,12 +267,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
       {/* Right Form Panel */}
       <main
         aria-label="Authentication form"
-        className="order-1 lg:order-2 relative flex-1 flex flex-col justify-center items-center p-5 sm:p-10 lg:p-12 bg-mesh-hero lg:min-h-screen"
+        className="order-1 lg:order-2 relative flex-1 flex flex-col justify-center items-center p-5 sm:p-10 lg:p-12 bg-[#F8FAFC] lg:min-h-screen"
         tabIndex={-1}
       >
-        <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern opacity-40 pointer-events-none" />
+        <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern opacity-35 pointer-events-none" />
         <div
-          className="relative z-10 w-full max-w-[490px] bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-3xl shadow-elevated p-6 sm:p-9"
+          className="relative z-10 w-full max-w-[490px] bg-white border border-slate-200/95 ring-1 ring-slate-900/[0.04] rounded-2xl shadow-[0_24px_56px_-16px_rgba(15,23,42,0.12)] p-6 sm:p-9"
         >
           {/* Header Tagline */}
           <div className="mb-5">

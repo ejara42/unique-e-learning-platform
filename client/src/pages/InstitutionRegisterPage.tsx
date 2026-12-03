@@ -125,7 +125,7 @@ export const InstitutionRegisterPage: React.FC = () => {
           className="max-w-3xl mx-auto"
         >
           {/* Header */}
-          <div className="mb-7 p-6 sm:p-7 rounded-3xl border border-slate-200/85 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/45 shadow-soft">
+          <div className="mb-7 p-6 sm:p-7 rounded-2xl border border-slate-200/90 border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] bg-white shadow-xs">
             <div className="flex flex-wrap items-center gap-2.5 mb-2.5">
               <span className="inline-flex items-center gap-1.5 bg-white border border-blue-200/80 text-slate-900 px-3 py-1 rounded-full text-xs font-bold shadow-xs">
                 <MinistryLogo size={14} />

@@ -183,10 +183,9 @@ export const PrincipalConsolePage: React.FC = () => {
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
         {/* Principal Header */}
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.24 }}
-          className="rounded-3xl border border-slate-200/85 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/45 px-6 py-6 sm:px-7 sm:py-7 mb-7 shadow-soft flex flex-wrap justify-between items-center gap-4"
+          className="rounded-2xl border border-slate-200/90 border-l-4 border-l-indigo-600 ring-1 ring-slate-900/[0.03] bg-white px-6 py-6 sm:px-7 sm:py-7 mb-7 shadow-xs flex flex-wrap justify-between items-center gap-4"
         >
           <div>
             <div className="flex flex-wrap items-center gap-2.5 mb-2">

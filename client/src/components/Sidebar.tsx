@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
-  const { currentPage, setCurrentPage, currentUser, logoutUser, sidebarOpen, setSidebarOpen, openVerification } = useApp();
+  const { currentPage, setCurrentPage, currentUser, logoutUser, sidebarOpen, setSidebarOpen, openVerification, activeTenant } = useApp();
   const role = currentUser?.activeRole || 'STUDENT';
 
   const isTeacher = role === 'INSTRUCTOR';
@@ -36,12 +36,14 @@ export const Sidebar: React.FC = () => {
     cn(
       'flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 mb-1 text-left outline-none border-l-[3px] cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-400',
       isActive
-        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-lg shadow-blue-600/25 border-blue-300'
-        : 'bg-transparent text-slate-400 font-medium border-transparent hover:bg-white/[0.06] hover:text-white'
+        ? isInstitutionAdmin
+          ? 'bg-teal-500/15 text-white font-semibold border-teal-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+          : 'bg-blue-500/15 text-white font-semibold border-blue-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+        : 'bg-transparent text-slate-400 font-medium border-transparent hover:bg-white/[0.05] hover:text-slate-100'
     );
 
   const sectionLabelClass =
-    'text-[10px] font-extrabold text-slate-500 uppercase tracking-[0.12em] px-3.5 pt-4 pb-2 flex items-center gap-1.5';
+    'text-[10px] font-bold text-slate-500 uppercase tracking-[0.14em] px-3.5 pt-4 pb-2 flex items-center gap-1.5';
 
   return (
     <>
@@ -56,7 +58,7 @@ export const Sidebar: React.FC = () => {
 
       <aside
         className={cn(
-          'w-[268px] shrink-0 bg-gradient-to-b from-slate-950 via-[#0d1424] to-slate-950 text-white border-r border-slate-800/80 flex flex-col justify-between p-5 z-50 fixed inset-y-0 left-0 md:sticky md:top-0 md:h-screen overflow-y-auto transition-transform duration-200 ease-out',
+          'w-[268px] shrink-0 bg-[#0B1120] text-white border-r border-slate-800/90 flex flex-col justify-between p-5 z-50 fixed inset-y-0 left-0 md:sticky md:top-0 md:h-screen overflow-y-auto transition-transform duration-200 ease-out',
           sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0'
         )}
       >
@@ -92,11 +94,19 @@ export const Sidebar: React.FC = () => {
           </div>
 
           {/* Institution Tenant Pill if user belongs to an institution */}
-          {(currentUser?.institutionalTitle || currentUser?.institutionId) && (
-            <div className="flex items-center gap-2 bg-indigo-500/15 border border-indigo-400/25 rounded-lg px-2.5 py-1.5 mb-4 text-xs text-indigo-200 font-semibold">
-              <Building2 size={13} className="text-indigo-400 shrink-0" />
+          {(activeTenant?.name || currentUser?.institutionalTitle || currentUser?.institutionId) && (
+            <div className="flex items-center gap-2 bg-white/[0.05] border border-white/10 rounded-xl px-2.5 py-2 mb-4 text-xs text-slate-200 font-semibold">
+              {activeTenant?.branding?.logoUrl ? (
+                <img
+                  src={activeTenant.branding.logoUrl}
+                  alt={activeTenant.name}
+                  className="w-5 h-5 rounded-md object-contain bg-white p-0.5 shrink-0"
+                />
+              ) : (
+                <Building2 size={13} className="text-teal-400 shrink-0" />
+              )}
               <span className="truncate">
-                {currentUser.institutionalTitle || currentUser.institutionId}
+                {activeTenant?.name || currentUser?.institutionalTitle || currentUser?.institutionId}
               </span>
             </div>
           )}

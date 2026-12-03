@@ -239,27 +239,37 @@ export const LandingPage: React.FC = () => {
               </div>
             </motion.div>
 
-            {/* Right Column: Layered Academic Showcase Stage */}
+            {/* Right Column: Editorial Academic Showcase Stage */}
             <motion.div
-              initial={{ opacity: 0, y: 18 }}
+              initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.08 }}
+              transition={{ duration: 0.35, delay: 0.06 }}
               className="lg:col-span-5 relative"
             >
-              <div
-                aria-hidden="true"
-                className="absolute -inset-4 bg-gradient-to-tr from-blue-600/15 via-indigo-500/10 to-sky-400/15 rounded-3xl blur-2xl pointer-events-none"
-              />
-
-              <div className="relative rounded-3xl overflow-hidden border border-slate-200/90 shadow-elevated bg-white">
-                <div className="relative w-full aspect-[16/10] overflow-hidden bg-slate-100">
+              <div className="relative rounded-2xl overflow-hidden border border-slate-200/95 ring-1 ring-slate-900/[0.04] shadow-[0_24px_48px_-16px_rgba(15,23,42,0.14)] bg-white p-2">
+                <div className="relative w-full aspect-[16/10] overflow-hidden rounded-xl bg-slate-100">
                   {!heroImageError ? (
-                    <img
-                      src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1000&q=80"
-                      alt="University students collaborating in academic session"
-                      onError={() => setHeroImageError(true)}
-                      className="w-full h-full object-cover block"
-                    />
+                    <>
+                      <img
+                        src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1000&q=80"
+                        alt="University students collaborating in academic session"
+                        onError={() => setHeroImageError(true)}
+                        className="w-full h-full object-cover block"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/65 via-slate-950/20 to-transparent pointer-events-none"
+                      />
+                      <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 text-white">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-slate-950/75 backdrop-blur-sm border border-white/15 px-2.5 py-1 rounded-lg">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                          <span>Multi-Tenant Campus Network</span>
+                        </span>
+                        <span className="text-[11px] font-mono text-white/90 bg-slate-950/65 backdrop-blur-sm px-2 py-0.5 rounded-md border border-white/15">
+                          SHA-256 Verified
+                        </span>
+                      </div>
+                    </>
                   ) : (
                     <div className="w-full h-full bg-mesh-dark flex flex-col items-center justify-center p-8 text-center text-white">
                       <GraduationCap size={44} className="text-blue-400 mb-3" />
@@ -272,22 +282,22 @@ export const LandingPage: React.FC = () => {
                 </div>
 
                 {/* Live Platform Indicators Strip */}
-                <div className="p-4 sm:p-5 bg-white border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
-                    <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <div className="pt-2.5 pb-1 px-1 grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80">
+                  <div className="flex items-center gap-2.5 px-3 py-2">
+                    <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
                       <Video size={15} />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-slate-900 truncate">Live Interactive Rooms</div>
+                      <div className="text-xs font-bold text-slate-900 truncate">Live Interactive Rooms</div>
                       <div className="text-[11px] text-slate-500">Low-latency WebRTC</div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <div className="flex items-center gap-2.5 px-3 py-2">
+                    <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 border border-teal-100 flex items-center justify-center shrink-0">
                       <FileCheck2 size={15} />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-slate-900 truncate">Integrity Telemetry</div>
+                      <div className="text-xs font-bold text-slate-900 truncate">Integrity Telemetry</div>
                       <div className="text-[11px] text-slate-500">Anti-cheating verified</div>
                     </div>
                   </div>
@@ -346,23 +356,22 @@ export const LandingPage: React.FC = () => {
                     }
                   }}
                   className={cn(
-                    'relative overflow-hidden bg-white rounded-2xl p-5 border flex flex-col justify-between cursor-pointer transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-blue-600',
+                    'relative overflow-hidden bg-white rounded-2xl p-5 border ring-1 flex flex-col justify-between cursor-pointer transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-blue-600',
                     isActive
-                      ? 'border-blue-600 shadow-elevated ring-2 ring-blue-600/20'
-                      : 'border-slate-200/90 shadow-soft hover:border-slate-300 hover:shadow-elevated'
+                      ? 'border-blue-600 ring-blue-600/20 shadow-elevated bg-blue-50/15'
+                      : 'border-slate-200/95 ring-slate-900/[0.03] shadow-xs hover:border-slate-300 hover:shadow-soft'
                   )}
                 >
-                  <div className={cn('absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r', cat.accent, isActive ? 'opacity-100' : 'opacity-65')} />
                   <div>
                     <div
                       className={cn(
-                        'w-11 h-11 rounded-xl border flex items-center justify-center mb-4 transition-colors shadow-xs',
-                        isActive ? 'bg-blue-600 text-white border-blue-600' : cat.iconBg
+                        'w-10 h-10 rounded-xl border flex items-center justify-center mb-4 transition-colors',
+                        isActive ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : cat.iconBg
                       )}
                     >
                       {cat.icon}
                     </div>
-                    <div className="font-extrabold text-sm sm:text-base text-slate-950 mb-1.5">
+                    <div className="font-bold text-sm sm:text-base text-slate-950 tracking-tight mb-1.5">
                       {cat.label}
                     </div>
                     <div className="text-xs sm:text-sm text-slate-600 leading-relaxed">
@@ -372,8 +381,8 @@ export const LandingPage: React.FC = () => {
 
                   <div
                     className={cn(
-                      'mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs font-bold',
-                      isActive ? 'text-blue-700' : 'text-slate-500'
+                      'mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs font-semibold',
+                      isActive ? 'text-blue-700 font-bold' : 'text-slate-500'
                     )}
                   >
                     <span>{isActive ? 'Filtered View Active' : 'Filter by this tier'}</span>
@@ -415,23 +424,24 @@ export const LandingPage: React.FC = () => {
           </div>
 
           <div className="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+            <div aria-hidden="true" className="hidden lg:block absolute top-11 left-16 right-16 h-px bg-slate-200 pointer-events-none" />
             {architectureSteps.map((item) => (
               <div
                 key={item.step}
-                className="relative bg-slate-50/75 hover:bg-white rounded-2xl border border-slate-200/85 hover:border-blue-200 p-6 shadow-xs hover:shadow-elevated transition-all duration-200 group"
+                className="relative bg-white rounded-2xl border border-slate-200/90 ring-1 ring-slate-900/[0.03] hover:border-slate-300 p-6 shadow-xs hover:shadow-soft transition-all duration-200 group"
               >
                 <div className="flex items-center justify-between mb-4">
-                  <div className={cn('w-11 h-11 rounded-xl border flex items-center justify-center shadow-xs', item.color)}>
+                  <div className={cn('w-10 h-10 rounded-xl border flex items-center justify-center', item.color)}>
                     {item.icon}
                   </div>
-                  <span className="text-2xl font-black text-slate-200 group-hover:text-blue-100 transition-colors select-none">
+                  <span className="text-sm font-mono font-bold text-slate-400 bg-slate-50 border border-slate-200/80 px-2.5 py-0.5 rounded-lg tabular-nums group-hover:text-blue-700 group-hover:border-blue-200 transition-colors select-none">
                     {item.step}
                   </span>
                 </div>
-                <div className="text-[11px] font-extrabold text-blue-700 uppercase tracking-wider mb-1">
+                <div className="text-[11px] font-bold text-blue-700 uppercase tracking-[0.08em] mb-1">
                   Step {item.step}
                 </div>
-                <h3 className="text-base font-extrabold text-slate-950 mb-2">
+                <h3 className="text-base font-bold text-slate-950 tracking-tight mb-2">
                   {item.title}
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">

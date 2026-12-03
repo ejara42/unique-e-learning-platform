@@ -719,10 +719,9 @@ export const TeacherCourseStudio: React.FC = () => {
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
         {/* Header Section */}
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22 }}
-          className="mb-7 p-6 sm:p-7 rounded-3xl border border-slate-200/85 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/45 shadow-soft"
+          className="mb-7 p-6 sm:p-7 rounded-2xl border border-slate-200/90 border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] bg-white shadow-xs"
         >
           <div className="flex items-center gap-2 mb-2">
             <span className="inline-flex items-center gap-1.5 bg-blue-50 text-blue-700 border border-blue-200/80 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
@@ -763,14 +762,14 @@ export const TeacherCourseStudio: React.FC = () => {
         </div>
 
         {/* Workspace Mode Switcher Tabs */}
-        <div className="flex flex-wrap gap-3 mb-6 border-b border-slate-200 pb-3.5">
+        <div className="flex flex-wrap gap-2.5 mb-6 border-b border-slate-200 pb-3.5">
           <button
             type="button"
             onClick={() => setActiveTab('creator')}
             className={cn(
               'px-4 py-2 rounded-xl text-sm flex items-center gap-2 cursor-pointer transition-all',
               activeTab === 'creator'
-                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm shadow-blue-600/25 border-0'
+                ? 'bg-slate-950 text-white font-semibold shadow-xs border border-slate-950'
                 : 'bg-white text-slate-700 font-semibold border border-slate-200 hover:bg-slate-50 shadow-xs'
             )}
           >
@@ -781,9 +780,9 @@ export const TeacherCourseStudio: React.FC = () => {
             type="button"
             onClick={() => setActiveTab('my-courses')}
             className={cn(
-              'px-4 py-2 rounded-xl text-sm flex items-center gap-2 cursor-pointer transition-all',
+              'px-4 py-2 rounded-xl text-sm flex items-center gap-2 cursor-pointer transition-all tabular-nums',
               activeTab === 'my-courses'
-                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm shadow-blue-600/25 border-0'
+                ? 'bg-slate-950 text-white font-semibold shadow-xs border border-slate-950'
                 : 'bg-white text-slate-700 font-semibold border border-slate-200 hover:bg-slate-50 shadow-xs'
             )}
           >
@@ -796,7 +795,7 @@ export const TeacherCourseStudio: React.FC = () => {
             className={cn(
               'px-4 py-2 rounded-xl text-sm flex items-center gap-2 cursor-pointer transition-all',
               activeTab === 'exams'
-                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm shadow-blue-600/25 border-0'
+                ? 'bg-slate-950 text-white font-semibold shadow-xs border border-slate-950'
                 : 'bg-white text-slate-700 font-semibold border border-slate-200 hover:bg-slate-50 shadow-xs'
             )}
           >

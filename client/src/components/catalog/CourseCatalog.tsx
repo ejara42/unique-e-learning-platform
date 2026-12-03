@@ -353,7 +353,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                   <motion.span
                     layoutId={`catalog-category-${categoryLayoutGroupId}`}
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 shadow-sm shadow-blue-600/20"
+                    className="absolute inset-0 rounded-full bg-slate-950 shadow-xs"
                     aria-hidden="true"
                   />
                 )}
@@ -417,17 +417,17 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
           <button
             type="button"
             onClick={() => refetch()}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold text-xs shadow-sm hover:from-blue-700 hover:to-indigo-700 transition-all cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-all cursor-pointer"
           >
             Retry Connection
           </button>
         </div>
       ) : filteredCourses.length === 0 ? (
-        <div className="glass-panel rounded-3xl p-12 text-center max-w-xl mx-auto border-dashed border-2 border-slate-300/80 shadow-soft">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-600 border border-blue-200/70 ring-8 ring-blue-50/50 flex items-center justify-center mx-auto mb-4">
-            <BookOpen className="w-7 h-7" />
+        <div className="glass-panel rounded-3xl p-12 text-center max-w-xl mx-auto border border-slate-200/90 shadow-soft">
+          <div className="w-14 h-14 rounded-2xl bg-slate-50 text-blue-600 border border-slate-200 flex items-center justify-center mx-auto mb-4 shadow-xs">
+            <BookOpen className="w-6 h-6" />
           </div>
-          <h3 className="text-xl font-extrabold text-slate-950 mb-2">
+          <h3 className="text-xl font-bold text-slate-950 mb-2 tracking-tight">
             No matching courses found
           </h3>
           <p className="text-sm text-slate-500 mb-6 leading-relaxed">
@@ -436,7 +436,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
           <button
             type="button"
             onClick={handleClearFilters}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold text-sm shadow-sm hover:from-blue-700 hover:to-indigo-700 transition-all cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-xs transition-all cursor-pointer"
           >
             Reset All Filters
           </button>
@@ -467,12 +467,12 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                 key={course.id}
                 layout
                 variants={{
-                  hidden: { opacity: 0, y: 14 },
-                  visible: { opacity: 1, y: 0, transition: { duration: 0.28 } },
+                  hidden: { opacity: 0, y: 12 },
+                  visible: { opacity: 1, y: 0, transition: { duration: 0.24 } },
                 }}
-                whileHover={{ y: -5, transition: { duration: 0.2 } }}
+                whileHover={{ y: -4, transition: { duration: 0.18 } }}
                 onClick={() => handleCardClick(course.id)}
-                className="group cursor-pointer glass-card rounded-2xl overflow-hidden flex flex-col justify-between h-full"
+                className="group cursor-pointer bg-white border border-slate-200/95 ring-1 ring-slate-900/[0.03] hover:border-slate-300 shadow-xs hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.12)] rounded-2xl overflow-hidden flex flex-col justify-between h-full transition-all duration-200"
               >
                 <div>
                   {/* Clean Image Stage */}
@@ -482,6 +482,10 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                       title={course.title}
                       category={course.category}
                     />
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-slate-950/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
+                    />
                   </div>
 
                   {/* Body Content */}
@@ -490,16 +494,16 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                       {/* Category, Level & Rating Bar */}
                       <div className="flex items-center justify-between gap-2 mb-2.5">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] font-extrabold tracking-wider uppercase text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                          <span className="text-[11px] font-bold tracking-[0.04em] uppercase text-blue-700 bg-blue-50/90 px-2.5 py-0.5 rounded-md border border-blue-100">
                             {course.category}
                           </span>
                           {course.level && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/70">
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/70">
                               {course.level}
                             </span>
                           )}
                         </div>
-                        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200/70 text-xs font-bold text-slate-800 shrink-0">
+                        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50/90 border border-amber-200/70 text-xs font-bold text-slate-800 shrink-0 tabular-nums">
                           <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                           <span>{(course.rating || 5.0).toFixed(1)}</span>
                           <span className="text-slate-500 font-medium">
@@ -509,7 +513,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                       </div>
 
                       {/* Course Title */}
-                      <h3 className="font-extrabold text-base sm:text-lg text-slate-950 leading-snug group-hover:text-blue-700 transition-colors line-clamp-2 mb-2">
+                      <h3 className="font-bold text-base sm:text-[1.06rem] text-slate-950 tracking-tight leading-snug group-hover:text-blue-700 transition-colors line-clamp-2 mb-2">
                         {course.title}
                       </h3>
 
@@ -522,11 +526,11 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                     {/* Instructor & Institution Row */}
                     <div className="pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0 flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-full bg-gradient-to-br from-slate-800 to-slate-950 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                        <div className="w-7 h-7 rounded-full bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                           {(course.instructorName || 'F').charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-bold text-slate-800 truncate">{course.instructorName}</div>
+                          <div className="font-semibold text-slate-800 truncate">{course.instructorName}</div>
                           {course.institutionName ? (
                             <div className="flex items-center gap-1 text-[11px] text-slate-500 truncate">
                               <Building2 className="w-3 h-3 text-blue-600 shrink-0" />
@@ -539,11 +543,11 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                       </div>
 
                       {course.price === 0 ? (
-                        <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-extrabold text-xs shrink-0">
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-xs shrink-0">
                           Free
                         </span>
                       ) : (
-                        <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-extrabold text-xs shrink-0 tabular-nums">
+                        <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-xs shrink-0 tabular-nums">
                           ${course.price}
                         </span>
                       )}
@@ -552,19 +556,19 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                 </div>
 
                 {/* Footer Bar */}
-                <div className="px-5 py-3 bg-slate-50/85 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                  <div className="flex items-center gap-3.5">
-                    <span className="flex items-center gap-1.5 font-semibold">
+                <div className="px-5 py-3 bg-slate-50/75 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                  <div className="flex items-center gap-3.5 tabular-nums">
+                    <span className="flex items-center gap-1.5 font-medium">
                       <Clock className="w-3.5 h-3.5 text-slate-400" />
                       {course.durationHours || 12}h
                     </span>
-                    <span className="flex items-center gap-1.5 font-semibold">
+                    <span className="flex items-center gap-1.5 font-medium">
                       <TrendingUp className="w-3.5 h-3.5 text-slate-400" />
                       {(course.enrolledCount || 0).toLocaleString()} enrolled
                     </span>
                   </div>
 
-                  <span className="inline-flex items-center gap-1 text-blue-700 font-bold group-hover:translate-x-1 transition-transform">
+                  <span className="inline-flex items-center gap-1 text-blue-700 font-semibold group-hover:translate-x-1 transition-transform">
                     Explore
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>

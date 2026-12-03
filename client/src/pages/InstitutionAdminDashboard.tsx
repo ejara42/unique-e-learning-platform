@@ -175,8 +175,8 @@ export const InstitutionAdminDashboard: React.FC = () => {
         <motion.div
           initial={false}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-3xl border border-teal-200/80 bg-gradient-to-br from-white via-teal-50/40 to-emerald-50/35 px-6 py-6 sm:px-7 sm:py-7 mb-7 shadow-soft flex flex-wrap justify-between items-center gap-4"
-          style={{ borderTopWidth: '4px', borderTopColor: brandPrimary }}
+          className="rounded-2xl border border-slate-200/90 ring-1 ring-slate-900/[0.03] bg-white px-6 py-6 sm:px-7 sm:py-7 mb-7 shadow-xs flex flex-wrap justify-between items-center gap-4"
+          style={{ borderTopWidth: '3px', borderTopColor: brandPrimary }}
         >
           <div className="flex items-start gap-4">
             {activeTenant?.branding?.logoUrl ? (

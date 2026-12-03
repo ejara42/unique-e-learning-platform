@@ -139,7 +139,7 @@ export const Header: React.FC = () => {
     );
 
   return (
-    <header className="sticky top-0 z-[100] bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-xs">
+    <header className="sticky top-0 z-[100] bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       <a
         href="#main-content"
         className="skip-link"
@@ -155,7 +155,7 @@ export const Header: React.FC = () => {
       </a>
 
       {/* Top Tier: Official Ministry Endorsement & Accessibility Bar */}
-      <div className="bg-slate-950 text-slate-200 text-xs px-4 sm:px-6 py-1.5 border-b border-slate-800/80">
+      <div className="bg-[#090E1A] text-slate-300 text-[11px] px-4 sm:px-6 py-1.5 border-b border-slate-800/80">
         <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           {/* Official Ministry Endorsement & Dynamic Seal */}
           <div className="flex items-center gap-2.5">
@@ -306,15 +306,15 @@ export const Header: React.FC = () => {
               <div className="flex items-center gap-2.5">
                 <NotificationBell />
                 {/* User Info Chip */}
-                <div className="hidden xl:flex items-center gap-2.5 bg-slate-50/90 border border-slate-200/80 pl-1.5 pr-3.5 py-1 rounded-full shadow-xs">
-                  <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-extrabold shadow-xs">
+                <div className="hidden xl:flex items-center gap-2.5 bg-slate-50 border border-slate-200/90 pl-1.5 pr-3.5 py-1 rounded-full">
+                  <div className="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold">
                     {(currentUser.fullName || 'U').charAt(0)}
                   </div>
                   <div className={isRTL ? 'text-right' : 'text-left'}>
-                    <div className="font-extrabold text-xs text-slate-900 leading-tight max-w-[140px] truncate">
+                    <div className="font-bold text-xs text-slate-900 leading-tight max-w-[140px] truncate">
                       {currentUser.fullName}
                     </div>
-                    <div className="text-[10px] text-blue-700 font-bold tracking-wide">
+                    <div className="text-[10px] text-blue-700 font-semibold tracking-wide">
                       {currentUser.activeRole.replace('_', ' ')}
                     </div>
                   </div>
@@ -333,7 +333,7 @@ export const Header: React.FC = () => {
                       setCurrentPage('learner-dashboard');
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs lg:text-sm font-bold shadow-sm shadow-blue-600/20 transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs lg:text-sm font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all cursor-pointer whitespace-nowrap"
                 >
                   <LayoutDashboard size={15} />
                   <span>
@@ -371,7 +371,7 @@ export const Header: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setCurrentPage('register')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold shadow-sm shadow-blue-600/20 transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all cursor-pointer whitespace-nowrap"
                 >
                   <span>Sign Up</span>
                   <ArrowRight size={15} />

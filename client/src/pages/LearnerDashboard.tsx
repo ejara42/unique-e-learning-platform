@@ -33,8 +33,12 @@ export const LearnerDashboard: React.FC = () => {
       setCurrentPage('teacher-studio');
       return;
     }
-    if (currentUser?.activeRole === 'PLATFORM_ADMIN' || currentUser?.activeRole === 'INSTITUTION_ADMIN') {
+    if (currentUser?.activeRole === 'PLATFORM_ADMIN') {
       setCurrentPage('admin-dashboard');
+      return;
+    }
+    if (currentUser?.activeRole === 'INSTITUTION_ADMIN') {
+      setCurrentPage(currentUser.institutionalRole === 'PRINCIPAL' ? 'principal-console' : 'institution-admin');
       return;
     }
 
@@ -57,12 +61,11 @@ export const LearnerDashboard: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
-        {/* Professional Header */}
+        {/* Architectural Workspace Header */}
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
-          className="relative overflow-hidden flex flex-wrap justify-between items-start gap-4 mb-7 p-6 sm:p-7 rounded-3xl border border-slate-200/85 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/45 shadow-soft"
+          className="relative overflow-hidden flex flex-wrap justify-between items-start gap-4 mb-7 p-6 sm:p-7 rounded-2xl border border-slate-200/90 border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] bg-white shadow-xs"
         >
           <div className="relative z-10">
             <div className="inline-flex items-center gap-2 text-blue-700 bg-blue-50 border border-blue-200/70 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2.5">
@@ -243,9 +246,7 @@ export const LearnerDashboard: React.FC = () => {
                               <div
                                 style={{ width: `${pct}%` }}
                                 className={`h-full rounded-full transition-all duration-300 ${
-                                  isCompleted
-                                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
-                                    : 'bg-gradient-to-r from-blue-600 to-indigo-600'
+                                  isCompleted ? 'bg-emerald-600' : 'bg-blue-600'
                                 }`}
                               />
                             </div>

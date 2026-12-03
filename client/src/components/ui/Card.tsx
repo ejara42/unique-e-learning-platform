@@ -21,10 +21,10 @@ export const Card: React.FC<CardProps> = ({
   const isInteractive = variant === 'interactive' || !!onClick;
 
   const variantStyles = {
-    default: 'bg-white border border-slate-200/85 shadow-soft',
+    default: 'bg-white border border-slate-200/90 ring-1 ring-slate-900/[0.03] shadow-xs',
     flat: 'bg-slate-50/90 border border-slate-200/80',
-    elevated: 'bg-white border border-slate-200/80 shadow-elevated',
-    interactive: 'bg-white border border-slate-200/85 shadow-soft hover:border-blue-300/80 hover:shadow-elevated hover:-translate-y-0.5 transition-all duration-200 cursor-pointer',
+    elevated: 'bg-white border border-slate-200/90 ring-1 ring-slate-900/[0.04] shadow-soft',
+    interactive: 'bg-white border border-slate-200/90 ring-1 ring-slate-900/[0.03] shadow-xs hover:border-slate-300 hover:shadow-elevated hover:-translate-y-0.5 transition-all duration-200 cursor-pointer',
     bordered: 'bg-transparent border border-slate-300',
   }[variant];
 

@@ -73,10 +73,9 @@ export const MyCoursesPage: React.FC = () => {
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
         {/* Page Header */}
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22 }}
-          className="flex flex-wrap justify-between items-center gap-4 mb-6 p-6 sm:p-7 rounded-3xl border border-slate-200/85 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/45 shadow-soft"
+          className="flex flex-wrap justify-between items-center gap-4 mb-6 p-6 sm:p-7 rounded-2xl border border-slate-200/90 border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] bg-white shadow-xs"
         >
           <div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200/70 text-blue-700 text-xs font-bold uppercase tracking-wider mb-2">
@@ -109,9 +108,9 @@ export const MyCoursesPage: React.FC = () => {
               type="button"
               onClick={() => setActiveTab('all')}
               className={cn(
-                'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer',
+                'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer tabular-nums',
                 activeTab === 'all'
-                  ? 'border-transparent bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm'
+                  ? 'border-slate-950 bg-slate-950 text-white font-semibold shadow-xs'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold'
               )}
             >
@@ -121,9 +120,9 @@ export const MyCoursesPage: React.FC = () => {
               type="button"
               onClick={() => setActiveTab('in-progress')}
               className={cn(
-                'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer',
+                'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer tabular-nums',
                 activeTab === 'in-progress'
-                  ? 'border-transparent bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm'
+                  ? 'border-slate-950 bg-slate-950 text-white font-semibold shadow-xs'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold'
               )}
             >
@@ -133,9 +132,9 @@ export const MyCoursesPage: React.FC = () => {
               type="button"
               onClick={() => setActiveTab('completed')}
               className={cn(
-                'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer',
+                'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer tabular-nums',
                 activeTab === 'completed'
-                  ? 'border-transparent bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm'
+                  ? 'border-slate-950 bg-slate-950 text-white font-semibold shadow-xs'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold'
               )}
             >

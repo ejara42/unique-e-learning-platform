@@ -3,8 +3,8 @@ import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
 import { repo } from '../data/dbRepository';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
-import { ISubmission, ICertificate, IAssessment, IAssessmentStatusHistoryEntry, AssessmentWorkflowStatus } from '../types';
-import { AssessmentModel, SubmissionModel, CertificateModel, EnrollmentModel, AssessmentAttemptModel } from '../models';
+import { ISubmission, ICertificate, IAssessment, ICourse, IAssessmentStatusHistoryEntry, AssessmentWorkflowStatus } from '../types';
+import { AssessmentModel, SubmissionModel, EnrollmentModel, AssessmentAttemptModel } from '../models';
 import { eventBus } from '../events/eventBus';
 import { validateBody, validateParams } from '../middleware/validate';
 import {
@@ -43,6 +43,119 @@ function hasActiveEnrollment(enrollments: Array<{ courseId: string; status: stri
 
 function computeTotalMarks(questions: Array<{ points?: number }>): number {
   return questions.reduce((sum, q) => sum + (Number.isFinite(Number(q.points)) && Number(q.points) > 0 ? Number(q.points) : 0), 0);
+}
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
+}
+
+async function markAttemptSubmitted(attemptId: string, submittedAt: string): Promise<void> {
+  const result = await AssessmentAttemptModel.updateOne(
+    { id: attemptId, status: 'IN_PROGRESS' },
+    { $set: { status: 'SUBMITTED', submittedAt } }
+  );
+  if (result.matchedCount === 0) {
+    const attempt = await AssessmentAttemptModel.findOne({ id: attemptId }).lean<{ status: string } | null>();
+    if (attempt?.status !== 'SUBMITTED') {
+      throw new Error('Assessment attempt could not be marked as submitted.');
+    }
+  }
+}
+
+async function ensureCertificateForSubmission(
+  submission: ISubmission,
+  assessment: IAssessment,
+  course: ICourse | null,
+  learnerName: string
+): Promise<ICertificate | undefined> {
+  if (!submission.passed || assessment.issueCertificate === false) return undefined;
+
+  const isDistinction = submission.percentageScore >= 90;
+  const customCertTitle = assessment.certificateTitle?.trim();
+  const certNumber = `EDU-${new Date().getFullYear()}-${uuidv4().slice(0, 4).toUpperCase()}-${uuidv4().slice(0, 4).toUpperCase()}`;
+  const verificationHash = require('crypto')
+    .createHash('sha256')
+    .update(`${submission.learnerId}-${submission.courseId}-${certNumber}-edusphere-salt-2026`)
+    .digest('hex');
+  const candidate: ICertificate = {
+    id: `cert-${uuidv4().slice(0, 8)}`,
+    certificateNumber: certNumber,
+    verificationHash,
+    tenantId: course?.tenantId || null,
+    learnerId: submission.learnerId,
+    learnerName,
+    courseId: submission.courseId,
+    courseTitle: course?.title || 'Certified Course',
+    institutionName: course?.institutionName,
+    issueDate: new Date().toISOString(),
+    gradePercentage: submission.percentageScore,
+    qrCodeData: `https://edusphere.io/verify/${certNumber}`,
+    status: 'VALID',
+    type: isDistinction || customCertTitle ? 'ACHIEVEMENT' : 'COMPLETION',
+    achievementTitle:
+      customCertTitle || (isDistinction ? 'Certificate of Academic Excellence with Distinction' : undefined),
+  };
+  const { certificate, created } = await repo.createCertificateIfAbsent(candidate);
+  if (created) eventBus.publish('CERTIFICATE_ISSUED', certificate.certificateNumber, certificate);
+  const enrollmentUpdate = await EnrollmentModel.updateOne(
+    { courseId: submission.courseId, learnerId: submission.learnerId },
+    { $set: { certificateId: certificate.certificateNumber, status: 'COMPLETED' } }
+  );
+  if (enrollmentUpdate.matchedCount === 0) {
+    throw new Error('Certificate was issued but the learner enrollment could not be updated.');
+  }
+  return certificate;
+}
+
+function buildSubmissionResponse(
+  assessment: IAssessment,
+  submission: ISubmission,
+  certificate?: ICertificate
+) {
+  const releaseNow = assessment.releaseResultsImmediately !== false;
+  const shouldIssueCertificate = assessment.issueCertificate !== false;
+  const needsManualReview = submission.status === 'NEEDS_MANUAL_REVIEW';
+  return {
+    message: submission.passed
+      ? !shouldIssueCertificate
+        ? 'Assessment graded: PASSED! Your score has been recorded.'
+        : certificate?.type === 'ACHIEVEMENT'
+          ? 'Assessment graded: PASSED WITH DISTINCTION! Achievement certificate awarded.'
+          : 'Assessment graded: PASSED! Course completion certificate issued.'
+      : 'Assessment submitted cleanly.',
+    submission: releaseNow
+      ? submission
+      : {
+          id: submission.id,
+          submittedAt: submission.submittedAt,
+          status: submission.status,
+          resultsWithheld: true,
+        },
+    totalScoreEarned: releaseNow ? submission.totalScoreEarned : undefined,
+    totalScoreMax: releaseNow ? submission.totalScoreMax : undefined,
+    percentageScore: releaseNow ? submission.percentageScore : undefined,
+    passed: releaseNow ? submission.passed : undefined,
+    pendingManualGrading: needsManualReview,
+    resultsReleased: releaseNow,
+    certificate: releaseNow ? certificate : undefined,
+    questionFeedback:
+      releaseNow && !needsManualReview
+        ? assessment.questions.map((question) => {
+            const graded = submission.answers.find((answer) => answer.questionId === question.id);
+            return {
+              questionId: question.id,
+              prompt: question.prompt,
+              scoreAwarded: graded?.scoreAwarded || 0,
+              maxMarks: graded?.maxMarks || question.points,
+              correctAnswer:
+                question.type === 'MCQ' || question.type === 'TRUE_FALSE'
+                  ? question.options?.[question.correctAnswerIndex ?? 0]
+                  : question.acceptableAnswers?.[0],
+              explanation: question.explanation,
+            };
+          })
+        : undefined,
+  };
 }
 
 function appendStatusHistory(
@@ -915,26 +1028,26 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
       return;
     }
 
-    const { answers, proctoringFlags, startedAt } = req.body;
+    const { answers, proctoringFlags, startedAt, attemptId } = req.body;
     const learnerId = req.user.id;
 
-    let activeAttempt: any = null;
-    try {
+    let activeAttempt: any;
+    if (attemptId) {
+      activeAttempt = await AssessmentAttemptModel.findOne({
+        id: attemptId,
+        assessmentId: assessment.id,
+        learnerId,
+      }).lean();
+      if (!activeAttempt) {
+        res.status(404).json({ message: 'Assessment attempt not found.' });
+        return;
+      }
+    } else {
       activeAttempt = await AssessmentAttemptModel.findOne({
         assessmentId: assessment.id,
         learnerId,
         status: 'IN_PROGRESS',
       }).lean();
-      if (activeAttempt && Date.now() > Date.parse(activeAttempt.expiresAt) + 60_000) {
-        await AssessmentAttemptModel.updateOne({ id: activeAttempt.id }, { $set: { status: 'EXPIRED' } });
-        res.status(409).json({
-          error: 'ATTEMPT_EXPIRED',
-          message: 'Assessment submission rejected: timed exam session has expired.',
-        });
-        return;
-      }
-    } catch {
-      // non-fatal if attempt model unavailable in offline unit mocks
     }
 
     if (startedAt) {
@@ -943,6 +1056,67 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
         res.status(400).json({ message: 'Invalid assessment start timestamp provided.' });
         return;
       }
+    }
+
+    if (!activeAttempt) {
+      const previousSubmission = await SubmissionModel.findOne({
+        assessmentId: assessment.id,
+        learnerId,
+      }).sort({ submittedAt: -1 }).lean<ISubmission | null>();
+      if (!previousSubmission) {
+        res.status(409).json({
+          error: 'ATTEMPT_REQUIRED',
+          message: 'Start an assessment attempt before submitting answers.',
+        });
+        return;
+      }
+
+      const previous = previousSubmission;
+      const certificate = await ensureCertificateForSubmission(previous, assessment, course, req.user.fullName);
+      res.json(buildSubmissionResponse(assessment, previous, certificate));
+      return;
+    }
+
+    const existingSubmission = await SubmissionModel.findOne({
+      attemptId: activeAttempt.id,
+      assessmentId: assessment.id,
+      learnerId,
+    }).lean<ISubmission | null>();
+    if (existingSubmission) {
+      if (activeAttempt.status === 'IN_PROGRESS') {
+        await markAttemptSubmitted(activeAttempt.id, existingSubmission.submittedAt);
+      }
+      const previous = existingSubmission;
+      const certificate = await ensureCertificateForSubmission(previous, assessment, course, req.user.fullName);
+      res.json(buildSubmissionResponse(assessment, previous, certificate));
+      return;
+    }
+
+    if (activeAttempt.status !== 'IN_PROGRESS') {
+      if (activeAttempt.status === 'EXPIRED') {
+        res.status(409).json({
+          error: 'ATTEMPT_EXPIRED',
+          message: 'Assessment submission rejected: timed exam session has expired.',
+        });
+        return;
+      }
+      res.status(409).json({
+        error: 'ATTEMPT_ALREADY_SUBMITTED',
+        message: 'The completed assessment attempt has no matching submission.',
+      });
+      return;
+    }
+
+    if (Date.now() > Date.parse(activeAttempt.expiresAt) + 60_000) {
+      await AssessmentAttemptModel.updateOne(
+        { id: activeAttempt.id, status: 'IN_PROGRESS' },
+        { $set: { status: 'EXPIRED' } }
+      );
+      res.status(409).json({
+        error: 'ATTEMPT_EXPIRED',
+        message: 'Assessment submission rejected: timed exam session has expired.',
+      });
+      return;
     }
 
     // Merge server-saved attempt answers as fallback if caller omitted any previously saved response
@@ -997,6 +1171,7 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
       assessmentId: assessment.id,
       courseId: assessment.courseId,
       learnerId,
+      attemptId: activeAttempt.id,
       tenantId: course.tenantId || null,
       startedAt: activeAttempt?.startedAt || startedAt || new Date(Date.now() - 1800000).toISOString(),
       submittedAt: new Date().toISOString(),
@@ -1009,20 +1184,25 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
       status: needsManualReview ? 'NEEDS_MANUAL_REVIEW' : 'GRADED',
     };
 
-    await repo.createSubmission(submission);
-
-    if (activeAttempt) {
-      try {
-        await AssessmentAttemptModel.updateOne(
-          { id: activeAttempt.id },
-          { $set: { status: 'SUBMITTED', submittedAt: submission.submittedAt } }
-        );
-      } catch {
-        // non-fatal
-      }
+    let persistedSubmission = submission;
+    let submissionCreated = true;
+    try {
+      await repo.createSubmission(submission);
+    } catch (error) {
+      if (!isDuplicateKeyError(error)) throw error;
+      const concurrentSubmission = await SubmissionModel.findOne({
+        attemptId: activeAttempt.id,
+        assessmentId: assessment.id,
+        learnerId,
+      }).lean<ISubmission | null>();
+      if (!concurrentSubmission) throw error;
+      persistedSubmission = concurrentSubmission;
+      submissionCreated = false;
     }
 
-    if (submission.status === 'GRADED') {
+    await markAttemptSubmitted(activeAttempt.id, persistedSubmission.submittedAt);
+
+    if (submissionCreated && persistedSubmission.status === 'GRADED') {
       eventBus.publish('ASSESSMENT_GRADED', submission.id, {
         learnerId,
         assessmentId: assessment.id,
@@ -1033,103 +1213,19 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
       });
     }
 
-    // Only issue certificate on final/certification exams or assessments with issueCertificate enabled
-    let certificate: ICertificate | undefined;
-    const shouldIssueCertificate = assessment.issueCertificate !== false;
-    if (passed && shouldIssueCertificate) {
-      const existingCert = await CertificateModel.findOne({
-        courseId: assessment.courseId,
-        learnerId,
-        status: 'VALID',
-      }).lean() as any;
-
-      if (existingCert) {
-        certificate = existingCert;
-      } else {
-        const isDistinction = percentageScore >= 90;
-        const customCertTitle = assessment.certificateTitle?.trim();
-        const certNumber = `EDU-${new Date().getFullYear()}-${uuidv4().slice(0, 4).toUpperCase()}-${uuidv4().slice(0, 4).toUpperCase()}`;
-        const verificationHash = require('crypto')
-          .createHash('sha256')
-          .update(`${learnerId}-${assessment.courseId}-${certNumber}-edusphere-salt-2026`)
-          .digest('hex');
-
-        certificate = {
-          id: `cert-${uuidv4().slice(0, 8)}`,
-          certificateNumber: certNumber,
-          verificationHash,
-          tenantId: course?.tenantId || null,
-          learnerId,
-          learnerName: req.user.fullName,
-          courseId: assessment.courseId,
-          courseTitle: course.title,
-          institutionName: course.institutionName,
-          issueDate: new Date().toISOString(),
-          gradePercentage: percentageScore,
-          qrCodeData: `https://edusphere.io/verify/${certNumber}`,
-          status: 'VALID',
-          type: isDistinction || customCertTitle ? 'ACHIEVEMENT' : 'COMPLETION',
-          achievementTitle:
-            customCertTitle || (isDistinction ? 'Certificate of Academic Excellence with Distinction' : undefined),
-        };
-
-        if (certificate) {
-          await repo.createCertificate(certificate);
-          eventBus.publish('CERTIFICATE_ISSUED', certificate.certificateNumber, certificate);
-          try {
-            await EnrollmentModel.updateOne(
-              { courseId: assessment.courseId, learnerId },
-              { $set: { certificateId: certificate.certificateNumber, status: 'COMPLETED' } }
-            );
-          } catch {
-            // non-fatal if storage unready
-          }
-        }
-      }
+    if (!submissionCreated) {
+      const certificate = await ensureCertificateForSubmission(
+        persistedSubmission,
+        assessment,
+        course,
+        req.user.fullName
+      );
+      res.json(buildSubmissionResponse(assessment, persistedSubmission, certificate));
+      return;
     }
 
-    const releaseNow = assessment.releaseResultsImmediately !== false;
-    res.json({
-      message: passed
-        ? !shouldIssueCertificate
-          ? 'Assessment graded: PASSED! Your score has been recorded.'
-          : certificate?.type === 'ACHIEVEMENT'
-            ? 'Assessment graded: PASSED WITH DISTINCTION! Achievement certificate awarded.'
-            : 'Assessment graded: PASSED! Course completion certificate issued.'
-        : 'Assessment submitted cleanly.',
-      submission: releaseNow
-        ? submission
-        : {
-            id: submission.id,
-            submittedAt: submission.submittedAt,
-            status: submission.status,
-            resultsWithheld: true,
-          },
-      totalScoreEarned: releaseNow ? totalScoreEarned : undefined,
-      totalScoreMax: releaseNow ? totalScoreMax : undefined,
-      percentageScore: releaseNow ? percentageScore : undefined,
-      passed: releaseNow ? passed : undefined,
-      pendingManualGrading: needsManualReview,
-      resultsReleased: releaseNow,
-      certificate: releaseNow ? certificate : undefined,
-      questionFeedback:
-        releaseNow && !needsManualReview
-          ? assessment.questions.map((q) => {
-              const g = gradedAnswers.find((a) => a.questionId === q.id);
-              return {
-                questionId: q.id,
-                prompt: q.prompt,
-                scoreAwarded: g?.scoreAwarded || 0,
-                maxMarks: g?.maxMarks || q.points,
-                correctAnswer:
-                  q.type === 'MCQ' || q.type === 'TRUE_FALSE'
-                    ? q.options?.[q.correctAnswerIndex ?? 0]
-                    : q.acceptableAnswers?.[0],
-                explanation: q.explanation,
-              };
-            })
-          : undefined,
-    });
+    const certificate = await ensureCertificateForSubmission(submission, assessment, course, req.user.fullName);
+    res.json(buildSubmissionResponse(assessment, submission, certificate));
   } catch (err: any) {
     res.status(500).json({ message: 'Submission failed', error: err.message });
   }
@@ -1217,57 +1313,15 @@ router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'I
 
     await submission.save();
 
-    // Auto-issue digital certificate if passing criteria and certificate settings are satisfied
     let certificate: ICertificate | undefined;
     if (submission.passed && assessment.issueCertificate !== false) {
-      const existingCert = await CertificateModel.findOne({
-        courseId: submission.courseId,
-        learnerId: submission.learnerId,
-        status: 'VALID',
-      }).lean() as any;
-
-      if (existingCert) {
-        certificate = existingCert;
-      } else {
-        const learner = await repo.getUserById(submission.learnerId);
-        const isDistinction = submission.percentageScore >= 90;
-        const customCertTitle = assessment.certificateTitle?.trim();
-        const certNumber = `EDU-${new Date().getFullYear()}-${uuidv4().slice(0, 4).toUpperCase()}-${uuidv4().slice(0, 4).toUpperCase()}`;
-        const verificationHash = require('crypto')
-          .createHash('sha256')
-          .update(`${submission.learnerId}-${submission.courseId}-${certNumber}-edusphere-salt-2026`)
-          .digest('hex');
-
-        certificate = {
-          id: `cert-${uuidv4().slice(0, 8)}`,
-          certificateNumber: certNumber,
-          verificationHash,
-          tenantId: course?.tenantId || null,
-          learnerId: submission.learnerId,
-          learnerName: learner?.fullName || 'Academic Scholar',
-          courseId: submission.courseId,
-          courseTitle: course?.title || 'Certified Course',
-          institutionName: course?.institutionName,
-          issueDate: new Date().toISOString(),
-          gradePercentage: submission.percentageScore,
-          qrCodeData: `https://edusphere.io/verify/${certNumber}`,
-          status: 'VALID',
-          type: isDistinction || customCertTitle ? 'ACHIEVEMENT' : 'COMPLETION',
-          achievementTitle:
-            customCertTitle || (isDistinction ? 'Certificate of Academic Excellence with Distinction' : undefined),
-        };
-
-        await repo.createCertificate(certificate);
-        eventBus.publish('CERTIFICATE_ISSUED', certificate.certificateNumber, certificate);
-        try {
-          await EnrollmentModel.updateOne(
-            { courseId: submission.courseId, learnerId: submission.learnerId },
-            { $set: { certificateId: certificate.certificateNumber, status: 'COMPLETED' } }
-          );
-        } catch {
-          // non-fatal
-        }
-      }
+      const learner = await repo.getUserById(submission.learnerId);
+      certificate = await ensureCertificateForSubmission(
+        submission.toObject() as ISubmission,
+        assessment,
+        course,
+        learner?.fullName || 'Academic Scholar'
+      );
     }
 
     eventBus.publish('ASSESSMENT_GRADED', submission.id, {

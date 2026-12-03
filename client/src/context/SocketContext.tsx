@@ -47,13 +47,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     void refreshNotifications();
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('edusphere_token') : null;
-    if (!token) return;
-
     let socket: Socket | null = null;
     try {
       socket = io(getSocketBaseUrl(), {
-        auth: { token },
         withCredentials: true,
         transports: ['websocket', 'polling'],
         reconnectionAttempts: 5,

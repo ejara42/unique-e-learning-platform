@@ -439,6 +439,7 @@ export const assessmentSubmissionSchema = z.object({
     details: z.string().max(200).optional(),
   }).strict()).max(100).optional(),
   startedAt: z.string().datetime().optional(),
+  attemptId: z.string().trim().min(1).max(128).optional(),
 }).strict();
 
 export const manualGradingSchema = z.object({

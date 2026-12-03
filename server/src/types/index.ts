@@ -125,6 +125,7 @@ export interface ICourse {
     requiredQuizId?: string;
   };
   createdAt: string;
+  updatedAt?: string | Date;
 }
 
 export interface IEnrollment {
@@ -201,6 +202,7 @@ export interface ISubmission {
   assessmentId: string;
   courseId: string;
   learnerId: string;
+  attemptId?: string;
   tenantId?: string | null;
   startedAt: string;
   submittedAt: string;

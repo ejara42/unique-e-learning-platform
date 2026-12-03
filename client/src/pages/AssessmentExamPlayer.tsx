@@ -41,6 +41,7 @@ export const AssessmentExamPlayer: React.FC = () => {
   const { toast, showToast, dismissToast } = useToast();
   const [assessment, setAssessment] = useState<IAssessment | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attemptId, setAttemptId] = useState<string | null>(null);
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [textAnswers, setTextAnswers] = useState<Record<string, string>>({});
@@ -86,6 +87,7 @@ export const AssessmentExamPlayer: React.FC = () => {
       setCurrentQIndex(0);
       setResult(null);
       setShowSubmitConfirm(false);
+      setAttemptId(null);
 
       Promise.resolve(api.getAssessment(effectiveAssessmentId))
         .then((res) => {
@@ -118,6 +120,7 @@ export const AssessmentExamPlayer: React.FC = () => {
               .then((attemptRes: any) => {
                 if (cancelled || !attemptRes?.attempt) return;
                 const attempt = attemptRes.attempt;
+                if (typeof attempt.id === 'string') setAttemptId(attempt.id);
                 if (attempt.expiresAt) {
                   const remainingSec = Math.max(
                     0,
@@ -288,6 +291,7 @@ export const AssessmentExamPlayer: React.FC = () => {
           details: flag,
         })),
         startedAt,
+        ...(attemptId ? { attemptId } : {}),
       });
 
       if (draftKey) {

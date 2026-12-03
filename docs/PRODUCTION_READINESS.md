@@ -41,8 +41,8 @@ EduSphere is **NOT a prototype or demo application**. It has been systematically
 
 1. **Closed P0-1 (Cross-Origin Token Desynchronization):**
    - Re-established dual persistence in `client/src/api/index.ts` and `AppContext.tsx`.
-   - Both `Authorization: Bearer <token>` and `edusphere_session` cookies are synchronized.
-   - Cloudflare Pages on `.pages.dev` calls Render on `.onrender.com` without 401 token errors.
+   - Browser authentication uses the HttpOnly, Secure, SameSite=Lax session cookie on the same-site `app.edusphere.io` / `api.edusphere.io` domains.
+   - Browser JWT persistence in `localStorage` is removed; unsafe cookie-authenticated requests require a trusted-origin CSRF token.
 2. **Closed P0-2 (Certificate Link Integrity):**
    - Updated `assessmentRoutes.ts` to link `certificateId` directly to `EnrollmentModel`.
    - Updated `courseRoutes.ts` (`GET /api/courses/my-courses`) to dynamically populate `certificateId`.
@@ -67,7 +67,7 @@ Before launching EduSphere to unconstrained public web traffic, ensure the follo
 
 ### 4.2 Storage & CDN
 - [ ] **Cloudflare R2 / AWS S3:** Configure `S3_ENDPOINT`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`.
-- [ ] **Bucket CORS Policy:** Allow `GET`, `PUT`, `HEAD` from `https://unique-e-learning-platform.pages.dev`.
+- [ ] **Bucket CORS Policy:** Allow `GET`, `PUT`, `HEAD` from `https://app.edusphere.io`.
 
 ### 4.3 WebRTC Live Classroom
 - [ ] **LiveKit Cloud Cluster:** Configure `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` in Render environment variables.

@@ -16,9 +16,13 @@ services:
         value: 20.18.0
       - key: PORT
         value: 10000
+      - key: API_BASE_URL
+        value: https://api.edusphere.io
       - key: ALLOW_SIMULATED_TRANSCODE
         value: "false"
       - key: CORS_ORIGIN
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
         sync: false
       - key: JWT_SECRET
         generateValue: true
@@ -93,5 +97,5 @@ services:
       - key: R2_PUBLIC_DOMAIN
         sync: false
       - key: API_BASE_URL
-        sync: false
+        value: https://api.edusphere.io
 

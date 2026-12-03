@@ -360,14 +360,8 @@ export class InteroperabilityService {
       throw new Error('Forbidden: Cannot commit SCORM session belonging to another learner.');
     }
 
-    const learnerId = session['cmi.core.student_id'];
-    const courseId = session['cmi.core.course_id'];
     const lessonStatus = session['cmi.core.lesson_status'];
     const isCompleted = lessonStatus === 'completed' || lessonStatus === 'passed';
-
-    if (isCompleted) {
-      await repo.updateProgress(courseId, learnerId, 'scorm-lesson-pkg');
-    }
 
     await ScormSessionModel.findOneAndUpdate({ sessionId, isTerminated: false }, { cmiData: session, isCompleted });
 

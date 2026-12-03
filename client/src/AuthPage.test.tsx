@@ -95,7 +95,6 @@ describe('AuthPage', () => {
 
   it('successfully submits valid sign-in credentials and invokes api.login', async () => {
     vi.mocked(api.login).mockResolvedValueOnce({
-      token: 'jwt-valid-token-12345',
       user: {
         id: 'u-101',
         fullName: 'Dr. Sarah Connor',
@@ -190,7 +189,6 @@ describe('AuthPage', () => {
 
   it('excludes removed Parent / Guardian role from sign-up role options and supports valid learner registration', async () => {
     vi.mocked(api.register).mockResolvedValueOnce({
-      token: 'jwt-student-1',
       user: {
         id: 'u-stu-1',
         fullName: 'Hanna Tesfaye',

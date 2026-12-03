@@ -6,7 +6,7 @@ import { config } from './config';
 import { tenantMiddleware } from './middleware/tenant';
 import { connectMongoDB, disconnectMongoDB, connectionState } from './data/mongoConnection';
 import { DatabaseUnavailableError } from './errors';
-import { requireAuth, requireRole, AuthRequest } from './middleware/auth';
+import { csrfProtection, requireAuth, requireRole, AuthRequest } from './middleware/auth';
 import authRoutes from './routes/authRoutes';
 import tenantRoutes from './routes/tenantRoutes';
 import notificationRoutes from './routes/notificationRoutes';
@@ -38,6 +38,17 @@ const app = express();
 
 const authRequestWindowMs = 15 * 60 * 1000;
 const apiRateWindowMs = 60 * 1000;
+
+function canManageCourse(
+  user: AuthRequest['user'],
+  course: { instructorId: string; tenantId?: string | null },
+): boolean {
+  return Boolean(
+    (user?.activeRole === 'PLATFORM_ADMIN' && user.globalRole === 'PLATFORM_SUPERADMIN') ||
+    (user?.activeRole === 'INSTRUCTOR' && course.instructorId === user.id) ||
+    (user?.activeRole === 'INSTITUTION_ADMIN' && user.institutionId && course.tenantId === user.institutionId)
+  );
+}
 
 function createWindowRateLimiter(windowMs: number, maxRequests: number, errorMessage: string) {
   const buckets = new Map<string, { count: number; resetAt: number }>();
@@ -111,22 +122,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// Multi-origin CORS Configuration with strict Cloudflare Pages project binding
+// Browser access is limited to explicitly configured frontend origins.
 const allowedOrigins = config.corsOrigin
   ? config.corsOrigin.split(',').map(s => s.trim()).filter(Boolean)
   : [];
-
-// Extract authorized Cloudflare Pages project slugs from configured origins (e.g. 'unique-e-learning-platform')
-const configuredPagesProjects = allowedOrigins
-  .map(o => {
-    const match = o.match(/^https?:\/\/([a-zA-Z0-9-]+)\.pages\.dev$/);
-    return match ? match[1] : null;
-  })
-  .filter((p): p is string => Boolean(p));
-
-if (configuredPagesProjects.length === 0) {
-  configuredPagesProjects.push('unique-e-learning-platform');
-}
 
 const corsOptions: cors.CorsOptions = {
   origin: (origin, callback) => {
@@ -136,19 +135,7 @@ const corsOptions: cors.CorsOptions = {
     // In development or test mode, allow all origins
     if (!config.isProduction) return callback(null, true);
 
-    // Check wildcard or exact match in configured allowed origins
-    if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-
-    // Strictly permit legitimate project deployments and preview branches on Cloudflare Pages
-    // Prevents rogue third-party *.pages.dev hostnames from accessing credentialed endpoints
-    const isAuthorizedPagesOrigin = configuredPagesProjects.some(project => {
-      const pattern = new RegExp(`^https:\\/\\/([a-zA-Z0-9-]+[.-])?${project}\\.pages\\.dev$`);
-      return pattern.test(origin);
-    });
-
-    if (isAuthorizedPagesOrigin || /^https:\/\/[a-z0-9-]+\.edusphere\.io$/i.test(origin)) {
+    if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
 
@@ -156,7 +143,7 @@ const corsOptions: cors.CorsOptions = {
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Tenant-Slug', 'x-tenant-slug', 'x-tenant-id'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Requested-With', 'X-Tenant-Slug', 'x-tenant-slug', 'x-tenant-id'],
 };
 
 app.use(cors(corsOptions));
@@ -171,6 +158,7 @@ app.use(express.json({
 
 // NoSQL Injection Mitigation (OWASP A03:2021)
 app.use(mongoSanitize);
+app.use(csrfProtection);
 
 app.use('/api/auth', authRateLimiter);
 app.use('/api', (req, res, next) => {
@@ -219,7 +207,7 @@ app.get('/api/health/ready', (_req, res) => {
 });
 
 // 3. Granular Component Probes
-app.get('/api/health/database', (_req, res) => {
+app.get('/api/health/database', requireAuth, requireRole('PLATFORM_ADMIN'), (_req, res) => {
   if (connectionState.isConnected) {
     res.status(200).json({ status: 'READY', connected: true, database: connectionState.databaseName || 'edusphere' });
   } else {
@@ -227,7 +215,7 @@ app.get('/api/health/database', (_req, res) => {
   }
 });
 
-app.get('/api/health/queue', (_req, res) => {
+app.get('/api/health/queue', requireAuth, requireRole('PLATFORM_ADMIN'), (_req, res) => {
   if (connectionState.isConnected) {
     res.status(200).json({ status: 'READY', provider: 'MongoDB Persistent FIFO Queue', ready: true });
   } else {
@@ -235,7 +223,7 @@ app.get('/api/health/queue', (_req, res) => {
   }
 });
 
-app.get('/api/health/storage', (_req, res) => {
+app.get('/api/health/storage', requireAuth, requireRole('PLATFORM_ADMIN'), (_req, res) => {
   const storageTel = storageService.getTelemetry();
   res.status(storageTel.configured ? 200 : 200).json({
     status: storageTel.configured ? 'CONFIGURED' : 'UNCONFIGURED',
@@ -243,7 +231,7 @@ app.get('/api/health/storage', (_req, res) => {
   });
 });
 
-app.get('/api/health/integrations', async (_req, res) => {
+app.get('/api/health/integrations', requireAuth, requireRole('PLATFORM_ADMIN'), async (_req, res) => {
   const livekitTelemetry = await livekitService.getTelemetry();
   const emailTelemetry = emailService.getTelemetry();
   res.status(200).json({
@@ -257,7 +245,7 @@ app.get('/api/health/integrations', async (_req, res) => {
 });
 
 // 4. Comprehensive Telemetry Endpoint
-app.get('/api/health', async (req, res) => {
+app.get('/api/health', requireAuth, requireRole('PLATFORM_ADMIN'), async (req, res) => {
   const livekitTelemetry = await livekitService.getTelemetry();
   const transcodingTelemetry = await transcodingService.getTelemetry();
   const storageTelemetry = storageService.getTelemetry();
@@ -335,12 +323,7 @@ app.post('/api/transcode/enqueue', requireAuth, requireRole('INSTRUCTOR', 'INSTI
       return;
     }
 
-    const user = req.user;
-    const isPlatformAdmin = user?.activeRole === 'PLATFORM_ADMIN' && user.globalRole === 'PLATFORM_SUPERADMIN';
-    const canManage = isPlatformAdmin ||
-      (user?.activeRole === 'INSTRUCTOR' && course.instructorId === user.id) ||
-      (user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(user.institutionId && course.tenantId === user.institutionId));
-    if (!canManage) {
+    if (!canManageCourse(req.user, course)) {
       res.status(403).json({ message: 'Course ownership or offering-institution administration is required.' });
       return;
     }
@@ -357,19 +340,65 @@ app.post('/api/transcode/enqueue', requireAuth, requireRole('INSTRUCTOR', 'INSTI
   }
 });
 
-app.get('/api/transcode/:jobId', validateParams(transcodeJobParamsSchema), validateQuery(emptyQuerySchema), async (req, res) => {
-  const jobId = req.params.jobId;
-  if (typeof jobId !== 'string') {
-    res.status(400).json({ message: 'Invalid transcode job ID' });
-    return;
-  }
-  const job = await transcodingService.getJobStatus(jobId);
-  if (!job) {
-    res.status(404).json({ message: 'Transcode job not found' });
-    return;
-  }
-  res.json({ job });
-});
+app.get(
+  '/api/transcode/:jobId',
+  requireAuth,
+  requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'),
+  validateParams(transcodeJobParamsSchema),
+  validateQuery(emptyQuerySchema),
+  async (req: AuthRequest, res, next) => {
+    try {
+      const jobId = req.params.jobId;
+      if (typeof jobId !== 'string') {
+        res.status(400).json({ message: 'Invalid transcode job ID' });
+        return;
+      }
+
+      const job = await transcodingService.getJobStatus(jobId);
+      if (!job) {
+        res.status(404).json({ message: 'Transcode job not found' });
+        return;
+      }
+
+      const course = await repo.getCourseById(job.courseId);
+      if (!course) {
+        res.status(404).json({ message: 'Course not found' });
+        return;
+      }
+      if (!canManageCourse(req.user, course)) {
+        res.status(403).json({ message: 'Course ownership or offering-institution administration is required.' });
+        return;
+      }
+
+      const {
+        id,
+        courseId,
+        lessonId,
+        status,
+        progressPercentage,
+        outputMasterPlaylist,
+        renditions,
+        createdAt,
+        completedAt,
+      } = job;
+      res.json({
+        job: {
+          id,
+          courseId,
+          lessonId,
+          status,
+          progressPercentage,
+          outputMasterPlaylist,
+          renditions,
+          createdAt,
+          completedAt,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 app.get('/api/transcode/hls/:courseId/:lessonId/master.m3u8', validateParams(transcodeLessonParamsSchema), validateQuery(emptyQuerySchema), (req, res) => {
   const { courseId, lessonId } = req.params;

@@ -27,6 +27,10 @@ import {
   TenantStatus
 } from '../types';
 
+function isDuplicateKeyError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
+}
+
 export class DatabaseRepository {
   public isMongoActive(): boolean {
     return connectionState.isConnected;
@@ -193,7 +197,7 @@ export class DatabaseRepository {
 
     query.$and = andClauses;
 
-    const results = (await CourseModel.find(query).lean()) as ICourse[];
+    const results = await CourseModel.find(query).lean<ICourse[]>();
     return results.filter((course) => !isDisallowedPrimaryCourse(course));
   }
 
@@ -256,29 +260,76 @@ export class DatabaseRepository {
   async updateProgress(courseId: string, learnerId: string, lessonId: string): Promise<IEnrollment | null> {
     this.assertActiveStorage();
 
-    const course = await CourseModel.findOne({ id: courseId }).lean() as any;
-    const totalLessons = course?.modules?.reduce((acc: number, m: any) => acc + (m.lessons?.length || 0), 0) || 0;
+    const course = await CourseModel.findOne({ id: courseId })
+      .select('modules')
+      .lean<Pick<ICourse, 'modules'> | null>();
+    const lessonIds = (course?.modules || []).flatMap(module =>
+      Array.isArray(module.lessons)
+        ? module.lessons
+          .map(lesson => lesson?.id)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0)
+        : []
+    );
+    const validLessonIds = [...new Set(lessonIds)];
+    if (!validLessonIds.includes(lessonId)) return null;
 
-    const doc = await EnrollmentModel.findOne({ courseId, learnerId });
-    if (doc) {
-      if (!doc.completedLessonIds.includes(lessonId)) {
-        doc.completedLessonIds.push(lessonId);
-        const completedCount = doc.completedLessonIds.length;
+    const totalLessons = validLessonIds.length;
+    const completedAt = new Date().toISOString();
+    const allLessonsCompleted = {
+      $eq: [{ $size: '$completedLessonIds' }, { $literal: totalLessons }],
+    };
+    const doc = await EnrollmentModel.findOneAndUpdate(
+      { courseId, learnerId, status: { $in: ['ENROLLED', 'ACTIVE', 'COMPLETED'] } },
+      [
+        {
+          $set: {
+            completedLessonIds: {
+              $setIntersection: [
+                {
+                  $setUnion: [
+                    { $ifNull: ['$completedLessonIds', []] },
+                    { $literal: [lessonId] },
+                  ],
+                },
+                { $literal: validLessonIds },
+              ],
+            },
+          },
+        },
+        {
+          $set: {
+            progressPercentage: {
+              $cond: [
+                { $eq: ['$status', 'COMPLETED'] },
+                100,
+                {
+                  $round: [
+                    {
+                      $multiply: [
+                        { $divide: [{ $size: '$completedLessonIds' }, { $literal: totalLessons }] },
+                        100,
+                      ],
+                    },
+                    0,
+                  ],
+                },
+              ],
+            },
+            status: { $cond: [allLessonsCompleted, 'COMPLETED', '$status'] },
+            completedAt: {
+              $cond: [
+                allLessonsCompleted,
+                { $ifNull: ['$completedAt', { $literal: completedAt }] },
+                '$completedAt',
+              ],
+            },
+          },
+        },
+      ],
+      { new: true },
+    ).lean<IEnrollment | null>();
 
-        doc.progressPercentage = totalLessons > 0
-          ? Math.min(100, Math.round((completedCount / totalLessons) * 100))
-          : Math.min(100, doc.progressPercentage + 20);
-
-        if (doc.progressPercentage >= 100 || (totalLessons > 0 && completedCount >= totalLessons)) {
-          doc.status = 'COMPLETED';
-          doc.progressPercentage = 100;
-          doc.completedAt = doc.completedAt || new Date().toISOString();
-        }
-        await doc.save();
-      }
-      return doc.toObject() as any;
-    }
-    return null;
+    return doc || null;
   }
 
   // ==========================================================================
@@ -370,10 +421,34 @@ export class DatabaseRepository {
   }
 
   async createCertificate(certData: ICertificate): Promise<ICertificate> {
+    const result = await this.createCertificateIfAbsent(certData);
+    return result.certificate;
+  }
+
+  async createCertificateIfAbsent(
+    certData: ICertificate
+  ): Promise<{ certificate: ICertificate; created: boolean }> {
     this.assertActiveStorage();
 
-    await CertificateModel.create(certData);
-    return certData;
+    const filter = { courseId: certData.courseId, learnerId: certData.learnerId, status: 'VALID' };
+    const existing = await CertificateModel.findOne(filter).lean<ICertificate | null>();
+    if (existing) return { certificate: existing, created: false };
+
+    try {
+      const created = await CertificateModel.create({
+        ...certData,
+        issuanceKey: JSON.stringify([certData.courseId, certData.learnerId]),
+      });
+      const certificate = created.toObject();
+      delete certificate.issuanceKey;
+      return { certificate, created: true };
+    } catch (error) {
+      if (!isDuplicateKeyError(error)) throw error;
+
+      const concurrent = await CertificateModel.findOne(filter).lean<ICertificate | null>();
+      if (concurrent) return { certificate: concurrent, created: false };
+      throw error;
+    }
   }
 
   async revokeCertificate(idOrNumber: string, reason: string): Promise<ICertificate | null> {

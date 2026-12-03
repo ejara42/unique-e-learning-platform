@@ -210,6 +210,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     document.documentElement.style.fontSize = '';
     document.documentElement.classList.remove('high-contrast-mode', 'low-bandwidth-mode');
     try {
+      localStorage.removeItem('edusphere_token');
       localStorage.removeItem('edusphere_font_scale');
       localStorage.removeItem('edusphere_high_contrast');
       localStorage.removeItem('edusphere_low_bandwidth');
@@ -229,17 +230,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     window.addEventListener('edusphere:unauthorized', handleUnauthorized);
 
-    // Restore the session via persistent Bearer token (cross-origin resilient) or HttpOnly cookie
+    // Restore the session from the HttpOnly cookie.
     Promise.resolve(api.getMe())
       .then(res => {
         if (res?.user?.id) setCurrentUser(res.user);
-        else {
-          localStorage.removeItem('edusphere_token');
-          setCurrentUser(null);
-        }
+        else setCurrentUser(null);
       })
       .catch(() => {
-        localStorage.removeItem('edusphere_token');
         setCurrentUser(null);
       });
 
@@ -270,9 +267,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Dynamic Login
   const loginUser = async (email: string, pass: string) => {
     const res = await api.login(email, pass);
-    if (res?.token) {
-      localStorage.setItem('edusphere_token', res.token);
-    }
     setCurrentUser(res.user);
     if (res.user.activeRole === 'PLATFORM_ADMIN') {
       setCurrentPage('admin-dashboard');
@@ -294,9 +288,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     institutionName?: string
   ) => {
     const res = await api.register(fullName, email, pass, role);
-    if (res?.token) {
-      localStorage.setItem('edusphere_token', res.token);
-    }
     setCurrentUser(res.user);
     if (res.user.activeRole === 'INSTRUCTOR') {
       setCurrentPage('teacher-studio');
@@ -309,9 +300,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!currentUser) return;
     try {
       const res = await api.switchRole(role);
-      if (res?.token) {
-        localStorage.setItem('edusphere_token', res.token);
-      }
       setCurrentUser(res.user);
       if (role === 'PLATFORM_ADMIN') {
         setCurrentPage('admin-dashboard');
@@ -342,7 +330,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logoutUser = () => {
-    api.logout();
+    void api.logout().catch(error => console.error('Failed to invalidate the server session during logout:', error));
     setCurrentUser(null);
     setCurrentPage('landing');
   };

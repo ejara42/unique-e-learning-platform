@@ -918,8 +918,10 @@ async function runMultiTenantHttpSuite() {
   await test('Individual Question Marks: Sums 5+10+5+10+20 = 50, rejects invalid non-positive marks, and clamps partial essay grades', async () => {
     const createdStore: any[] = [];
     const submissionStore: any[] = [];
-    const { SubmissionModel } = await import('../../src/models');
+    const { SubmissionModel, AssessmentAttemptModel } = await import('../../src/models');
     const origSubFindOne = (SubmissionModel as any).findOne;
+    const origAttemptFindOne = (AssessmentAttemptModel as any).findOne;
+    const origAttemptUpdateOne = (AssessmentAttemptModel as any).updateOne;
     const origCreateAssessment = repo.createAssessment;
     const origGetAssessmentById = repo.getAssessmentById;
     const origCreateSubmission = repo.createSubmission;
@@ -953,6 +955,22 @@ async function runMultiTenantHttpSuite() {
         lean: async () => found,
         then: (res: any) => Promise.resolve(found).then(res),
       };
+    };
+    const submissionAttempt: any = {
+      id: 'att-marks',
+      assessmentId: 'pending-assessment-id',
+      learnerId: 'user-student-alpha',
+      status: 'IN_PROGRESS',
+      startedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      answers: [],
+    };
+    (AssessmentAttemptModel as any).findOne = () => ({
+      lean: async () => ({ ...submissionAttempt, assessmentId: createdStore.find(a => a.status === 'PUBLISHED')?.id }),
+    });
+    (AssessmentAttemptModel as any).updateOne = async (_query: any, update: any) => {
+      Object.assign(submissionAttempt, update.$set);
+      return { matchedCount: 1 };
     };
     repo.getSubmissionById = async (id) => submissionStore.find(s => s.id === id) || null;
     repo.updateSubmission = async (id, updates) => {
@@ -1050,6 +1068,8 @@ async function runMultiTenantHttpSuite() {
       assert.strictEqual(gradeRes.body.submission.passed, true);
     } finally {
       (SubmissionModel as any).findOne = origSubFindOne;
+      (AssessmentAttemptModel as any).findOne = origAttemptFindOne;
+      (AssessmentAttemptModel as any).updateOne = origAttemptUpdateOne;
       repo.createAssessment = origCreateAssessment;
       repo.getAssessmentById = origGetAssessmentById;
       repo.createSubmission = origCreateSubmission;
@@ -1147,6 +1167,7 @@ async function runMultiTenantHttpSuite() {
     const origAttemptFindOne = (AssessmentAttemptModel as any).findOne;
     const origAttemptUpdate = (AssessmentAttemptModel as any).findOneAndUpdate;
     const origSubExists = (SubmissionModel as any).exists;
+    const origUpdateProgress = repo.updateProgress;
     const origGetCourseById = repo.getCourseById;
     const origGetAssessmentsByCourseId = repo.getAssessmentsByCourseId;
     const origGetSubmissions = repo.getSubmissionsByStudent;
@@ -1179,12 +1200,17 @@ async function runMultiTenantHttpSuite() {
     ];
     repo.getSubmissionsByStudent = async () => [];
     (SubmissionModel as any).exists = async () => null;
+    let progressUpdateCalls = 0;
+    repo.updateProgress = async () => {
+      progressUpdateCalls += 1;
+      return null;
+    };
     const progEnr = {
       id: 'enr-prog',
-      userId: 'user-student-alpha',
+      learnerId: 'user-student-alpha',
       courseId: 'restricted-course',
       status: 'ACTIVE',
-      completedLessons: [],
+      completedLessonIds: [],
       progressPercentage: 0,
     };
     repo.getEnrollment = async () => progEnr as any;
@@ -1235,6 +1261,44 @@ async function runMultiTenantHttpSuite() {
       assert.strictEqual(progBlocked.status, 403);
       assert.strictEqual(progBlocked.body.error, 'MANDATORY_QUIZ_REQUIRED');
 
+      const invalidLesson = await request(app)
+        .patch('/api/courses/restricted-course/progress')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ lessonId: 'not-in-course' });
+      assert.strictEqual(invalidLesson.status, 404);
+      assert.strictEqual(invalidLesson.body.error, 'LESSON_NOT_FOUND');
+      assert.strictEqual(progressUpdateCalls, 0);
+
+      repo.getAssessmentsByCourseId = async () => {
+        throw new Error('Assessment lookup unavailable');
+      };
+      const assessmentLookupFailure = await request(app)
+        .patch('/api/courses/restricted-course/progress')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ lessonId: 'l-2' });
+      assert.strictEqual(assessmentLookupFailure.status, 500);
+      assert.strictEqual(progressUpdateCalls, 0);
+      repo.getAssessmentsByCourseId = async () => [
+        {
+          id: 'quiz-ch1',
+          courseId: 'restricted-course',
+          moduleId: 'mod-1',
+          title: 'Chapter 1 Mandatory Quiz',
+          quizMode: 'MANDATORY',
+        } as any,
+      ];
+
+      (SubmissionModel as any).exists = async () => {
+        throw new Error('Submission lookup unavailable');
+      };
+      const submissionLookupFailure = await request(app)
+        .patch('/api/courses/restricted-course/progress')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ lessonId: 'l-2' });
+      assert.strictEqual(submissionLookupFailure.status, 500);
+      assert.strictEqual(progressUpdateCalls, 0);
+      (SubmissionModel as any).exists = async () => null;
+
       // Autosave incremental exam state
       const saveRes = await request(app)
         .put('/api/assessments/quiz-ch1/attempt/save')
@@ -1251,11 +1315,201 @@ async function runMultiTenantHttpSuite() {
       (AssessmentAttemptModel as any).findOne = origAttemptFindOne;
       (AssessmentAttemptModel as any).findOneAndUpdate = origAttemptUpdate;
       (SubmissionModel as any).exists = origSubExists;
+      repo.updateProgress = origUpdateProgress;
       repo.getCourseById = origGetCourseById;
       repo.getAssessmentsByCourseId = origGetAssessmentsByCourseId;
       repo.getSubmissionsByStudent = origGetSubmissions;
       repo.getEnrollment = origGetEnrollment;
       repo.getEnrollmentsByLearner = origGetEnrollmentsByLearner;
+    }
+  });
+
+  await test('Assessment submission retries reuse one attempt submission', async () => {
+    const {
+      AssessmentAttemptModel,
+      SubmissionModel,
+      SubmissionSchema,
+      CertificateModel,
+      CertificateSchema,
+    } = await import('../../src/models');
+    const originalAttemptFindOne = (AssessmentAttemptModel as any).findOne;
+    const originalAttemptUpdateOne = (AssessmentAttemptModel as any).updateOne;
+    const originalSubmissionFindOne = (SubmissionModel as any).findOne;
+    const originalCertificateFindOne = (CertificateModel as any).findOne;
+    const originalCertificateCreate = (CertificateModel as any).create;
+    const originalGetAssessmentById = repo.getAssessmentById;
+    const originalGetCourseById = repo.getCourseById;
+    const originalGetEnrollmentsByLearner = repo.getEnrollmentsByLearner;
+    const originalCreateSubmission = repo.createSubmission;
+    const attempts = new Map<string, any>();
+    const submissions = new Map<string, any>();
+    let createCalls = 0;
+    let certificateLookupCalls = 0;
+    let concurrentCertificate: any = null;
+
+    const assessment = {
+      id: 'assessment-idempotency',
+      courseId: 'course-idempotency',
+      title: 'Idempotency Exam',
+      status: 'PUBLISHED',
+      passingScorePct: 100,
+      issueCertificate: false,
+      releaseResultsImmediately: true,
+      questions: [{
+        id: 'q1',
+        type: 'MCQ',
+        prompt: 'Select the correct answer.',
+        options: ['Correct', 'Incorrect'],
+        correctAnswerIndex: 0,
+        points: 10,
+      }],
+    } as any;
+    const course = {
+      id: 'course-idempotency',
+      isPublished: true,
+      title: 'Idempotency Course',
+    } as any;
+    repo.getAssessmentById = async () => assessment;
+    repo.getCourseById = async () => course;
+    repo.getEnrollmentsByLearner = async () => [{
+      learnerId: 'user-student-alpha',
+      courseId: course.id,
+      status: 'ACTIVE',
+    }] as any;
+    (AssessmentAttemptModel as any).findOne = (query: any) => {
+      const attempt = attempts.get(query.id) || Array.from(attempts.values()).find(candidate =>
+        candidate.assessmentId === query.assessmentId &&
+        candidate.learnerId === query.learnerId &&
+        candidate.status === query.status
+      ) || null;
+      return { lean: async () => attempt };
+    };
+    (AssessmentAttemptModel as any).updateOne = async (query: any, update: any) => {
+      const attempt = attempts.get(query.id);
+      if (!attempt || attempt.status !== query.status) return { matchedCount: 0 };
+      Object.assign(attempt, update.$set);
+      return { matchedCount: 1 };
+    };
+    (SubmissionModel as any).findOne = (query: any) => ({
+      sort() {
+        return this;
+      },
+      lean: async () => submissions.get(query.attemptId) || null,
+    });
+    repo.createSubmission = async (submission: any) => {
+      createCalls += 1;
+      if (submission.attemptId === 'att-concurrent') {
+        submissions.set(submission.attemptId, submission);
+        throw Object.assign(new Error('duplicate key'), { code: 11000 });
+      }
+      submissions.set(submission.attemptId, submission);
+      return submission;
+    };
+
+    try {
+      const submissionIndexes = (SubmissionSchema as any).indexes();
+      assert.ok(submissionIndexes.some(([keys, options]: any[]) =>
+        keys.attemptId === 1 && options.unique && options.partialFilterExpression?.attemptId?.$type === 'string'
+      ));
+      const certificateIndexes = (CertificateSchema as any).indexes();
+      assert.ok(certificateIndexes.some(([keys, options]: any[]) =>
+        keys.issuanceKey === 1 && options.unique && options.partialFilterExpression?.status === 'VALID'
+      ));
+
+      (CertificateModel as any).findOne = () => ({
+        lean: async () => {
+          certificateLookupCalls += 1;
+          return certificateLookupCalls === 1 ? null : concurrentCertificate;
+        },
+      });
+      (CertificateModel as any).create = async (certificate: any) => {
+        concurrentCertificate = { ...certificate };
+        delete concurrentCertificate.issuanceKey;
+        throw Object.assign(new Error('duplicate key'), { code: 11000 });
+      };
+      const certificateResult = await repo.createCertificateIfAbsent({
+        id: 'cert-idempotency',
+        certificateNumber: 'EDU-IDEMPOTENCY',
+        verificationHash: 'idempotency-hash',
+        learnerId: 'user-student-alpha',
+        learnerName: 'Student Alpha',
+        courseId: 'course-idempotency',
+        courseTitle: 'Idempotency Course',
+        issueDate: new Date().toISOString(),
+        gradePercentage: 100,
+        qrCodeData: 'https://edusphere.io/verify/EDU-IDEMPOTENCY',
+        status: 'VALID',
+      });
+      assert.strictEqual(certificateResult.created, false);
+      assert.strictEqual(certificateResult.certificate.certificateNumber, 'EDU-IDEMPOTENCY');
+      assert.strictEqual(certificateLookupCalls, 2);
+
+      (CertificateModel as any).findOne = originalCertificateFindOne;
+      (CertificateModel as any).create = originalCertificateCreate;
+
+      attempts.set('att-replay', {
+        id: 'att-replay',
+        assessmentId: assessment.id,
+        learnerId: 'user-student-alpha',
+        status: 'IN_PROGRESS',
+        expiresAt: new Date(Date.now() + 600_000).toISOString(),
+        startedAt: new Date().toISOString(),
+        answers: [],
+      });
+      const payload = {
+        attemptId: 'att-replay',
+        answers: [{ questionId: 'q1', selectedOption: 0 }],
+        proctoringFlags: [],
+        startedAt: new Date().toISOString(),
+      };
+      const firstResponse = await request(app)
+        .post('/api/assessments/assessment-idempotency/submit')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send(payload);
+      assert.strictEqual(firstResponse.status, 200);
+      assert.strictEqual(firstResponse.body.submission.attemptId, 'att-replay');
+
+      const replayResponse = await request(app)
+        .post('/api/assessments/assessment-idempotency/submit')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send(payload);
+      assert.strictEqual(replayResponse.status, 200);
+      assert.strictEqual(replayResponse.body.submission.id, firstResponse.body.submission.id);
+      assert.strictEqual(createCalls, 1);
+
+      attempts.set('att-concurrent', {
+        id: 'att-concurrent',
+        assessmentId: assessment.id,
+        learnerId: 'user-student-alpha',
+        status: 'IN_PROGRESS',
+        expiresAt: new Date(Date.now() + 600_000).toISOString(),
+        startedAt: new Date().toISOString(),
+        answers: [],
+      });
+      const duplicateResponse = await request(app)
+        .post('/api/assessments/assessment-idempotency/submit')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ ...payload, attemptId: 'att-concurrent' });
+      assert.strictEqual(duplicateResponse.status, 200);
+      assert.strictEqual(duplicateResponse.body.submission.attemptId, 'att-concurrent');
+      assert.strictEqual(createCalls, 2);
+
+      const noAttemptResponse = await request(app)
+        .post('/api/assessments/assessment-idempotency/submit')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({});
+      assert.strictEqual(noAttemptResponse.status, 409);
+      assert.strictEqual(noAttemptResponse.body.error, 'ATTEMPT_REQUIRED');
+    } finally {
+      (AssessmentAttemptModel as any).findOne = originalAttemptFindOne;
+      (AssessmentAttemptModel as any).updateOne = originalAttemptUpdateOne;
+      (SubmissionModel as any).findOne = originalSubmissionFindOne;
+      (CertificateModel as any).findOne = originalCertificateFindOne;
+      (CertificateModel as any).create = originalCertificateCreate;
+      repo.getAssessmentById = originalGetAssessmentById;
+      repo.getCourseById = originalGetCourseById;
+      repo.getEnrollmentsByLearner = originalGetEnrollmentsByLearner;
+      repo.createSubmission = originalCreateSubmission;
     }
   });
 
@@ -1391,6 +1645,7 @@ async function runMultiTenantHttpSuite() {
 
     const origGetCourses = repo.getCourses;
     const origGetCourseById = repo.getCourseById;
+    const origGetAssessmentByCourseId = repo.getAssessmentByCourseId;
     const origUpdateCourse = repo.updateCourse;
     const origDeleteCourse = repo.deleteCourse;
     const origEnrDel = (EnrollmentModel as any).deleteMany;
@@ -1401,6 +1656,7 @@ async function runMultiTenantHttpSuite() {
 
     repo.getCourses = async () => Object.values(storedCourses);
     repo.getCourseById = async (id: string) => storedCourses[id] || null;
+    repo.getAssessmentByCourseId = async () => null;
     repo.updateCourse = async (id: string, updates: any) => {
       if (!storedCourses[id]) return null;
       storedCourses[id] = { ...storedCourses[id], ...updates };
@@ -1428,14 +1684,14 @@ async function runMultiTenantHttpSuite() {
       const myAuthoredRes = await request(app)
         .get('/api/courses/my-authored')
         .set('Authorization', `Bearer ${tokenInstructorA}`);
-      assert.strictEqual(myAuthoredRes.status, 200);
+      assert.strictEqual(myAuthoredRes.status, 200, JSON.stringify(myAuthoredRes.body));
       assert.strictEqual(myAuthoredRes.body.courses.length, 2);
 
       // Owning instructor can preview unpublished course; students receive 404
       const previewDraftInst = await request(app)
         .get('/api/courses/course-draft-a')
         .set('Authorization', `Bearer ${tokenInstructorA}`);
-      assert.strictEqual(previewDraftInst.status, 200);
+      assert.strictEqual(previewDraftInst.status, 200, JSON.stringify(previewDraftInst.body));
       const previewDraftStu = await request(app)
         .get('/api/courses/course-draft-a')
         .set('Authorization', `Bearer ${tokenStudentA}`);
@@ -1477,6 +1733,7 @@ async function runMultiTenantHttpSuite() {
     } finally {
       repo.getCourses = origGetCourses;
       repo.getCourseById = origGetCourseById;
+      repo.getAssessmentByCourseId = origGetAssessmentByCourseId;
       repo.updateCourse = origUpdateCourse;
       repo.deleteCourse = origDeleteCourse;
       (EnrollmentModel as any).deleteMany = origEnrDel;
@@ -1541,6 +1798,171 @@ async function runMultiTenantHttpSuite() {
       (CourseModel as any).countDocuments = origCourseCount;
       (StudentInterventionModel as any).countDocuments = origIntCount;
       (EnrollmentModel as any).find = origEnrFind;
+    }
+  });
+
+  await test('Operational Health: Detailed diagnostics require platform administration', async () => {
+    const detailPaths = [
+      '/api/health/database',
+      '/api/health/queue',
+      '/api/health/storage',
+      '/api/health/integrations',
+      '/api/health',
+    ];
+
+    for (const path of detailPaths) {
+      const anonymous = await request(app).get(path);
+      assert.strictEqual(anonymous.status, 401, `${path} must require authentication`);
+
+      const student = await request(app)
+        .get(path)
+        .set('Authorization', `Bearer ${tokenStudentA}`);
+      assert.strictEqual(student.status, 403, `${path} must require platform administration`);
+    }
+
+    const authorized = await request(app)
+      .get('/api/health/storage')
+      .set('Authorization', `Bearer ${tokenPlatformSuperAdmin}`);
+    assert.strictEqual(authorized.status, 200);
+  });
+
+  await test('Transcode Status: Enforces course ownership and excludes source URLs', async () => {
+    const { transcodingService } = await import('../../src/services/transcodingService');
+    const origGetCourseById = repo.getCourseById;
+    const origGetJobStatus = transcodingService.getJobStatus;
+    const job = {
+      id: 'job-transcode-private',
+      courseId: 'course-owned-alpha',
+      lessonId: 'lesson-private',
+      sourceUrl: 'https://storage.example/private-source.mp4',
+      status: 'QUEUED' as const,
+      progressPercentage: 0,
+      renditions: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    repo.getCourseById = async (id: string) => id === job.courseId
+      ? ({ id, instructorId: 'instructor-alpha', tenantId: 'tenant-alpha-college' } as any)
+      : null;
+    transcodingService.getJobStatus = async (id: string) => id === job.id ? job : null;
+
+    try {
+      const url = `/api/transcode/${job.id}`;
+      const anonymous = await request(app).get(url);
+      assert.strictEqual(anonymous.status, 401);
+
+      const otherInstructor = await request(app)
+        .get(url)
+        .set('Authorization', `Bearer ${tokenInstructorB}`);
+      assert.strictEqual(otherInstructor.status, 403);
+
+      const owner = await request(app)
+        .get(url)
+        .set('Authorization', `Bearer ${tokenInstructorA}`);
+      assert.strictEqual(owner.status, 200);
+      assert.strictEqual(owner.body.job.id, job.id);
+      assert.strictEqual(Object.prototype.hasOwnProperty.call(owner.body.job, 'sourceUrl'), false);
+
+      const platformAdmin = await request(app)
+        .get(url)
+        .set('Authorization', `Bearer ${tokenPlatformSuperAdmin}`);
+      assert.strictEqual(platformAdmin.status, 200);
+    } finally {
+      repo.getCourseById = origGetCourseById;
+      transcodingService.getJobStatus = origGetJobStatus;
+    }
+  });
+
+  await test('CSRF Protection: Requires an origin-bound token for cookie-authenticated mutations', async () => {
+    const express = (await import('express')).default;
+    const { csrfProtection, createCsrfToken } = await import('../../src/middleware/auth');
+    const csrfTestApp = express();
+    csrfTestApp.post('/mutation', csrfProtection, (_req, res) => res.sendStatus(204));
+
+    const sessionToken = jwt.sign({ id: 'csrf-test-user' }, config.jwtSecret, { expiresIn: '1h' });
+    const cookie = `edusphere_session=${encodeURIComponent(sessionToken)}`;
+    const trustedOrigin = config.csrfTrustedOrigins[0];
+    assert.ok(trustedOrigin, 'A trusted test origin must be configured');
+
+    const missingToken = await request(csrfTestApp)
+      .post('/mutation')
+      .set('Cookie', cookie)
+      .set('Origin', trustedOrigin);
+    assert.strictEqual(missingToken.status, 403);
+
+    const untrustedOrigin = await request(csrfTestApp)
+      .post('/mutation')
+      .set('Cookie', cookie)
+      .set('Origin', 'https://attacker.example')
+      .set('X-CSRF-Token', createCsrfToken(sessionToken));
+    assert.strictEqual(untrustedOrigin.status, 403);
+
+    const validRequest = await request(csrfTestApp)
+      .post('/mutation')
+      .set('Cookie', cookie)
+      .set('Origin', trustedOrigin)
+      .set('X-CSRF-Token', createCsrfToken(sessionToken));
+    assert.strictEqual(validRequest.status, 204);
+  });
+
+  await test('Course Progress: Records lessons with an atomic idempotent update pipeline', async () => {
+    const { CourseModel, EnrollmentModel } = await import('../../src/models');
+    const origCourseFindOne = (CourseModel as any).findOne;
+    const origEnrollmentFindOneAndUpdate = (EnrollmentModel as any).findOneAndUpdate;
+    const course = {
+      modules: [
+        { lessons: [{ id: 'lesson-one' }, { id: 'lesson-two' }] },
+      ],
+    };
+    const expectedEnrollment = {
+      id: 'enrollment-progress',
+      courseId: 'course-progress',
+      learnerId: 'learner-progress',
+      status: 'ACTIVE',
+      completedLessonIds: ['lesson-one'],
+      progressPercentage: 50,
+    };
+    let updateFilter: any;
+    let updatePipeline: any;
+    let updateOptions: any;
+
+    (CourseModel as any).findOne = (filter: any) => ({
+      select: (selection: string) => {
+        assert.strictEqual(selection, 'modules');
+        return { lean: async () => course };
+      },
+    });
+    (EnrollmentModel as any).findOneAndUpdate = (filter: any, pipeline: any, options: any) => {
+      updateFilter = filter;
+      updatePipeline = pipeline;
+      updateOptions = options;
+      return { lean: async () => expectedEnrollment };
+    };
+
+    try {
+      const result = await repo.updateProgress('course-progress', 'learner-progress', 'lesson-one');
+      assert.deepStrictEqual(result, expectedEnrollment);
+      assert.deepStrictEqual(updateFilter, {
+        courseId: 'course-progress',
+        learnerId: 'learner-progress',
+        status: { $in: ['ENROLLED', 'ACTIVE', 'COMPLETED'] },
+      });
+      assert.strictEqual(updateOptions.new, true);
+      assert.ok(Array.isArray(updatePipeline), 'Progress writes must use an atomic MongoDB update pipeline');
+      assert.deepStrictEqual(
+        updatePipeline[0].$set.completedLessonIds.$setIntersection[0].$setUnion[1],
+        { $literal: ['lesson-one'] },
+      );
+      assert.deepStrictEqual(
+        updatePipeline[1].$set.progressPercentage.$cond[2].$round[0].$multiply[0].$divide[0],
+        { $size: '$completedLessonIds' },
+      );
+
+      const invalidLesson = await repo.updateProgress('course-progress', 'learner-progress', 'missing-lesson');
+      assert.strictEqual(invalidLesson, null);
+    } finally {
+      (CourseModel as any).findOne = origCourseFindOne;
+      (EnrollmentModel as any).findOneAndUpdate = origEnrollmentFindOneAndUpdate;
     }
   });
 

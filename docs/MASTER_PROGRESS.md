@@ -68,8 +68,9 @@ EduSphere is transitioning from an advanced monolithic prototype with partial cl
    - Implemented `PUT /api/courses/:id` with strict `updateCourseSchema` validation, verifying that only the course author (instructor), an institution admin of the same tenant, or a platform superadmin can edit course metadata, syllabi, or modules.
    - Implemented `DELETE /api/courses/:id` with matching multi-tenant ownership checks and cache/search invalidation.
    - Added `updateCourse` and `deleteCourse` in the frontend API client.
-4. **P1 Discrete Lesson Progress Calculation (`dbRepository.ts`):**
-   - Replaced fixed 20% steps with exact module lesson counting; automatically completes course enrollment when all module lessons are finished.
+4. **P1 Atomic Lesson Progress Integrity (`dbRepository.ts`, `courseRoutes.ts`):**
+   - Progress now atomically records unique, valid lesson IDs and derives course percentage; out-of-course lessons are rejected and unavailable mandatory-quiz checks fail closed.
+   - SCORM completion is not yet mapped to course progress because the SCORM session does not identify a course lesson.
 5. **P1 Dual Credential Types & Distinction Awards (`models/index.ts`, `assessmentRoutes.ts`, `CertificateVerifyPage.tsx`):**
    - Added support for `ACHIEVEMENT` certificates (distinction for scores >= 90%) and `COMPLETION` certificates.
    - Built duplicate certificate issuance barrier to prevent duplicate records for passing grades.

@@ -29,7 +29,7 @@ function resolveApiBaseUrl(): string {
       // In Render deployments, RENDER_EXTERNAL_URL is automatically injected by Render
       const renderUrl = process.env.RENDER_EXTERNAL_URL?.trim();
       if (renderUrl) return renderUrl.replace(/\/+$/, '');
-      return 'https://unique-e-learning-platform.onrender.com';
+      return 'https://api.edusphere.io';
     }
     return configured.replace(/\/+$/, '');
   }
@@ -46,6 +46,33 @@ function resolveStoragePublicUrl(): string {
     return configured.startsWith('http') ? configured.replace(/\/+$/, '') : `https://${configured.replace(/\/+$/, '')}`;
   }
   return 'https://stream.edusphere.io';
+}
+
+function resolveCsrfTrustedOrigins(): string[] {
+  const configuredOrigins = process.env.CSRF_TRUSTED_ORIGINS?.trim();
+  if (isProduction && !configuredOrigins) {
+    throw new Error('[FATAL] CSRF_TRUSTED_ORIGINS must explicitly list the trusted frontend origins in production.');
+  }
+
+  const origins = (configuredOrigins || process.env.CORS_ORIGIN || 'http://localhost:5173')
+    .split(',')
+    .map(origin => origin.trim())
+    .filter(Boolean)
+    .map(origin => {
+      let parsed: URL;
+      try {
+        parsed = new URL(origin);
+      } catch {
+        throw new Error(`[FATAL] Invalid CSRF trusted origin: ${origin}`);
+      }
+
+      if (parsed.origin !== origin.replace(/\/+$/, '') || (isProduction && parsed.protocol !== 'https:')) {
+        throw new Error(`[FATAL] CSRF trusted origins must be exact origins${isProduction ? ' using HTTPS' : ''}: ${origin}`);
+      }
+      return parsed.origin;
+    });
+
+  return [...new Set(origins)];
 }
 
 if (isProduction) {
@@ -66,6 +93,7 @@ export const config = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   mongoUri: process.env.MONGODB_URI || 'mongodb://localhost:27017/edusphere',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  csrfTrustedOrigins: resolveCsrfTrustedOrigins(),
   apiBaseUrl: resolveApiBaseUrl(),
   storagePublicUrl: resolveStoragePublicUrl(),
 };

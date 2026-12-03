@@ -68,7 +68,17 @@ The Docker worker requires FFmpeg. Validate:
 
 ## 6. Frontend
 
-Set `VITE_API_URL` to the API origin and build with the production environment. Configure the SPA rewrite/redirect for client routes. Verify CSP and CORS across the frontend/API domains.
+Use same-site custom domains for browser sessions:
+
+- Frontend: `https://app.edusphere.io`
+- API: `https://api.edusphere.io`
+- Set the frontend build variable `VITE_API_URL=https://api.edusphere.io/api`.
+- Set backend and worker `API_BASE_URL=https://api.edusphere.io` for callback and worker requests.
+- Set backend `CORS_ORIGIN=https://app.edusphere.io` and `CSRF_TRUSTED_ORIGINS=https://app.edusphere.io`.
+- Set `FRONTEND_URL=https://app.edusphere.io` for email links and redirects.
+- Configure DNS/TLS and the SPA rewrite for client routes before enabling production traffic.
+
+The browser session is an HttpOnly, Secure, SameSite=Lax cookie. Production startup fails when `CSRF_TRUSTED_ORIGINS` is absent or contains a non-HTTPS/non-exact origin. Do not add broad wildcard origins; include each explicitly trusted production frontend origin.
 
 ## 7. MongoDB
 

@@ -47,7 +47,7 @@ Every assertion in this audit is backed by actual test runs executed directly ag
 
 ### 3.1 Authentication, IAM & Access Control
 - **Password Security:** Hashed using `bcryptjs` with salt rounds = 10. Passwords are never logged or stored in plaintext.
-- **Session Architecture:** Dual-resilient authentication. Supports both `HttpOnly; SameSite=None; Secure` cookies (for same-domain/secure proxy contexts) and `Authorization: Bearer <jwt>` persisted in `localStorage` for cross-origin deployments (Cloudflare Pages on `.pages.dev` calling Render API on `.onrender.com`).
+- **Session Architecture:** Browser sessions use an HttpOnly, Secure, SameSite=Lax cookie between `app.edusphere.io` and `api.edusphere.io`. Browser JWT persistence in `localStorage` has been removed. Cookie-authenticated mutations require a CSRF token and exact trusted frontend origin. The API continues to accept bearer tokens for non-browser integrations.
 - **Session Revocation:** Supported via `tokenVersion` on `UserModel`. Incrementing `tokenVersion` instantly invalidates all active sessions across devices.
 - **Role Barriers:** Verified via unit tests: Students cannot assume `INSTRUCTOR` or `INSTITUTION_ADMIN`; Institution Admins cannot assume `PLATFORM_ADMIN` without verified `globalRole === 'PLATFORM_SUPERADMIN'`.
 

@@ -36,9 +36,8 @@ export class ApiError extends Error {
   }
 }
 
-// Robust API Base URL resolution:
-// In local development, Vite proxies '/api' to 'http://localhost:5000'
-// In production (Cloudflare Pages), VITE_API_URL points to the Render backend (e.g. 'https://unique-e-learning-platform.onrender.com')
+// In local development, Vite proxies '/api' to 'http://localhost:5000'.
+// Production browser sessions use the same-site API host at 'https://api.edusphere.io'.
 const rawApiUrl = import.meta.env.VITE_API_URL?.trim();
 const API_BASE = rawApiUrl
   ? rawApiUrl.replace(/\/+$/, '').endsWith('/api')
@@ -86,24 +85,55 @@ export function getActiveTenantSlug(): string | null {
   }
 }
 
-function getAuthHeader(): Record<string, string> {
-  const token = localStorage.getItem('edusphere_token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
 function getRequestTimeoutMs() {
   return 20000;
 }
 
+let cachedCsrfToken: string | null = null;
+let csrfTokenLoaded = false;
+let csrfTokenRequest: Promise<string | null> | null = null;
+
+function clearCsrfTokenCache(): void {
+  cachedCsrfToken = null;
+  csrfTokenLoaded = false;
+}
+
+async function getCsrfToken(): Promise<string | null> {
+  if (csrfTokenLoaded) return cachedCsrfToken;
+  if (!csrfTokenRequest) {
+    csrfTokenRequest = (async () => {
+      let response: Response;
+      try {
+        response = await fetch(`${API_BASE}/auth/csrf`, { credentials: 'include' });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Network error while obtaining a CSRF token.';
+        throw new ApiError(message, 0, 'CSRF_NETWORK_ERROR', true);
+      }
+
+      let data: { csrfToken?: unknown; message?: string };
+      try {
+        data = await response.json() as { csrfToken?: unknown; message?: string };
+      } catch {
+        throw new ApiError('The server returned an invalid CSRF token response.', response.status, 'INVALID_CSRF_RESPONSE');
+      }
+      if (!response.ok) {
+        throw new ApiError(data.message || 'Unable to obtain a CSRF token.', response.status, 'CSRF_TOKEN_ERROR');
+      }
+      if (data.csrfToken !== null && typeof data.csrfToken !== 'string') {
+        throw new ApiError('The server returned an invalid CSRF token.', response.status, 'INVALID_CSRF_RESPONSE');
+      }
+      cachedCsrfToken = typeof data.csrfToken === 'string' ? data.csrfToken : null;
+      csrfTokenLoaded = true;
+      return cachedCsrfToken;
+    })().finally(() => {
+      csrfTokenRequest = null;
+    });
+  }
+  return csrfTokenRequest;
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const tenantSlug = getActiveTenantSlug();
-  const headers = {
-    'Content-Type': 'application/json',
-    ...getAuthHeader(),
-    ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
-    ...options.headers,
-  };
-
   const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const cleanEndpoint = normalizedEndpoint.startsWith('/api/')
     ? normalizedEndpoint.slice(4)
@@ -114,6 +144,18 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const url = endpoint.startsWith('http://') || endpoint.startsWith('https://')
     ? endpoint
     : `${API_BASE}${cleanEndpoint}`;
+
+  const method = (options.method || 'GET').toUpperCase();
+  const isApiRequest = !endpoint.startsWith('http://') && !endpoint.startsWith('https://');
+  const csrfToken = isApiRequest && !['GET', 'HEAD', 'OPTIONS'].includes(method)
+    ? await getCsrfToken()
+    : null;
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+    ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
+    ...options.headers,
+  };
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), getRequestTimeoutMs());
@@ -140,7 +182,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     }
 
     if (res.status === 401) {
-      localStorage.removeItem('edusphere_token');
+      clearCsrfTokenCache();
       if (typeof window !== 'undefined' && !cleanEndpoint.startsWith('/auth/login') && !cleanEndpoint.startsWith('/auth/register')) {
         window.dispatchEvent(new CustomEvent('edusphere:unauthorized'));
       }
@@ -185,37 +227,31 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
 export const api = {
   // Auth
-  async login(email: string, password: string): Promise<{ token: string; user: IUser }> {
-    const res = await request<{ token: string; user: IUser }>('/auth/login', {
+  async login(email: string, password: string): Promise<{ user: IUser }> {
+    const res = await request<{ user: IUser }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    if (res?.token) {
-      localStorage.setItem('edusphere_token', res.token);
-    }
+    clearCsrfTokenCache();
     return res;
   },
-  async register(fullName: string, email: string, password: string, role?: string): Promise<{ token: string; user: IUser }> {
-    const res = await request<{ token: string; user: IUser }>('/auth/register', {
+  async register(fullName: string, email: string, password: string, role?: string): Promise<{ user: IUser }> {
+    const res = await request<{ user: IUser }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ fullName, email, password, role }),
     });
-    if (res?.token) {
-      localStorage.setItem('edusphere_token', res.token);
-    }
+    clearCsrfTokenCache();
     return res;
   },
   async getMe(): Promise<{ user: IUser }> {
     return request('/auth/me');
   },
-  async switchRole(newRole: UserRole): Promise<{ token: string; user: IUser }> {
-    const res = await request<{ token: string; user: IUser }>('/auth/switch-role', {
+  async switchRole(newRole: UserRole): Promise<{ user: IUser }> {
+    const res = await request<{ user: IUser }>('/auth/switch-role', {
       method: 'POST',
       body: JSON.stringify({ newRole }),
     });
-    if (res?.token) {
-      localStorage.setItem('edusphere_token', res.token);
-    }
+    clearCsrfTokenCache();
     return res;
   },
   async updateProfile(updates: { fullName?: string; bio?: string; avatarUrl?: string }): Promise<{ user: IUser; message: string }> {
@@ -230,9 +266,12 @@ export const api = {
       body: JSON.stringify({ currentPassword, newPassword }),
     });
   },
-  logout() {
-    localStorage.removeItem('edusphere_token');
-    void request('/auth/logout', { method: 'POST' }).catch(() => undefined);
+  async logout(): Promise<void> {
+    try {
+      await request('/auth/logout', { method: 'POST' });
+    } finally {
+      clearCsrfTokenCache();
+    }
   },
 
   // Courses
@@ -423,10 +462,11 @@ export const api = {
     }
 
     const tenantSlug = getActiveTenantSlug();
+    const csrfToken = await getCsrfToken();
     const res = await fetch(`${API_BASE}/assessments/import/parse`, {
       method: 'POST',
       headers: {
-        ...getAuthHeader(),
+        ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
         ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
       },
       body: formData,
@@ -449,6 +489,7 @@ export const api = {
       answers: Array<{ questionId: string; selectedOption?: number; textAnswer?: string }>;
       proctoringFlags: any[];
       startedAt: string;
+      attemptId?: string;
     }
   ): Promise<{
     submission: any;

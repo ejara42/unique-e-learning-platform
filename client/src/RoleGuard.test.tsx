@@ -21,7 +21,6 @@ describe('RoleGuard Component', () => {
   const renderWithRole = (user: any, allowedRoles: any[]) => {
     if (user) {
       vi.mocked(api.getMe).mockResolvedValue({ user });
-      localStorage.setItem('edusphere_token', 'valid-jwt');
     } else {
       vi.mocked(api.getMe).mockRejectedValue(new Error('Unauthenticated'));
       localStorage.clear();

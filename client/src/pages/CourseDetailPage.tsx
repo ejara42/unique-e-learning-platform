@@ -160,7 +160,7 @@ export const CourseDetailPage: React.FC = () => {
 
   const handleEnroll = async () => {
     let activeUser = currentUser;
-    if (!activeUser && localStorage.getItem('edusphere_token')) {
+    if (!activeUser) {
       try {
         const meRes = await api.getMe();
         if (meRes?.user) {
@@ -168,7 +168,7 @@ export const CourseDetailPage: React.FC = () => {
           setCurrentUser(activeUser);
         }
       } catch {
-        // session token invalid
+        // No active cookie session; send the user to sign in.
       }
     }
     if (!activeUser) {
@@ -204,7 +204,7 @@ export const CourseDetailPage: React.FC = () => {
 
   const ensureAuthenticatedUser = async () => {
     let activeUser = currentUser;
-    if (!activeUser && localStorage.getItem('edusphere_token')) {
+    if (!activeUser) {
       try {
         const meRes = await api.getMe();
         if (meRes?.user) {
@@ -212,7 +212,7 @@ export const CourseDetailPage: React.FC = () => {
           setCurrentUser(activeUser);
         }
       } catch {
-        // session token invalid
+        // No active cookie session; send the user to sign in.
       }
     }
     if (!activeUser) {

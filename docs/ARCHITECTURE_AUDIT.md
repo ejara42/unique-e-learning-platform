@@ -32,8 +32,8 @@ EduSphere follows a monorepo-style two-process architecture:
 | ID | Area | Finding | Risk | Priority |
 |---|---|---|---|---|
 | ARCH-01 | Tenant isolation | Public live/search routes do not consistently scope by tenant or visibility | Cross-tenant discovery/information leakage | P0 |
-| ARCH-02 | Transactions | Assessment/certificate, payment/enrollment, reset-password, tenant registration, and other multi-document flows lack transactions | Partial state, duplicate credentials, inconsistent business records | P0 |
-| ARCH-03 | Progress | Course progress uses fixed increments and read-modify-save | Lost updates and lesson/course integrity bugs | P1 |
+| ARCH-02 | Transactions and retry safety | Assessment submissions now use a unique attempt key and certificate issuance is retry-safe; payment/enrollment, reset-password, tenant registration, and assessment-to-enrollment linkage still lack transactional recovery | Partial state and inconsistent business records remain possible across multiple documents | P0 |
+| ARCH-03 | Progress | Course progress is now validated and updated atomically; live replica-set concurrency verification remains outstanding | Progress race risk is reduced; SCORM-to-course lesson mapping and attendance race safety remain unresolved | P1 |
 | ARCH-04 | Cache | Cache/search/change-stream behavior is process-local or replica-dependent | Stale or lost invalidation across replicas | P1 |
 | ARCH-05 | Events | Outbox dispatch is `setImmediate`-based and marked dispatched without durable retry | Lost notifications and audit side effects | P1 |
 | ARCH-06 | Queue | Media queue is MongoDB FIFO with leases, but no BullMQ implementation exists despite the expected stack | Operational mismatch and limited retries/scheduling | P1 |
@@ -57,9 +57,9 @@ Required invariant:
 
 ## 5. Data Integrity Review
 
-Critical data relationships exist, but MongoDB write operations should use transactions for business invariants spanning multiple collections. At minimum, transaction groups are needed for payment-to-enrollment, assessment-submission-to-certificate, institution-registration-to-initial-admin/audit, and reset-password-to-token revocation.
+Critical data relationships exist, but MongoDB write operations should use transactions or durable compensating workflows for business invariants spanning multiple collections. Assessment submissions now have an attempt-scoped unique key; certificate creation uses a valid-certificate issuance key and retries relink the enrollment. These operations remain separate writes and need live replica-set race verification. Payment-to-enrollment, institution-registration-to-initial-admin/audit, and reset-password-to-token revocation still need transactional or durable compensating workflows.
 
-Course progress should be an append/update of lesson completion rather than a fixed percentage mutation. Assessment submission should produce immutable attempts and a single latest/current grade policy.
+Course progress now records unique, course-valid lesson completions with an atomic MongoDB update pipeline and derives percentage from the course lesson set. The route rejects lessons outside the course and fails closed when mandatory-quiz checks cannot be read. SCORM completion is not mapped to course progress because sessions do not yet identify a course lesson. A live replica-set concurrency test is still needed. Assessment submission now replays the same attempt result instead of creating a second submission, and certificate issuance is idempotent across automatic and manual grading; enrollment linkage and full multi-document atomicity still need replica-set validation and recovery handling.
 
 ## 6. Scalability Review
 

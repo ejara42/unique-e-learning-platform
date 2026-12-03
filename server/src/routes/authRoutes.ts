@@ -4,7 +4,16 @@ import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { repo } from '../data/dbRepository';
 import { config } from '../config';
-import { clearAuthCookie, requireAuth, setAuthCookie, AuthRequest } from '../middleware/auth';
+import {
+  clearAuthCookie,
+  createCsrfToken,
+  getCookieAuthToken,
+  isTrustedCsrfOrigin,
+  optionalAuth,
+  requireAuth,
+  setAuthCookie,
+  AuthRequest,
+} from '../middleware/auth';
 import { UserRole } from '../types';
 import { SecurityTokenModel, UserModel } from '../models';
 import { emailService } from '../services/emailService';
@@ -27,6 +36,20 @@ const router = Router();
 router.post('/logout', (req: Request, res: Response) => {
   clearAuthCookie(res);
   res.json({ message: 'Logout successful' });
+});
+
+router.get('/csrf', optionalAuth, (req: AuthRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const sessionToken = getCookieAuthToken(req.headers);
+  if (!req.user || !sessionToken) {
+    res.json({ csrfToken: null });
+    return;
+  }
+  if (!isTrustedCsrfOrigin(req.get('origin'))) {
+    res.status(403).json({ message: 'A trusted frontend origin is required to issue a CSRF token.' });
+    return;
+  }
+  res.json({ csrfToken: createCsrfToken(sessionToken) });
 });
 
 // POST /api/auth/login - Production User Authentication
@@ -73,7 +96,6 @@ router.post('/login', validateBody(loginSchema), async (req: Request, res: Respo
 
     res.json({
       message: 'Login successful',
-      token,
       user: {
         id: user.id,
         email: user.email,
@@ -149,7 +171,6 @@ router.post('/register', validateBody(registerSchema), async (req: Request, res:
 
     res.status(201).json({
       message: 'Registration successful',
-      token,
       user: {
         id: newUser.id,
         email: newUser.email,
@@ -374,7 +395,6 @@ router.post('/switch-role', requireAuth, validateBody(switchRoleSchema), async (
 
     res.json({
       message: `Active role switched to ${newRole}`,
-      token,
       user: {
         id: updatedUser.id,
         email: updatedUser.email,

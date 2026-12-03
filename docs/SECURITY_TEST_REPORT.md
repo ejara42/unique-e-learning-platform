@@ -95,6 +95,6 @@ Tested against the media key broker:
 
 ## 5. CROSS-ORIGIN RESOURCE SHARING (CORS) ARCHITECTURE
 
-- **Frontend Origin:** `https://unique-e-learning-platform.pages.dev` (and preview branches `https://*.unique-e-learning-platform.pages.dev`).
-- **Backend Origin:** `https://unique-e-learning-platform.onrender.com`.
-- **CORS Configuration:** `server/src/server.ts` strictly validates that the requesting origin matches configured domains or authorized Cloudflare Pages preview branches, rejecting unauthorized origins while permitting `Authorization`, `Content-Type`, and tenant slug headers with `credentials: true`.
+- **Frontend Origin:** `https://app.edusphere.io`.
+- **Backend Origin:** `https://api.edusphere.io`.
+- **CORS Configuration:** `server/src/server.ts` permits only explicitly configured exact frontend origins in production, including the CSRF request header, with credentialed requests enabled.

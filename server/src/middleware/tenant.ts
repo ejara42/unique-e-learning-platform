@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { AsyncLocalStorage } from 'async_hooks';
 import jwt from 'jsonwebtoken';
 import { config } from '../config';
-import { getRequestBearerToken } from './auth';
+import { getRequestAuthToken } from './auth';
 
 export interface TenantContext {
   tenantId?: string | null;
@@ -55,7 +55,7 @@ export function tenantMiddleware(req: Request, res: Response, next: NextFunction
     tenantSlug,
   };
 
-  const token = getRequestBearerToken(req);
+  const token = getRequestAuthToken(req);
   if (token) {
     try {
       const decoded = jwt.verify(token, config.jwtSecret) as { institutionId?: string | null };

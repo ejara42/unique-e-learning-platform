@@ -281,7 +281,7 @@ describe('Features 2-8 UI & Integration Tests', () => {
       },
     });
     mockApi.startAssessmentAttempt.mockResolvedValueOnce({
-      attempt: { expiresAt: new Date(Date.now() + 2000_000).toISOString(), currentQuestionIndex: 0, answers: [], flaggedQuestionIds: [] },
+      attempt: { id: 'att-seq-1', expiresAt: new Date(Date.now() + 2000_000).toISOString(), currentQuestionIndex: 0, answers: [], flaggedQuestionIds: [] },
     });
     mockApi.saveAssessmentAttemptProgress.mockResolvedValue({ attempt: {} });
     mockApi.submitAssessment.mockResolvedValueOnce({
@@ -310,6 +310,7 @@ describe('Features 2-8 UI & Integration Tests', () => {
     expect(mockApi.submitAssessment).toHaveBeenCalledWith(
       'assess-seq-1',
       expect.objectContaining({
+        attemptId: 'att-seq-1',
         answers: expect.arrayContaining([
           { questionId: 'q1', selectedOption: 0 },
           { questionId: 'q2', textAnswer: 'consensus' },

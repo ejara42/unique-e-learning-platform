@@ -19,15 +19,11 @@
 
 ## 2. P0 ISSUES (CRITICAL INTEGRITY & AUTHENTICATION)
 
-### P0-1: Cross-Origin Token Desynchronization (HTTP 401 on Pages vs Render)
+### P0-1: Cross-Origin Token Desynchronization (Resolved with Same-Site Sessions)
 - **Classification:** `P0 — CRITICAL INTEGRITY FAILURE` (Resolved)
-- **Description:** When the client frontend (`https://unique-e-learning-platform.pages.dev`) called the backend API (`https://unique-e-learning-platform.onrender.com`), browsers blocked cross-site third-party cookies. Because `res.token` was omitted from `localStorage` persistence during login/registration, `getAuthHeader()` sent an empty header, causing all protected endpoints (`/courses/my-courses`, `/courses/:id`, `/auth/me`) to fail with `HTTP 401 Unauthorized: Missing or invalid token`.
-- **Affected Files:** `client/src/api/index.ts`, `client/src/context/AppContext.tsx`.
-- **Remediation Implemented:**
-  1. Restored dual persistence: `localStorage.setItem('edusphere_token', res.token)` in `api.login()`, `api.register()`, and `api.switchRole()`.
-  2. Enhanced `AppContext.tsx` to synchronize `edusphere_token` and listen for global `edusphere:unauthorized` events on 401.
-  3. Wrapped `api.getMyCourses()` in `CourseDetailPage.tsx` in a graceful fallback so course syllabus details always load even during session renewal.
-- **Verification:** 28/28 client tests pass, build compiles with 0 errors, production verified on Cloudflare Pages.
+- **Description:** The former Pages-to-Render deployment relied on third-party cookies and browser-persisted bearer tokens, producing inconsistent session behavior and exposing long-lived JWTs to JavaScript.
+- **Remediation Implemented:** Browser sessions now use the HttpOnly, Secure, SameSite=Lax cookie on `app.edusphere.io` and `api.edusphere.io`. Login, registration, and role-switch responses no longer include JWTs; client-side localStorage token use was removed. Cookie-authenticated mutations require an HMAC-bound CSRF token and exact trusted frontend origin. Production CORS allows only explicitly configured origins.
+- **Deployment Requirement:** Configure DNS/TLS, `VITE_API_URL=https://api.edusphere.io/api`, `CORS_ORIGIN=https://app.edusphere.io`, and `CSRF_TRUSTED_ORIGINS=https://app.edusphere.io`.
 
 ---
 

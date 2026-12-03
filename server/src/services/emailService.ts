@@ -44,7 +44,7 @@ export class TransactionalEmailService {
   constructor() {
     this.apiKey = process.env.RESEND_API_KEY || '';
     this.fromEmail = process.env.EMAIL_FROM || 'EduSphere Platform <notifications@edusphere.io>';
-    this.frontendUrl = process.env.FRONTEND_URL || 'https://unique-e-learning-platform.pages.dev';
+    this.frontendUrl = process.env.FRONTEND_URL || 'https://app.edusphere.io';
   }
 
   public isConfigured(): boolean {

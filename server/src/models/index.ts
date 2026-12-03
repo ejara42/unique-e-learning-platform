@@ -203,6 +203,7 @@ export interface ICourseDocument extends Document {
     requiredQuizId?: string;
   };
   createdAt: string;
+  updatedAt?: Date;
 }
 
 export const CourseSchema = new Schema<ICourseDocument>({
@@ -422,6 +423,7 @@ export interface ISubmissionDocument extends Document {
   assessmentId: string;
   courseId: string;
   learnerId: string;
+  attemptId?: string;
   tenantId?: string | null;
   startedAt: string;
   submittedAt: string;
@@ -453,6 +455,7 @@ export const SubmissionSchema = new Schema<ISubmissionDocument>({
   assessmentId: { type: String, required: true, index: true },
   courseId: { type: String, required: true, index: true },
   learnerId: { type: String, required: true, index: true },
+  attemptId: { type: String },
   tenantId: { type: String, default: null, index: true },
   startedAt: String,
   submittedAt: String,
@@ -480,12 +483,17 @@ export const SubmissionSchema = new Schema<ISubmissionDocument>({
 }, { timestamps: true });
 
 SubmissionSchema.index({ assessmentId: 1, learnerId: 1 });
+SubmissionSchema.index(
+  { attemptId: 1 },
+  { unique: true, partialFilterExpression: { attemptId: { $type: 'string' } } }
+);
 
 // ============================================================================
 // 7. CERTIFICATE SCHEMA (Cryptographic Seal)
 // ============================================================================
 export interface ICertificateDocument extends Document {
   id: string;
+  issuanceKey?: string;
   certificateNumber: string;
   verificationHash: string;
   tenantId?: string | null;
@@ -505,6 +513,7 @@ export interface ICertificateDocument extends Document {
 
 export const CertificateSchema = new Schema<ICertificateDocument>({
   id: { type: String, required: true, unique: true, index: true },
+  issuanceKey: { type: String, select: false },
   certificateNumber: { type: String, required: true, unique: true, index: true },
   verificationHash: { type: String, required: true, unique: true, index: true },
   tenantId: { type: String, default: null, index: true },
@@ -521,6 +530,11 @@ export const CertificateSchema = new Schema<ICertificateDocument>({
   type: { type: String, enum: ['COMPLETION', 'ACHIEVEMENT'], default: 'COMPLETION', index: true },
   achievementTitle: { type: String, default: null }
 }, { timestamps: true });
+
+CertificateSchema.index(
+  { issuanceKey: 1 },
+  { unique: true, partialFilterExpression: { status: 'VALID', issuanceKey: { $type: 'string' } } }
+);
 
 // ============================================================================
 // 8. ADMISSION SCHEMA (Student Application for Institutions)

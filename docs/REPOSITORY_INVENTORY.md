@@ -101,7 +101,7 @@ However, the repository should not yet be described as enterprise-production-rea
 |---|---|---|
 | Authentication | `server/src/routes/authRoutes.ts` | Implemented; bcrypt, JWT, role restrictions, reset and profile flows |
 | Tenants | `server/src/routes/tenantRoutes.ts` | Implemented; public registration and platform-admin status changes |
-| Courses/enrollment | `server/src/routes/courseRoutes.ts` | Implemented; unique enrollment and visibility barriers, but progress integrity is weak |
+| Courses/enrollment | `server/src/routes/courseRoutes.ts` | Implemented; course progress validates lesson membership and uses atomic idempotent updates; SCORM lesson mapping and live concurrency verification remain |
 | Assessments/grading | `server/src/routes/assessmentRoutes.ts` | Implemented for auto-grading; repeat submission and manual grading gaps |
 | Certificates | `server/src/routes/certificateRoutes.ts` | Implemented; verification hash, public lookup, revoke and audit |
 | Live sessions | `server/src/routes/liveRoutes.ts` | Token/join/attendance shell; recording lifecycle is incomplete |

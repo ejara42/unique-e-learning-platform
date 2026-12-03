@@ -123,7 +123,10 @@ router.get('/my-authored', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_A
         if (isInstitutionAdmin) return Boolean(req.user?.institutionId && c.tenantId === req.user.institutionId);
         return Boolean(req.user?.id && c.instructorId === req.user.id);
       })
-      .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime());
+      .sort((a, b) =>
+        (Date.parse(String(b.updatedAt || b.createdAt || '')) || 0) -
+        (Date.parse(String(a.updatedAt || a.createdAt || '')) || 0)
+      );
     res.json({ courses });
   } catch (err: any) {
     res.status(500).json({ message: 'Error retrieving authored courses', error: err.message });
@@ -530,31 +533,42 @@ router.patch('/:id/progress', requireAuth, validateParams(identifierParamsSchema
       return;
     }
 
-    // Check mandatory chapter quiz gates before unlocking lessons in later chapters
-    const course = await repo.getCourseById(courseId).catch(() => null);
-    if (course && Array.isArray(course.modules) && course.modules.length > 1) {
-      const sortedModules = [...course.modules].sort((a, b) => (a.order || 0) - (b.order || 0));
-      const targetModuleIdx = sortedModules.findIndex(m => (m.lessons || []).some(l => l.id === lessonId));
-      if (targetModuleIdx > 0) {
-        const assessments = await repo.getAssessmentsByCourseId(courseId, false).catch(() => []);
-        const priorMandatory = sortedModules
-          .slice(0, targetModuleIdx)
-          .map(m => assessments.find(a => a.moduleId === m.id && a.quizMode === 'MANDATORY'))
-          .filter(Boolean);
+    // Verify the lesson belongs to this course before recording its completion.
+    const course = await repo.getCourseById(courseId);
+    if (!course) {
+      res.status(404).json({ error: 'COURSE_NOT_FOUND', message: 'Course not found.' });
+      return;
+    }
 
-        for (const reqQuiz of priorMandatory) {
-          const passed = await SubmissionModel.exists({
-            assessmentId: reqQuiz!.id,
-            learnerId,
-            passed: true,
-          }).catch(() => true);
-          if (!passed) {
-            res.status(403).json({
-              error: 'MANDATORY_QUIZ_REQUIRED',
-              message: `Complete and pass "${reqQuiz!.title}" before advancing to the next chapter.`,
-            });
-            return;
-          }
+    const sortedModules = [...(course.modules || [])].sort((a, b) => (a.order || 0) - (b.order || 0));
+    const targetModuleIdx = sortedModules.findIndex(module =>
+      (module.lessons || []).some(lesson => lesson.id === lessonId)
+    );
+    if (targetModuleIdx < 0) {
+      res.status(404).json({ error: 'LESSON_NOT_FOUND', message: 'Lesson does not belong to this course.' });
+      return;
+    }
+
+    // Check mandatory chapter quiz gates before unlocking lessons in later chapters.
+    if (targetModuleIdx > 0) {
+      const assessments = await repo.getAssessmentsByCourseId(courseId, false);
+      const priorMandatory = sortedModules
+        .slice(0, targetModuleIdx)
+        .map(module => assessments.find(assessment => assessment.moduleId === module.id && assessment.quizMode === 'MANDATORY'))
+        .filter(Boolean);
+
+      for (const reqQuiz of priorMandatory) {
+        const passed = await SubmissionModel.exists({
+          assessmentId: reqQuiz!.id,
+          learnerId,
+          passed: true,
+        });
+        if (!passed) {
+          res.status(403).json({
+            error: 'MANDATORY_QUIZ_REQUIRED',
+            message: `Complete and pass "${reqQuiz!.title}" before advancing to the next chapter.`,
+          });
+          return;
         }
       }
     }

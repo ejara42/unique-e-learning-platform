@@ -3,7 +3,7 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { config } from '../config';
 import { repo } from '../data/dbRepository';
-import { AuthenticatedUser } from '../middleware/auth';
+import { AuthenticatedUser, getAuthTokenFromHeaders } from '../middleware/auth';
 
 export interface RealtimeNotificationPayload {
   id: string;
@@ -28,12 +28,7 @@ class SocketRealtimeService {
       cors: {
         origin: (origin, cb) => {
           if (!origin || !config.isProduction) return cb(null, true);
-          if (
-            allowedOrigins.includes('*') ||
-            allowedOrigins.includes(origin) ||
-            /^https:\/\/[a-z0-9-]+\.edusphere\.io$/i.test(origin) ||
-            /^https:\/\/([a-zA-Z0-9-]+[.-])?unique-e-learning-platform\.pages\.dev$/i.test(origin)
-          ) {
+          if (allowedOrigins.includes(origin)) {
             return cb(null, true);
           }
           cb(new Error('Socket.IO origin rejected'));
@@ -45,15 +40,10 @@ class SocketRealtimeService {
 
     this.io.use(async (socket: Socket, next) => {
       try {
-        const authToken =
-          (typeof socket.handshake.auth?.token === 'string' && socket.handshake.auth.token) ||
-          (typeof socket.handshake.headers?.authorization === 'string' &&
-          socket.handshake.headers.authorization.startsWith('Bearer ')
-            ? socket.handshake.headers.authorization.slice(7).trim()
-            : '');
+        const authToken = getAuthTokenFromHeaders(socket.handshake.headers);
 
         if (!authToken) {
-          next(new Error('Unauthorized: Authentication token required'));
+          next(new Error('Unauthorized: Session cookie or bearer token required'));
           return;
         }
 

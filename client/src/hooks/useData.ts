@@ -56,7 +56,7 @@ export function useAuth() {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      api.logout();
+      await api.logout();
       return true;
     },
     onSuccess: () => {
@@ -84,14 +84,14 @@ export function useAuth() {
   const sessionQuery = useQuery({
     queryKey: queryKeys.auth,
     queryFn: async (): Promise<IUser | null> => {
-      const token = localStorage.getItem('edusphere_token');
-      if (!token) return null;
       try {
         const res = await api.getMe();
         return res.user;
       } catch (error) {
         if (isAuthError(error)) {
-          api.logout();
+          await api.logout().catch(logoutError => {
+            console.error('Failed to clear the expired server session:', logoutError);
+          });
           return null;
         }
         throw error;

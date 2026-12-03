@@ -45,7 +45,6 @@ describe('CourseDetailPage Component', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    localStorage.setItem('edusphere_token', 'mock-token');
     vi.mocked(api.getMe).mockResolvedValue({
       user: {
         id: 'user-1',

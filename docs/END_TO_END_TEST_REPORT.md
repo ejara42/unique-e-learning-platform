@@ -42,7 +42,7 @@ Every critical educational workflow was tested end-to-end to ensure the platform
 ### Journey 2: Student Learning & Assessment Lifecycle
 1. **Account Registration:** User visits `/register` (`AuthPage.tsx`).
    - *Action:* Submits Full Name, Email, Password, and selects `Student / Learner`.
-   - *Verified:* Client validates password length and complexity. Backend issues JWT token and sets `edusphere_session` cookie. Token is persisted in `localStorage` for cross-origin resilience.
+   - *Verified:* Client validates password length and complexity. Backend issues a JWT only inside the HttpOnly `edusphere_session` cookie; browser responses do not expose it and the client does not persist it in `localStorage`.
 2. **Course Enrollment:** Student selects an academic course on `CourseDetailPage.tsx`.
    - *Free / Foundational Course:* Clicks "Enroll Now". Backend creates `EnrollmentModel` record. Button updates immediately to "Go to Course".
    - *Paid Course:* Redirects to Stripe Checkout session.

@@ -62,7 +62,7 @@ export const App: React.FC = () => {
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased">
+    <div className="min-h-screen flex flex-col bg-[#F7F6F2] text-slate-900 antialiased">
       <Toaster richColors position="top-right" closeButton toastOptions={{ className: 'font-sans' }} />
       {!isDistractionFree && !isAuthPage && <Header />}
 

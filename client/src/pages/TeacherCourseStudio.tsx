@@ -712,7 +712,7 @@ export const TeacherCourseStudio: React.FC = () => {
     'w-full h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400';
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex flex-col md:flex-row min-h-screen bg-[#F6F5F1] text-slate-900">
       <Sidebar />
       <ToastViewport toast={toast} onDismiss={dismissToast} />
 

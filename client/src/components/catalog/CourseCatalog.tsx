@@ -264,7 +264,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
       </div>
 
       {/* Control Bar: Search Input + Sorting + Filter Tray */}
-      <div className="glass-panel rounded-2xl p-4 sm:p-5 mb-7 shadow-soft">
+      <div className="bg-white border border-stone-200/95 ring-1 ring-slate-900/[0.03] rounded-2xl p-4 sm:p-5 mb-7 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.06)]">
         <div className="flex flex-col lg:flex-row gap-3.5 items-stretch lg:items-center justify-between">
           {/* Search Box */}
           <div className="relative flex-1 group">

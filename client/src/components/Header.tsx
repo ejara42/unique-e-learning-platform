@@ -132,14 +132,14 @@ export const Header: React.FC = () => {
 
   const navItemClass = (isActive: boolean) =>
     cn(
-      'inline-flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl text-xs lg:text-sm transition-all duration-150 cursor-pointer border whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+      'relative inline-flex items-center gap-1.5 px-3 lg:px-3.5 py-2 text-xs lg:text-sm transition-all duration-150 cursor-pointer whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30 rounded-lg',
       isActive
-        ? 'font-bold text-blue-700 bg-blue-50/90 border-blue-200/80 shadow-xs'
-        : 'font-semibold text-slate-600 bg-transparent border-transparent hover:bg-slate-100/80 hover:text-slate-950'
+        ? 'font-bold text-slate-950 bg-stone-200/60 after:absolute after:bottom-0 after:inset-x-3 after:h-[2px] after:bg-blue-700 after:rounded-full'
+        : 'font-semibold text-slate-600 bg-transparent hover:bg-stone-200/40 hover:text-slate-950'
     );
 
   return (
-    <header className="sticky top-0 z-[100] bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+    <header className="sticky top-0 z-[100] bg-[#FAF9F6]/95 backdrop-blur-md border-b border-stone-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       <a
         href="#main-content"
         className="skip-link"
@@ -286,10 +286,10 @@ export const Header: React.FC = () => {
                 className={
                   key === 'verify'
                     ? cn(
-                        'inline-flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl text-xs lg:text-sm transition-all duration-150 cursor-pointer border whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+                        'inline-flex items-center gap-1.5 px-3 lg:px-3.5 py-1.5 rounded-full text-xs lg:text-sm transition-all duration-150 cursor-pointer border whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
                         isActive
-                          ? 'font-bold text-blue-700 bg-blue-50 border-blue-200 shadow-xs'
-                          : 'font-semibold text-slate-600 bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50 shadow-xs'
+                          ? 'font-bold text-blue-800 bg-blue-50 border-blue-200 shadow-xs'
+                          : 'font-semibold text-slate-700 bg-white border-stone-200 hover:border-stone-300 hover:bg-stone-50 shadow-xs'
                       )
                     : navItemClass(isActive)
                 }

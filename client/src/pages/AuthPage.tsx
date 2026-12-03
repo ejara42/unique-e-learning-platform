@@ -226,7 +226,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
           </div>
 
           <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight tracking-tight mb-4">
-            {t.heroTitle} <span className="text-blue-400">{t.heroHighlight}</span>
+            {t.heroTitle}{' '}
+            <span className="font-serif italic font-bold text-blue-400">{t.heroHighlight}</span>
           </h1>
 
           <p className="text-sm sm:text-base text-slate-300 leading-relaxed mb-8">
@@ -267,12 +268,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
       {/* Right Form Panel */}
       <main
         aria-label="Authentication form"
-        className="order-1 lg:order-2 relative flex-1 flex flex-col justify-center items-center p-5 sm:p-10 lg:p-12 bg-[#F8FAFC] lg:min-h-screen"
+        className="order-1 lg:order-2 relative flex-1 flex flex-col justify-center items-center p-5 sm:p-10 lg:p-12 bg-[#FAF9F6] lg:min-h-screen"
         tabIndex={-1}
       >
         <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern opacity-35 pointer-events-none" />
         <div
-          className="relative z-10 w-full max-w-[490px] bg-white border border-slate-200/95 ring-1 ring-slate-900/[0.04] rounded-2xl shadow-[0_24px_56px_-16px_rgba(15,23,42,0.12)] p-6 sm:p-9"
+          className="relative z-10 w-full max-w-[490px] bg-white border border-stone-200/95 ring-1 ring-slate-900/[0.04] rounded-2xl shadow-[0_24px_56px_-16px_rgba(15,23,42,0.12)] p-6 sm:p-9"
         >
           {/* Header Tagline */}
           <div className="mb-5">

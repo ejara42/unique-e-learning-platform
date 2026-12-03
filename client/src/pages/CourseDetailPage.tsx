@@ -257,7 +257,7 @@ export const CourseDetailPage: React.FC = () => {
   return (
     <>
       <ToastViewport toast={toast} onDismiss={dismissToast} />
-      <div className="bg-slate-50 min-h-screen pb-20 text-slate-900">
+      <div className="bg-[#F7F6F2] min-h-screen pb-20 text-slate-900">
         {/* Elevated Obsidian-Navy Academic Course Hero */}
         <section className="relative overflow-hidden bg-mesh-dark text-white border-b border-slate-800/90 py-10 sm:py-14 px-4 sm:px-6">
           <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern-dark opacity-45 pointer-events-none" />

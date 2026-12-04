@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, clearCsrfTokenCache } from './index';
+import { api, ApiError, clearCsrfTokenCache, clearSessionToken } from './index';
 
-describe('API CSRF handling', () => {
+describe('API CSRF & Session Auth handling', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     clearCsrfTokenCache();
+    clearSessionToken();
+    sessionStorage.clear();
   });
 
   it('caches CSRF token returned directly by login without a redundant /auth/csrf call', async () => {
@@ -146,5 +148,121 @@ describe('API CSRF handling', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
     const retryHeaders = fetchMock.mock.calls[3][1]?.headers as Record<string, string>;
     expect(retryHeaders['X-CSRF-Token']).toBe('fresh-csrf-token');
+  });
+
+  it('persists the Bearer session token from login, attaches Authorization header, and ignores stale /auth/me 401s', async () => {
+    const unauthorizedEvents: string[] = [];
+    const listener = () => unauthorizedEvents.push('unauthorized');
+    window.addEventListener('edusphere:unauthorized', listener);
+
+    try {
+      const fetchMock = vi.fn()
+        // 1. Initial /auth/csrf before login returns null
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ csrfToken: null }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        )
+        // 2. POST /auth/login returns token + csrfToken + user
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              message: 'Login successful',
+              token: 'jwt-session-token-123',
+              csrfToken: 'csrf-from-login',
+              user: {
+                id: 'u-inst-1',
+                email: 'instructor@edusphere.edu',
+                fullName: 'Dr. Tesfaye',
+                activeRole: 'INSTRUCTOR',
+              },
+            }),
+            {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            },
+          ),
+        )
+        // 3. /auth/me returns 401 (e.g. startup probe or transient check) -> must NOT clear token or fire logout
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ message: 'Unauthorized' }), {
+            status: 401,
+            headers: { 'content-type': 'application/json' },
+          }),
+        )
+        // 4. Subsequent authenticated request sends Authorization: Bearer <token>
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ courses: [] }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
+
+      vi.stubGlobal('fetch', fetchMock);
+
+      await api.login('instructor@edusphere.edu', 'StrongPass123!');
+      await expect(api.getMe()).rejects.toBeInstanceOf(ApiError);
+      await api.getMyAuthoredCourses();
+
+      expect(unauthorizedEvents).toHaveLength(0);
+      const authoredHeaders = fetchMock.mock.calls[3][1]?.headers as Record<string, string>;
+      expect(authoredHeaders['Authorization']).toBe('Bearer jwt-session-token-123');
+    } finally {
+      window.removeEventListener('edusphere:unauthorized', listener);
+    }
+  });
+
+  it('uploads documents via /storage/upload multipart endpoint with Bearer auth and resolves full fileUrl', async () => {
+    const fetchMock = vi.fn()
+      // 1. POST /auth/login -> sets Bearer token directly
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ csrfToken: null }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            message: 'Login successful',
+            token: 'jwt-upload-token',
+            user: {
+              id: 'u-inst-2',
+              email: 'author@edusphere.edu',
+              fullName: 'Prof. Author',
+              activeRole: 'INSTRUCTOR',
+            },
+          }),
+          {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          },
+        ),
+      )
+      // 2. POST /storage/upload succeeds with 201 and relative /api/storage/files/:id
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            assetId: 'asset-doc-999',
+            fileUrl: '/api/storage/files/asset-doc-999',
+          }),
+          {
+            status: 201,
+            headers: { 'content-type': 'application/json' },
+          },
+        ),
+      );
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    await api.login('author@edusphere.edu', 'StrongPass123!');
+    const samplePdf = new File([new Uint8Array([37, 80, 68, 70])], 'syllabus.pdf', { type: 'application/pdf' });
+    const uploaded = await api.uploadFile(samplePdf, 'COURSE_MATERIAL', true);
+
+    expect(uploaded.assetId).toBe('asset-doc-999');
+    expect(uploaded.fileUrl).toMatch(/^https?:\/\/.+\/api\/storage\/files\/asset-doc-999$/);
+    const uploadHeaders = fetchMock.mock.calls[2][1]?.headers as Record<string, string>;
+    expect(uploadHeaders['Authorization']).toBe('Bearer jwt-upload-token');
   });
 });

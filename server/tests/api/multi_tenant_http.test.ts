@@ -1957,6 +1957,86 @@ async function runMultiTenantHttpSuite() {
     assert.strictEqual(unknownApiRes.body.error, 'NOT_FOUND');
   });
 
+  await test('Managed Storage Upload & Retrieval: Persists authenticated image/document uploads and unauthenticated VERIFICATION_DOC without R2', async () => {
+    const { FileAssetModel } = await import('../../src/models');
+    const { storageService } = await import('../../src/services/storageService');
+    const origCreate = (FileAssetModel as any).create;
+    const origFindOne = (FileAssetModel as any).findOne;
+    const origAccessKey = (storageService as any).config.accessKeyId;
+    const origSecretKey = (storageService as any).config.secretAccessKey;
+    const storedAssets = new Map<string, any>();
+
+    (FileAssetModel as any).create = async (doc: any) => {
+      storedAssets.set(doc.id, { ...doc });
+      return doc;
+    };
+    (FileAssetModel as any).findOne = (query: any) => {
+      const found = storedAssets.get(query.id) || null;
+      return {
+        select: () => ({
+          lean: async () => found,
+          then: (resolve: any) => Promise.resolve(found).then(resolve),
+        }),
+        lean: async () => found,
+        then: (resolve: any) => Promise.resolve(found).then(resolve),
+      };
+    };
+    (storageService as any).config.accessKeyId = '';
+    (storageService as any).config.secretAccessKey = '';
+
+    try {
+      const unauthCourseMaterial = await request(app)
+        .post('/api/storage/upload?category=COURSE_MATERIAL')
+        .attach('file', Buffer.from('%PDF-1.4\n%test', 'utf8'), {
+          filename: 'private.pdf',
+          contentType: 'application/pdf',
+        });
+      assert.strictEqual(unauthCourseMaterial.status, 401);
+
+      const unauthVerificationDoc = await request(app)
+        .post('/api/storage/upload?category=VERIFICATION_DOC')
+        .field('category', 'VERIFICATION_DOC')
+        .field('isPublic', 'true')
+        .attach('file', Buffer.from('%PDF-1.4\n%license', 'utf8'), {
+          filename: 'license.pdf',
+          contentType: 'application/pdf',
+        });
+      assert.strictEqual(unauthVerificationDoc.status, 201, JSON.stringify(unauthVerificationDoc.body));
+      assert.ok(unauthVerificationDoc.body.assetId);
+      assert.ok(String(unauthVerificationDoc.body.fileUrl).startsWith('/api/storage/files/'));
+
+      const pngBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+      const authImageUpload = await request(app)
+        .post('/api/storage/upload?category=IMAGE')
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .field('category', 'IMAGE')
+        .field('isPublic', 'true')
+        .attach('file', pngBytes, {
+          filename: 'cover.png',
+          contentType: 'image/png',
+        });
+      assert.strictEqual(authImageUpload.status, 201, JSON.stringify(authImageUpload.body));
+
+      const fetchFileRes = await request(app)
+        .get(authImageUpload.body.fileUrl)
+        .buffer(true)
+        .parse((res: any, callback: any) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => callback(null, Buffer.concat(chunks)));
+        });
+      assert.strictEqual(fetchFileRes.status, 200);
+      assert.strictEqual(fetchFileRes.headers['content-type'], 'image/png');
+      assert.strictEqual(fetchFileRes.headers['cross-origin-resource-policy'], 'cross-origin');
+      assert.deepStrictEqual(fetchFileRes.body, pngBytes);
+    } finally {
+      (FileAssetModel as any).create = origCreate;
+      (FileAssetModel as any).findOne = origFindOne;
+      (storageService as any).config.accessKeyId = origAccessKey;
+      (storageService as any).config.secretAccessKey = origSecretKey;
+    }
+  });
+
   await test('Course Progress: Records lessons with an atomic idempotent update pipeline', async () => {
     const { CourseModel, EnrollmentModel } = await import('../../src/models');
     const origCourseFindOne = (CourseModel as any).findOne;

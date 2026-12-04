@@ -330,7 +330,10 @@ export const tenantRegistrationSchema = z.object({
   address: sanitizedString(2, 250).optional(),
   documents: z.array(z.object({
     title: sanitizedString(1, 150),
-    fileUrl: z.string().url().max(2048),
+    fileUrl: z.string().trim().max(2048).refine(
+      (v) => v.startsWith('/') || /^https?:\/\//i.test(v),
+      'Document URL must be a valid URL or path'
+    ),
     uploadedAt: z.string().datetime(),
   }).strict()).max(50).optional(),
 }).strict();

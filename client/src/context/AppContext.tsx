@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ITenant, IUser, UserRole } from '../types';
 import { api } from '../api';
@@ -161,6 +161,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeLiveSessionId, setActiveLiveSessionId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const [activeTenant, setActiveTenant] = useState<ITenant | null>(null);
+  const sessionEpochRef = useRef<number>(0);
   const toggleSidebar = () => setSidebarOpen(prev => !prev);
 
   const applyTenantTheme = useCallback((tenant: ITenant | null) => {
@@ -230,13 +231,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     window.addEventListener('edusphere:unauthorized', handleUnauthorized);
 
-    // Restore the session from the HttpOnly cookie.
+    // Restore the session from cookie or active session token without overriding newer logins.
+    const mountEpoch = sessionEpochRef.current;
     Promise.resolve(api.getMe())
       .then(res => {
+        if (sessionEpochRef.current !== mountEpoch) return;
         if (res?.user?.id) setCurrentUser(res.user);
         else setCurrentUser(null);
       })
       .catch(() => {
+        if (sessionEpochRef.current !== mountEpoch) return;
         setCurrentUser(null);
       });
 
@@ -267,6 +271,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Dynamic Login
   const loginUser = async (email: string, pass: string) => {
     const res = await api.login(email, pass);
+    sessionEpochRef.current += 1;
     setCurrentUser(res.user);
     if (res.user.activeRole === 'PLATFORM_ADMIN') {
       setCurrentPage('admin-dashboard');
@@ -288,6 +293,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     institutionName?: string
   ) => {
     const res = await api.register(fullName, email, pass, role);
+    sessionEpochRef.current += 1;
     setCurrentUser(res.user);
     if (res.user.activeRole === 'INSTRUCTOR') {
       setCurrentPage('teacher-studio');
@@ -300,6 +306,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!currentUser) return;
     try {
       const res = await api.switchRole(role);
+      sessionEpochRef.current += 1;
       setCurrentUser(res.user);
       if (role === 'PLATFORM_ADMIN') {
         setCurrentPage('admin-dashboard');
@@ -330,6 +337,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logoutUser = () => {
+    sessionEpochRef.current += 1;
     void api.logout().catch(error => console.error('Failed to invalidate the server session during logout:', error));
     setCurrentUser(null);
     setCurrentPage('landing');

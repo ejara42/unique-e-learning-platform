@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { FileAssetModel, IFileAssetDocument } from '../models';
 import { connectionState } from '../data/mongoConnection';
@@ -48,14 +50,23 @@ const ALLOWED_MIME_TYPES: Record<FileCategory, string[]> = {
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.ms-excel',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     'application/zip',
     'text/plain',
+    'text/csv',
+    'application/csv',
+    'text/markdown',
+    'image/jpeg',
+    'image/png',
+    'image/webp',
   ],
   IMAGE: [
     'image/jpeg',
     'image/png',
     'image/webp',
     'image/gif',
+    'image/avif',
   ],
   VIDEO_SOURCE: [
     'video/mp4',
@@ -72,8 +83,38 @@ const ALLOWED_MIME_TYPES: Record<FileCategory, string[]> = {
     'application/pdf',
     'image/jpeg',
     'image/png',
+    'image/webp',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   ],
 };
+
+const EXTENSION_MIME_MAP: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  zip: 'application/zip',
+  txt: 'text/plain',
+  csv: 'text/csv',
+  md: 'text/markdown',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  avif: 'image/avif',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  mkv: 'video/x-matroska',
+};
+
+const MAX_INLINE_MONGO_BYTES = 12 * 1024 * 1024;
+const LOCAL_UPLOADS_DIR = path.resolve(__dirname, '../../uploads');
 
 const MAX_FILE_SIZE_BYTES: Record<FileCategory, number> = {
   IMAGE: 10 * 1024 * 1024, // 10 MB
@@ -85,6 +126,7 @@ const MAX_FILE_SIZE_BYTES: Record<FileCategory, number> = {
 
 export class StorageService {
   private config: StorageConfig;
+  private localMemoryAssets = new Map<string, any>();
 
   constructor() {
     this.config = {
@@ -95,6 +137,43 @@ export class StorageService {
       region: process.env.S3_REGION || 'auto',
       publicDomain: process.env.R2_PUBLIC_DOMAIN || process.env.S3_PUBLIC_DOMAIN,
     };
+  }
+
+  public resolveMimeType(fileName: string, rawFileType?: string): string {
+    const normalized = rawFileType?.trim().toLowerCase().split(';')[0] || '';
+    if (normalized && normalized !== 'application/octet-stream') {
+      return normalized === 'image/jpg' ? 'image/jpeg' : normalized;
+    }
+    const ext = fileName.split('.').pop()?.toLowerCase() || '';
+    return EXTENSION_MIME_MAP[ext] || normalized || 'application/octet-stream';
+  }
+
+  public validateUploadRequest(options: {
+    fileName: string;
+    fileType: string;
+    fileSize: number;
+    category: FileCategory;
+  }): string {
+    const { fileName, fileType, fileSize, category } = options;
+
+    const ext = fileName.split('.').pop()?.toLowerCase() || '';
+    const dangerousExtensions = ['exe', 'bat', 'cmd', 'sh', 'php', 'js', 'jar', 'vbs', 'scr', 'msi', 'com', 'svg', 'html', 'htm'];
+    if (dangerousExtensions.includes(ext)) {
+      throw new Error(`Security Violation: Uploading executable file type '.${ext}' is prohibited.`);
+    }
+
+    const resolvedMimeType = this.resolveMimeType(fileName, fileType);
+    const allowedTypes = ALLOWED_MIME_TYPES[category];
+    if (!allowedTypes || !allowedTypes.includes(resolvedMimeType)) {
+      throw new Error(`Forbidden file type '${resolvedMimeType}' for category '${category}'. Permitted types: ${allowedTypes?.join(', ') || 'none'}`);
+    }
+
+    const maxSize = MAX_FILE_SIZE_BYTES[category];
+    if (!Number.isSafeInteger(fileSize) || fileSize <= 0 || fileSize > maxSize) {
+      throw new Error(`File size ${Math.round(fileSize / (1024 * 1024))}MB exceeds maximum allowable limit of ${Math.round(maxSize / (1024 * 1024))}MB for category '${category}'.`);
+    }
+
+    return resolvedMimeType;
   }
 
   public isConfigured(): boolean {
@@ -110,11 +189,13 @@ export class StorageService {
     const configured = this.isConfigured();
     return {
       configured,
-      provider: 'Cloudflare R2 (S3-Compatible Object Storage)',
+      provider: configured
+        ? 'Cloudflare R2 (S3-Compatible Object Storage)'
+        : 'Managed Platform Storage (MongoDB + Disk Fallback)',
       bucket: this.config.bucketName,
       region: this.config.region,
       endpointConfigured: Boolean(this.config.endpoint),
-      status: configured ? 'ONLINE' : 'DEGRADED',
+      status: configured ? 'ONLINE' : 'FALLBACK_ACTIVE',
     };
   }
 
@@ -122,26 +203,13 @@ export class StorageService {
    * Generates AWS SigV4 Presigned URL for Upload (PUT)
    */
   async getPresignedUploadUrl(options: PresignedUploadOptions): Promise<PresignedUploadResult> {
-    const { fileName, fileType, fileSize, category, tenantId, ownerId, isPublic = false } = options;
-
-    // 1. Validate File Category & MIME Type
-    const allowedTypes = ALLOWED_MIME_TYPES[category];
-    if (!allowedTypes || !allowedTypes.includes(fileType.toLowerCase())) {
-      throw new Error(`Forbidden file type '${fileType}' for category '${category}'. Permitted types: ${allowedTypes.join(', ')}`);
-    }
-
-    // 2. Validate File Size
-    const maxSize = MAX_FILE_SIZE_BYTES[category];
-    if (!Number.isSafeInteger(fileSize) || fileSize <= 0 || fileSize > maxSize) {
-      throw new Error(`File size ${Math.round(fileSize / (1024 * 1024))}MB exceeds maximum allowable limit of ${Math.round(maxSize / (1024 * 1024))}MB for category '${category}'.`);
-    }
-
-    // 3. Prevent executable extensions
-    const ext = fileName.split('.').pop()?.toLowerCase() || '';
-    const dangerousExtensions = ['exe', 'bat', 'cmd', 'sh', 'php', 'js', 'jar', 'vbs', 'scr', 'msi', 'com'];
-    if (dangerousExtensions.includes(ext)) {
-      throw new Error(`Security Violation: Uploading executable file type '.${ext}' is prohibited.`);
-    }
+    const { fileName, fileSize, category, tenantId, ownerId, isPublic = false } = options;
+    const resolvedFileType = this.validateUploadRequest({
+      fileName,
+      fileType: options.fileType,
+      fileSize,
+      category,
+    });
 
     if (!this.isConfigured()) {
       throw new Error('Object storage is not configured; upload URL generation is unavailable.');
@@ -159,7 +227,7 @@ export class StorageService {
     // 5. Generate SigV4 Presigned Upload URL (15 minutes expiry)
     const expiresInSeconds = 900;
     const uploadUrl = this.generateSigV4Url('PUT', key, expiresInSeconds, {
-      'content-type': fileType,
+      'content-type': resolvedFileType,
     });
 
     // 6. Persist the asset record before returning a URL.
@@ -168,13 +236,14 @@ export class StorageService {
       key,
       bucket: this.config.bucketName,
       fileName: sanitizedFileName,
-      fileType,
+      fileType: resolvedFileType,
       fileSize,
       tenantId: tenantId || null,
       ownerId,
       category,
       isPublic,
       status: 'PENDING',
+      storageProvider: 'R2' as const,
       createdAt: new Date().toISOString(),
     };
     await FileAssetModel.create(assetRecord);
@@ -191,11 +260,182 @@ export class StorageService {
       uploadUrl,
       method: 'PUT',
       headers: {
-        'Content-Type': fileType,
+        'Content-Type': resolvedFileType,
       },
       expiresInSeconds,
       publicUrl,
     };
+  }
+
+  /**
+   * Uploads and persists an asset via backend storage (R2 when configured, managed MongoDB/disk fallback otherwise).
+   */
+  async saveManagedAsset(options: {
+    fileName: string;
+    fileType: string;
+    buffer: Buffer;
+    category: FileCategory;
+    tenantId?: string | null;
+    ownerId: string;
+    isPublic?: boolean;
+  }): Promise<{ assetId: string; fileUrl: string; asset: any }> {
+    const { fileName, buffer, category, tenantId, ownerId, isPublic = false } = options;
+    const fileSize = buffer.length;
+    const resolvedFileType = this.validateUploadRequest({
+      fileName,
+      fileType: options.fileType,
+      fileSize,
+      category,
+    });
+
+    const assetId = `asset-${uuidv4().slice(0, 12)}`;
+    const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const tenantPrefix = tenantId ? `tenants/${tenantId}` : 'global';
+    const key = `${tenantPrefix}/${category.toLowerCase()}/${ownerId}/${assetId}-${sanitizedFileName}`;
+
+    let storageProvider: 'R2' | 'MANAGED_DB' | 'LOCAL_DISK' = 'MANAGED_DB';
+    let r2PublicUrl: string | undefined;
+    let inlineData: Buffer | undefined;
+    let localPath: string | undefined;
+
+    if (this.isConfigured()) {
+      r2PublicUrl = await this.uploadBuffer(key, buffer, resolvedFileType);
+      storageProvider = 'R2';
+    } else if (connectionState.isConnected && fileSize <= MAX_INLINE_MONGO_BYTES) {
+      inlineData = buffer;
+      storageProvider = 'MANAGED_DB';
+    } else {
+      fs.mkdirSync(LOCAL_UPLOADS_DIR, { recursive: true });
+      const diskFileName = `${assetId}-${sanitizedFileName}`;
+      const resolvedPath = path.resolve(LOCAL_UPLOADS_DIR, diskFileName);
+      if (!resolvedPath.startsWith(LOCAL_UPLOADS_DIR + path.sep)) {
+        throw new Error('Security Violation: Resolved storage path escapes upload root.');
+      }
+      fs.writeFileSync(resolvedPath, buffer);
+      localPath = diskFileName;
+      storageProvider = 'LOCAL_DISK';
+    }
+
+    const assetRecord = {
+      id: assetId,
+      key,
+      bucket: this.config.bucketName,
+      fileName: sanitizedFileName,
+      fileType: resolvedFileType,
+      fileSize,
+      tenantId: tenantId || null,
+      ownerId,
+      category,
+      isPublic,
+      status: 'READY' as const,
+      storageProvider,
+      inlineData,
+      localPath,
+      createdAt: new Date().toISOString(),
+    };
+
+    if (connectionState.isConnected) {
+      await FileAssetModel.create(assetRecord);
+    } else {
+      this.localMemoryAssets.set(assetId, assetRecord);
+    }
+
+    const fileUrl =
+      storageProvider === 'R2' && isPublic && r2PublicUrl
+        ? r2PublicUrl
+        : `/api/storage/files/${assetId}`;
+
+    const { inlineData: _omitBytes, localPath: _omitPath, ...publicMetadata } = assetRecord;
+    return {
+      assetId,
+      fileUrl,
+      asset: {
+        ...publicMetadata,
+        fileUrl,
+      },
+    };
+  }
+
+  /**
+   * Streams or resolves managed asset bytes with strict public/tenant/owner authorization.
+   */
+  async getManagedAssetContent(options: {
+    assetId: string;
+    requestingTenantId?: string | null;
+    requestingUserId?: string;
+    requestingUserRole?: string;
+  }): Promise<{
+    fileName: string;
+    fileType: string;
+    fileSize: number;
+    buffer?: Buffer;
+    redirectUrl?: string;
+  }> {
+    const { assetId, requestingTenantId, requestingUserId, requestingUserRole } = options;
+
+    let asset: any = null;
+    if (connectionState.isConnected) {
+      asset = await FileAssetModel.findOne({ id: assetId }).select('+inlineData +localPath').lean();
+    } else {
+      asset = this.localMemoryAssets.get(assetId) || null;
+    }
+
+    if (!asset) {
+      throw new Error(`File asset '${assetId}' not found`);
+    }
+    if (asset.status === 'DELETED') {
+      throw new Error('Requested file asset has been deleted');
+    }
+
+    const isOwner = Boolean(requestingUserId && asset.ownerId === requestingUserId);
+    const isPlatformAdmin = requestingUserRole === 'PLATFORM_ADMIN' || requestingUserRole === 'PLATFORM_SUPERADMIN';
+    const isSameTenant = Boolean(
+      asset.tenantId &&
+      requestingTenantId &&
+      asset.tenantId === requestingTenantId
+    );
+
+    if (!asset.isPublic && !isPlatformAdmin && !isOwner && !isSameTenant) {
+      throw new Error(`Forbidden: Cross-tenant file access blocked. Asset belongs to tenant '${asset.tenantId || 'global'}'`);
+    }
+
+    if (asset.storageProvider === 'R2') {
+      const downloadUrl = this.generateSigV4Url('GET', asset.key, 3600);
+      return {
+        fileName: asset.fileName,
+        fileType: asset.fileType,
+        fileSize: asset.fileSize,
+        redirectUrl: downloadUrl,
+      };
+    }
+
+    if (asset.inlineData) {
+      const buffer = Buffer.isBuffer(asset.inlineData)
+        ? asset.inlineData
+        : Buffer.from(asset.inlineData.buffer || asset.inlineData);
+      return {
+        fileName: asset.fileName,
+        fileType: asset.fileType,
+        fileSize: buffer.length,
+        buffer,
+      };
+    }
+
+    if (asset.localPath) {
+      const resolvedPath = path.resolve(LOCAL_UPLOADS_DIR, path.basename(asset.localPath));
+      if (!resolvedPath.startsWith(LOCAL_UPLOADS_DIR + path.sep) || !fs.existsSync(resolvedPath)) {
+        throw new Error('Stored file bytes are unavailable on disk');
+      }
+      const buffer = fs.readFileSync(resolvedPath);
+      return {
+        fileName: asset.fileName,
+        fileType: asset.fileType,
+        fileSize: buffer.length,
+        buffer,
+      };
+    }
+
+    throw new Error('File asset content is unavailable');
   }
 
   /**
@@ -262,6 +502,14 @@ export class StorageService {
       throw new Error(`Forbidden: Cross-tenant file access blocked. Asset belongs to tenant '${asset.tenantId || 'global'}'`);
     }
 
+    if (asset.storageProvider === 'MANAGED_DB' || asset.storageProvider === 'LOCAL_DISK') {
+      return {
+        downloadUrl: `/api/storage/files/${asset.id}`,
+        expiresInSeconds: 3600,
+        fileName: asset.fileName,
+      };
+    }
+
     const expiresInSeconds = 3600; // 1 hour
     const downloadUrl = this.generateSigV4Url('GET', asset.key, expiresInSeconds);
 
@@ -293,8 +541,8 @@ export class StorageService {
     asset.status = 'DELETED';
     await asset.save();
 
-    // If R2 credentials are fully configured, dispatch remote S3 DELETE request
-    if (this.isConfigured()) {
+    // If R2 credentials are fully configured for an R2-backed asset, dispatch remote S3 DELETE request
+    if (asset.storageProvider !== 'MANAGED_DB' && asset.storageProvider !== 'LOCAL_DISK' && this.isConfigured()) {
       const deleteUrl = this.generateSigV4Url('DELETE', asset.key, 300);
       const response = await fetch(deleteUrl, { method: 'DELETE' });
       if (!response.ok) {

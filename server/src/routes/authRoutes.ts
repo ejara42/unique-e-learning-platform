@@ -104,6 +104,7 @@ router.post('/login', validateBody(loginSchema), async (req: Request, res: Respo
 
     res.json({
       message: 'Login successful',
+      token,
       csrfToken: createCsrfToken(token),
       user: {
         id: user.id,
@@ -113,6 +114,8 @@ router.post('/login', validateBody(loginSchema), async (req: Request, res: Respo
         activeRole: user.activeRole,
         authorizedRoles: sanitizedAuthorizedRoles,
         institutionId: user.institutionId,
+        institutionalRole: (user as any).institutionalRole || null,
+        institutionalTitle: (user as any).institutionalTitle || null,
         bio: user.bio,
       },
     });
@@ -180,6 +183,7 @@ router.post('/register', validateBody(registerSchema), async (req: Request, res:
 
     res.status(201).json({
       message: 'Registration successful',
+      token,
       csrfToken: createCsrfToken(token),
       user: {
         id: newUser.id,
@@ -405,6 +409,7 @@ router.post('/switch-role', requireAuth, validateBody(switchRoleSchema), async (
 
     res.json({
       message: `Active role switched to ${newRole}`,
+      token,
       csrfToken: createCsrfToken(token),
       user: {
         id: updatedUser.id,
@@ -414,6 +419,8 @@ router.post('/switch-role', requireAuth, validateBody(switchRoleSchema), async (
         activeRole: updatedUser.activeRole,
         authorizedRoles: updatedUser.authorizedRoles || [updatedUser.activeRole],
         institutionId: updatedUser.institutionId,
+        institutionalRole: (updatedUser as any).institutionalRole || null,
+        institutionalTitle: (updatedUser as any).institutionalTitle || null,
       },
     });
   } catch (err: any) {

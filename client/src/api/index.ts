@@ -89,9 +89,45 @@ function getRequestTimeoutMs() {
   return 20000;
 }
 
+const SESSION_TOKEN_STORAGE_KEY = 'edusphere_session_token';
+
 let cachedCsrfToken: string | null = null;
 let csrfTokenLoaded = false;
 let csrfTokenRequest: Promise<string | null> | null = null;
+let cachedSessionToken: string | null = null;
+let authSessionEpoch = 0;
+
+export function getSessionToken(): string | null {
+  if (cachedSessionToken) return cachedSessionToken;
+  if (typeof window === 'undefined') return null;
+  try {
+    const stored = sessionStorage.getItem(SESSION_TOKEN_STORAGE_KEY)?.trim() || null;
+    if (stored) cachedSessionToken = stored;
+    return stored;
+  } catch {
+    return null;
+  }
+}
+
+export function setSessionToken(token: string | null): void {
+  authSessionEpoch += 1;
+  const normalized = token?.trim() || null;
+  cachedSessionToken = normalized;
+  if (typeof window === 'undefined') return;
+  try {
+    if (normalized) {
+      sessionStorage.setItem(SESSION_TOKEN_STORAGE_KEY, normalized);
+    } else {
+      sessionStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore sessionStorage restrictions
+  }
+}
+
+export function clearSessionToken(): void {
+  setSessionToken(null);
+}
 
 function setCachedCsrfToken(token: string | null): void {
   cachedCsrfToken = token;
@@ -101,6 +137,54 @@ function setCachedCsrfToken(token: string | null): void {
 export function clearCsrfTokenCache(): void {
   cachedCsrfToken = null;
   csrfTokenLoaded = false;
+}
+
+function resolveApiFileUrl(rawUrl: string): string {
+  if (!rawUrl) return rawUrl;
+  if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
+  if (rawUrl.startsWith('/api/')) {
+    if (/^https?:\/\//i.test(API_BASE)) {
+      const apiOriginBase = API_BASE.replace(/\/api$/i, '');
+      return `${apiOriginBase}${rawUrl}`;
+    }
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      return `${window.location.origin}${rawUrl}`;
+    }
+  }
+  return rawUrl;
+}
+
+const UPLOAD_MIME_BY_EXT: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  csv: 'text/csv',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  zip: 'application/zip',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  avif: 'image/avif',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  mkv: 'video/x-matroska',
+};
+
+function inferUploadMimeType(file: File): string {
+  const raw = file.type?.trim().toLowerCase() || '';
+  if (raw && raw !== 'application/octet-stream') {
+    return raw === 'image/jpg' ? 'image/jpeg' : raw;
+  }
+  const ext = file.name.split('.').pop()?.toLowerCase() || '';
+  return UPLOAD_MIME_BY_EXT[ext] || raw || 'application/octet-stream';
 }
 
 function isHtmlResponseText(text: string): boolean {
@@ -218,13 +302,16 @@ async function request<T>(endpoint: string, options: RequestInit = {}, hasRetrie
 
   const method = (options.method || 'GET').toUpperCase();
   const isApiRequest = !endpoint.startsWith('http://') && !endpoint.startsWith('https://');
-  const needsCsrf = isApiRequest && !['GET', 'HEAD', 'OPTIONS'].includes(method);
+  const sessionEpochAtStart = authSessionEpoch;
+  const bearerToken = isApiRequest ? getSessionToken() : null;
+  const needsCsrf = isApiRequest && !bearerToken && !['GET', 'HEAD', 'OPTIONS'].includes(method);
   const csrfToken = needsCsrf ? await getCsrfToken() : null;
-  const headers = {
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
     ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
     ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
-    ...options.headers,
+    ...(options.headers as Record<string, string> | undefined),
   };
 
   const controller = new AbortController();
@@ -261,9 +348,17 @@ async function request<T>(endpoint: string, options: RequestInit = {}, hasRetrie
     }
 
     if (res.status === 401) {
-      clearCsrfTokenCache();
-      if (typeof window !== 'undefined' && !cleanEndpoint.startsWith('/auth/login') && !cleanEndpoint.startsWith('/auth/register')) {
-        window.dispatchEvent(new CustomEvent('edusphere:unauthorized'));
+      const isStaleSessionResponse = sessionEpochAtStart !== authSessionEpoch;
+      const isStartupProbe = cleanEndpoint === '/auth/me';
+      const isPublicAuthAttempt = cleanEndpoint.startsWith('/auth/login') || cleanEndpoint.startsWith('/auth/register');
+      if (!isStaleSessionResponse) {
+        clearCsrfTokenCache();
+        if (!isStartupProbe && !isPublicAuthAttempt) {
+          clearSessionToken();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('edusphere:unauthorized'));
+          }
+        }
       }
       throw new ApiError(data?.message || 'Your session has expired. Please sign in again.', 401, 'UNAUTHORIZED', false);
     }
@@ -315,11 +410,14 @@ async function request<T>(endpoint: string, options: RequestInit = {}, hasRetrie
 
 export const api = {
   // Auth
-  async login(email: string, password: string): Promise<{ user: IUser; csrfToken?: string | null }> {
-    const res = await request<{ user: IUser; csrfToken?: string | null }>('/auth/login', {
+  async login(email: string, password: string): Promise<{ user: IUser; token?: string; csrfToken?: string | null }> {
+    const res = await request<{ user: IUser; token?: string; csrfToken?: string | null }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
+    if (typeof res.token === 'string' && res.token.trim()) {
+      setSessionToken(res.token);
+    }
     if (typeof res.csrfToken === 'string' || res.csrfToken === null) {
       setCachedCsrfToken(res.csrfToken);
     } else {
@@ -327,11 +425,14 @@ export const api = {
     }
     return res;
   },
-  async register(fullName: string, email: string, password: string, role?: string): Promise<{ user: IUser; csrfToken?: string | null }> {
-    const res = await request<{ user: IUser; csrfToken?: string | null }>('/auth/register', {
+  async register(fullName: string, email: string, password: string, role?: string): Promise<{ user: IUser; token?: string; csrfToken?: string | null }> {
+    const res = await request<{ user: IUser; token?: string; csrfToken?: string | null }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ fullName, email, password, role }),
     });
+    if (typeof res.token === 'string' && res.token.trim()) {
+      setSessionToken(res.token);
+    }
     if (typeof res.csrfToken === 'string' || res.csrfToken === null) {
       setCachedCsrfToken(res.csrfToken);
     } else {
@@ -342,11 +443,14 @@ export const api = {
   async getMe(): Promise<{ user: IUser }> {
     return request('/auth/me');
   },
-  async switchRole(newRole: UserRole): Promise<{ user: IUser; csrfToken?: string | null }> {
-    const res = await request<{ user: IUser; csrfToken?: string | null }>('/auth/switch-role', {
+  async switchRole(newRole: UserRole): Promise<{ user: IUser; token?: string; csrfToken?: string | null }> {
+    const res = await request<{ user: IUser; token?: string; csrfToken?: string | null }>('/auth/switch-role', {
       method: 'POST',
       body: JSON.stringify({ newRole }),
     });
+    if (typeof res.token === 'string' && res.token.trim()) {
+      setSessionToken(res.token);
+    }
     if (typeof res.csrfToken === 'string' || res.csrfToken === null) {
       setCachedCsrfToken(res.csrfToken);
     } else {
@@ -370,6 +474,7 @@ export const api = {
     try {
       await request('/auth/logout', { method: 'POST' });
     } finally {
+      clearSessionToken();
       clearCsrfTokenCache();
     }
   },
@@ -826,11 +931,119 @@ export const api = {
   async uploadFile(
     file: File,
     category: 'COURSE_MATERIAL' | 'IMAGE' | 'VIDEO_SOURCE' | 'VERIFICATION_DOC' = 'COURSE_MATERIAL',
-    isPublic: boolean = false
+    isPublic: boolean = false,
+    hasRetriedCsrf: boolean = false
   ): Promise<{ assetId: string; fileUrl: string }> {
+    const inferredMimeType = inferUploadMimeType(file);
+    const MAX_DIRECT_MULTIPART_BYTES = 50 * 1024 * 1024;
+
+    if (file.size <= MAX_DIRECT_MULTIPART_BYTES) {
+      const sessionEpochAtStart = authSessionEpoch;
+      const bearerToken = getSessionToken();
+      const csrfToken = !bearerToken ? await getCsrfToken() : null;
+      const tenantSlug = getActiveTenantSlug();
+      const formData = new FormData();
+      formData.append('category', category);
+      formData.append('isPublic', String(Boolean(isPublic)));
+      formData.append('file', file, file.name);
+
+      const uploadHeaders: Record<string, string> = {
+        ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
+        ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+        ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
+      };
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 60000);
+
+      let directRes: Response;
+      try {
+        directRes = await fetch(`${API_BASE}/storage/upload?category=${encodeURIComponent(category)}`, {
+          method: 'POST',
+          headers: uploadHeaders,
+          body: formData,
+          credentials: 'include',
+          signal: controller.signal,
+        });
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          throw new ApiError('File upload timed out. Please try again with a stable connection.', 408, 'TIMEOUT', true);
+        }
+        throw new ApiError(
+          error instanceof Error ? error.message : 'Network error during file upload.',
+          0,
+          'UPLOAD_NETWORK_ERROR',
+          true
+        );
+      } finally {
+        clearTimeout(timeoutId);
+      }
+
+      if (directRes.status !== 404) {
+        let data: any = {};
+        const contentType = (directRes.headers.get('content-type') || '').toLowerCase();
+        if (contentType.includes('application/json')) {
+          data = await directRes.json().catch(() => ({}));
+        } else {
+          const text = await directRes.text().catch(() => '');
+          if (directRes.ok && isHtmlResponseText(text)) {
+            throw new ApiError(
+              'Unable to reach the upload API cleanly (received web app HTML instead of JSON). Verify VITE_API_URL points to your EduSphere API server.',
+              502,
+              'API_MISCONFIGURED',
+              false
+            );
+          }
+          data = { message: text || `Upload failed with HTTP status ${directRes.status}` };
+        }
+
+        if (directRes.status === 401) {
+          if (sessionEpochAtStart === authSessionEpoch && bearerToken) {
+            clearSessionToken();
+            clearCsrfTokenCache();
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('edusphere:unauthorized'));
+            }
+          }
+          throw new ApiError(
+            data?.message || 'Please sign in again to upload files.',
+            401,
+            'UNAUTHORIZED',
+            false
+          );
+        }
+
+        if (
+          directRes.status === 403 &&
+          !bearerToken &&
+          !hasRetriedCsrf &&
+          typeof data?.message === 'string' &&
+          data.message.toLowerCase().includes('csrf')
+        ) {
+          clearCsrfTokenCache();
+          return this.uploadFile(file, category, isPublic, true);
+        }
+
+        if (!directRes.ok) {
+          throw new ApiError(
+            data?.message || `Upload failed with HTTP status ${directRes.status}`,
+            directRes.status,
+            'UPLOAD_FAILED',
+            directRes.status >= 500
+          );
+        }
+
+        const resolvedUrl = resolveApiFileUrl(data.fileUrl || data.asset?.fileUrl || `/api/storage/files/${data.assetId}`);
+        return {
+          assetId: data.assetId,
+          fileUrl: resolvedUrl,
+        };
+      }
+    }
+
     const presigned = await this.getPresignedUpload({
       fileName: file.name,
-      fileType: file.type || 'application/octet-stream',
+      fileType: inferredMimeType,
       fileSize: file.size,
       category,
       isPublic,
@@ -838,7 +1051,7 @@ export const api = {
 
     const putRes = await fetch(presigned.uploadUrl, {
       method: 'PUT',
-      headers: presigned.headers || { 'Content-Type': file.type || 'application/octet-stream' },
+      headers: presigned.headers || { 'Content-Type': inferredMimeType },
       body: file,
     });
 
@@ -847,9 +1060,10 @@ export const api = {
     }
 
     const confirmed = await this.confirmUpload(presigned.assetId);
+    const rawUrl = confirmed.asset?.fileUrl || presigned.downloadUrl || presigned.uploadUrl.split('?')[0];
     return {
       assetId: presigned.assetId,
-      fileUrl: confirmed.asset?.fileUrl || presigned.downloadUrl || presigned.uploadUrl.split('?')[0],
+      fileUrl: resolveApiFileUrl(rawUrl),
     };
   },
 

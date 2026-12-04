@@ -580,6 +580,7 @@ export const TeacherCourseStudio: React.FC = () => {
             order: lIdx + 1,
             contentType: l.type,
             durationMinutes: l.duration || 15,
+            contentUrl: l.videoUrl || undefined,
             videoUrl: l.videoUrl || undefined,
             isFreePreview: lIdx === 0,
           })),
@@ -1646,7 +1647,7 @@ export const TeacherCourseStudio: React.FC = () => {
                         <span>{uploadingThumbnail ? 'Uploading image...' : thumbnailUrl ? 'Cover Image Ready ✓' : 'Upload Cover Image'}</span>
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
                           className="hidden"
                           disabled={uploadingThumbnail}
                           onChange={async (e) => {
@@ -1661,14 +1662,22 @@ export const TeacherCourseStudio: React.FC = () => {
                               showToast({ title: 'Thumbnail upload failed', description: err.message, tone: 'error' });
                             } finally {
                               setUploadingThumbnail(false);
+                              e.target.value = '';
                             }
                           }}
                         />
                       </label>
                       {thumbnailUrl && (
-                        <span className="text-xs text-slate-500 truncate max-w-[300px]">
-                          {thumbnailUrl}
-                        </span>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <img
+                            src={thumbnailUrl}
+                            alt="Course cover preview"
+                            className="w-12 h-9 rounded-lg object-cover border border-slate-200 shrink-0"
+                          />
+                          <span className="text-xs text-slate-500 truncate max-w-[260px]">
+                            {thumbnailUrl}
+                          </span>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -1958,7 +1967,7 @@ export const TeacherCourseStudio: React.FC = () => {
                               <span className="text-xs text-slate-500">min</span>
                             </div>
 
-                            {/* Video / Resource Upload Button */}
+                            {/* Video / Document / Image Upload Button */}
                             <label
                               className={cn(
                                 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors',
@@ -1969,10 +1978,20 @@ export const TeacherCourseStudio: React.FC = () => {
                               )}
                             >
                               <UploadCloud size={13} />
-                              <span>{lesson.uploading ? 'Uploading...' : lesson.videoUrl ? 'Video Ready ✓' : 'Upload Video'}</span>
+                              <span>
+                                {lesson.uploading
+                                  ? 'Uploading...'
+                                  : lesson.videoUrl
+                                    ? (lesson.type === 'DOCUMENT' ? 'Document Ready ✓' : 'Media Ready ✓')
+                                    : (lesson.type === 'DOCUMENT' ? 'Upload Document' : 'Upload Video / Doc')}
+                              </span>
                               <input
                                 type="file"
-                                accept="video/*,application/pdf"
+                                accept={
+                                  lesson.type === 'DOCUMENT'
+                                    ? '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.md,.zip,image/*'
+                                    : 'video/*,.pdf,.doc,.docx,.ppt,.pptx,image/*'
+                                }
                                 className="hidden"
                                 disabled={lesson.uploading}
                                 onChange={async (e) => {
@@ -1982,17 +2001,31 @@ export const TeacherCourseStudio: React.FC = () => {
                                   updated[mIdx].lessons[lIdx].uploading = true;
                                   setModules([...updated]);
                                   try {
-                                    const uploadRes = await api.uploadFile(file, 'VIDEO_SOURCE', true);
+                                    const lowerType = file.type.toLowerCase();
+                                    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+                                    const uploadCategory: 'VIDEO_SOURCE' | 'IMAGE' | 'COURSE_MATERIAL' =
+                                      lowerType.startsWith('video/') || ['mp4', 'mov', 'webm', 'mkv'].includes(ext)
+                                        ? 'VIDEO_SOURCE'
+                                        : lowerType.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'].includes(ext)
+                                          ? 'IMAGE'
+                                          : 'COURSE_MATERIAL';
+                                    const uploadRes = await api.uploadFile(file, uploadCategory, true);
                                     const next = [...modules];
                                     next[mIdx].lessons[lIdx].videoUrl = uploadRes.fileUrl;
                                     next[mIdx].lessons[lIdx].uploading = false;
                                     setModules(next);
-                                    showToast({ title: 'Video uploaded', description: `Uploaded "${file.name}" to cloud storage.`, tone: 'success' });
+                                    showToast({
+                                      title: uploadCategory === 'VIDEO_SOURCE' ? 'Media uploaded' : 'Document uploaded',
+                                      description: `Uploaded "${file.name}" successfully.`,
+                                      tone: 'success',
+                                    });
                                   } catch (err: any) {
                                     const next = [...modules];
                                     next[mIdx].lessons[lIdx].uploading = false;
                                     setModules(next);
                                     showToast({ title: 'Upload failed', description: err.message || 'Upload failed', tone: 'error' });
+                                  } finally {
+                                    e.target.value = '';
                                   }
                                 }}
                               />

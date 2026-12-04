@@ -701,6 +701,9 @@ export interface IFileAssetDocument extends Document {
   category: 'COURSE_MATERIAL' | 'IMAGE' | 'VIDEO_SOURCE' | 'TRANSCODED_HLS' | 'VERIFICATION_DOC';
   isPublic: boolean;
   status: 'PENDING' | 'READY' | 'DELETED';
+  storageProvider?: 'R2' | 'MANAGED_DB' | 'LOCAL_DISK';
+  inlineData?: Buffer;
+  localPath?: string;
   createdAt: string;
 }
 
@@ -725,6 +728,13 @@ export const FileAssetSchema = new Schema<IFileAssetDocument>({
     default: 'PENDING',
     index: true,
   },
+  storageProvider: {
+    type: String,
+    enum: ['R2', 'MANAGED_DB', 'LOCAL_DISK'],
+    default: 'R2',
+  },
+  inlineData: { type: Buffer, select: false },
+  localPath: { type: String, select: false },
   createdAt: { type: String, default: () => new Date().toISOString() },
 }, { timestamps: true });
 

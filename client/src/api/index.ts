@@ -93,38 +93,109 @@ let cachedCsrfToken: string | null = null;
 let csrfTokenLoaded = false;
 let csrfTokenRequest: Promise<string | null> | null = null;
 
-function clearCsrfTokenCache(): void {
+function setCachedCsrfToken(token: string | null): void {
+  cachedCsrfToken = token;
+  csrfTokenLoaded = true;
+}
+
+export function clearCsrfTokenCache(): void {
   cachedCsrfToken = null;
   csrfTokenLoaded = false;
+}
+
+function isHtmlResponseText(text: string): boolean {
+  const sample = text.trimStart().slice(0, 256).toLowerCase();
+  return sample.startsWith('<!doctype') || sample.startsWith('<html') || sample.includes('<head');
+}
+
+function createCsrfNonJsonError(status: number, bodyText: string): ApiError {
+  if (isHtmlResponseText(bodyText) && status === 200) {
+    return new ApiError(
+      'Unable to reach the EduSphere API server cleanly (received web app HTML from /api/auth/csrf). Check that the backend server is running and VITE_API_URL is configured correctly.',
+      502,
+      'API_MISCONFIGURED',
+      false
+    );
+  }
+
+  if (status >= 500 || status === 0) {
+    return new ApiError(
+      `The backend API server is unreachable or starting up (HTTP ${status || 'network'}). Please ensure the API server is running and retry shortly.`,
+      status || 502,
+      'CSRF_BACKEND_UNAVAILABLE',
+      true
+    );
+  }
+
+  return new ApiError(
+    `The server returned a non-JSON CSRF token response (HTTP ${status}).`,
+    status,
+    'INVALID_CSRF_RESPONSE',
+    false
+  );
 }
 
 async function getCsrfToken(): Promise<string | null> {
   if (csrfTokenLoaded) return cachedCsrfToken;
   if (!csrfTokenRequest) {
     csrfTokenRequest = (async () => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), getRequestTimeoutMs());
       let response: Response;
       try {
-        response = await fetch(`${API_BASE}/auth/csrf`, { credentials: 'include' });
+        response = await fetch(`${API_BASE}/auth/csrf`, {
+          credentials: 'include',
+          signal: controller.signal,
+        });
       } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          throw new ApiError('Timed out while contacting the server for a CSRF token.', 408, 'CSRF_TIMEOUT', true);
+        }
         const message = error instanceof Error ? error.message : 'Network error while obtaining a CSRF token.';
         throw new ApiError(message, 0, 'CSRF_NETWORK_ERROR', true);
+      } finally {
+        clearTimeout(timeoutId);
+      }
+
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      if (!contentType.includes('application/json')) {
+        const bodyText = await response.text().catch(() => '');
+        // Older API builds without /api/auth/csrf return 404; let unauthenticated endpoints respond directly.
+        if (response.status === 404) {
+          clearCsrfTokenCache();
+          return null;
+        }
+        throw createCsrfNonJsonError(response.status, bodyText);
       }
 
       let data: { csrfToken?: unknown; message?: string };
       try {
         data = await response.json() as { csrfToken?: unknown; message?: string };
       } catch {
-        throw new ApiError('The server returned an invalid CSRF token response.', response.status, 'INVALID_CSRF_RESPONSE');
+        throw new ApiError('The server returned malformed JSON from the CSRF token endpoint.', response.status, 'INVALID_CSRF_RESPONSE', response.status >= 500);
       }
+
+      if (response.status === 404) {
+        clearCsrfTokenCache();
+        return null;
+      }
+
       if (!response.ok) {
-        throw new ApiError(data.message || 'Unable to obtain a CSRF token.', response.status, 'CSRF_TOKEN_ERROR');
+        throw new ApiError(
+          data.message || 'Unable to obtain a CSRF token.',
+          response.status,
+          'CSRF_TOKEN_ERROR',
+          response.status >= 500
+        );
       }
+
       if (data.csrfToken !== null && typeof data.csrfToken !== 'string') {
-        throw new ApiError('The server returned an invalid CSRF token.', response.status, 'INVALID_CSRF_RESPONSE');
+        throw new ApiError('The server returned an invalid CSRF token payload.', response.status, 'INVALID_CSRF_RESPONSE');
       }
-      cachedCsrfToken = typeof data.csrfToken === 'string' ? data.csrfToken : null;
-      csrfTokenLoaded = true;
-      return cachedCsrfToken;
+
+      const nextToken = typeof data.csrfToken === 'string' ? data.csrfToken : null;
+      setCachedCsrfToken(nextToken);
+      return nextToken;
     })().finally(() => {
       csrfTokenRequest = null;
     });
@@ -132,7 +203,7 @@ async function getCsrfToken(): Promise<string | null> {
   return csrfTokenRequest;
 }
 
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(endpoint: string, options: RequestInit = {}, hasRetriedCsrf = false): Promise<T> {
   const tenantSlug = getActiveTenantSlug();
   const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const cleanEndpoint = normalizedEndpoint.startsWith('/api/')
@@ -147,9 +218,8 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
   const method = (options.method || 'GET').toUpperCase();
   const isApiRequest = !endpoint.startsWith('http://') && !endpoint.startsWith('https://');
-  const csrfToken = isApiRequest && !['GET', 'HEAD', 'OPTIONS'].includes(method)
-    ? await getCsrfToken()
-    : null;
+  const needsCsrf = isApiRequest && !['GET', 'HEAD', 'OPTIONS'].includes(method);
+  const csrfToken = needsCsrf ? await getCsrfToken() : null;
   const headers = {
     'Content-Type': 'application/json',
     ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
@@ -169,15 +239,24 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     });
 
     let data: any;
-    const contentType = res.headers.get('content-type');
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
     try {
-      if (contentType && contentType.includes('application/json')) {
+      if (contentType.includes('application/json')) {
         data = await res.json();
       } else {
         const text = await res.text();
+        if (res.ok && isHtmlResponseText(text)) {
+          throw new ApiError(
+            'Unable to reach the EduSphere API server cleanly (received web app HTML instead of JSON). Verify that VITE_API_URL or the /api proxy points to the backend server.',
+            502,
+            'API_MISCONFIGURED',
+            false
+          );
+        }
         data = { message: text || `HTTP ${res.status}: ${res.statusText}` };
       }
-    } catch {
+    } catch (parseErr) {
+      if (parseErr instanceof ApiError) throw parseErr;
       throw new ApiError('The server returned an invalid JSON response.', res.status, 'INVALID_JSON', res.status >= 500 || res.status === 408);
     }
 
@@ -190,6 +269,15 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     }
 
     if (res.status === 403) {
+      if (
+        needsCsrf &&
+        !hasRetriedCsrf &&
+        typeof data?.message === 'string' &&
+        data.message.toLowerCase().includes('csrf')
+      ) {
+        clearCsrfTokenCache();
+        return request<T>(endpoint, options, true);
+      }
       throw new ApiError(data?.message || 'You are not authorized to access this resource.', 403, 'FORBIDDEN', false);
     }
 
@@ -227,31 +315,43 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
 export const api = {
   // Auth
-  async login(email: string, password: string): Promise<{ user: IUser }> {
-    const res = await request<{ user: IUser }>('/auth/login', {
+  async login(email: string, password: string): Promise<{ user: IUser; csrfToken?: string | null }> {
+    const res = await request<{ user: IUser; csrfToken?: string | null }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    clearCsrfTokenCache();
+    if (typeof res.csrfToken === 'string' || res.csrfToken === null) {
+      setCachedCsrfToken(res.csrfToken);
+    } else {
+      clearCsrfTokenCache();
+    }
     return res;
   },
-  async register(fullName: string, email: string, password: string, role?: string): Promise<{ user: IUser }> {
-    const res = await request<{ user: IUser }>('/auth/register', {
+  async register(fullName: string, email: string, password: string, role?: string): Promise<{ user: IUser; csrfToken?: string | null }> {
+    const res = await request<{ user: IUser; csrfToken?: string | null }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ fullName, email, password, role }),
     });
-    clearCsrfTokenCache();
+    if (typeof res.csrfToken === 'string' || res.csrfToken === null) {
+      setCachedCsrfToken(res.csrfToken);
+    } else {
+      clearCsrfTokenCache();
+    }
     return res;
   },
   async getMe(): Promise<{ user: IUser }> {
     return request('/auth/me');
   },
-  async switchRole(newRole: UserRole): Promise<{ user: IUser }> {
-    const res = await request<{ user: IUser }>('/auth/switch-role', {
+  async switchRole(newRole: UserRole): Promise<{ user: IUser; csrfToken?: string | null }> {
+    const res = await request<{ user: IUser; csrfToken?: string | null }>('/auth/switch-role', {
       method: 'POST',
       body: JSON.stringify({ newRole }),
     });
-    clearCsrfTokenCache();
+    if (typeof res.csrfToken === 'string' || res.csrfToken === null) {
+      setCachedCsrfToken(res.csrfToken);
+    } else {
+      clearCsrfTokenCache();
+    }
     return res;
   },
   async updateProfile(updates: { fullName?: string; bio?: string; avatarUrl?: string }): Promise<{ user: IUser; message: string }> {

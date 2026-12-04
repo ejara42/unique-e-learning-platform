@@ -124,7 +124,7 @@ app.use((req, res, next) => {
 
 // Browser access is limited to explicitly configured frontend origins.
 const allowedOrigins = config.corsOrigin
-  ? config.corsOrigin.split(',').map(s => s.trim()).filter(Boolean)
+  ? config.corsOrigin.split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean)
   : [];
 
 const corsOptions: cors.CorsOptions = {
@@ -135,11 +135,13 @@ const corsOptions: cors.CorsOptions = {
     // In development or test mode, allow all origins
     if (!config.isProduction) return callback(null, true);
 
-    if (allowedOrigins.includes(origin)) {
+    if (allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
       return callback(null, true);
     }
 
-    callback(new Error(`CORS blocked: Origin ${origin} is not allowed`));
+    const corsError: any = new Error(`CORS blocked: Origin ${origin} is not allowed`);
+    corsError.statusCode = 403;
+    callback(corsError);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -409,6 +411,13 @@ app.get('/api/transcode/hls/:courseId/:lessonId/master.m3u8', validateParams(tra
   const manifest = transcodingService.generateHlsMasterManifest(courseId, lessonId);
   res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
   res.send(manifest);
+});
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({
+    error: 'NOT_FOUND',
+    message: 'Requested API endpoint was not found.',
+  });
 });
 
 // Centralized Enterprise Error Handler

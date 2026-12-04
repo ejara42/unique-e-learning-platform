@@ -1905,6 +1905,58 @@ async function runMultiTenantHttpSuite() {
     assert.strictEqual(validRequest.status, 204);
   });
 
+  await test('CSRF Token Endpoint: Issues valid CSRF tokens for trusted Origin and same-origin GET requests, and returns JSON 404 for unknown API paths', async () => {
+    const { createCsrfToken } = await import('../../src/middleware/auth');
+    const trustedOrigin = config.csrfTrustedOrigins[0];
+    assert.ok(trustedOrigin, 'A trusted test origin must be configured');
+
+    const anonRes = await request(app)
+      .get('/api/auth/csrf')
+      .set('Origin', trustedOrigin);
+    assert.strictEqual(anonRes.status, 200);
+    assert.strictEqual(anonRes.body.csrfToken, null);
+
+    const sessionToken = jwt.sign(
+      { id: 'user-student-alpha', email: 'student.alpha@alpha-college.edu', activeRole: 'STUDENT', tokenVersion: 0 },
+      config.jwtSecret,
+      { expiresIn: '1h' }
+    );
+    const cookie = `edusphere_session=${encodeURIComponent(sessionToken)}`;
+    const expectedCsrf = createCsrfToken(sessionToken);
+
+    const withTrustedOrigin = await request(app)
+      .get('/api/auth/csrf')
+      .set('Cookie', cookie)
+      .set('Origin', trustedOrigin);
+    assert.strictEqual(withTrustedOrigin.status, 200);
+    assert.strictEqual(withTrustedOrigin.body.csrfToken, expectedCsrf);
+
+    // Real browsers omit Origin on same-origin GET requests and supply Sec-Fetch-Site + Referer
+    const sameOriginBrowserGet = await request(app)
+      .get('/api/auth/csrf')
+      .set('Cookie', cookie)
+      .set('Sec-Fetch-Site', 'same-origin')
+      .set('Referer', `${trustedOrigin}/dashboard`);
+    assert.strictEqual(sameOriginBrowserGet.status, 200);
+    assert.strictEqual(sameOriginBrowserGet.body.csrfToken, expectedCsrf);
+
+    const untrustedOriginGet = await request(app)
+      .get('/api/auth/csrf')
+      .set('Cookie', cookie)
+      .set('Origin', 'https://attacker.example');
+    assert.strictEqual(untrustedOriginGet.status, 403);
+
+    const crossSiteGet = await request(app)
+      .get('/api/auth/csrf')
+      .set('Cookie', cookie)
+      .set('Sec-Fetch-Site', 'cross-site');
+    assert.strictEqual(crossSiteGet.status, 403);
+
+    const unknownApiRes = await request(app).get('/api/route-that-does-not-exist');
+    assert.strictEqual(unknownApiRes.status, 404);
+    assert.strictEqual(unknownApiRes.body.error, 'NOT_FOUND');
+  });
+
   await test('Course Progress: Records lessons with an atomic idempotent update pipeline', async () => {
     const { CourseModel, EnrollmentModel } = await import('../../src/models');
     const origCourseFindOne = (CourseModel as any).findOne;

@@ -60,10 +60,112 @@ export function createCsrfToken(sessionToken: string): string {
 export function isTrustedCsrfOrigin(origin: string | undefined): boolean {
   if (!origin) return false;
   try {
-    return config.csrfTrustedOrigins.includes(new URL(origin).origin) && new URL(origin).origin === origin;
+    const parsed = new URL(origin);
+    if (parsed.origin !== origin) return false;
+    if (config.csrfTrustedOrigins.includes(parsed.origin)) {
+      return true;
+    }
+
+    if (!config.isProduction && parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')) {
+      const siblingHost = parsed.hostname === '127.0.0.1' ? 'localhost' : '127.0.0.1';
+      const siblingOrigin = `${parsed.protocol}//${siblingHost}${parsed.port ? `:${parsed.port}` : ''}`;
+      return config.csrfTrustedOrigins.includes(siblingOrigin);
+    }
+
+    return false;
   } catch {
     return false;
   }
+}
+
+export function isTrustedCsrfRequest(req: Request): boolean {
+  const origin = req.get('origin');
+  if (origin) {
+    return isTrustedCsrfOrigin(origin);
+  }
+
+  const secFetchSite = req.get('sec-fetch-site')?.trim().toLowerCase();
+  if (secFetchSite === 'cross-site') {
+    return false;
+  }
+
+  const referer = req.get('referer');
+  if (referer) {
+    try {
+      return isTrustedCsrfOrigin(new URL(referer).origin);
+    } catch {
+      return false;
+    }
+  }
+
+  if (secFetchSite === 'same-origin' || secFetchSite === 'same-site') {
+    return true;
+  }
+
+  return !config.isProduction;
+}
+
+const SHARED_HOSTING_SUFFIXES = [
+  'pages.dev',
+  'onrender.com',
+  'vercel.app',
+  'netlify.app',
+  'herokuapp.com',
+  'github.io',
+  'workers.dev',
+];
+
+function getRegistrableSite(hostname: string): string {
+  const lower = hostname.toLowerCase();
+  const labels = lower.split('.').filter(Boolean);
+  if (labels.length <= 2) return lower;
+
+  if (SHARED_HOSTING_SUFFIXES.some(suffix => lower === suffix || lower.endsWith(`.${suffix}`))) {
+    return labels.slice(-3).join('.');
+  }
+
+  const tld = labels[labels.length - 1];
+  const sld = labels[labels.length - 2];
+  if (tld.length === 2 && sld.length <= 3) {
+    return labels.slice(-3).join('.');
+  }
+
+  return labels.slice(-2).join('.');
+}
+
+function resolveAuthCookieOptions() {
+  if (!config.isProduction) {
+    return {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'lax' as const,
+      path: '/',
+    };
+  }
+
+  let sameSite: 'lax' | 'none' = 'lax';
+  try {
+    const apiSite = getRegistrableSite(new URL(config.apiBaseUrl).hostname);
+    const hasCrossSiteFrontend = config.csrfTrustedOrigins.some(origin => {
+      try {
+        return getRegistrableSite(new URL(origin).hostname) !== apiSite;
+      } catch {
+        return false;
+      }
+    });
+    if (hasCrossSiteFrontend) {
+      sameSite = 'none';
+    }
+  } catch {
+    sameSite = 'lax';
+  }
+
+  return {
+    httpOnly: true,
+    secure: true,
+    sameSite,
+    path: '/',
+  };
 }
 
 export function csrfProtection(req: Request, res: Response, next: NextFunction): void {
@@ -113,24 +215,14 @@ export function csrfProtection(req: Request, res: Response, next: NextFunction):
 }
 
 export function setAuthCookie(res: Response, token: string): void {
-  const secure = config.isProduction;
   res.cookie('edusphere_session', token, {
-    httpOnly: true,
-    secure,
-    sameSite: 'lax',
+    ...resolveAuthCookieOptions(),
     maxAge: 7 * 24 * 60 * 60 * 1000,
-    path: '/',
   });
 }
 
 export function clearAuthCookie(res: Response): void {
-  const secure = config.isProduction;
-  res.clearCookie('edusphere_session', {
-    httpOnly: true,
-    secure,
-    sameSite: 'lax',
-    path: '/',
-  });
+  res.clearCookie('edusphere_session', resolveAuthCookieOptions());
 }
 
 export async function requireAuth(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {

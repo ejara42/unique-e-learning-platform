@@ -8,8 +8,7 @@ import {
   clearAuthCookie,
   createCsrfToken,
   getCookieAuthToken,
-  isTrustedCsrfOrigin,
-  optionalAuth,
+  isTrustedCsrfRequest,
   requireAuth,
   setAuthCookie,
   AuthRequest,
@@ -33,22 +32,31 @@ import {
 const router = Router();
 
 // POST /api/auth/logout - Clear browser session cookie
-router.post('/logout', (req: Request, res: Response) => {
+router.post('/logout', (_req: Request, res: Response) => {
   clearAuthCookie(res);
-  res.json({ message: 'Logout successful' });
+  res.json({ message: 'Logout successful', csrfToken: null });
 });
 
-router.get('/csrf', optionalAuth, (req: AuthRequest, res: Response) => {
+router.get('/csrf', (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store');
   const sessionToken = getCookieAuthToken(req.headers);
-  if (!req.user || !sessionToken) {
+  if (!sessionToken) {
     res.json({ csrfToken: null });
     return;
   }
-  if (!isTrustedCsrfOrigin(req.get('origin'))) {
+
+  try {
+    jwt.verify(sessionToken, config.jwtSecret);
+  } catch {
+    res.json({ csrfToken: null });
+    return;
+  }
+
+  if (!isTrustedCsrfRequest(req)) {
     res.status(403).json({ message: 'A trusted frontend origin is required to issue a CSRF token.' });
     return;
   }
+
   res.json({ csrfToken: createCsrfToken(sessionToken) });
 });
 
@@ -96,6 +104,7 @@ router.post('/login', validateBody(loginSchema), async (req: Request, res: Respo
 
     res.json({
       message: 'Login successful',
+      csrfToken: createCsrfToken(token),
       user: {
         id: user.id,
         email: user.email,
@@ -171,6 +180,7 @@ router.post('/register', validateBody(registerSchema), async (req: Request, res:
 
     res.status(201).json({
       message: 'Registration successful',
+      csrfToken: createCsrfToken(token),
       user: {
         id: newUser.id,
         email: newUser.email,
@@ -395,6 +405,7 @@ router.post('/switch-role', requireAuth, validateBody(switchRoleSchema), async (
 
     res.json({
       message: `Active role switched to ${newRole}`,
+      csrfToken: createCsrfToken(token),
       user: {
         id: updatedUser.id,
         email: updatedUser.email,

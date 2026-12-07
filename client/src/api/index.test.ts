@@ -265,4 +265,49 @@ describe('API CSRF & Session Auth handling', () => {
     const uploadHeaders = fetchMock.mock.calls[2][1]?.headers as Record<string, string>;
     expect(uploadHeaders['Authorization']).toBe('Bearer jwt-upload-token');
   });
+
+  it('converts HTML error pages such as legacy Express Cannot DELETE responses into clean ApiError messages', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ csrfToken: 'csrf-html-123' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          '<!DOCTYPE html><html lang="en"><head><title>Error</title></head><body><pre>Cannot DELETE /api/courses/course-college-networking</pre></body></html>',
+          {
+            status: 404,
+            headers: { 'content-type': 'text/html; charset=utf-8' },
+          },
+        ),
+      );
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(api.deleteCourse('course-college-networking')).rejects.toMatchObject({
+      status: 404,
+      code: 'ENDPOINT_NOT_FOUND',
+    });
+
+    const mock2 = vi.fn().mockResolvedValueOnce(
+      new Response(
+        '<!DOCTYPE html><html lang="en"><head><title>Error</title></head><body><pre>Cannot DELETE /api/courses/course-college-networking</pre></body></html>',
+        {
+          status: 404,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        },
+      ),
+    );
+    vi.stubGlobal('fetch', mock2);
+
+    try {
+      await api.deleteCourse('course-college-networking');
+    } catch (err: any) {
+      expect(err.message).toContain('Cannot DELETE /api/courses/course-college-networking');
+      expect(err.message).not.toContain('<!DOCTYPE html>');
+      expect(err.message).not.toContain('<pre>');
+    }
+  });
 });

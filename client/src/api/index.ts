@@ -332,12 +332,27 @@ async function request<T>(endpoint: string, options: RequestInit = {}, hasRetrie
         data = await res.json();
       } else {
         const text = await res.text();
-        if (res.ok && isHtmlResponseText(text)) {
+        if (isHtmlResponseText(text)) {
+          if (res.ok) {
+            throw new ApiError(
+              'Unable to reach the EduSphere API server cleanly (received web app HTML instead of JSON). Verify that VITE_API_URL or the /api proxy points to the backend server.',
+              502,
+              'API_MISCONFIGURED',
+              false
+            );
+          }
+          const preMatch = text.match(/<pre[^>]*>([\s\S]*?)<\/pre>/i);
+          const cleanSummary = (preMatch?.[1] || '')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
           throw new ApiError(
-            'Unable to reach the EduSphere API server cleanly (received web app HTML instead of JSON). Verify that VITE_API_URL or the /api proxy points to the backend server.',
-            502,
-            'API_MISCONFIGURED',
-            false
+            cleanSummary
+              ? `${cleanSummary}. Ensure the latest EduSphere backend API server is built, restarted, or deployed.`
+              : `The backend API server returned an unexpected HTML error response (HTTP ${res.status}). Ensure the latest backend is deployed.`,
+            res.status,
+            res.status === 404 ? 'ENDPOINT_NOT_FOUND' : 'API_HTML_ERROR',
+            res.status >= 500
           );
         }
         data = { message: text || `HTTP ${res.status}: ${res.statusText}` };

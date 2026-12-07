@@ -42,7 +42,9 @@ describe('App shell', () => {
       </QueryClientProvider>
     );
 
-    expect(await screen.findByRole('button', { name: /Explore as Learner/i }, { timeout: 10000 })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Explore Courses/i }, { timeout: 10000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Get Started/i })).toBeInTheDocument();
+    expect(screen.getByText(/Unified Learning Infrastructure for/i)).toBeInTheDocument();
     expect(screen.getByText(/Accredited Multi-Tenant Academic Platform/i)).toBeInTheDocument();
   }, 20000);
 });

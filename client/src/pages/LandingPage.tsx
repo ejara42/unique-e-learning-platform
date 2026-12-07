@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { ITenant } from '../types';
@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   CheckCircle2,
   Video,
-  FileCheck2,
   Building2,
   ExternalLink,
   ChevronRight,
@@ -27,12 +26,15 @@ import { CourseCatalog } from '../components/catalog/CourseCatalog';
 import { cn } from '../lib/utils';
 
 export const LandingPage: React.FC = () => {
-  const { openCourse, setCurrentPage, openVerification, t, activeTenant, refreshTenantPortal } = useApp();
+  const { openCourse, setCurrentPage, openVerification, t, activeTenant, refreshTenantPortal, currentUser } = useApp();
+  const shouldReduceMotion = useReducedMotion();
   const [tenants, setTenants] = useState<ITenant[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [activeAudience, setActiveAudience] = useState<string>('All');
   const [heroImageError, setHeroImageError] = useState(false);
+
+  const heroEase = [0.22, 1, 0.36, 1] as const;
 
   useEffect(() => {
     api.getTenants()
@@ -42,6 +44,27 @@ export const LandingPage: React.FC = () => {
 
   const scrollToCatalog = () => {
     document.getElementById('course-catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleGetStarted = () => {
+    if (!currentUser) {
+      setCurrentPage('register');
+      return;
+    }
+    switch (currentUser.activeRole) {
+      case 'PLATFORM_ADMIN':
+        setCurrentPage('admin-dashboard');
+        break;
+      case 'INSTITUTION_ADMIN':
+        setCurrentPage('institution-admin');
+        break;
+      case 'INSTRUCTOR':
+        setCurrentPage('teacher-studio');
+        break;
+      default:
+        setCurrentPage('learner-dashboard');
+        break;
+    }
   };
 
   const handleSearch = (e: React.FormEvent) => {
@@ -130,204 +153,208 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div className="bg-[#FAF9F6] min-h-screen flex flex-col text-slate-900">
-      {/* Hero Section: Modern Editorial Academic Showcase */}
-      <section className="relative overflow-hidden bg-[#FAF9F6] border-b border-stone-200/90 py-14 sm:py-20 px-4 sm:px-6 lg:px-8">
-        <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern opacity-35 pointer-events-none" />
+      {/* Full-Width Animated Hero Banner */}
+      <section
+        aria-label="Unified Learning Infrastructure Hero Banner"
+        className={cn(
+          'relative w-full overflow-hidden min-h-[320px] sm:min-h-[400px] lg:h-[490px] flex items-center border-b border-slate-800/40',
+          heroImageError ? 'bg-mesh-dark' : 'bg-[#061826]'
+        )}
+        style={
+          !heroImageError
+            ? {
+                backgroundImage: "url('/assets/hero-banner.jpg')",
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }
+            : undefined
+        }
+      >
+        <img
+          src="/assets/hero-banner.jpg"
+          alt="Educator holding illuminated graduation cap over digital learning workspace"
+          onError={() => setHeroImageError(true)}
+          className="sr-only"
+        />
 
-        <div className="relative z-10 max-w-[1240px] mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-            {/* Left Column: Mission, Search & Primary Actions */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.32 }}
-              className="lg:col-span-7"
-            >
-              <div className="mb-5 flex items-center gap-2.5 flex-wrap">
-                <span
-                  className="h-[1.5px] w-7 rounded-full"
-                  style={{ backgroundColor: activeTenant?.branding?.primaryColor || '#1D4ED8' }}
-                  aria-hidden="true"
-                />
-                <span className="inline-flex items-center gap-2 text-slate-700 text-xs font-bold uppercase tracking-[0.12em]">
-                  <ShieldCheck size={14} className="text-blue-700 shrink-0" />
-                  <span>Accredited Multi-Tenant Academic Platform</span>
-                </span>
-              </div>
+        {/* Protective mobile veil + directional desktop contrast scrim keeping center-right glow crisp */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-slate-950/60 sm:bg-slate-950/45 lg:bg-transparent pointer-events-none"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-slate-950/92 via-slate-950/75 via-45% to-slate-950/20 pointer-events-none"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-slate-950/30 pointer-events-none"
+        />
 
-              {activeTenant && (
-                <div
-                  className="mb-4 inline-flex items-center gap-2.5 rounded-xl bg-white border border-stone-200 px-3.5 py-2 shadow-xs"
-                  style={{ borderLeftWidth: 3, borderLeftColor: activeTenant.branding?.primaryColor || '#1D4ED8' }}
-                >
-                  <Building2 size={15} style={{ color: activeTenant.branding?.primaryColor || '#1D4ED8' }} />
-                  <span className="text-xs font-extrabold text-slate-900">{activeTenant.name}</span>
-                  {(activeTenant.branding?.welcomeMessage || activeTenant.branding?.portalTagline) && (
-                    <span className="text-xs text-slate-500 border-l border-slate-200 pl-2.5">
-                      {activeTenant.branding?.welcomeMessage || activeTenant.branding?.portalTagline}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              <h1 className="text-3xl sm:text-5xl lg:text-[3.45rem] font-extrabold text-slate-950 leading-[1.06] tracking-[-0.03em] mb-5">
-                Unified Learning Infrastructure for{' '}
-                <span className="font-serif italic font-bold text-blue-700">National Scale</span>
-              </h1>
-
-              <p className="text-base sm:text-lg text-slate-600 mb-7 max-w-2xl leading-relaxed">
-                EduSphere connects high schools, TVET institutes, colleges, and national universities into one cohesive, verifiable learning management ecosystem with live classrooms and tamper-evident credentials.
-              </p>
-
-              {/* Elevated Direct Course Discovery Capsule */}
-              <form
-                onSubmit={handleSearch}
-                className="flex flex-col sm:flex-row gap-2.5 max-w-xl mb-3.5 p-1.5 rounded-2xl bg-white border border-stone-300/80 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.12)] focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-600/10 transition-all"
+        <div className="relative z-10 w-full max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-11 lg:py-12">
+          <div className="max-w-xl">
+            {activeTenant && (
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: shouldReduceMotion ? 0 : 0.35, ease: heroEase }}
+                className="mb-3 inline-flex items-center gap-2.5 rounded-xl bg-slate-900/75 backdrop-blur-md border border-white/20 px-3.5 py-1.5 shadow-sm"
+                style={{ borderLeftWidth: 3, borderLeftColor: activeTenant.branding?.primaryColor || '#38BDF8' }}
               >
-                <div className="relative flex-1 flex items-center">
-                  <Search size={18} className="absolute left-3.5 text-slate-400 pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder="Search by topic, faculty, course code, or syllabus..."
-                    value={searchTerm}
-                    onChange={(e) => {
-                      setSearchTerm(e.target.value);
-                      setAppliedSearch(e.target.value);
-                    }}
-                    className="w-full h-11 pl-11 pr-3 bg-transparent text-slate-950 rounded-xl text-sm sm:text-base outline-none placeholder:text-slate-400"
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="lg"
-                  className="h-11 px-6 rounded-xl shrink-0"
-                >
-                  {t.searchBtn}
-                </Button>
-              </form>
+                <Building2 size={14} className="text-sky-300 shrink-0" />
+                <span className="text-xs font-extrabold text-white">{activeTenant.name}</span>
+                {(activeTenant.branding?.welcomeMessage || activeTenant.branding?.portalTagline) && (
+                  <span className="text-xs text-slate-300 border-l border-white/20 pl-2.5 truncate max-w-[260px]">
+                    {activeTenant.branding?.welcomeMessage || activeTenant.branding?.portalTagline}
+                  </span>
+                )}
+              </motion.div>
+            )}
 
-              {/* Quick Trending Search Chips */}
-              <div className="flex flex-wrap items-center gap-2 mb-8 text-xs">
-                <span className="text-slate-500 font-semibold uppercase tracking-wider text-[11px]">Popular:</span>
-                {quickTopics.map((topic) => (
-                  <button
-                    key={topic}
-                    type="button"
-                    onClick={() => handleQuickTopic(topic)}
-                    className="px-3 py-1 rounded-full bg-white hover:bg-slate-950 hover:text-white text-slate-700 border border-stone-200/90 hover:border-slate-950 font-semibold transition-all cursor-pointer shadow-xs"
-                  >
-                    {topic}
-                  </button>
-                ))}
-              </div>
-
-              {/* Primary Call to Actions */}
-              <div className="flex items-center gap-3.5 flex-wrap mb-8">
-                <Button
-                  onClick={() => setCurrentPage('register')}
-                  variant="primary"
-                  size="lg"
-                  rightIcon={<ArrowRight size={16} />}
-                >
-                  Explore as Learner
-                </Button>
-                <Button
-                  onClick={() => setCurrentPage('institution-register')}
-                  variant="secondary"
-                  size="lg"
-                  leftIcon={<Building2 size={16} />}
-                >
-                  Register Institution
-                </Button>
-              </div>
-
-              {/* Trust Badges */}
-              <div className="flex flex-wrap gap-x-6 gap-y-2.5 pt-5 border-t border-stone-200/90 text-xs sm:text-sm text-slate-700 font-semibold">
-                <div className="inline-flex items-center gap-2">
-                  <CheckCircle2 size={15} className="text-blue-700 shrink-0" />
-                  <span>Strict Data Isolation</span>
-                </div>
-                <div className="inline-flex items-center gap-2">
-                  <CheckCircle2 size={15} className="text-blue-700 shrink-0" />
-                  <span>Live WebRTC Classrooms</span>
-                </div>
-                <div className="inline-flex items-center gap-2">
-                  <CheckCircle2 size={15} className="text-teal-700 shrink-0" />
-                  <span>SHA-256 Verified Certificates</span>
-                </div>
-              </div>
-            </motion.div>
-
-            {/* Right Column: Layered Editorial Academic Showcase Stage */}
             <motion.div
-              initial={{ opacity: 0, y: 14 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: 0.06 }}
-              className="lg:col-span-5 relative"
+              transition={{ duration: shouldReduceMotion ? 0 : 0.45, ease: heroEase }}
+              className="mb-3.5"
             >
-              <div
-                aria-hidden="true"
-                className="hidden sm:block absolute inset-0 translate-x-3 translate-y-3 rounded-2xl bg-stone-200/75 border border-stone-300/70 pointer-events-none"
-              />
-              <div className="relative rounded-2xl overflow-hidden border border-stone-200/95 ring-1 ring-slate-900/[0.04] shadow-[0_24px_48px_-16px_rgba(15,23,42,0.16)] bg-white p-2.5">
-                <div className="relative w-full aspect-[16/10] overflow-hidden rounded-xl bg-slate-100">
-                  {!heroImageError ? (
-                    <>
-                      <img
-                        src="/assets/campus-editorial.svg"
-                        alt="University students collaborating in academic session"
-                        onError={() => setHeroImageError(true)}
-                        className="w-full h-full object-cover block"
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/65 via-slate-950/20 to-transparent pointer-events-none"
-                      />
-                      <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 text-white">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-slate-950/75 backdrop-blur-sm border border-white/15 px-2.5 py-1 rounded-lg">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                          <span>Multi-Tenant Campus Network</span>
-                        </span>
-                        <span className="text-[11px] font-mono text-white/90 bg-slate-950/65 backdrop-blur-sm px-2 py-0.5 rounded-md border border-white/15">
-                          SHA-256 Verified
-                        </span>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="w-full h-full bg-mesh-dark flex flex-col items-center justify-center p-8 text-center text-white">
-                      <GraduationCap size={44} className="text-blue-400 mb-3" />
-                      <div className="text-base font-extrabold">National Digital Campus</div>
-                      <div className="text-xs text-slate-300 mt-1">
-                        Interactive classrooms, proctored assessments & SHA-256 certificates
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Live Platform Indicators Strip */}
-                <div className="pt-2.5 pb-1 px-1 grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80">
-                  <div className="flex items-center gap-2.5 px-3 py-2">
-                    <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
-                      <Video size={15} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 truncate">Live Interactive Rooms</div>
-                      <div className="text-[11px] text-slate-500">Low-latency WebRTC</div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2.5 px-3 py-2">
-                    <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 border border-teal-100 flex items-center justify-center shrink-0">
-                      <FileCheck2 size={15} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 truncate">Integrity Telemetry</div>
-                      <div className="text-[11px] text-slate-500">Anti-cheating verified</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/70 backdrop-blur-md border border-sky-300/30 text-sky-100 text-[10px] sm:text-xs font-bold uppercase tracking-[0.11em]">
+                <ShieldCheck size={13} className="text-sky-300 shrink-0" />
+                <span>Accredited Multi-Tenant Academic Platform</span>
+              </span>
             </motion.div>
+
+            <motion.h1
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.55, delay: shouldReduceMotion ? 0 : 0.08, ease: heroEase }}
+              className="text-[1.75rem] sm:text-4xl md:text-[2.75rem] lg:text-[3.1rem] font-extrabold text-white leading-[1.1] tracking-[-0.025em] drop-shadow-sm"
+            >
+              Unified Learning Infrastructure for{' '}
+              <motion.span
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: shouldReduceMotion ? 0 : 0.52, delay: shouldReduceMotion ? 0 : 0.28, ease: heroEase }}
+                className="relative inline-block"
+              >
+                <span className="font-serif italic font-bold bg-gradient-to-r from-sky-300 via-cyan-200 to-amber-200 bg-clip-text text-transparent pr-1">
+                  National Scale
+                </span>
+                <motion.span
+                  aria-hidden="true"
+                  initial={shouldReduceMotion ? false : { scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: shouldReduceMotion ? 0 : 0.45, delay: shouldReduceMotion ? 0 : 0.42, ease: heroEase }}
+                  className="block h-[2.5px] w-full origin-left rounded-full bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-300/80 mt-0.5"
+                />
+              </motion.span>
+            </motion.h1>
+
+            <motion.p
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.5, delay: shouldReduceMotion ? 0 : 0.36, ease: heroEase }}
+              className="mt-3.5 mb-5 sm:mb-6 text-xs sm:text-base text-slate-100/95 max-w-lg leading-relaxed drop-shadow-sm"
+            >
+              EduSphere connects high schools, TVET institutes, colleges, and national universities in one verified academic workspace with live classrooms and tamper-evident credentials.
+            </motion.p>
+
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.48, delay: shouldReduceMotion ? 0 : 0.48, ease: heroEase }}
+              className="flex flex-wrap items-center gap-3 sm:gap-3.5"
+            >
+              <button
+                type="button"
+                onClick={scrollToCatalog}
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-bold text-sm sm:text-base px-6 py-3 shadow-lg shadow-slate-950/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+              >
+                <span>Explore Courses</span>
+                <ArrowRight size={16} />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleGetStarted}
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md text-white font-semibold text-sm sm:text-base px-6 py-3 border border-white/30 hover:border-white/55 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+              >
+                <span>Get Started</span>
+              </button>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* Course Discovery Search & Trust Pillars Strip */}
+      <section className="bg-[#FAF9F6] border-b border-stone-200/90 py-7 sm:py-8 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-[1240px] mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="flex-1 max-w-2xl">
+            <form
+              onSubmit={handleSearch}
+              className="flex flex-col sm:flex-row gap-2.5 p-1.5 rounded-2xl bg-white border border-stone-300/80 shadow-[0_10px_28px_-12px_rgba(15,23,42,0.1)] focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-600/10 transition-all"
+            >
+              <div className="relative flex-1 flex items-center">
+                <Search size={18} className="absolute left-3.5 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Search by topic, faculty, course code, or syllabus..."
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setAppliedSearch(e.target.value);
+                  }}
+                  className="w-full h-11 pl-11 pr-3 bg-transparent text-slate-950 rounded-xl text-sm sm:text-base outline-none placeholder:text-slate-400"
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                className="h-11 px-6 rounded-xl shrink-0"
+              >
+                {t.searchBtn}
+              </Button>
+            </form>
+
+            <div className="flex flex-wrap items-center gap-2 mt-3 text-xs">
+              <span className="text-slate-500 font-semibold uppercase tracking-wider text-[11px]">Popular:</span>
+              {quickTopics.map((topic) => (
+                <button
+                  key={topic}
+                  type="button"
+                  onClick={() => handleQuickTopic(topic)}
+                  className="px-3 py-1 rounded-full bg-white hover:bg-slate-950 hover:text-white text-slate-700 border border-stone-200/90 hover:border-slate-950 font-semibold transition-all cursor-pointer shadow-xs"
+                >
+                  {topic}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-start sm:items-center lg:items-end xl:items-center gap-4 shrink-0">
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs sm:text-sm text-slate-700 font-semibold">
+              <div className="inline-flex items-center gap-1.5">
+                <CheckCircle2 size={15} className="text-blue-700 shrink-0" />
+                <span>Strict Data Isolation</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5">
+                <CheckCircle2 size={15} className="text-blue-700 shrink-0" />
+                <span>Live Classrooms</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5">
+                <CheckCircle2 size={15} className="text-teal-700 shrink-0" />
+                <span>SHA-256 Verified</span>
+              </div>
+            </div>
+            <Button
+              onClick={() => setCurrentPage('institution-register')}
+              variant="secondary"
+              size="md"
+              leftIcon={<Building2 size={15} />}
+              className="shrink-0"
+            >
+              Register Institution
+            </Button>
           </div>
         </div>
       </section>

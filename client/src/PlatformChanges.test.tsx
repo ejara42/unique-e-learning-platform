@@ -83,7 +83,10 @@ describe('Platform Functional & Scope Verification Suite', () => {
     fireEvent.click(screen.getByText('High Schools & Secondary'));
     expect(screen.getByText('Filtered View Active')).toBeInTheDocument();
     expect(screen.queryByText(/Multi-Tenant Sovereign Cloud/i)).not.toBeInTheDocument();
-    expect(screen.getByAltText(/University students collaborating in academic session/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Unified Learning Infrastructure for National Scale/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Explore Courses/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Get Started/i })).toBeInTheDocument();
+    expect(screen.getByAltText(/Educator holding illuminated graduation cap over digital learning workspace/i)).toBeInTheDocument();
   });
 
   it('Header excludes font size, high contrast, and data saver toggles and resets normal root typography', () => {

@@ -27,7 +27,7 @@ import { CourseCatalog } from '../components/catalog/CourseCatalog';
 import { cn } from '../lib/utils';
 
 export const LandingPage: React.FC = () => {
-  const { openCourse, setCurrentPage, openVerification, t } = useApp();
+  const { openCourse, setCurrentPage, openVerification, t, activeTenant, refreshTenantPortal } = useApp();
   const [tenants, setTenants] = useState<ITenant[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
@@ -143,13 +143,32 @@ export const LandingPage: React.FC = () => {
               transition={{ duration: 0.32 }}
               className="lg:col-span-7"
             >
-              <div className="mb-5 flex items-center gap-2.5">
-                <span className="h-[1.5px] w-7 bg-blue-700 rounded-full" aria-hidden="true" />
+              <div className="mb-5 flex items-center gap-2.5 flex-wrap">
+                <span
+                  className="h-[1.5px] w-7 rounded-full"
+                  style={{ backgroundColor: activeTenant?.branding?.primaryColor || '#1D4ED8' }}
+                  aria-hidden="true"
+                />
                 <span className="inline-flex items-center gap-2 text-slate-700 text-xs font-bold uppercase tracking-[0.12em]">
                   <ShieldCheck size={14} className="text-blue-700 shrink-0" />
                   <span>Accredited Multi-Tenant Academic Platform</span>
                 </span>
               </div>
+
+              {activeTenant && (
+                <div
+                  className="mb-4 inline-flex items-center gap-2.5 rounded-xl bg-white border border-stone-200 px-3.5 py-2 shadow-xs"
+                  style={{ borderLeftWidth: 3, borderLeftColor: activeTenant.branding?.primaryColor || '#1D4ED8' }}
+                >
+                  <Building2 size={15} style={{ color: activeTenant.branding?.primaryColor || '#1D4ED8' }} />
+                  <span className="text-xs font-extrabold text-slate-900">{activeTenant.name}</span>
+                  {(activeTenant.branding?.welcomeMessage || activeTenant.branding?.portalTagline) && (
+                    <span className="text-xs text-slate-500 border-l border-slate-200 pl-2.5">
+                      {activeTenant.branding?.welcomeMessage || activeTenant.branding?.portalTagline}
+                    </span>
+                  )}
+                </div>
+              )}
 
               <h1 className="text-3xl sm:text-5xl lg:text-[3.45rem] font-extrabold text-slate-950 leading-[1.06] tracking-[-0.03em] mb-5">
                 Unified Learning Infrastructure for{' '}
@@ -256,7 +275,7 @@ export const LandingPage: React.FC = () => {
                   {!heroImageError ? (
                     <>
                       <img
-                        src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1000&q=80"
+                        src="/assets/campus-editorial.svg"
                         alt="University students collaborating in academic session"
                         onError={() => setHeroImageError(true)}
                         className="w-full h-full object-cover block"
@@ -421,10 +440,10 @@ export const LandingPage: React.FC = () => {
               Platform Architecture
             </div>
             <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-950 tracking-[-0.025em]">
-              How Sovereign Learning Operates on EduSphere
+              From Campus Onboarding to Verified Graduation
             </h2>
             <p className="text-slate-600 text-sm sm:text-base mt-2.5 leading-relaxed">
-              From Ministry accreditation to tamper-evident graduation, EduSphere guarantees institutional autonomy and verifiable academic records.
+              Every institution maintains autonomous admissions, faculty review queues, live classrooms, and tamper-evident academic credentials.
             </p>
           </div>
 
@@ -489,9 +508,24 @@ export const LandingPage: React.FC = () => {
                 >
                   <div>
                     <div className="flex items-center justify-between mb-3.5">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 to-blue-900 flex items-center justify-center text-white font-extrabold text-sm shadow-xs">
-                        {tenant.name.slice(0, 2).toUpperCase()}
-                      </div>
+                      {tenant.branding?.logoUrl ? (
+                        <img
+                          src={tenant.branding.logoUrl}
+                          alt={`${tenant.name} logo`}
+                          className="w-10 h-10 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shadow-xs"
+                        />
+                      ) : (
+                        <div
+                          className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-extrabold text-sm shadow-xs"
+                          style={{
+                            background: tenant.branding?.primaryColor
+                              ? `linear-gradient(135deg, ${tenant.branding.primaryColor}, ${tenant.branding.secondaryColor || '#0F172A'})`
+                              : 'linear-gradient(135deg, #0F172A, #1E3A8A)',
+                          }}
+                        >
+                          {tenant.name.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
                       <span
                         className={cn(
                           'px-2.5 py-0.5 rounded-full text-[11px] font-bold border',
@@ -514,7 +548,7 @@ export const LandingPage: React.FC = () => {
                     <div className="text-xs text-slate-600 flex flex-col gap-1.5 bg-slate-50 rounded-xl p-3 border border-slate-100">
                       <div className="truncate">
                         <strong className="text-slate-800">Domain:</strong>{' '}
-                        {tenant.domains?.[0] || `${tenant.slug}.edusphere.edu`}
+                        {tenant.domains?.[0] || `${tenant.slug}.edusphere.io`}
                       </div>
                       <div className="truncate">
                         <strong className="text-slate-800">Contact:</strong> {tenant.contactEmail}
@@ -523,13 +557,18 @@ export const LandingPage: React.FC = () => {
                   </div>
 
                   <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                    <span className="font-medium">Autonomous Tenant</span>
+                    <span className="font-medium">Dedicated Tenant</span>
                     <button
                       type="button"
-                      onClick={scrollToCatalog}
+                      onClick={() => {
+                        if (typeof refreshTenantPortal === 'function') {
+                          void refreshTenantPortal(tenant.slug || tenant.id);
+                        }
+                        scrollToCatalog();
+                      }}
                       className="text-blue-700 hover:text-blue-800 font-bold bg-transparent border-0 p-0 cursor-pointer"
                     >
-                      Active Syllabus →
+                      Open Portal →
                     </button>
                   </div>
                 </div>

@@ -415,6 +415,9 @@ export const AssessmentSchema = new Schema<IAssessmentDocument>({
   }]
 }, { timestamps: true });
 
+AssessmentSchema.index({ courseId: 1, status: 1 });
+AssessmentSchema.index({ tenantId: 1, status: 1 });
+
 // ============================================================================
 // 6. SUBMISSION SCHEMA
 // ============================================================================
@@ -854,6 +857,7 @@ export const TranscodeJobModel = mongoose.models.TranscodeJob || mongoose.model<
 export interface ILiveSessionDocument extends Document {
   id: string;
   courseId: string;
+  tenantId?: string | null;
   courseTitle: string;
   instructorId: string;
   instructorName: string;
@@ -869,6 +873,7 @@ export interface ILiveSessionDocument extends Document {
 export const LiveSessionSchema = new Schema<ILiveSessionDocument>({
   id: { type: String, required: true, unique: true, index: true },
   courseId: { type: String, required: true, index: true },
+  tenantId: { type: String, default: null, index: true },
   courseTitle: { type: String, required: true },
   instructorId: { type: String, required: true, index: true },
   instructorName: { type: String, required: true },
@@ -887,6 +892,7 @@ export const LiveSessionSchema = new Schema<ILiveSessionDocument>({
 }, { timestamps: true });
 
 LiveSessionSchema.index({ courseId: 1, status: 1 });
+LiveSessionSchema.index({ tenantId: 1, status: 1 });
 
 export const LiveSessionModel = mongoose.models.LiveSession || mongoose.model<ILiveSessionDocument>('LiveSession', LiveSessionSchema);
 
@@ -914,6 +920,7 @@ export const CourseReviewSchema = new Schema<ICourseReviewDocument>({
 }, { timestamps: true });
 
 CourseReviewSchema.index({ courseId: 1, userId: 1 }, { unique: true });
+CourseReviewSchema.index({ courseId: 1, createdAt: -1 });
 
 export const CourseReviewModel = mongoose.models.CourseReview || mongoose.model<ICourseReviewDocument>('CourseReview', CourseReviewSchema);
 
@@ -939,6 +946,8 @@ export const CourseAnnouncementSchema = new Schema<ICourseAnnouncementDocument>(
   content: { type: String, required: true, trim: true },
   createdAt: { type: String, default: () => new Date().toISOString() },
 }, { timestamps: true });
+
+CourseAnnouncementSchema.index({ courseId: 1, createdAt: -1 });
 
 export const CourseAnnouncementModel = mongoose.models.CourseAnnouncement || mongoose.model<ICourseAnnouncementDocument>('CourseAnnouncement', CourseAnnouncementSchema);
 

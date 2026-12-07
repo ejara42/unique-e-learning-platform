@@ -41,8 +41,13 @@ export const Header: React.FC = () => {
 
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [tenantLogoError, setTenantLogoError] = useState(false);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const mobileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setTenantLogoError(false);
+  }, [activeTenant?.branding?.logoUrl]);
 
   useEffect(() => {
     if (!langMenuOpen) return;
@@ -246,10 +251,11 @@ export const Header: React.FC = () => {
           onClick={() => setCurrentPage('landing')}
           className="group flex items-center gap-3 bg-transparent border-0 p-0 cursor-pointer text-left shrink-0 outline-none"
         >
-          {activeTenant?.branding?.logoUrl ? (
+          {activeTenant?.branding?.logoUrl && !tenantLogoError ? (
             <img
               src={activeTenant.branding.logoUrl}
               alt={`${activeTenant.name} logo`}
+              onError={() => setTenantLogoError(true)}
               className="w-10 h-10 rounded-xl object-contain border border-slate-200 bg-white p-0.5 shadow-xs"
             />
           ) : (

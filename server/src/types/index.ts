@@ -232,6 +232,7 @@ export interface ISubmission {
 export interface ILiveSession {
   id: string;
   courseId: string;
+  tenantId?: string | null;
   courseTitle: string;
   instructorId: string;
   instructorName: string;

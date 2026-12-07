@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
@@ -42,6 +42,22 @@ export const LessonPlayerPage: React.FC = () => {
     startExam,
   } = useApp();
 
+  const resolvedCourseId = useMemo(() => {
+    if (selectedCourseId) return selectedCourseId;
+    if (typeof window !== 'undefined') {
+      const fromQuery = new URLSearchParams(window.location.search).get('courseId')?.trim();
+      if (fromQuery) return fromQuery;
+      try {
+        return sessionStorage.getItem('edusphere_active_course_id');
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }, [selectedCourseId]);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [completedLessons, setCompletedLessons] = useState<Record<string, boolean>>({});
   const [isTheaterMode, setIsTheaterMode] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'notes' | 'resources'>('overview');
@@ -65,20 +81,27 @@ export const LessonPlayerPage: React.FC = () => {
 
   // TanStack Query for caching and instant updates (enrollment-protected learn endpoint first)
   const { data: courseData, isLoading } = useQuery({
-    queryKey: ['course-detail', selectedCourseId],
+    queryKey: ['course-detail', resolvedCourseId],
     queryFn: async () => {
-      if (!selectedCourseId) return null;
+      if (!resolvedCourseId) return null;
       setAccessDeniedMessage(null);
       try {
         if (typeof api.getCourseProtectedLearn === 'function') {
-          const learnRes = await api.getCourseProtectedLearn(selectedCourseId);
+          const learnRes = await api.getCourseProtectedLearn(resolvedCourseId);
           if (learnRes.course && isDisallowedPrimaryCourse(learnRes.course)) {
             setAccessDeniedMessage('This course is no longer offered on EduSphere.');
             return null;
           }
+          if (Array.isArray(learnRes.enrollment?.completedLessonIds)) {
+            const hydratedMap: Record<string, boolean> = {};
+            learnRes.enrollment.completedLessonIds.forEach((lid) => {
+              if (lid) hydratedMap[lid] = true;
+            });
+            setCompletedLessons((prev) => ({ ...hydratedMap, ...prev }));
+          }
           return learnRes.course;
         }
-        const res = await api.getCourse(selectedCourseId);
+        const res = await api.getCourse(resolvedCourseId);
         if (res.course && isDisallowedPrimaryCourse(res.course)) {
           setAccessDeniedMessage('This course is no longer offered on EduSphere.');
           return null;
@@ -90,11 +113,11 @@ export const LessonPlayerPage: React.FC = () => {
           setAccessDeniedMessage(msg);
           return null;
         }
-        const fallbackRes = await api.getCourse(selectedCourseId);
+        const fallbackRes = await api.getCourse(resolvedCourseId);
         return fallbackRes.course;
       }
     },
-    enabled: Boolean(selectedCourseId),
+    enabled: Boolean(resolvedCourseId),
     staleTime: 60_000,
     retry: false,
   });
@@ -102,10 +125,10 @@ export const LessonPlayerPage: React.FC = () => {
   const course = courseData ?? null;
 
   useEffect(() => {
-    if (!selectedCourseId || !course) return;
+    if (!resolvedCourseId || !course) return;
     if (typeof api.getChaptersQuizProgress !== 'function') return;
     api
-      .getChaptersQuizProgress(selectedCourseId)
+      .getChaptersQuizProgress(resolvedCourseId)
       .then((res) => {
         const map: Record<string, any> = {};
         (res?.chapters || []).forEach((ch) => {
@@ -155,17 +178,17 @@ export const LessonPlayerPage: React.FC = () => {
 
   // Mark lesson progress on first view
   useEffect(() => {
-    if (!selectedCourseId || !lesson || accessDeniedMessage) return;
+    if (!resolvedCourseId || !lesson || accessDeniedMessage) return;
     if (completedLessons[lesson.id]) return;
 
-    api.updateProgress(selectedCourseId, lesson.id)
+    api.updateProgress(resolvedCourseId, lesson.id)
       .then(() => {
         setCompletedLessons(prev => ({ ...prev, [lesson.id]: true }));
       })
       .catch(() => {
         // Keep locked or denied lessons unmarked on backend failure
       });
-  }, [selectedCourseId, lesson, completedLessons, accessDeniedMessage]);
+  }, [resolvedCourseId, lesson, completedLessons, accessDeniedMessage]);
 
   const lessonIndex = Math.max(0, lessons.findIndex(item => item.id === lesson?.id));
   const completedCount = lessons.filter(item => completedLessons[item.id]).length;
@@ -194,8 +217,8 @@ export const LessonPlayerPage: React.FC = () => {
   };
 
   const handleVideoEnded = () => {
-    if (selectedCourseId && lesson) {
-      api.updateProgress(selectedCourseId, lesson.id)
+    if (resolvedCourseId && lesson) {
+      api.updateProgress(resolvedCourseId, lesson.id)
         .then(() => {
           setCompletedLessons(prev => ({ ...prev, [lesson.id]: true }));
           toast.success('Lesson marked complete! Ready for next topic.', {
@@ -207,6 +230,12 @@ export const LessonPlayerPage: React.FC = () => {
         });
     }
   };
+
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate, lesson?.id]);
 
   const handleStartExam = async () => {
     if (!course?.id) return;
@@ -284,7 +313,18 @@ export const LessonPlayerPage: React.FC = () => {
   }
 
   const isVideo = lesson.contentType === 'VIDEO';
-  const isDocument = lesson.contentType === 'DOCUMENT';
+  const isQuizLesson = lesson.contentType === 'QUIZ';
+  const rawVideoUrl =
+    (lesson as any).videoUrl ||
+    (lesson as any).hlsUrl ||
+    (isVideo ? lesson.contentUrl : undefined);
+  const isHlsStream = typeof rawVideoUrl === 'string' && /\.m3u8(\?|$)/i.test(rawVideoUrl);
+  const videoMimeType =
+    typeof rawVideoUrl === 'string' && rawVideoUrl.toLowerCase().includes('.webm')
+      ? 'video/webm'
+      : isHlsStream
+        ? 'application/vnd.apple.mpegurl'
+        : 'video/mp4';
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
@@ -388,61 +428,131 @@ export const LessonPlayerPage: React.FC = () => {
             <div className="relative rounded-3xl overflow-hidden bg-black border border-slate-800/90 shadow-[0_24px_80px_-15px_rgba(37,99,235,0.22)] group">
               <div className="relative aspect-video w-full flex items-center justify-center bg-black">
                 {isVideo ? (
-                  (lesson as any).videoUrl || (lesson as any).hlsUrl ? (
-                    <video
-                      key={lesson.id}
-                      controls
-                      playsInline
-                      poster={course.thumbnailUrl}
-                      className="w-full h-full max-h-[640px] object-contain focus:outline-none"
-                      onEnded={handleVideoEnded}
-                    >
-                      <source
-                        src={(lesson as any).videoUrl || (lesson as any).hlsUrl}
-                        type="video/mp4"
-                      />
-                      Your browser does not support HTML5 video playback.
-                    </video>
+                  rawVideoUrl ? (
+                    <div className="relative w-full h-full flex items-center justify-center bg-black">
+                      <video
+                        ref={videoRef}
+                        key={lesson.id}
+                        controls
+                        playsInline
+                        poster={course.thumbnailUrl}
+                        className="w-full h-full max-h-[640px] object-contain focus:outline-none"
+                        onLoadedMetadata={() => {
+                          if (videoRef.current) videoRef.current.playbackRate = playbackRate;
+                        }}
+                        onEnded={handleVideoEnded}
+                      >
+                        <source src={rawVideoUrl} type={videoMimeType} />
+                        Your browser does not support HTML5 video playback.
+                      </video>
+                      <div className="absolute top-3 right-3 flex items-center gap-1 rounded-lg bg-slate-950/80 border border-slate-700/80 px-2 py-1 text-[11px] text-slate-200 backdrop-blur-sm">
+                        <span className="text-slate-400 font-semibold mr-1">Speed</span>
+                        {[0.75, 1, 1.25, 1.5, 2].map((rate) => (
+                          <button
+                            key={rate}
+                            type="button"
+                            onClick={() => setPlaybackRate(rate)}
+                            className={cn(
+                              'px-1.5 py-0.5 rounded font-semibold cursor-pointer border-0 transition-colors',
+                              playbackRate === rate
+                                ? 'bg-indigo-600 text-white'
+                                : 'bg-transparent text-slate-300 hover:bg-slate-800'
+                            )}
+                          >
+                            {rate}x
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   ) : (
                     <div className="w-full h-full min-h-[380px] p-8 md:p-12 bg-slate-900/95 text-slate-200 flex flex-col items-center justify-center text-center max-w-xl mx-auto">
                       <div className="w-14 h-14 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mb-5 ring-8 ring-indigo-500/10">
                         <Video className="w-7 h-7" />
                       </div>
-                      <h3 className="text-xl font-bold text-white mb-2">Curriculum Lecture Stream</h3>
+                      <h3 className="text-xl font-bold text-white mb-2">Lecture Video Not Uploaded Yet</h3>
                       <p className="text-slate-400 text-sm leading-relaxed mb-6">
-                        The video lecture for <span className="text-white font-medium">{lesson.title}</span> is being prepared or available in the course reading notes below.
+                        No video stream URL is attached to <span className="text-white font-medium">{lesson.title}</span> yet. Review the accompanying faculty notes below or mark this unit finished once read.
                       </p>
                       <button
                         type="button"
                         onClick={handleVideoEnded}
                         className="text-xs font-semibold px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition-colors cursor-pointer"
                       >
-                        Mark Lecture Completed & Continue
+                        Mark Lecture Completed &amp; Continue
                       </button>
                     </div>
                   )
-                ) : (
-                  <div className="w-full h-full p-8 md:p-12 bg-slate-900/90 text-slate-200 flex flex-col justify-center max-w-2xl mx-auto">
-                    <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mb-6 ring-8 ring-indigo-500/10">
-                      <FileText className="w-6 h-6" />
+                ) : isQuizLesson ? (
+                  <div className="w-full h-full min-h-[380px] p-8 md:p-12 bg-slate-900/95 text-slate-200 flex flex-col items-center justify-center text-center max-w-xl mx-auto">
+                    <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-5 ring-8 ring-emerald-500/10">
+                      <ShieldCheck className="w-7 h-7" />
                     </div>
-                    <h2 className="text-2xl font-extrabold text-white mb-4 tracking-tight">
+                    <h2 className="text-2xl font-extrabold text-white mb-2 tracking-tight">
                       {lesson.title}
                     </h2>
                     <p className="text-slate-400 text-sm leading-relaxed mb-6">
-                      This theoretical foundation module contains essential syllabus reading notes for{' '}
-                      <span className="text-white font-medium">{course.title}</span>. Complete the foundational concepts before attempting the proctored assessment.
+                      This lesson corresponds to a graded chapter quiz or exam for{' '}
+                      <span className="text-white font-medium">{activeModule?.title || course.title}</span>.
                     </p>
-                    <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-2">
-                      <div className="text-xs font-bold text-indigo-400 uppercase tracking-wider">
-                        Key Competencies Covered:
-                      </div>
-                      <ul className="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
-                        {course.learningOutcomes?.slice(0, 3).map((outcome, idx) => (
-                          <li key={idx}>{outcome}</li>
-                        ))}
-                      </ul>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const chapterQuizId = activeModule?.id && chapterQuizStatuses[activeModule.id]?.quizId;
+                        if (chapterQuizId) {
+                          startExam(chapterQuizId);
+                        } else {
+                          void handleStartExam();
+                        }
+                      }}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold border-0 cursor-pointer transition-colors"
+                    >
+                      <Award className="w-4 h-4" />
+                      Launch Assessment
+                    </button>
+                  </div>
+                ) : (
+                  <div className="w-full h-full p-8 md:p-10 bg-slate-900/95 text-slate-200 flex flex-col justify-center max-w-2xl mx-auto overflow-y-auto">
+                    <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mb-5 ring-8 ring-indigo-500/10 shrink-0">
+                      <FileText className="w-6 h-6" />
                     </div>
+                    <h2 className="text-2xl font-extrabold text-white mb-3 tracking-tight">
+                      {lesson.title}
+                    </h2>
+                    {lesson.body ? (
+                      <div className="text-slate-300 text-sm leading-relaxed mb-5 whitespace-pre-line">
+                        {lesson.body}
+                      </div>
+                    ) : (
+                      <p className="text-slate-400 text-sm leading-relaxed mb-5">
+                        Review the structured module reading guide and competency outcomes for{' '}
+                        <span className="text-white font-medium">{course.title}</span> before proceeding.
+                      </p>
+                    )}
+                    {lesson.contentUrl && (
+                      <div className="mb-5">
+                        <a
+                          href={lesson.contentUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold no-underline transition-colors"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          Open Attached Reading Material
+                        </a>
+                      </div>
+                    )}
+                    {course.learningOutcomes && course.learningOutcomes.length > 0 && (
+                      <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-2">
+                        <div className="text-xs font-bold text-indigo-400 uppercase tracking-wider">
+                          Course Outcomes Covered
+                        </div>
+                        <ul className="text-xs text-slate-300 space-y-1.5 list-disc list-inside m-0">
+                          {course.learningOutcomes.slice(0, 3).map((outcome, idx) => (
+                            <li key={idx}>{outcome}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -533,6 +643,23 @@ export const LessonPlayerPage: React.FC = () => {
                     />
                   )}
                 </button>
+                <button
+                  onClick={() => setActiveTab('resources')}
+                  className={cn(
+                    'text-sm font-bold pb-2 transition-all relative',
+                    activeTab === 'resources'
+                      ? 'text-white'
+                      : 'text-slate-400 hover:text-slate-200'
+                  )}
+                >
+                  Resources
+                  {activeTab === 'resources' && (
+                    <motion.div
+                      layoutId="tab-underline"
+                      className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-500"
+                    />
+                  )}
+                </button>
               </div>
 
               {activeTab === 'overview' ? (
@@ -548,14 +675,46 @@ export const LessonPlayerPage: React.FC = () => {
                     <span>Institution: <strong className="text-slate-300">{course.institutionName || 'EduSphere Academy'}</strong></span>
                   </div>
                 </div>
-              ) : (
-                <div className="text-sm text-slate-400 space-y-3 leading-relaxed">
-                  <p>
-                    Faculty reference notes and supplemental transcripts are verified under syllabus standards.
-                  </p>
-                  <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/80 font-mono text-xs text-slate-300">
-                    Module ID: {lesson.id} • Duration: {lesson.durationMinutes} mins • Status: Verified
+              ) : activeTab === 'notes' ? (
+                <div className="text-sm text-slate-300 space-y-3 leading-relaxed">
+                  {lesson.body ? (
+                    <div className="whitespace-pre-line">{lesson.body}</div>
+                  ) : activeModule?.description ? (
+                    <p className="text-slate-300 m-0">{activeModule.description}</p>
+                  ) : (
+                    <p className="text-slate-400 m-0">
+                      No separate written faculty notes have been posted for this lesson yet.
+                    </p>
+                  )}
+                  <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800/80 font-mono text-xs text-slate-400">
+                    Unit ID: {lesson.id} • Format: {lesson.contentType} • Est. Duration: {lesson.durationMinutes} mins
                   </div>
+                </div>
+              ) : (
+                <div className="text-sm text-slate-300 space-y-3">
+                  {lesson.contentUrl ? (
+                    <div className="flex items-center justify-between gap-3 p-4 rounded-xl bg-slate-950 border border-slate-800">
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold uppercase tracking-wider text-indigo-400 mb-0.5">
+                          Primary Lesson Attachment
+                        </div>
+                        <div className="text-xs text-slate-400 truncate">{lesson.contentUrl}</div>
+                      </div>
+                      <a
+                        href={lesson.contentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold no-underline shrink-0"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Open
+                      </a>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-400 m-0">
+                      No downloadable files are attached to this lesson.
+                    </p>
+                  )}
                 </div>
               )}
             </div>

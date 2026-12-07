@@ -28,7 +28,8 @@ async function hasMediaAccess(req: AuthRequest, courseId: string, lessonId: stri
 
   const enrollments = await repo.getEnrollmentsByLearner(user.id);
   return enrollments.some(enrollment =>
-    enrollment.courseId === courseId && enrollment.status === 'ENROLLED'
+    enrollment.courseId === courseId &&
+    ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(enrollment.status)
   );
 }
 

@@ -439,7 +439,10 @@ export class DatabaseRepository {
         ...certData,
         issuanceKey: JSON.stringify([certData.courseId, certData.learnerId]),
       });
-      const certificate = created.toObject();
+      const certificate: ICertificate & { issuanceKey?: string } =
+        typeof (created as any)?.toObject === 'function'
+          ? (created as any).toObject()
+          : { ...(created as any) };
       delete certificate.issuanceKey;
       return { certificate, created: true };
     } catch (error) {
@@ -482,7 +485,7 @@ export class DatabaseRepository {
     this.assertActiveStorage();
 
     const doc = await LiveSessionModel.create(session);
-    return doc.toObject() as any;
+    return (typeof (doc as any)?.toObject === 'function' ? (doc as any).toObject() : { ...session }) as any;
   }
 
   async updateLiveSession(id: string, updates: Partial<ILiveSession>): Promise<ILiveSession | null> {

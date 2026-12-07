@@ -25,7 +25,15 @@ import { Button, Badge, ToastViewport, useToast, ErrorState } from '../component
 
 export const CourseDetailPage: React.FC = () => {
   const { courseId: routeCourseId } = useParams<{ courseId?: string }>();
-  const { selectedCourseId: contextCourseId, setCurrentPage, startExam, openLesson, currentUser, setCurrentUser } = useApp();
+  const {
+    selectedCourseId: contextCourseId,
+    setSelectedCourseId,
+    setCurrentPage,
+    startExam,
+    openLesson,
+    currentUser,
+    setCurrentUser,
+  } = useApp();
   const effectiveCourseId = routeCourseId || contextCourseId;
   const { toast, showToast, dismissToast } = useToast();
   const [course, setCourse] = useState<ICourse | null>(null);
@@ -42,6 +50,12 @@ export const CourseDetailPage: React.FC = () => {
   const [newRating, setNewRating] = useState(5);
   const [newComment, setNewComment] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+
+  useEffect(() => {
+    if (effectiveCourseId && typeof setSelectedCourseId === 'function' && effectiveCourseId !== contextCourseId) {
+      setSelectedCourseId(effectiveCourseId);
+    }
+  }, [effectiveCourseId, contextCourseId, setSelectedCourseId]);
 
   useEffect(() => {
     if (!effectiveCourseId) {
@@ -87,7 +101,11 @@ export const CourseDetailPage: React.FC = () => {
         setCourseAssessments(assessmentsRes.assessments || []);
 
         if (currentUser) {
-          const found = myCoursesRes.enrollments?.some((e: any) => e.courseId === effectiveCourseId);
+          const found = myCoursesRes.enrollments?.some(
+            (e: any) =>
+              e.courseId === effectiveCourseId &&
+              (!e.status || ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status))
+          );
           setIsEnrolled(Boolean(found));
         } else {
           setIsEnrolled(false);
@@ -591,7 +609,7 @@ export const CourseDetailPage: React.FC = () => {
                                           <Button
                                             size="sm"
                                             variant="secondary"
-                                            onClick={() => openLesson(lesson.id)}
+                                            onClick={() => (openLesson as (lessonId: string, courseId?: string) => void)(lesson.id, course.id)}
                                           >
                                             Watch
                                           </Button>
@@ -782,15 +800,12 @@ export const CourseDetailPage: React.FC = () => {
                   {/* Reviews List */}
                   <div className="flex flex-col gap-4 border-t border-slate-200 pt-4">
                     {reviews.length === 0 ? (
-                      <div>
-                        <div className="flex justify-between items-center mb-1">
-                          <div className="font-bold text-sm text-slate-950">
-                            Verified Scholar Evaluation
-                          </div>
-                          <span className="text-xs text-slate-500">Recent Graduate</span>
+                      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center">
+                        <div className="font-bold text-sm text-slate-900 mb-1">
+                          No learner reviews published yet
                         </div>
-                        <p className="text-sm text-slate-700 leading-relaxed m-0">
-                          "The hands-on lessons, clear curriculum structure, and live coding sessions made algorithmic concepts practical and accessible. The cryptographic certificate verification is an exceptional standard."
+                        <p className="text-xs sm:text-sm text-slate-500 m-0 max-w-md mx-auto">
+                          Verified evaluations appear here once enrolled scholars submit feedback on course depth and clarity.
                         </p>
                       </div>
                     ) : (
@@ -886,7 +901,7 @@ export const CourseDetailPage: React.FC = () => {
                 className="w-full mt-2 justify-center"
                 icon={<ShieldCheck size={15} />}
               >
-                Proctored Midterm Exam
+                {courseAssessments[0]?.title ? `Start ${courseAssessments[0].title}` : 'Take Course Assessment'}
               </Button>
 
               {courseAssessments.length > 0 && (

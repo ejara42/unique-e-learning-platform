@@ -305,6 +305,19 @@ router.post('/change-password', requireAuth, validateBody(changePasswordSchema),
     user.passwordHash = passwordHash;
     user.tokenVersion = (user.tokenVersion ?? 0) + 1;
 
+    const tokenPayload = {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      globalRole: user.globalRole,
+      activeRole: user.activeRole,
+      authorizedRoles: user.authorizedRoles || [user.activeRole],
+      institutionId: user.institutionId,
+      tokenVersion: user.tokenVersion,
+    };
+    const token = jwt.sign(tokenPayload, config.jwtSecret, { expiresIn: '7d' });
+    setAuthCookie(res, token);
+
     await repo.createAuditLog({
       id: `log-${uuidv4().slice(0, 8)}`,
       tenantId: user.institutionId || null,
@@ -329,7 +342,11 @@ router.post('/change-password', requireAuth, validateBody(changePasswordSchema),
       console.error('[Auth] change-password security alert failed:', alertErr?.message || alertErr);
     }
 
-    res.json({ message: 'Password updated successfully' });
+    res.json({
+      message: 'Password updated successfully',
+      token,
+      csrfToken: createCsrfToken(token),
+    });
   } catch (err: any) {
     res.status(500).json({ message: 'Failed to change password', error: err.message });
   }

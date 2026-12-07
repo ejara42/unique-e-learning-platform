@@ -179,6 +179,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     if (tenant?.name) {
       document.title = `${tenant.name} | EduSphere Portal`;
+    } else {
+      document.title = 'EduSphere — Accredited Academic Learning Platform';
     }
   }, []);
 
@@ -219,10 +221,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // ignore
     }
 
-    // Check saved language
+    // Check saved language and apply RTL/LTR directionality
     const savedLang = localStorage.getItem('edusphere_lang') as LanguageCode;
     if (savedLang && translations[savedLang]) {
       setLanguageState(savedLang);
+      document.documentElement.dir = savedLang === 'ar' ? 'rtl' : 'ltr';
+      document.documentElement.lang = savedLang;
     }
 
     // Listen for unauthorized session expiration events across components
@@ -340,11 +344,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     sessionEpochRef.current += 1;
     void api.logout().catch(error => console.error('Failed to invalidate the server session during logout:', error));
     setCurrentUser(null);
+    if (!readTenantSlugFromLocation()) {
+      setActiveTenant(null);
+      applyTenantTheme(null);
+    }
     setCurrentPage('landing');
   };
 
   const openCourse = (courseId: string) => {
     setSelectedCourseId(courseId);
+    try {
+      sessionStorage.setItem('edusphere_active_course_id', courseId);
+    } catch {
+      // ignore storage errors
+    }
     setSelectedLessonId(null);
     setCurrentPageState('course-detail');
     const targetPath = `/courses/${courseId}`;
@@ -353,7 +366,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const openLesson = (lessonId: string) => {
+  const openLesson = (lessonId: string, courseId?: string) => {
+    const resolvedCourseId = courseId || selectedCourseId;
+    if (resolvedCourseId) {
+      setSelectedCourseId(resolvedCourseId);
+      try {
+        sessionStorage.setItem('edusphere_active_course_id', resolvedCourseId);
+      } catch {
+        // ignore storage errors
+      }
+    }
     setSelectedLessonId(lessonId);
     setCurrentPageState('lesson-player');
     const targetPath = `/lessons/${lessonId}`;

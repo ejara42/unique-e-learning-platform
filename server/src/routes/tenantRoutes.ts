@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import mongoose from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
 import { repo } from '../data/dbRepository';
 import { TenantModel } from '../models';
@@ -138,7 +139,17 @@ router.post('/register', validateBody(tenantRegistrationSchema), async (req: Req
       return;
     }
 
-    const slug = institutionName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    const baseSlug = institutionName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    let slug = baseSlug || `tenant-${uuidv4().slice(0, 6)}`;
+    if (mongoose.connection.readyState === 1 || Object.prototype.hasOwnProperty.call(TenantModel, 'findOne')) {
+      const existingSlug = await TenantModel.findOne({ slug }).lean();
+      if (existingSlug) {
+        slug = `${slug}-${uuidv4().slice(0, 4)}`;
+      }
+    }
 
     const newTenant: ITenant = {
       id: `tenant-${uuidv4().slice(0, 8)}`,
@@ -248,14 +259,18 @@ router.patch(
     try {
       const targetId = String(req.params.id);
       const isSuperAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN';
-      if (!isSuperAdmin && (!req.user?.institutionId || req.user.institutionId !== targetId)) {
+      const existing = await repo.getTenantById(targetId);
+
+      if (
+        !isSuperAdmin &&
+        (!req.user?.institutionId || req.user.institutionId !== (existing?.id ?? targetId))
+      ) {
         res.status(403).json({
           message: 'Forbidden: Institution Administrators can customize only their own institution.',
         });
         return;
       }
 
-      const existing = await repo.getTenantById(targetId);
       if (!existing) {
         res.status(404).json({ message: 'Institution not found' });
         return;
@@ -276,7 +291,25 @@ router.patch(
         settings: mergedSettings,
       };
       if (name) updates.name = name;
-      if (Array.isArray(domains)) updates.domains = domains;
+      if (Array.isArray(domains)) {
+        const normalizedDomains = [...new Set(domains.map((d: string) => d.trim().toLowerCase()).filter(Boolean))];
+        if (
+          normalizedDomains.length > 0 &&
+          (mongoose.connection.readyState === 1 || Object.prototype.hasOwnProperty.call(TenantModel, 'findOne'))
+        ) {
+          const conflictingTenant = await TenantModel.findOne({
+            id: { $ne: existing.id },
+            domains: { $in: normalizedDomains },
+          }).lean() as ITenant | null;
+          if (conflictingTenant) {
+            res.status(409).json({
+              message: `Domain conflict: domain already bound to ${conflictingTenant.name}.`,
+            });
+            return;
+          }
+        }
+        updates.domains = normalizedDomains;
+      }
 
       const updatedDoc = await TenantModel.findOneAndUpdate(
         { id: existing.id },

@@ -1,8 +1,9 @@
 import { Router, Response } from 'express';
+import mongoose from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
 import bcrypt from 'bcryptjs';
 import { repo } from '../data/dbRepository';
-import { AdmissionModel, EnrollmentModel, UserModel } from '../models';
+import { AdmissionModel, CourseModel, EnrollmentModel, UserModel } from '../models';
 import { getTenantContext } from '../middleware/tenant';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
@@ -169,10 +170,20 @@ router.get('/users', requireAuth, requireRole('PLATFORM_ADMIN', 'INSTITUTION_ADM
     }
 
     const effectiveTenantId = isSuperAdmin ? requestedTenant : req.user?.institutionId || undefined;
+    const roleFilter = typeof req.query.role === 'string' && req.query.role.trim() && req.query.role.trim().toUpperCase() !== 'ALL'
+      ? req.query.role.trim().toUpperCase()
+      : undefined;
+    const searchQuery = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+
     const allUsers = await repo.getUsers();
-    const scoped = (effectiveTenantId ? allUsers.filter(u => u.institutionId === effectiveTenantId) : allUsers).map(
-      ({ passwordHash, ...safeUser }) => safeUser
-    );
+    const scoped = (effectiveTenantId ? allUsers.filter(u => u.institutionId === effectiveTenantId) : allUsers)
+      .filter(u => (!roleFilter || u.activeRole === roleFilter))
+      .filter(u =>
+        !searchQuery ||
+        u.fullName.toLowerCase().includes(searchQuery) ||
+        u.email.toLowerCase().includes(searchQuery)
+      )
+      .map(({ passwordHash, ...safeUser }) => safeUser);
 
     res.json({ users: scoped });
   } catch (err: any) {
@@ -203,7 +214,7 @@ router.post('/users', requireAuth, requireRole('PLATFORM_ADMIN', 'INSTITUTION_AD
     }
 
     const targetTenantId = isSuperAdmin ? (institutionId || null) : (req.user?.institutionId || null);
-    const passwordHash = await bcrypt.hash(password || `Edu@${uuidv4().slice(0, 8)}!`, 10);
+    const passwordHash = await bcrypt.hash(password || `Edu@${uuidv4().slice(0, 8)}!`, 12);
 
     const createdUser = await repo.createUser({
       id: `user-${uuidv4().slice(0, 8)}`,
@@ -238,13 +249,46 @@ router.get('/enrollments', requireAuth, requireRole('PLATFORM_ADMIN', 'INSTITUTI
       res.status(403).json({ message: 'Forbidden: Cannot list enrollments belonging to another organization.' });
       return;
     }
-    const filter = isSuperAdmin
+    const filter: Record<string, any> = isSuperAdmin
       ? requestedTenant
         ? { tenantId: requestedTenant }
         : {}
       : { tenantId: req.user?.institutionId || null };
+
+    const courseIdFilter = typeof req.query.courseId === 'string' ? req.query.courseId.trim() : '';
+    const statusFilter = typeof req.query.status === 'string' ? req.query.status.trim().toUpperCase() : '';
+    if (courseIdFilter) filter.courseId = courseIdFilter;
+    if (statusFilter && statusFilter !== 'ALL') filter.status = statusFilter;
+
     const enrollments = await EnrollmentModel.find(filter).sort({ enrolledAt: -1 }).limit(200).lean();
-    res.json({ enrollments });
+
+    if (enrollments.length === 0) {
+      res.json({ enrollments });
+      return;
+    }
+
+    let usersById = new Map<string, { id: string; fullName: string; email: string }>();
+    let coursesById = new Map<string, { id: string; title: string }>();
+
+    const learnerIds = [...new Set(enrollments.map((e: any) => e.learnerId).filter(Boolean))];
+    const courseIds = [...new Set(enrollments.map((e: any) => e.courseId).filter(Boolean))];
+
+    if (learnerIds.length > 0 && (mongoose.connection.readyState === 1 || Object.prototype.hasOwnProperty.call(UserModel, 'find'))) {
+      const userDocs = await UserModel.find({ id: { $in: learnerIds } }).select('id fullName email').lean();
+      usersById = new Map((userDocs as any[]).map(u => [u.id, { id: u.id, fullName: u.fullName, email: u.email }]));
+    }
+    if (courseIds.length > 0 && (mongoose.connection.readyState === 1 || Object.prototype.hasOwnProperty.call(CourseModel, 'find'))) {
+      const courseDocs = await CourseModel.find({ id: { $in: courseIds } }).select('id title').lean();
+      coursesById = new Map((courseDocs as any[]).map(c => [c.id, { id: c.id, title: c.title }]));
+    }
+
+    const hydrated = enrollments.map((e: any) => ({
+      ...e,
+      student: e.student || usersById.get(e.learnerId) || null,
+      course: e.course || coursesById.get(e.courseId) || null,
+    }));
+
+    res.json({ enrollments: hydrated });
   } catch (err: any) {
     res.status(500).json({ message: 'Failed to list enrollments', error: err.message });
   }

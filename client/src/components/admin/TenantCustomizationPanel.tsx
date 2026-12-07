@@ -1,9 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { Palette, Globe, Award, Sliders, Save, CheckCircle2, AlertCircle, ExternalLink } from 'lucide-react';
+import {
+  Palette,
+  Globe,
+  Award,
+  Sliders,
+  Save,
+  CheckCircle2,
+  AlertCircle,
+  ExternalLink,
+  Check,
+  Upload,
+  Loader2,
+  Eye,
+} from 'lucide-react';
 import { api } from '../../api';
 import { useApp } from '../../context/AppContext';
 import { ITenant } from '../../types';
-import { Button } from '../ui';
+import { Badge, Button, Card, Input } from '../ui';
 
 const AVAILABLE_FEATURES = [
   { id: 'LIVE_CLASSES', label: 'Live Classes' },
@@ -33,7 +46,7 @@ export const TenantCustomizationPanel: React.FC<{
   const [domainsInput, setDomainsInput] = useState('');
   const [defaultPassingPct, setDefaultPassingPct] = useState(75);
   const [maxExamAttempts, setMaxExamAttempts] = useState(3);
-  const [aiMonthlyTokenQuota, setAiMonthlyTokenQuota] = useState(250000);
+  const [aiMonthlyTokenQuota, setAiMonthlyTokenQuota] = useState(500000);
   const [enabledFeatures, setEnabledFeatures] = useState<string[]>([
     'LIVE_CLASSES',
     'PROCTORING',
@@ -43,6 +56,7 @@ export const TenantCustomizationPanel: React.FC<{
   ]);
   const [slug, setSlug] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [uploadingAsset, setUploadingAsset] = useState<'logo' | 'seal' | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const hydrateFromTenant = (t: ITenant) => {
@@ -59,7 +73,7 @@ export const TenantCustomizationPanel: React.FC<{
     setSignatoryTitle(t.branding?.signatoryTitle || '');
     setDefaultPassingPct(t.settings?.defaultPassingPct ?? 75);
     setMaxExamAttempts(t.settings?.maxExamAttempts ?? 3);
-    setAiMonthlyTokenQuota(t.settings?.aiMonthlyTokenQuota ?? 250000);
+    setAiMonthlyTokenQuota(t.settings?.aiMonthlyTokenQuota ?? 500000);
     if (Array.isArray(t.settings?.enabledFeatures) && t.settings.enabledFeatures.length > 0) {
       setEnabledFeatures(t.settings.enabledFeatures);
     }
@@ -82,6 +96,31 @@ export const TenantCustomizationPanel: React.FC<{
 
   const toggleFeature = (feat: string) => {
     setEnabledFeatures(prev => (prev.includes(feat) ? prev.filter(f => f !== feat) : [...prev, feat]));
+  };
+
+  const handleImageUpload = async (file: File | undefined, target: 'logo' | 'seal') => {
+    if (!file) return;
+    setUploadingAsset(target);
+    setFeedback(null);
+    try {
+      const uploaded = await api.uploadFile(file, 'IMAGE', true);
+      if (target === 'logo') {
+        setLogoUrl(uploaded.fileUrl);
+      } else {
+        setSealImageUrl(uploaded.fileUrl);
+      }
+      setFeedback({
+        type: 'success',
+        message: `${target === 'logo' ? 'Official institution logo' : 'Registrar seal image'} uploaded and staged. Click Save Portal Branding & Settings to publish.`,
+      });
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        message: err?.message || 'Unable to upload branding image right now.',
+      });
+    } finally {
+      setUploadingAsset(null);
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -137,32 +176,86 @@ export const TenantCustomizationPanel: React.FC<{
 
   return (
     <form onSubmit={handleSave} className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+      <Card padding="md">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-100">
           <div>
-            <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+            <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2 m-0">
               <Palette size={19} className="text-blue-600" />
-              Institution Portal Branding & Subdomain Studio
+              Institution Portal Branding &amp; Subdomain Studio
             </h3>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 mt-1 mb-0">
               Customize your university or school logo, portal colors, signatory seal, grading thresholds, and dedicated subdomain URL.
             </p>
           </div>
           <a
             href={previewSubdomainUrl}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-800 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-blue-900 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200 no-underline"
           >
             <Globe size={14} /> Preview Tenant Portal <ExternalLink size={12} />
           </a>
         </div>
 
+        {/* Live Brand & Seal Preview Bar */}
+        <div
+          className="mt-5 rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4"
+          style={{
+            background: `linear-gradient(120deg, ${primaryColor}12 0%, ${secondaryColor}08 100%)`,
+            borderLeftWidth: 4,
+            borderLeftColor: primaryColor,
+          }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt="Portal logo preview"
+                className="w-11 h-11 rounded-xl object-contain bg-white border border-slate-200 p-1 shrink-0"
+              />
+            ) : (
+              <div
+                className="w-11 h-11 rounded-xl flex items-center justify-center text-white font-extrabold text-sm shrink-0"
+                style={{ backgroundColor: primaryColor }}
+              >
+                {(name || 'ED').slice(0, 2).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-extrabold text-slate-950 truncate">
+                  {name || 'Institution Display Name'}
+                </span>
+                <Badge variant="neutral" size="sm">
+                  <Eye size={11} className="mr-1" /> Live Portal Preview
+                </Badge>
+              </div>
+              <div className="text-xs text-slate-600 truncate mt-0.5">
+                {portalTagline || 'Seek Wisdom, Elevate Your Intellect'}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {sealImageUrl && (
+              <img
+                src={sealImageUrl}
+                alt="Official seal preview"
+                className="w-10 h-10 rounded-full object-contain bg-white border border-amber-200 p-0.5"
+              />
+            )}
+            <div className="text-right">
+              <div className="text-xs font-bold text-slate-800">{signatoryName || 'Registrar / Dean'}</div>
+              <div className="text-[11px] text-slate-500">{signatoryTitle || 'Academic Signatory'}</div>
+            </div>
+          </div>
+        </div>
+
         {feedback && (
           <div
-            className={`mt-4 px-4 py-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
-              feedback.type === 'success'
+            role="status"
+            className={`mt-4 px-4 py-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${feedback.type === 'success'
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                 : 'bg-rose-50 border-rose-200 text-rose-800'
-            }`}
+              }`}
           >
             {feedback.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
             <span>{feedback.message}</span>
@@ -170,179 +263,185 @@ export const TenantCustomizationPanel: React.FC<{
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">Institution Display Name</label>
-            <input
-              type="text"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              placeholder="e.g., Addis Ababa University"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+          <Input
+            label="Institution Display Name"
+            type="text"
+            value={name}
+            onChange={e => setName(e.target.value)}
+            placeholder="e.g., Addis Ababa University"
+          />
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Verified Subdomains / Custom Domains
-            </label>
-            <input
-              type="text"
-              value={domainsInput}
-              onChange={e => setDomainsInput(e.target.value)}
-              placeholder="aau.edusphere.io, lms.aau.edu.et"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+          <Input
+            label="Verified Subdomains / Custom Domains"
+            type="text"
+            value={domainsInput}
+            onChange={e => setDomainsInput(e.target.value)}
+            placeholder="aau.edusphere.io, lms.aau.edu.et"
+          />
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">Official Logo URL</label>
-            <input
+          <div className="space-y-1.5">
+            <Input
+              label="Official Logo URL"
               type="url"
               value={logoUrl}
               onChange={e => setLogoUrl(e.target.value)}
               placeholder="https://example.edu/assets/logo.png"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-800 cursor-pointer">
+              {uploadingAsset === 'logo' ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
+              <span>{uploadingAsset === 'logo' ? 'Uploading logo...' : 'Upload Logo Image'}</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="sr-only"
+                disabled={uploadingAsset !== null}
+                onChange={e => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  void handleImageUpload(f, 'logo');
+                }}
+              />
+            </label>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">Portal Tagline</label>
-            <input
-              type="text"
-              value={portalTagline}
-              onChange={e => setPortalTagline(e.target.value)}
-              placeholder="Seek Wisdom, Elevate Your Intellect"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+          <Input
+            label="Portal Tagline"
+            type="text"
+            value={portalTagline}
+            onChange={e => setPortalTagline(e.target.value)}
+            placeholder="Seek Wisdom, Elevate Your Intellect"
+          />
 
           <div className="flex items-center gap-4">
             <div className="flex-1">
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Primary Theme Color</label>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Primary Theme Color
+              </label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
                   aria-label="Primary color picker"
                   value={primaryColor}
                   onChange={e => setPrimaryColor(e.target.value)}
-                  className="w-10 h-10 rounded-lg border border-slate-300 cursor-pointer"
+                  className="w-10 h-10 rounded-lg border border-slate-300 cursor-pointer shrink-0"
                 />
                 <input
                   type="text"
                   value={primaryColor}
                   onChange={e => setPrimaryColor(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono"
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
                 />
               </div>
             </div>
 
             <div className="flex-1">
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Secondary Accent Color</label>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Secondary Accent Color
+              </label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
                   aria-label="Secondary color picker"
                   value={secondaryColor}
                   onChange={e => setSecondaryColor(e.target.value)}
-                  className="w-10 h-10 rounded-lg border border-slate-300 cursor-pointer"
+                  className="w-10 h-10 rounded-lg border border-slate-300 cursor-pointer shrink-0"
                 />
                 <input
                   type="text"
                   value={secondaryColor}
                   onChange={e => setSecondaryColor(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono"
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
                 />
               </div>
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">Portal Welcome Message</label>
-            <input
-              type="text"
-              value={welcomeMessage}
-              onChange={e => setWelcomeMessage(e.target.value)}
-              placeholder="Welcome to the Official Digital Campus Portal"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+          <Input
+            label="Portal Welcome Message"
+            type="text"
+            value={welcomeMessage}
+            onChange={e => setWelcomeMessage(e.target.value)}
+            placeholder="Welcome to the Official Digital Campus Portal"
+          />
         </div>
-      </div>
+      </Card>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
-          <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-            <Award size={16} className="text-amber-600" /> Certificate Signatory & Official Seal
+        <Card padding="md" className="space-y-4">
+          <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2 m-0">
+            <Award size={16} className="text-amber-600" /> Certificate Signatory &amp; Official Seal
           </h4>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">Signatory Full Name</label>
-            <input
-              type="text"
-              value={signatoryName}
-              onChange={e => setSignatoryName(e.target.value)}
-              placeholder="e.g., Prof. Tadesse Bekele"
-              className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">Signatory Title</label>
-            <input
-              type="text"
-              value={signatoryTitle}
-              onChange={e => setSignatoryTitle(e.target.value)}
-              placeholder="University Registrar & Vice President"
-              className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">Official Stamp / Seal URL</label>
-            <input
+          <Input
+            label="Signatory Full Name"
+            type="text"
+            value={signatoryName}
+            onChange={e => setSignatoryName(e.target.value)}
+            placeholder="e.g., Prof. Tadesse Bekele"
+          />
+          <Input
+            label="Signatory Title"
+            type="text"
+            value={signatoryTitle}
+            onChange={e => setSignatoryTitle(e.target.value)}
+            placeholder="University Registrar & Vice President"
+          />
+          <div className="space-y-1.5">
+            <Input
+              label="Official Stamp / Seal URL"
               type="url"
               value={sealImageUrl}
               onChange={e => setSealImageUrl(e.target.value)}
               placeholder="https://example.edu/assets/seal.png"
-              className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
             />
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-800 cursor-pointer">
+              {uploadingAsset === 'seal' ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
+              <span>{uploadingAsset === 'seal' ? 'Uploading seal...' : 'Upload Official Seal'}</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="sr-only"
+                disabled={uploadingAsset !== null}
+                onChange={e => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  void handleImageUpload(f, 'seal');
+                }}
+              />
+            </label>
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
-          <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-            <Sliders size={16} className="text-indigo-600" /> Academic Policy & Enabled SaaS Modules
+        <Card padding="md" className="space-y-4">
+          <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2 m-0">
+            <Sliders size={16} className="text-indigo-600" /> Academic Policy &amp; Enabled SaaS Modules
           </h4>
           <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Passing Grade (%)</label>
-              <input
-                type="number"
-                min={40}
-                max={100}
-                value={defaultPassingPct}
-                onChange={e => setDefaultPassingPct(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Max Exam Attempts</label>
-              <input
-                type="number"
-                min={1}
-                max={20}
-                value={maxExamAttempts}
-                onChange={e => setMaxExamAttempts(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">AI Monthly Quota</label>
-              <input
-                type="number"
-                min={0}
-                value={aiMonthlyTokenQuota}
-                onChange={e => setAiMonthlyTokenQuota(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-            </div>
+            <Input
+              label="Passing Grade (%)"
+              inputSize="sm"
+              type="number"
+              min={40}
+              max={100}
+              value={defaultPassingPct}
+              onChange={e => setDefaultPassingPct(Number(e.target.value))}
+            />
+            <Input
+              label="Max Exam Attempts"
+              inputSize="sm"
+              type="number"
+              min={1}
+              max={20}
+              value={maxExamAttempts}
+              onChange={e => setMaxExamAttempts(Number(e.target.value))}
+            />
+            <Input
+              label="AI Monthly Quota"
+              inputSize="sm"
+              type="number"
+              min={0}
+              value={aiMonthlyTokenQuota}
+              onChange={e => setAiMonthlyTokenQuota(Number(e.target.value))}
+            />
           </div>
 
           <div className="flex flex-wrap gap-2 pt-1">
@@ -353,23 +452,22 @@ export const TenantCustomizationPanel: React.FC<{
                   key={f.id}
                   type="button"
                   onClick={() => toggleFeature(f.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                    active
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${active
                       ? 'bg-blue-50 border-blue-300 text-blue-800'
                       : 'bg-slate-50 border-slate-200 text-slate-500'
-                  }`}
+                    }`}
                 >
-                  {active ? '✓ ' : ''}
-                  {f.label}
+                  {active && <Check size={12} />}
+                  <span>{f.label}</span>
                 </button>
               );
             })}
           </div>
-        </div>
+        </Card>
       </div>
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={isSaving} icon={<Save size={15} />}>
+        <Button type="submit" disabled={isSaving} isLoading={isSaving} icon={<Save size={15} />}>
           {isSaving ? 'Saving Portal Customization...' : 'Save Portal Branding & Settings'}
         </Button>
       </div>

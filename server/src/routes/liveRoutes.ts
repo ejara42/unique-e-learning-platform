@@ -28,7 +28,8 @@ async function mayJoinSession(session: ILiveSession, req: AuthRequest): Promise<
   if (!allowedParticipantRoles.includes(req.user.activeRole)) return false;
   const enrollments = await repo.getEnrollmentsByLearner(req.user.id);
   return enrollments.some(enrollment =>
-    enrollment.courseId === session.courseId && enrollment.status === 'ENROLLED'
+    enrollment.courseId === session.courseId &&
+    ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(enrollment.status)
   );
 }
 
@@ -46,7 +47,7 @@ async function mayViewSession(session: ILiveSession, req: AuthRequest): Promise<
     const enrollments = await repo.getEnrollmentsByLearner(req.user.id);
     return enrollments.some(enrollment =>
       enrollment.courseId === session.courseId &&
-      (enrollment.status === 'ENROLLED' || enrollment.status === 'COMPLETED')
+      ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(enrollment.status)
     );
   }
 
@@ -187,10 +188,13 @@ router.post('/:id/join', requireAuth, validateParams(identifierParamsSchema), va
       isHost,
     });
 
+    const course = await repo.getCourseById(session.courseId);
+    const resolvedTenantId = (session as any).tenantId ?? course?.tenantId ?? null;
+
     // Record attendance telemetry in audit log
     await repo.createAuditLog({
       id: `log-${uuidv4().slice(0, 8)}`,
-      tenantId: null,
+      tenantId: resolvedTenantId,
       actorId: userId,
       actorName: userName,
       actorRole: role,
@@ -238,9 +242,12 @@ router.post('/:id/recording', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTIO
     const updatedSession = await repo.updateLiveSession(session.id, { recordingUrl }) || session;
     session.recordingUrl = updatedSession.recordingUrl;
 
+    const course = await repo.getCourseById(session.courseId);
+    const resolvedTenantId = (session as any).tenantId ?? course?.tenantId ?? null;
+
     await repo.createAuditLog({
       id: `log-${uuidv4().slice(0, 8)}`,
-      tenantId: null,
+      tenantId: resolvedTenantId,
       actorId: req.user?.id || 'host',
       actorName: req.user?.fullName || 'Session Host',
       actorRole: req.user?.activeRole || 'INSTRUCTOR',

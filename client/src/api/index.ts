@@ -464,11 +464,23 @@ export const api = {
       body: JSON.stringify(updates),
     });
   },
-  async changePassword(currentPassword: string, newPassword: string): Promise<{ message: string }> {
-    return request<{ message: string }>('/auth/change-password', {
+  async changePassword(
+    currentPassword: string,
+    newPassword: string
+  ): Promise<{ message: string; token?: string; csrfToken?: string | null }> {
+    const res = await request<{ message: string; token?: string; csrfToken?: string | null }>('/auth/change-password', {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     });
+    if (typeof res.token === 'string' && res.token.trim()) {
+      setSessionToken(res.token);
+    }
+    if (typeof res.csrfToken === 'string' || res.csrfToken === null) {
+      setCachedCsrfToken(res.csrfToken);
+    } else {
+      clearCsrfTokenCache();
+    }
+    return res;
   },
   async logout(): Promise<void> {
     try {
@@ -639,8 +651,14 @@ export const api = {
     return `${API_BASE}/assessments/import/template.xlsx`;
   },
   async downloadSampleExamTemplateXlsx(): Promise<Blob> {
+    const tenantSlug = getActiveTenantSlug();
+    const bearerToken = getSessionToken();
     const res = await fetch(`${API_BASE}/assessments/import/template.xlsx`, {
       method: 'GET',
+      headers: {
+        ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
+        ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
+      },
       credentials: 'include',
     });
     if (!res.ok) {
@@ -650,7 +668,8 @@ export const api = {
   },
   async parseExamImportFile(
     file: File,
-    courseId?: string
+    courseId?: string,
+    hasRetriedCsrf = false
   ): Promise<{
     format: 'xlsx' | 'csv';
     fileName: string;
@@ -667,10 +686,12 @@ export const api = {
     }
 
     const tenantSlug = getActiveTenantSlug();
-    const csrfToken = await getCsrfToken();
+    const bearerToken = getSessionToken();
+    const csrfToken = !bearerToken ? await getCsrfToken() : null;
     const res = await fetch(`${API_BASE}/assessments/import/parse`, {
       method: 'POST',
       headers: {
+        ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
         ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
         ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
       },
@@ -679,6 +700,16 @@ export const api = {
     });
 
     const data = await res.json().catch(() => ({}));
+    if (
+      res.status === 403 &&
+      !bearerToken &&
+      !hasRetriedCsrf &&
+      typeof data?.message === 'string' &&
+      data.message.toLowerCase().includes('csrf')
+    ) {
+      clearCsrfTokenCache();
+      return this.parseExamImportFile(file, courseId, true);
+    }
     if (!res.ok) {
       throw new ApiError(
         data?.message || 'Failed to parse uploaded examination file.',
@@ -1210,8 +1241,14 @@ export const api = {
     return `${API_BASE}/certificates/${encodeURIComponent(code)}/pdf`;
   },
   async downloadCertificatePdf(code: string): Promise<Blob> {
+    const tenantSlug = getActiveTenantSlug();
+    const bearerToken = getSessionToken();
     const res = await fetch(`${API_BASE}/certificates/${encodeURIComponent(code)}/pdf`, {
       method: 'GET',
+      headers: {
+        ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
+        ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
+      },
       credentials: 'include',
     });
     if (!res.ok) {

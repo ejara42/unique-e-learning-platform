@@ -58,6 +58,8 @@ export const AdminDashboard: React.FC = () => {
   const [newInstEmail, setNewInstEmail] = useState('');
   const [newInstAddress, setNewInstAddress] = useState('');
   const [newInstAutoAccept, setNewInstAutoAccept] = useState(true);
+  const [newInstDoc, setNewInstDoc] = useState<{ title: string; fileUrl: string; uploadedAt: string } | null>(null);
+  const [isUploadingInstDoc, setIsUploadingInstDoc] = useState(false);
   const [isSubmittingNew, setIsSubmittingNew] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(false);
 
@@ -164,13 +166,7 @@ export const AdminDashboard: React.FC = () => {
         institutionType: newInstType,
         address: newInstAddress.trim(),
         contactEmail: newInstEmail.trim(),
-        documents: [
-          {
-            title: 'Accreditation Authorization Certificate.pdf',
-            fileUrl: 'https://docs.edusphere.io/auth-cert.pdf',
-            uploadedAt: new Date().toISOString(),
-          }
-        ],
+        documents: newInstDoc ? [newInstDoc] : [],
       });
 
       if (newInstAutoAccept && res.tenant?.id) {
@@ -186,6 +182,7 @@ export const AdminDashboard: React.FC = () => {
       setNewInstName('');
       setNewInstEmail('');
       setNewInstAddress('');
+      setNewInstDoc(null);
       loadData();
     } catch (err: any) {
       showToast({ title: 'Institution creation failed', description: err.message || 'Failed to create institution', tone: 'error' });
@@ -802,20 +799,41 @@ export const AdminDashboard: React.FC = () => {
                   Submitted Accreditation Documents:
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  {selectedTenantDossier.verificationDocuments?.map((doc, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs sm:text-sm"
-                    >
-                      <div className="flex items-center gap-2 font-semibold text-slate-900">
-                        <FileText size={15} className="text-blue-700 shrink-0" />
-                        <span>{doc.title}</span>
-                      </div>
-                      <span className="text-xs text-slate-500 font-semibold">
-                        Hash Verified
-                      </span>
+                  {(!selectedTenantDossier.verificationDocuments || selectedTenantDossier.verificationDocuments.length === 0) ? (
+                    <div className="px-3 py-2.5 rounded-lg bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500">
+                      No accreditation dossier documents uploaded for this record.
                     </div>
-                  ))}
+                  ) : (
+                    selectedTenantDossier.verificationDocuments.map((doc: any, idx: number) => {
+                      const docTitle = typeof doc === 'string' ? doc : doc.title;
+                      const docUrl = typeof doc === 'string' ? undefined : doc.fileUrl;
+                      return (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs sm:text-sm"
+                        >
+                          <div className="flex items-center gap-2 font-semibold text-slate-900 min-w-0">
+                            <FileText size={15} className="text-blue-700 shrink-0" />
+                            <span className="truncate">{docTitle}</span>
+                          </div>
+                          {docUrl && /^https?:\/\//i.test(docUrl) ? (
+                            <a
+                              href={docUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-blue-700 hover:underline font-semibold shrink-0"
+                            >
+                              Inspect File
+                            </a>
+                          ) : (
+                            <span className="text-xs text-slate-500 font-semibold shrink-0">
+                              On Record
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               </div>
 
@@ -914,6 +932,49 @@ export const AdminDashboard: React.FC = () => {
                 placeholder="Campus address / city"
                 className={inputCls}
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-950 mb-1">
+                Accreditation Charter / License Document (Optional)
+              </label>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800 cursor-pointer">
+                  <span>{isUploadingInstDoc ? 'Uploading...' : newInstDoc ? 'Replace Document' : 'Upload Charter PDF/Image'}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp"
+                    className="sr-only"
+                    disabled={isUploadingInstDoc}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setIsUploadingInstDoc(true);
+                      try {
+                        const uploaded = await api.uploadFile(file, 'VERIFICATION_DOC');
+                        setNewInstDoc({
+                          title: file.name,
+                          fileUrl: uploaded.fileUrl,
+                          uploadedAt: new Date().toISOString(),
+                        });
+                        showToast({ title: 'Document attached', description: file.name, tone: 'success' });
+                      } catch (err: any) {
+                        showToast({
+                          title: 'Upload failed',
+                          description: err?.message || 'Unable to upload accreditation file.',
+                          tone: 'error',
+                        });
+                      } finally {
+                        setIsUploadingInstDoc(false);
+                      }
+                    }}
+                  />
+                </label>
+                {newInstDoc && (
+                  <span className="text-xs text-emerald-700 font-semibold">{newInstDoc.title}</span>
+                )}
+              </div>
             </div>
 
             <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl flex items-center gap-2.5">

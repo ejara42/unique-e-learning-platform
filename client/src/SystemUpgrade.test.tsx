@@ -1,0 +1,273 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { AppProvider } from './context/AppContext';
+import { CourseDetailPage } from './pages/CourseDetailPage';
+import { LessonPlayerPage } from './pages/LessonPlayerPage';
+import { TenantCustomizationPanel } from './components/admin/TenantCustomizationPanel';
+import { AiTutorPanel } from './components/ai/AiTutorPanel';
+import { api, setSessionToken, clearSessionToken } from './api';
+
+describe('System-Wide Reliability & UX Upgrade Tests', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    clearSessionToken();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('CourseDetailPage hides Enroll check for CANCELLED enrollments, removes fake static review, and shows dynamic assessment title', async () => {
+    vi.spyOn(api, 'getMe').mockResolvedValue({
+      user: {
+        id: 'stu-1',
+        fullName: 'Marta Bekele',
+        email: 'marta@uni.edu',
+        activeRole: 'STUDENT',
+        authorizedRoles: ['STUDENT'],
+      } as any,
+    });
+    vi.spyOn(api, 'resolveTenantPortal').mockResolvedValue({ tenant: null, resolvedBy: 'none' });
+    vi.spyOn(api, 'getCourse').mockResolvedValue({
+      course: {
+        id: 'course-sys-1',
+        title: 'Systems Architecture 401',
+        tagline: 'Distributed kernels and storage',
+        category: 'Computer Science',
+        level: 'ADVANCED',
+        price: 0,
+        rating: 4.9,
+        ratingCount: 0,
+        enrolledCount: 42,
+        thumbnailUrl: 'https://cdn.edusphere.io/sys.png',
+        instructorName: 'Prof. Solomon',
+        institutionName: 'Tech University',
+        modules: [],
+      } as any,
+    });
+    vi.spyOn(api, 'getMyCourses').mockResolvedValue({
+      enrollments: [{ id: 'e-1', courseId: 'course-sys-1', status: 'CANCELLED' }] as any,
+    });
+    vi.spyOn(api, 'getCourseReviews').mockResolvedValue({ reviews: [] });
+    vi.spyOn(api, 'getAssessmentsByCourse').mockResolvedValue({
+      assessments: [
+        {
+          id: 'assess-arch-1',
+          title: 'Architecture Synthesis Final',
+          type: 'FINAL_EXAM',
+          durationMinutes: 90,
+          passingScorePct: 75,
+        } as any,
+      ],
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/courses/course-sys-1']}>
+        <AppProvider>
+          <Routes>
+            <Route path="/courses/:courseId" element={<CourseDetailPage />} />
+          </Routes>
+        </AppProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Systems Architecture 401')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Enroll Now/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Start Architecture Synthesis Final/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Reviews/i }));
+    expect(await screen.findByText('No learner reviews published yet')).toBeInTheDocument();
+    expect(screen.queryByText('Verified Scholar Evaluation')).not.toBeInTheDocument();
+  });
+
+  it('LessonPlayerPage hydrates enrollment completedLessonIds and renders authentic document body + resources tab', async () => {
+    vi.spyOn(api, 'getMe').mockResolvedValue({
+      user: {
+        id: 'stu-2',
+        fullName: 'Kidist Alemu',
+        email: 'kidist@uni.edu',
+        activeRole: 'STUDENT',
+        authorizedRoles: ['STUDENT'],
+      } as any,
+    });
+    vi.spyOn(api, 'resolveTenantPortal').mockResolvedValue({ tenant: null, resolvedBy: 'none' });
+    vi.spyOn(api, 'getCourseProtectedLearn').mockResolvedValue({
+      course: {
+        id: 'course-doc-1',
+        title: 'Constitutional Law & Ethics',
+        tagline: 'Statutory interpretation',
+        instructorName: 'Dr. Helena',
+        institutionName: 'Law Faculty',
+        thumbnailUrl: 'https://cdn.edusphere.io/law.png',
+        modules: [
+          {
+            id: 'mod-doc-1',
+            title: 'Foundations',
+            description: 'Historical charter principles.',
+            order: 1,
+            lessons: [
+              {
+                id: 'les-doc-1',
+                title: 'Separation of Powers Brief',
+                order: 1,
+                contentType: 'DOCUMENT',
+                durationMinutes: 25,
+                body: 'Article 1 establishes legislative authority with bicameral oversight.',
+                contentUrl: 'https://cdn.edusphere.io/charter-brief.pdf',
+              },
+            ],
+          },
+        ],
+      } as any,
+      enrollment: {
+        id: 'enr-doc-1',
+        courseId: 'course-doc-1',
+        learnerId: 'stu-2',
+        status: 'ACTIVE',
+        completedLessonIds: ['les-doc-1'],
+        progressPercentage: 100,
+      } as any,
+    });
+    vi.spyOn(api, 'getChaptersQuizProgress').mockResolvedValue({ chapters: [] });
+    const updateProgressSpy = vi.spyOn(api, 'updateProgress').mockResolvedValue({ enrollment: {} as any });
+
+    sessionStorage.setItem('edusphere_active_course_id', 'course-doc-1');
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    render(
+      <MemoryRouter initialEntries={['/lessons/les-doc-1']}>
+        <AppProvider>
+          <QueryClientProvider client={qc}>
+            <LessonPlayerPage />
+          </QueryClientProvider>
+        </AppProvider>
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByText(/Article 1 establishes legislative authority with bicameral oversight\./i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open Attached Reading Material/i })).toHaveAttribute(
+      'href',
+      'https://cdn.edusphere.io/charter-brief.pdf'
+    );
+    expect(updateProgressSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Resources/i }));
+    expect(await screen.findByText('Primary Lesson Attachment')).toBeInTheDocument();
+  });
+
+  it('TenantCustomizationPanel uploads official logo via managed storage and updates live brand preview', async () => {
+    vi.spyOn(api, 'getMe').mockRejectedValue(new Error('No session'));
+    vi.spyOn(api, 'resolveTenantPortal').mockResolvedValue({
+      resolvedBy: 'slug',
+      tenant: {
+        id: 'tenant-hawassa',
+        name: 'Hawassa University',
+        slug: 'hawassa',
+        domains: ['hawassa.edusphere.io'],
+        type: 'UNIVERSITY',
+        status: 'VERIFIED',
+        contactEmail: 'admin@hu.edu.et',
+        verificationDocuments: [],
+        branding: {
+          primaryColor: '#0F766E',
+          secondaryColor: '#134E4A',
+          portalTagline: 'Ever to Excel',
+        },
+        settings: {
+          allowIndependentEnrollment: true,
+          requireEnrollmentApproval: false,
+          maxStorageQuotaGb: 250,
+          enabledFeatures: ['AI_TUTOR'],
+        },
+        createdAt: new Date().toISOString(),
+      },
+    });
+    const uploadSpy = vi.spyOn(api, 'uploadFile').mockResolvedValue({
+      assetId: 'asset-logo-1',
+      fileUrl: 'https://cdn.edusphere.io/assets/hawassa-logo.png',
+    });
+
+    render(
+      <MemoryRouter>
+        <AppProvider>
+          <TenantCustomizationPanel tenantId="tenant-hawassa" />
+        </AppProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Live Portal Preview')).toBeInTheDocument();
+
+    const fileInput = screen.getByLabelText(/Upload Logo Image/i);
+    const mockFile = new File(['png-bytes'], 'hawassa-logo.png', { type: 'image/png' });
+    fireEvent.change(fileInput, { target: { files: [mockFile] } });
+
+    await waitFor(() => {
+      expect(uploadSpy).toHaveBeenCalledWith(mockFile, 'IMAGE', true);
+    });
+    expect(await screen.findByAltText('Portal logo preview')).toHaveAttribute(
+      'src',
+      'https://cdn.edusphere.io/assets/hawassa-logo.png'
+    );
+  });
+
+  it('AiTutorPanel offers retry on error, resets conversation, and sends Bearer token on parseExamImportFile', async () => {
+    const askSpy = vi
+      .spyOn(api, 'askAiTutor')
+      .mockRejectedValueOnce(new Error('Rate limit reached'))
+      .mockResolvedValueOnce({ reply: 'Byzantine fault tolerance tolerates f faulty nodes in 3f+1.', model: 'gemini-2.5-flash' });
+
+    render(
+      <AiTutorPanel
+        courseId="course-dist"
+        courseTitle="Distributed Consensus"
+        lessonTitle="PBFT"
+        variant="light"
+      />
+    );
+
+    const input = screen.getByPlaceholderText(/Ask AI tutor about this topic/i);
+    fireEvent.change(input, { target: { value: 'Explain 3f+1 bound' } });
+    fireEvent.submit(input.closest('form')!);
+
+    expect(await screen.findByText('Rate limit reached')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+
+    expect(await screen.findByText(/Byzantine fault tolerance tolerates f faulty nodes/)).toBeInTheDocument();
+    expect(askSpy).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole('button', { name: /Reset tutor conversation/i }));
+    expect(screen.queryByText(/Byzantine fault tolerance tolerates f faulty nodes/)).not.toBeInTheDocument();
+
+    // Verify parseExamImportFile attaches Authorization Bearer token when session token exists
+    setSessionToken('jwt-test-bearer-token');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        format: 'csv',
+        fileName: 'exam.csv',
+        fileSize: 64,
+        totalRowsScanned: 1,
+        questions: [],
+        issues: [],
+        duplicateCount: 0,
+      }),
+    } as any);
+
+    const csvFile = new File(['prompt,type\nQ1,MCQ'], 'exam.csv', { type: 'text/csv' });
+    await api.parseExamImportFile(csvFile, 'course-dist');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/assessments/import/parse',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer jwt-test-bearer-token',
+        }),
+      })
+    );
+  });
+});

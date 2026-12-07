@@ -25,10 +25,11 @@ import {
   ClipboardCheck,
   Eye,
 } from 'lucide-react';
-import { Button, StatCard, Badge, Modal, Input, EmptyState, LoadingState, ErrorState } from '../components/ui';
+import { Button, StatCard, Badge, Modal, Input, EmptyState, LoadingState, ErrorState, ToastViewport, useToast } from '../components/ui';
 
 export const PrincipalConsolePage: React.FC = () => {
   const { currentUser } = useApp();
+  const { toast, showToast, dismissToast } = useToast();
   const [overview, setOverview] = useState<any | null>(null);
   const [coursesQueue, setCoursesQueue] = useState<ICourse[]>([]);
   const [examQueue, setExamQueue] = useState<IAssessment[]>([]);
@@ -110,8 +111,17 @@ export const PrincipalConsolePage: React.FC = () => {
       setSelectedCourse(null);
       setReviewRemarks('');
       await loadData();
+      showToast({
+        title: reviewAction === 'APPROVE' ? 'Curriculum Approved' : 'Revision Requested',
+        description: `Decision recorded for "${selectedCourse.title}".`,
+        tone: reviewAction === 'APPROVE' ? 'success' : 'info',
+      });
     } catch (err: any) {
-      alert(err.message || 'Failed to submit review');
+      showToast({
+        title: 'Curriculum Review Error',
+        description: err.message || 'Failed to submit review',
+        tone: 'error',
+      });
     } finally {
       setIsSubmittingReview(false);
     }
@@ -134,8 +144,17 @@ export const PrincipalConsolePage: React.FC = () => {
       setSelectedStudentId('');
       setInterventionReason('');
       setInterventionNotes('');
+      showToast({
+        title: 'Intervention Logged',
+        description: 'Academic support case has been assigned.',
+        tone: 'success',
+      });
     } catch (err: any) {
-      alert(err.message || 'Failed to create intervention record');
+      showToast({
+        title: 'Intervention Error',
+        description: err.message || 'Failed to create intervention record',
+        tone: 'error',
+      });
     } finally {
       setIsSubmittingIntervention(false);
     }
@@ -145,8 +164,17 @@ export const PrincipalConsolePage: React.FC = () => {
     try {
       const res = await api.resolveIntervention(id);
       setInterventions((prev) => prev.map((item) => (item.id === id ? res.intervention : item)));
+      showToast({
+        title: 'Intervention Resolved',
+        description: 'Student case marked resolved.',
+        tone: 'success',
+      });
     } catch (err: any) {
-      alert(err.message || 'Failed to resolve intervention');
+      showToast({
+        title: 'Resolution Failed',
+        description: err.message || 'Failed to resolve intervention',
+        tone: 'error',
+      });
     }
   };
 
@@ -165,9 +193,17 @@ export const PrincipalConsolePage: React.FC = () => {
       setIsAnnounceModalOpen(false);
       setAnnTitle('');
       setAnnContent('');
-      alert('Announcement successfully published to institution.');
+      showToast({
+        title: 'Announcement Broadcasted',
+        description: 'Notice published across the selected institutional audience.',
+        tone: 'success',
+      });
     } catch (err: any) {
-      alert(err.message || 'Failed to broadcast announcement');
+      showToast({
+        title: 'Broadcast Failed',
+        description: err.message || 'Failed to broadcast announcement',
+        tone: 'error',
+      });
     } finally {
       setIsSubmittingAnn(false);
     }
@@ -178,6 +214,7 @@ export const PrincipalConsolePage: React.FC = () => {
 
   return (
     <div className="flex flex-col md:flex-row min-h-screen bg-[#F6F5F1] text-slate-900">
+      <ToastViewport toast={toast} onDismiss={dismissToast} />
       <Sidebar />
 
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">

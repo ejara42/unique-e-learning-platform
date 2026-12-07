@@ -2098,6 +2098,290 @@ async function runMultiTenantHttpSuite() {
     }
   });
 
+  await test('Password Change Session Rotation: bumps tokenVersion and returns fresh JWT keeping caller authenticated', async () => {
+    const bcrypt = (await import('bcryptjs')).default;
+    const origGetUserById = repo.getUserById;
+    const origCreateAuditLog = repo.createAuditLog;
+    const origUserFindOne = (UserModel as any).findOne;
+    const origUserFindOneAndUpdate = (UserModel as any).findOneAndUpdate;
+
+    const currentPasswordHash = bcrypt.hashSync('OldPass#2026!', 10);
+    const mutableUser: any = {
+      id: 'user-rotate-1',
+      email: 'rotate@alpha-college.edu',
+      fullName: 'Rotate Scholar',
+      globalRole: 'STANDARD_USER',
+      activeRole: 'STUDENT',
+      authorizedRoles: ['STUDENT'],
+      institutionId: 'tenant-alpha-college',
+      passwordHash: currentPasswordHash,
+      tokenVersion: 0,
+      security: { isEmailVerified: true, twoFactorEnabled: false },
+      createdAt: new Date().toISOString(),
+    };
+
+    const initialToken = generateToken({
+      id: mutableUser.id,
+      email: mutableUser.email,
+      fullName: mutableUser.fullName,
+      globalRole: mutableUser.globalRole,
+      activeRole: mutableUser.activeRole,
+      institutionId: mutableUser.institutionId,
+      tokenVersion: 0,
+    });
+
+    repo.getUserById = async (id: string) => (id === mutableUser.id ? mutableUser : null);
+    repo.createAuditLog = async () => undefined;
+    (UserModel as any).findOne = (query: any) => {
+      const found = query.id === mutableUser.id ? mutableUser : null;
+      return {
+        select: () => ({
+          lean: async () => found,
+          then: (resolve: any) => Promise.resolve(found).then(resolve),
+        }),
+        lean: async () => found,
+        then: (resolve: any) => Promise.resolve(found).then(resolve),
+      };
+    };
+    (UserModel as any).findOneAndUpdate = async (query: any, update: any) => {
+      if (query.id === mutableUser.id) {
+        if (update.$set?.passwordHash) mutableUser.passwordHash = update.$set.passwordHash;
+        if (update.$inc?.tokenVersion) mutableUser.tokenVersion += update.$inc.tokenVersion;
+      }
+      return mutableUser;
+    };
+
+    try {
+      const changeRes = await request(app)
+        .post('/api/auth/change-password')
+        .set('Authorization', `Bearer ${initialToken}`)
+        .send({ currentPassword: 'OldPass#2026!', newPassword: 'NewStrongPass#2026!' });
+      assert.strictEqual(changeRes.status, 200, `Expected 200 on change-password, got ${changeRes.status}`);
+      assert.ok(changeRes.body.token, 'change-password must return rotated session token');
+      assert.ok(changeRes.body.csrfToken, 'change-password must return refreshed CSRF token');
+
+      const staleMe = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${initialToken}`);
+      assert.strictEqual(staleMe.status, 401, 'Pre-rotation JWT must be revoked immediately after password change');
+
+      const freshMe = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${changeRes.body.token}`);
+      assert.strictEqual(freshMe.status, 200, 'Rotated JWT from change-password must remain valid');
+      assert.strictEqual(freshMe.body.user.id, mutableUser.id);
+    } finally {
+      repo.getUserById = origGetUserById;
+      repo.createAuditLog = origCreateAuditLog;
+      (UserModel as any).findOne = origUserFindOne;
+      (UserModel as any).findOneAndUpdate = origUserFindOneAndUpdate;
+    }
+  });
+
+  await test('Tenant Domain Integrity & Slug Fallback: blocks hijacking another tenant domain (409) and handles non-ASCII names', async () => {
+    const { TenantModel } = await import('../../src/models');
+    const origGetTenant = repo.getTenantById;
+    const origCreateTenant = repo.createTenant;
+    const origCreateAuditLog = repo.createAuditLog;
+    const origTenantFindOne = (TenantModel as any).findOne;
+
+    repo.createTenant = async tenant => tenant;
+    repo.createAuditLog = async () => undefined;
+    repo.getTenantById = async id =>
+      id === 'tenant-alpha-college'
+        ? ({
+            id: 'tenant-alpha-college',
+            name: 'Alpha College',
+            slug: 'alpha-college',
+            domains: ['alpha.edusphere.io'],
+            type: 'COLLEGE',
+            status: 'VERIFIED',
+            contactEmail: 'admin@alpha-college.edu',
+            verificationDocuments: [],
+            branding: { primaryColor: '#1E3A8A', secondaryColor: '#0F172A' },
+            settings: { allowIndependentEnrollment: true, requireEnrollmentApproval: false, maxStorageQuotaGb: 100, enabledFeatures: [] },
+            createdAt: new Date().toISOString(),
+          } as any)
+        : null;
+
+    (TenantModel as any).findOne = (query: any) => {
+      const conflict = query?.domains?.$in?.includes('beta.edusphere.io')
+        ? { id: 'tenant-beta-institute', name: 'Beta Institute', domains: ['beta.edusphere.io'] }
+        : null;
+      return {
+        lean: async () => conflict,
+        then: (resolve: any) => Promise.resolve(conflict).then(resolve),
+      };
+    };
+
+    try {
+      const symbolNameReg = await request(app)
+        .post('/api/tenants/register')
+        .send({
+          institutionName: '★★★',
+          institutionType: 'UNIVERSITY',
+          contactEmail: 'intl@academy.edu',
+        });
+      assert.strictEqual(symbolNameReg.status, 201, `Expected 201 for non-ASCII tenant name, got ${symbolNameReg.status}`);
+      assert.ok(symbolNameReg.body.tenant.slug.startsWith('tenant-'), 'Empty normalized slug must use tenant- prefix');
+
+      const conflictRes = await request(app)
+        .patch('/api/tenants/tenant-alpha-college/customization')
+        .set('Authorization', `Bearer ${tokenAdminA}`)
+        .send({ domains: ['beta.edusphere.io'] });
+      assert.strictEqual(conflictRes.status, 409, `Duplicate domain claim must return 409 Conflict, got ${conflictRes.status}`);
+    } finally {
+      repo.getTenantById = origGetTenant;
+      repo.createTenant = origCreateTenant;
+      repo.createAuditLog = origCreateAuditLog;
+      (TenantModel as any).findOne = origTenantFindOne;
+    }
+  });
+
+  await test('Admin Filtering & Enrollment Hydration: filters users by role/search and hydrates enrollment student + course summaries', async () => {
+    const { EnrollmentModel } = await import('../../src/models');
+    const origGetUsers = repo.getUsers;
+    const origEnrollmentFind = (EnrollmentModel as any).find;
+    const origUserFind = (UserModel as any).find;
+    const origCourseFind = (CourseModel as any).find;
+
+    let capturedEnrollmentFilter: any = null;
+    repo.getUsers = async () => [
+      {
+        id: 'u-1',
+        email: 'hanna@alpha-college.edu',
+        passwordHash: 'hash',
+        fullName: 'Dr. Hanna Bekele',
+        globalRole: 'STANDARD_USER',
+        activeRole: 'INSTRUCTOR',
+        institutionId: 'tenant-alpha-college',
+        security: { isEmailVerified: true, twoFactorEnabled: false },
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'u-2',
+        email: 'stu@alpha-college.edu',
+        passwordHash: 'hash',
+        fullName: 'Dawit Tadesse',
+        globalRole: 'STANDARD_USER',
+        activeRole: 'STUDENT',
+        institutionId: 'tenant-alpha-college',
+        security: { isEmailVerified: true, twoFactorEnabled: false },
+        createdAt: new Date().toISOString(),
+      },
+    ];
+
+    (EnrollmentModel as any).find = (filter: any) => {
+      capturedEnrollmentFilter = filter;
+      return {
+        sort: () => ({
+          limit: () => ({
+            lean: async () => [
+              {
+                id: 'enr-1',
+                courseId: 'course-101',
+                learnerId: 'u-2',
+                tenantId: 'tenant-alpha-college',
+                status: 'ACTIVE',
+                enrolledAt: new Date().toISOString(),
+                progressPercentage: 40,
+                completedLessonIds: ['l-1'],
+              },
+            ],
+          }),
+        }),
+      };
+    };
+    (UserModel as any).find = () => ({
+      select: () => ({
+        lean: async () => [{ id: 'u-2', fullName: 'Dawit Tadesse', email: 'stu@alpha-college.edu' }],
+      }),
+    });
+    (CourseModel as any).find = () => ({
+      select: () => ({
+        lean: async () => [{ id: 'course-101', title: 'Distributed Cloud Engineering' }],
+      }),
+    });
+
+    try {
+      const usersRes = await request(app)
+        .get('/api/admin/users?role=INSTRUCTOR&search=hanna')
+        .set('Authorization', `Bearer ${tokenAdminA}`);
+      assert.strictEqual(usersRes.status, 200);
+      assert.strictEqual(usersRes.body.users.length, 1);
+      assert.strictEqual(usersRes.body.users[0].id, 'u-1');
+
+      const enrollmentsRes = await request(app)
+        .get('/api/admin/enrollments?courseId=course-101&status=ACTIVE')
+        .set('Authorization', `Bearer ${tokenAdminA}`);
+      assert.strictEqual(enrollmentsRes.status, 200);
+      assert.deepStrictEqual(capturedEnrollmentFilter, {
+        tenantId: 'tenant-alpha-college',
+        courseId: 'course-101',
+        status: 'ACTIVE',
+      });
+      assert.strictEqual(enrollmentsRes.body.enrollments[0].student?.fullName, 'Dawit Tadesse');
+      assert.strictEqual(enrollmentsRes.body.enrollments[0].course?.title, 'Distributed Cloud Engineering');
+    } finally {
+      repo.getUsers = origGetUsers;
+      (EnrollmentModel as any).find = origEnrollmentFind;
+      (UserModel as any).find = origUserFind;
+      (CourseModel as any).find = origCourseFind;
+    }
+  });
+
+  await test('Active Enrollment Live Access & Audit Tenant Attribution: allows ACTIVE learners to join live classes with tenantId audit log', async () => {
+    const origGetEnrollments = repo.getEnrollmentsByLearner;
+    const origUpdateSession = repo.updateLiveSession;
+    const origCreateAuditLog = repo.createAuditLog;
+
+    let loggedAudit: any = null;
+    repo.getEnrollmentsByLearner = async (learnerId: string) =>
+      learnerId === 'user-student-alpha'
+        ? [
+            {
+              id: 'enr-active-1',
+              courseId: 'restricted-course',
+              learnerId: 'user-student-alpha',
+              tenantId: 'tenant-alpha-college',
+              status: 'ACTIVE',
+              enrolledAt: new Date().toISOString(),
+              progressPercentage: 10,
+              completedLessonIds: [],
+            },
+          ]
+        : [];
+    repo.updateLiveSession = async (_id: string, updates: any) => ({
+      id: 'restricted-live-session',
+      courseId: 'restricted-course',
+      courseTitle: 'Restricted Course',
+      instructorId: 'instructor-alpha',
+      instructorName: 'Instructor Alpha',
+      title: 'Restricted Live Session',
+      scheduledStartTime: '2026-11-18T10:00:00.000Z',
+      durationMinutes: 60,
+      status: 'LIVE',
+      attendanceCount: updates.attendanceCount || 1,
+    });
+    repo.createAuditLog = async (log: any) => {
+      loggedAudit = log;
+    };
+
+    try {
+      const joinRes = await request(app)
+        .post('/api/live-sessions/restricted-live-session/join')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({});
+      assert.strictEqual(joinRes.status, 200, `ACTIVE learner must join course live session, got ${joinRes.status}`);
+      assert.ok(joinRes.body.token, 'LiveKit token must be returned');
+      assert.strictEqual(loggedAudit?.tenantId, 'tenant-alpha-college', 'Live session join audit must preserve course tenantId');
+    } finally {
+      repo.getEnrollmentsByLearner = origGetEnrollments;
+      repo.updateLiveSession = origUpdateSession;
+      repo.createAuditLog = origCreateAuditLog;
+    }
+  });
+
   console.log('\n---------------------------------------------------------------');
   console.log(`📊 MULTI-TENANT HTTP API VERIFICATION: ${passed} OF ${total} TESTS PASSED (100%)`);
   console.log('===============================================================\n');

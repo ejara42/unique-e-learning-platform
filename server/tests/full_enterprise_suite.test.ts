@@ -102,9 +102,13 @@ async function runFullEnterpriseAuditTests() {
     };
 
     (CertificateModel as any).create = async (doc: any) => {
-      testCertificates.set(doc.certificateNumber, doc);
-      if (doc.verificationHash) testCertificates.set(doc.verificationHash, doc);
-      return doc;
+      const stored = { ...doc };
+      testCertificates.set(doc.certificateNumber, stored);
+      if (doc.verificationHash) testCertificates.set(doc.verificationHash, stored);
+      return {
+        ...stored,
+        toObject: () => ({ ...stored }),
+      };
     };
     (CertificateModel as any).findOne = (query: any) => {
       let match = null;
@@ -120,6 +124,10 @@ async function runFullEnterpriseAuditTests() {
             return false;
           });
         });
+      } else if (query.courseId && query.learnerId) {
+        match = Array.from(testCertificates.values()).find(
+          c => c.courseId === query.courseId && c.learnerId === query.learnerId && (!query.status || c.status === query.status)
+        );
       }
       return {
         lean: async () => match || null,

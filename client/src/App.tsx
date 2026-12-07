@@ -6,6 +6,7 @@ import { useApp } from './context/AppContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { RoleGuard } from './components/RoleGuard';
+import { ScrollToTop } from './components/ScrollToTop';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 const LandingPage = React.lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
@@ -63,6 +64,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F6F2] text-slate-900 antialiased">
+      <ScrollToTop />
       <Toaster richColors position="top-right" closeButton toastOptions={{ className: 'font-sans' }} />
       {!isDistractionFree && !isAuthPage && <Header />}
 
@@ -70,7 +72,7 @@ export const App: React.FC = () => {
         <ErrorBoundary>
           <React.Suspense
             fallback={
-              <div className="flex flex-col items-center justify-center gap-3 py-24 px-5 text-sm font-semibold text-slate-500">
+              <div className="min-h-[80vh] flex flex-col items-center justify-center gap-3 py-24 px-5 text-sm font-semibold text-slate-500">
                 <Loader2 className="w-7 h-7 animate-spin text-blue-600" />
                 <span>Loading EduSphere…</span>
               </div>

@@ -67,7 +67,11 @@ export const Footer: React.FC = () => {
 
   return (
     <>
-      <footer className="relative bg-[#090E1A] text-slate-300 border-t border-slate-800/90 mt-auto overflow-hidden" role="contentinfo">
+      <footer
+        className="relative bg-[#090E1A] text-slate-300 border-t border-slate-800/90 mt-auto overflow-hidden"
+        style={{ overflowAnchor: 'none' }}
+        role="contentinfo"
+      >
         <div aria-hidden="true" className="h-[1px] w-full bg-gradient-to-r from-transparent via-blue-500/40 to-transparent" />
         <div className="bg-white/[0.02] border-b border-slate-800/80 px-4 sm:px-6 lg:px-8 py-2.5 text-xs">
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">

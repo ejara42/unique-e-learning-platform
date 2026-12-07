@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import mongoose from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
 import { repo } from '../data/dbRepository';
 import { cacheService } from '../cache/cacheService';
@@ -69,21 +70,56 @@ router.get('/my-courses', requireAuth, validateQuery(emptyQuerySchema), async (r
   try {
     const userId = req.user?.id || '';
     const enrollments = await repo.getEnrollmentsByLearner(userId);
+    if (enrollments.length === 0) {
+      res.json({ enrollments: [] });
+      return;
+    }
+
+    const courseIds = [...new Set(enrollments.map(enr => enr.courseId).filter(Boolean))];
+    const missingCertCourseIds = [
+      ...new Set(enrollments.filter(enr => !enr.certificateId && enr.courseId).map(enr => enr.courseId)),
+    ];
+
+    let coursesById = new Map<string, ICourse>();
+    let certsByCourseId = new Map<string, string>();
+    const canBatchCourses =
+      repo.isMongoActive() &&
+      (mongoose.connection.readyState === 1 || Object.prototype.hasOwnProperty.call(CourseModel, 'find'));
+
+    if (canBatchCourses && courseIds.length > 0) {
+      const courseDocs = await CourseModel.find({ id: { $in: courseIds } }).lean();
+      coursesById = new Map(
+        (courseDocs as any[]).map(doc => [doc.id, doc as ICourse])
+      );
+    }
+
+    const canBatchCerts =
+      repo.isMongoActive() &&
+      (mongoose.connection.readyState === 1 || Object.prototype.hasOwnProperty.call(CertificateModel, 'find'));
+
+    if (canBatchCerts && missingCertCourseIds.length > 0) {
+      try {
+        const certDocs = await CertificateModel.find({
+          courseId: { $in: missingCertCourseIds },
+          learnerId: userId,
+          status: 'VALID',
+        }).lean();
+        for (const cert of certDocs as any[]) {
+          if (cert?.courseId && !certsByCourseId.has(cert.courseId)) {
+            certsByCourseId.set(cert.courseId, cert.certificateNumber || cert.id);
+          }
+        }
+      } catch {
+        // Ignore optional certificate enrichment errors when returning learner courses
+      }
+    }
 
     const enriched = await Promise.all(
       enrollments.map(async enr => {
-        const course = await repo.getCourseById(enr.courseId);
-        let certificateId = enr.certificateId;
-        if (!certificateId && repo.isMongoActive()) {
-          try {
-            const cert: any = await CertificateModel.findOne({ courseId: enr.courseId, learnerId: userId, status: 'VALID' }).lean();
-            if (cert) {
-              certificateId = cert.certificateNumber || cert.id;
-            }
-          } catch {
-            // ignore
-          }
-        }
+        const course = canBatchCourses
+          ? coursesById.get(enr.courseId) || (await repo.getCourseById(enr.courseId))
+          : await repo.getCourseById(enr.courseId);
+        const certificateId = enr.certificateId || certsByCourseId.get(enr.courseId);
         return {
           ...enr,
           certificateId,

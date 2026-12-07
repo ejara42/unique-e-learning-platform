@@ -923,7 +923,7 @@ export const PrincipalConsolePage: React.FC = () => {
           <form onSubmit={handleCreateIntervention} className="flex flex-col gap-4">
             <Input
               label="Student ID *"
-              placeholder="e.g. user-123"
+              placeholder="Enter Student ID"
               value={selectedStudentId}
               onChange={(e) => setSelectedStudentId(e.target.value)}
               required
@@ -954,7 +954,7 @@ export const PrincipalConsolePage: React.FC = () => {
 
             <Input
               label="Action Plan & Notes"
-              placeholder="e.g., Assigned tutor Dr. Worku; weekly progress review on Fridays."
+              placeholder="e.g., Weekly academic advising and progress review."
               value={interventionNotes}
               onChange={(e) => setInterventionNotes(e.target.value)}
             />

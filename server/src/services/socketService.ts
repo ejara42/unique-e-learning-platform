@@ -40,7 +40,11 @@ class SocketRealtimeService {
 
     this.io.use(async (socket: Socket, next) => {
       try {
-        const authToken = getAuthTokenFromHeaders(socket.handshake.headers);
+        const rawAuthToken =
+          typeof socket.handshake.auth?.token === 'string'
+            ? socket.handshake.auth.token.trim().replace(/^Bearer\s+/i, '')
+            : '';
+        const authToken = getAuthTokenFromHeaders(socket.handshake.headers) || rawAuthToken || null;
 
         if (!authToken) {
           next(new Error('Unauthorized: Session cookie or bearer token required'));

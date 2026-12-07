@@ -1,6 +1,8 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
+import { config } from '../config';
 import { repo } from '../data/dbRepository';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
 import { ISubmission, ICertificate, IAssessment, ICourse, IAssessmentStatusHistoryEntry, AssessmentWorkflowStatus } from '../types';
@@ -31,7 +33,7 @@ const router = Router();
 function canUserManageCourse(req: AuthRequest, course: { tenantId?: string | null; instructorId?: string }): boolean {
   const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
   const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
-  const isCourseInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && (course.instructorId === req.user.id || !course.instructorId));
+  const isCourseInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId && course.instructorId === req.user.id);
   return isPlatformAdmin || isInstitutionAdmin || isCourseInstructor;
 }
 
@@ -73,9 +75,9 @@ async function ensureCertificateForSubmission(
   const isDistinction = submission.percentageScore >= 90;
   const customCertTitle = assessment.certificateTitle?.trim();
   const certNumber = `EDU-${new Date().getFullYear()}-${uuidv4().slice(0, 4).toUpperCase()}-${uuidv4().slice(0, 4).toUpperCase()}`;
-  const verificationHash = require('crypto')
-    .createHash('sha256')
-    .update(`${submission.learnerId}-${submission.courseId}-${certNumber}-edusphere-salt-2026`)
+  const verificationHash = crypto
+    .createHmac('sha256', config.jwtSecret)
+    .update(`${submission.learnerId}-${submission.courseId}-${certNumber}`)
     .digest('hex');
   const candidate: ICertificate = {
     id: `cert-${uuidv4().slice(0, 8)}`,

@@ -977,7 +977,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
             ) : (
               <div className="space-y-4">
                 <div className="text-sm font-extrabold text-slate-950">
-                  Simulated Pre-Submission Review Screen
+                  Student Pre-Submission Review Screen
                 </div>
                 <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                   {validPreviewQuestions.map((pq, idx) => {

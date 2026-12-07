@@ -26,7 +26,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { api } from '../api';
+import { api, getApiBaseUrl, getSessionToken } from '../api';
 import { AiTutorPanel } from '../components/ai/AiTutorPanel';
 import { ICourse, ILesson } from '../types';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -237,6 +237,67 @@ export const LessonPlayerPage: React.FC = () => {
     }
   }, [playbackRate, lesson?.id]);
 
+  const isVideo = lesson?.contentType === 'VIDEO';
+  const rawVideoUrl =
+    (lesson as any)?.videoUrl ||
+    (lesson as any)?.hlsUrl ||
+    (isVideo ? lesson?.contentUrl : undefined);
+  const isHlsStream = typeof rawVideoUrl === 'string' && /\.m3u8(\?|$)/i.test(rawVideoUrl);
+
+  useEffect(() => {
+    const videoEl = videoRef.current;
+    if (!videoEl || !rawVideoUrl || !isHlsStream) return;
+
+    let cancelled = false;
+    let hls: import('hls.js').default | null = null;
+
+    if (typeof videoEl.canPlayType === 'function' && videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+      videoEl.src = rawVideoUrl;
+      return;
+    }
+
+    void import('hls.js').then(({ default: Hls }) => {
+      if (cancelled || !videoRef.current || !Hls.isSupported()) return;
+      hls = new Hls({
+        enableWorker: true,
+        xhrSetup: (xhr, url) => {
+          const apiBase = getApiBaseUrl();
+          const isApiEndpoint =
+            url.startsWith('/') ||
+            url.includes('/api/media/') ||
+            (apiBase.startsWith('http') && url.startsWith(apiBase));
+          if (isApiEndpoint) {
+            xhr.withCredentials = true;
+            const token = getSessionToken();
+            if (token) {
+              xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+            }
+          }
+        },
+      });
+      hls.loadSource(rawVideoUrl);
+      hls.attachMedia(videoRef.current);
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (data.fatal) {
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            hls?.startLoad();
+          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            hls?.recoverMediaError();
+          } else {
+            toast.error('Adaptive video stream encountered a playback error.');
+          }
+        }
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      if (hls) {
+        hls.destroy();
+      }
+    };
+  }, [rawVideoUrl, isHlsStream, lesson?.id]);
+
   const handleStartExam = async () => {
     if (!course?.id) return;
     try {
@@ -312,13 +373,7 @@ export const LessonPlayerPage: React.FC = () => {
     );
   }
 
-  const isVideo = lesson.contentType === 'VIDEO';
   const isQuizLesson = lesson.contentType === 'QUIZ';
-  const rawVideoUrl =
-    (lesson as any).videoUrl ||
-    (lesson as any).hlsUrl ||
-    (isVideo ? lesson.contentUrl : undefined);
-  const isHlsStream = typeof rawVideoUrl === 'string' && /\.m3u8(\?|$)/i.test(rawVideoUrl);
   const videoMimeType =
     typeof rawVideoUrl === 'string' && rawVideoUrl.toLowerCase().includes('.webm')
       ? 'video/webm'
@@ -442,7 +497,7 @@ export const LessonPlayerPage: React.FC = () => {
                         }}
                         onEnded={handleVideoEnded}
                       >
-                        <source src={rawVideoUrl} type={videoMimeType} />
+                        {!isHlsStream && <source src={rawVideoUrl} type={videoMimeType} />}
                         Your browser does not support HTML5 video playback.
                       </video>
                       <div className="absolute top-3 right-3 flex items-center gap-1 rounded-lg bg-slate-950/80 border border-slate-700/80 px-2 py-1 text-[11px] text-slate-200 backdrop-blur-sm">

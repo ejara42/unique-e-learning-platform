@@ -275,12 +275,15 @@ export class TransactionalEmailService {
    * 4. Course Enrollment Confirmation
    */
   async sendEnrollmentConfirmation(to: string, learnerName: string, courseTitle: string): Promise<{ id: string; success: boolean }> {
-    const subject = `Enrolled: ${courseTitle}`;
+    const safeCourseTitle = courseTitle.replace(/[\r\n]+/g, ' ').trim();
+    const subject = `Enrolled: ${safeCourseTitle}`;
+    const escapedLearner = escapeHtml(learnerName);
+    const escapedCourse = escapeHtml(safeCourseTitle);
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1e293b;">
         <h2 style="color: #2563eb;">Enrollment Confirmed!</h2>
-        <p>Hi ${learnerName},</p>
-        <p>You have successfully enrolled in <strong>${courseTitle}</strong>.</p>
+        <p>Hi ${escapedLearner},</p>
+        <p>You have successfully enrolled in <strong>${escapedCourse}</strong>.</p>
         <p>You can access your modules, lesson videos, and interactive quizzes anytime from your dashboard.</p>
       </div>
     `;
@@ -293,12 +296,14 @@ export class TransactionalEmailService {
    */
   async sendSecurityAlert(to: string, fullName: string, alertDetails: string): Promise<{ id: string; success: boolean }> {
     const subject = 'Security Alert: Account Activity';
+    const escapedName = escapeHtml(fullName);
+    const escapedDetails = escapeHtml(alertDetails);
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1e293b;">
         <h2 style="color: #dc2626;">Security Alert</h2>
-        <p>Hello ${fullName},</p>
+        <p>Hello ${escapedName},</p>
         <p>We detected important security activity on your account:</p>
-        <p style="padding: 12px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 4px;">${alertDetails}</p>
+        <p style="padding: 12px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 4px;">${escapedDetails}</p>
         <p style="font-size: 13px; color: #64748b;">If this was you, you can safely disregard this email. If not, please change your password immediately.</p>
       </div>
     `;

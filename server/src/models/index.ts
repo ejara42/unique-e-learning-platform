@@ -1259,6 +1259,30 @@ AssessmentAttemptSchema.index({ assessmentId: 1, learnerId: 1, status: 1 });
 export const AssessmentAttemptModel = mongoose.models.AssessmentAttempt ||
   mongoose.model<IAssessmentAttemptDocument>('AssessmentAttempt', AssessmentAttemptSchema);
 
+// ============================================================================
+// 22. TENANT MONTHLY AI TOKEN QUOTA USAGE
+// ============================================================================
+export interface IAiTokenUsageDocument extends Document {
+  tenantId: string;
+  monthKey: string;
+  tokensUsed: number;
+  requestCount: number;
+  lastUpdatedAt: string;
+}
+
+export const AiTokenUsageSchema = new Schema<IAiTokenUsageDocument>({
+  tenantId: { type: String, required: true, index: true },
+  monthKey: { type: String, required: true, index: true },
+  tokensUsed: { type: Number, required: true, default: 0, min: 0 },
+  requestCount: { type: Number, required: true, default: 0, min: 0 },
+  lastUpdatedAt: { type: String, default: () => new Date().toISOString() },
+}, { timestamps: true });
+
+AiTokenUsageSchema.index({ tenantId: 1, monthKey: 1 }, { unique: true });
+
+export const AiTokenUsageModel = mongoose.models.AiTokenUsage ||
+  mongoose.model<IAiTokenUsageDocument>('AiTokenUsage', AiTokenUsageSchema);
+
 
 
 

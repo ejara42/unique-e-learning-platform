@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { INotification } from '../types';
-import { api, getSocketBaseUrl } from '../api';
+import { api, getSessionToken, getSocketBaseUrl } from '../api';
 import { useApp } from './AppContext';
 
 interface SocketContextType {
@@ -49,8 +49,10 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     let socket: Socket | null = null;
     try {
+      const sessionToken = getSessionToken();
       socket = io(getSocketBaseUrl(), {
         withCredentials: true,
+        auth: sessionToken ? { token: sessionToken } : undefined,
         transports: ['websocket', 'polling'],
         reconnectionAttempts: 5,
       });

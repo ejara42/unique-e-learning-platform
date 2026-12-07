@@ -212,7 +212,7 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
                 type="text"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="e.g. Dr. Dawit Bekele"
+                placeholder="e.g. Faculty Full Name"
                 className={inputCls}
                 required
               />

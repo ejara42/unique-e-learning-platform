@@ -1,6 +1,8 @@
 import { Router, Request, Response } from 'express';
+import mongoose from 'mongoose';
 import { repo } from '../data/dbRepository';
 import { config } from '../config';
+import { CertificateModel } from '../models';
 import { cacheService } from '../cache/cacheService';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
 import { generateCertificatePdfBuffer } from '../services/certificatePdfService';
@@ -111,9 +113,15 @@ router.patch('/:id/revoke', requireAuth, requireRole('INSTITUTION_ADMIN', 'PLATF
     const { reason } = req.body;
     const targetId = req.params.id as string;
 
-    // Retrieve existing certificate to verify tenant ownership
-    const cert = (await repo.getCertificateByCode(targetId)) ||
-      (await repo.getCertificates()).find(c => c.id === targetId || c.certificateNumber === targetId);
+    // Retrieve existing certificate to verify tenant ownership (direct lookup first; avoid unbounded scans)
+    let cert = await repo.getCertificateByCode(targetId);
+    if (!cert && repo.isMongoActive() && (mongoose.connection.readyState === 1 || Object.prototype.hasOwnProperty.call(CertificateModel, 'findOne'))) {
+      cert = (await CertificateModel.findOne({
+        $or: [{ id: targetId }, { certificateNumber: targetId }],
+      }).lean()) as any;
+    } else if (!cert && !repo.isMongoActive()) {
+      cert = (await repo.getCertificates()).find(c => c.id === targetId || c.certificateNumber === targetId) || null;
+    }
 
     if (!cert) {
       res.status(404).json({ message: 'Certificate not found' });

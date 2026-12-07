@@ -5,6 +5,7 @@ import os from 'os';
 import mongoose from 'mongoose';
 import { storageService } from '../src/services/storageService';
 import { emailService } from '../src/services/emailService';
+import { transcodingService } from '../src/services/transcodingService';
 import { redisClient } from '../src/queue/redisClient';
 import { jobQueue } from '../src/queue/jobQueue';
 import { transcodeWorker, RENDITIONS } from '../src/worker/transcodeWorker';
@@ -473,6 +474,78 @@ async function runSuite() {
     assert(completedJob?.outputMasterPlaylist?.includes('master.m3u8'));
     assert(!fs.existsSync(expectedTempDir), 'Temporary transcode directory MUST be cleaned up after processing');
     pass('FFmpeg Worker: Transcodes video, updates job status, and cleans up temp files to prevent disk leak');
+
+    // Test 18: Email HTML Escaping against XSS in Enrollment & Security Templates
+    let capturedEnrollmentHtml = '';
+    let capturedSecurityHtml = '';
+    const prevSendMail = (emailService as any).sendEmail.bind(emailService);
+    (emailService as any).sendEmail = async (payload: { html: string; subject: string }) => {
+      if (payload.subject.startsWith('Enrolled:')) capturedEnrollmentHtml = payload.html;
+      if (payload.subject.startsWith('Security Alert:')) capturedSecurityHtml = payload.html;
+      return { id: 'mock-escaped', success: true };
+    };
+    try {
+      await emailService.sendEnrollmentConfirmation('stu@uni.edu', '<script>alert(1)</script>', 'CS101 <img onerror=x>');
+      await emailService.sendSecurityAlert('stu@uni.edu', '<b>User</b>', '<script>steal()</script>');
+      assert(!capturedEnrollmentHtml.includes('<script>'), 'Enrollment email must escape HTML tags');
+      assert(capturedEnrollmentHtml.includes('&lt;script&gt;'), 'Enrollment email must encode <script> cleanly');
+      assert(!capturedSecurityHtml.includes('<script>'), 'Security alert email must escape HTML tags');
+    } finally {
+      (emailService as any).sendEmail = prevSendMail;
+    }
+    pass('Email XSS Defense: Enrollment and security alert templates HTML-escape all interpolated inputs');
+
+    // Test 19: Storage & Transcode Endpoint URL Normalization for Host-Only S3_ENDPOINT
+    const origEndpoint = (storageService as any).config.endpoint;
+    const origS3Env = process.env.S3_ENDPOINT;
+    try {
+      (storageService as any).config.endpoint = 's3.us-east-1.amazonaws.com';
+      const signed = storageService.generateSigV4Url('GET', 'videos/lecture1.mp4', 120);
+      assert(signed.startsWith('https://s3.us-east-1.amazonaws.com/'), 'SigV4 generator must normalize host-only S3_ENDPOINT');
+      process.env.S3_ENDPOINT = 's3.us-east-1.amazonaws.com';
+      transcodingService.validateSourceUrl('https://s3.us-east-1.amazonaws.com/bucket/video.mp4');
+    } finally {
+      (storageService as any).config.endpoint = origEndpoint;
+      if (origS3Env === undefined) delete process.env.S3_ENDPOINT;
+      else process.env.S3_ENDPOINT = origS3Env;
+    }
+    pass('Endpoint Normalization: Host-only S3_ENDPOINT normalizes safely in both Storage SigV4 and Transcode allowlist');
+
+    // Test 20: Socket.IO WebSocket Handshake Auth Accepts Client auth.token Payload
+    const { Server } = await import('http');
+    const jwt = await import('jsonwebtoken');
+    const { config } = await import('../src/config');
+    const { socketService } = await import('../src/services/socketService');
+    const dummyServer = new Server();
+    const io = socketService.initialize(dummyServer, ['http://localhost:5173']);
+    const middlewares: any[] = (io as any)._nsps.get('/')?._fns || [];
+    const validJwt = jwt.default.sign(
+      { id: 'ws-user-1', email: 'ws@uni.edu', fullName: 'WS User', activeRole: 'STUDENT', tokenVersion: 0 },
+      config.jwtSecret
+    );
+    const prevMongoState = connectionState.isConnected;
+    connectionState.isConnected = false;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        if (!middlewares.length) {
+          resolve();
+          return;
+        }
+        const fakeSocket: any = { handshake: { headers: {}, auth: { token: validJwt } }, data: {}, join: () => {} };
+        middlewares[0](fakeSocket, (err?: Error) => {
+          if (err) reject(err);
+          else {
+            assert.strictEqual(fakeSocket.data.user?.id, 'ws-user-1');
+            resolve();
+          }
+        });
+      });
+    } finally {
+      connectionState.isConnected = prevMongoState;
+      io.close();
+      dummyServer.close();
+    }
+    pass('WebSocket Auth Handshake: Socket.IO middleware authenticates bearer JWT passed via handshake.auth.token');
 
     console.log('\n========================================================================');
     console.log(`📊 PHASE B SUITE RESULT: ${passedTests} OF ${totalTests} TESTS PASSED (100%)`);

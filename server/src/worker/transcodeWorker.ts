@@ -279,7 +279,15 @@ export class TranscodeWorker {
 
     const allowedHosts = [process.env.R2_ENDPOINT, process.env.S3_ENDPOINT, process.env.R2_PUBLIC_DOMAIN]
       .filter((value): value is string => Boolean(value))
-      .map(value => new URL(value).hostname.toLowerCase());
+      .map(value => {
+        try {
+          const normalized = value.includes('://') ? value : `https://${value}`;
+          return new URL(normalized).hostname.toLowerCase();
+        } catch {
+          return '';
+        }
+      })
+      .filter(Boolean);
     if (!allowedHosts.includes(url.hostname.toLowerCase())) {
       throw new Error('Transcode source host is not an approved object-storage host.');
     }

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { toast } from 'sonner';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { ILiveSession } from '../types';
@@ -64,7 +65,6 @@ interface Participant {
   avatarColor: string;
 }
 
-type NetworkQuality = 'excellent' | 'good' | 'poor';
 type LayoutMode = 'grid' | 'spotlight' | 'sidebar';
 type ActiveTab = 'chat' | 'people' | 'qa' | 'host';
 
@@ -170,7 +170,6 @@ export const LiveClassroomPage: React.FC = () => {
 
   /* Session State */
   const [liveSession, setLiveSession] = useState<ILiveSession | null>(null);
-  const [networkQuality] = useState<NetworkQuality>('excellent');
   const [secondsAttended, setSecondsAttended] = useState(0);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
@@ -229,7 +228,7 @@ export const LiveClassroomPage: React.FC = () => {
   /* User Identity */
   const role = currentUser?.activeRole || 'STUDENT';
   const isInstructor = role === 'INSTRUCTOR' || role === 'PLATFORM_ADMIN' || role === 'INSTITUTION_ADMIN';
-  const hostName = liveSession?.instructorName || 'Course Instructor';
+  const hostName = liveSession?.instructorName || '';
   const currentUserId = currentUser?.id || 'self-user';
 
   /* Group Participants List (Classroom Roster) — populated dynamically from LiveKit/session join */
@@ -394,7 +393,7 @@ export const LiveClassroomPage: React.FC = () => {
     }
 
     if (!allowParticipantScreenShare && !isInstructor) {
-      alert('The session instructor has restricted screen sharing permissions.');
+      toast.warning('The session instructor has restricted screen sharing permissions.');
       return;
     }
 
@@ -420,7 +419,7 @@ export const LiveClassroomPage: React.FC = () => {
         setScreenShare(false);
       }
     } else {
-      alert('Screen sharing is not supported by your current browser.');
+      toast.error('Screen sharing is not supported by your current browser.');
     }
   };
 
@@ -481,7 +480,7 @@ export const LiveClassroomPage: React.FC = () => {
     if (!newMsgText.trim()) return;
 
     if (!allowParticipantChat && !isInstructor) {
-      alert('The session instructor has temporarily paused public chat.');
+      toast.warning('The session instructor has temporarily paused public chat.');
       return;
     }
 
@@ -577,10 +576,12 @@ export const LiveClassroomPage: React.FC = () => {
 
           <div className="min-w-0">
             <div className="text-sm sm:text-base font-bold text-[#E8EAED] truncate">
-              {liveSession?.title || 'Interactive Live Lecture & Virtual Lab'}
+              {liveSession?.title || 'Live Classroom Session'}
             </div>
             <div className="text-[11px] text-[#9AA0A6] truncate hidden sm:block">
-              {liveSession?.courseTitle || 'EduSphere Real-Time Academic Stage'} • Hosted by {hostName}
+              {liveSession
+                ? `${liveSession.courseTitle || 'Enrolled Course'}${hostName ? ` • Hosted by ${hostName}` : ''}`
+                : 'Connecting to live session room…'}
             </div>
           </div>
         </div>
@@ -602,12 +603,12 @@ export const LiveClassroomPage: React.FC = () => {
           <div
             className={cn(
               'hidden md:flex items-center gap-1.5 bg-[#2D2E30] px-2.5 py-1 rounded-full text-xs font-semibold',
-              networkQuality === 'excellent' ? 'text-[#81C995]' : 'text-[#FDD663]'
+              liveSession ? 'text-[#81C995]' : 'text-[#FDD663]'
             )}
-            title="Encrypted WebRTC Peer Connection"
+            title={liveSession ? 'Live Classroom Room Token Active' : 'Awaiting Live Session Token'}
           >
             <Wifi size={13} />
-            <span className="capitalize">{networkQuality}</span>
+            <span>{liveSession ? 'Room Active' : 'Connecting'}</span>
           </div>
 
           {isRoomLocked && (

@@ -357,4 +357,18 @@ describe('Platform Functional & Scope Verification Suite', () => {
     });
     blockedPrincipalView.unmount();
   }, 15000);
+
+  it('LiveClassroomPage waiting state avoids fabricated WebRTC ratings and native browser alerts', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    vi.mocked(api.getLiveSessions).mockResolvedValue({ sessions: [] });
+
+    wrap(<LiveClassroomPage />, '/live-classroom');
+
+    expect(await screen.findByText(/Live Classroom Session/i)).toBeInTheDocument();
+    expect(screen.queryByText(/excellent/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hosted by Course Instructor/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/^Connecting$/i)).toBeInTheDocument();
+    expect(alertSpy).not.toHaveBeenCalled();
+    alertSpy.mockRestore();
+  });
 });

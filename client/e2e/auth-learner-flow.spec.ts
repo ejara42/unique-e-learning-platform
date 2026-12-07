@@ -47,8 +47,8 @@ test.describe('Learner End-to-End Workflow', () => {
     expect(loginData.token).toBeTruthy();
     expect(loginData.user.activeRole).toBe('STUDENT');
 
-    // Verify that genuine JWT token is now stored in localStorage
-    const storedToken = await page.evaluate(() => localStorage.getItem('edusphere_token'));
+    // Verify that genuine JWT token is stored in tab-scoped sessionStorage
+    const storedToken = await page.evaluate(() => sessionStorage.getItem('edusphere_session_token'));
     expect(storedToken).toBe(loginData.token);
 
     // 4. Navigate to Learner Dashboard
@@ -57,7 +57,7 @@ test.describe('Learner End-to-End Workflow', () => {
     await expect(dashboardElement).toBeVisible({ timeout: 20000 });
 
     // Wait for authenticated session to stabilize
-    await expect(page.locator('text=Alice Learner').or(page.locator('text=Sign Out')).first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('text=Sign Out').or(page.locator(`text=${loginData.user.fullName || 'Learner'}`)).first()).toBeVisible({ timeout: 15000 });
 
     // 5. Open Course Details (e.g. course-1: Introduction to Programming)
     await page.goto('/courses/course-1');

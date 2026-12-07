@@ -1,8 +1,10 @@
 import { Router, Response } from 'express';
+import mongoose from 'mongoose';
 import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
 import { aiQuizGenerateSchema, aiTutorSchema } from '../validation/schemas';
 import { repo } from '../data/dbRepository';
+import { AiTokenUsageModel } from '../models';
 import {
   AiNotConfiguredError,
   askAiTutor,
@@ -12,6 +14,56 @@ import {
 } from '../services/aiService';
 
 const router = Router();
+const inMemoryMonthlyAiUsage = new Map<string, number>();
+
+function getCurrentMonthKey(): string {
+  return new Date().toISOString().slice(0, 7);
+}
+
+async function checkTenantAiQuota(tenantId: string | null | undefined, disabledMessage: string): Promise<{ allowed: true } | { allowed: false; status: number; message: string }> {
+  if (!tenantId) return { allowed: true };
+  const tenant = await repo.getTenantById(tenantId).catch(() => null);
+  const quota = tenant?.settings?.aiMonthlyTokenQuota;
+  if (quota === 0) {
+    return { allowed: false, status: 403, message: disabledMessage };
+  }
+  if (typeof quota === 'number' && quota > 0) {
+    const monthKey = getCurrentMonthKey();
+    let used = inMemoryMonthlyAiUsage.get(`${tenantId}:${monthKey}`) || 0;
+    if (repo.isMongoActive() && (mongoose.connection.readyState === 1 || Object.prototype.hasOwnProperty.call(AiTokenUsageModel, 'findOne'))) {
+      const record: any = await AiTokenUsageModel.findOne({ tenantId, monthKey }).lean().catch(() => null);
+      if (record && typeof record.tokensUsed === 'number') {
+        used = record.tokensUsed;
+      }
+    }
+    if (used >= quota) {
+      return {
+        allowed: false,
+        status: 429,
+        message: `Monthly institutional AI token quota exhausted (${used}/${quota}).`,
+      };
+    }
+  }
+  return { allowed: true };
+}
+
+async function recordTenantAiTokenUsage(tenantId: string | null | undefined, totalTokens?: number): Promise<void> {
+  if (!tenantId || !totalTokens || totalTokens <= 0) return;
+  const monthKey = getCurrentMonthKey();
+  const cacheKey = `${tenantId}:${monthKey}`;
+  inMemoryMonthlyAiUsage.set(cacheKey, (inMemoryMonthlyAiUsage.get(cacheKey) || 0) + totalTokens);
+
+  if (repo.isMongoActive() && (mongoose.connection.readyState === 1 || Object.prototype.hasOwnProperty.call(AiTokenUsageModel, 'findOneAndUpdate'))) {
+    await AiTokenUsageModel.findOneAndUpdate(
+      { tenantId, monthKey },
+      {
+        $inc: { tokensUsed: totalTokens, requestCount: 1 },
+        $set: { lastUpdatedAt: new Date().toISOString() },
+      },
+      { upsert: true, new: true }
+    ).catch(() => undefined);
+  }
+}
 
 // GET /api/ai/status - Check whether server-side Gemini AI is configured
 router.get('/status', requireAuth, (_req: AuthRequest, res: Response) => {
@@ -45,7 +97,9 @@ router.post('/tutor', requireAuth, validateBody(aiTutorSchema), async (req: Auth
 
     if (!isPrivileged) {
       const enrollments = await repo.getEnrollmentsByLearner(userId);
-      const isEnrolled = enrollments.some(e => e.courseId === course.id);
+      const isEnrolled = enrollments.some(
+        e => e.courseId === course.id && ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status)
+      );
       if (!isEnrolled) {
         res.status(403).json({
           message: 'Forbidden: Enroll in this course before accessing the course AI tutor.',
@@ -54,14 +108,10 @@ router.post('/tutor', requireAuth, validateBody(aiTutorSchema), async (req: Auth
       }
     }
 
-    if (course.tenantId) {
-      const tenant = await repo.getTenantById(course.tenantId).catch(() => null);
-      if (tenant?.settings?.aiMonthlyTokenQuota === 0) {
-        res.status(403).json({
-          message: 'AI Tutor quota is disabled by institution policy.',
-        });
-        return;
-      }
+    const quotaCheck = await checkTenantAiQuota(course.tenantId, 'AI Tutor quota is disabled by institution policy.');
+    if (!quotaCheck.allowed) {
+      res.status(quotaCheck.status).json({ message: quotaCheck.message });
+      return;
     }
 
     const result = await askAiTutor({
@@ -73,6 +123,7 @@ router.post('/tutor', requireAuth, validateBody(aiTutorSchema), async (req: Auth
       history,
     });
 
+    await recordTenantAiTokenUsage(course.tenantId, result.tokenUsage?.totalTokens);
     res.json(result);
   } catch (err: any) {
     if (err instanceof AiNotConfiguredError || err?.code === 'AI_NOT_CONFIGURED') {
@@ -100,14 +151,13 @@ router.post(
 
       const { topic, sourceMaterial, level, count, includeTypes, language } = req.body;
 
-      if (req.user?.institutionId) {
-        const tenant = await repo.getTenantById(req.user.institutionId).catch(() => null);
-        if (tenant?.settings?.aiMonthlyTokenQuota === 0) {
-          res.status(403).json({
-            message: 'AI generation is disabled by institution quota policy.',
-          });
-          return;
-        }
+      const quotaCheck = await checkTenantAiQuota(
+        req.user?.institutionId,
+        'AI generation is disabled by institution quota policy.'
+      );
+      if (!quotaCheck.allowed) {
+        res.status(quotaCheck.status).json({ message: quotaCheck.message });
+        return;
       }
 
       const result = await generateAiQuiz({
@@ -119,6 +169,7 @@ router.post(
         language,
       });
 
+      await recordTenantAiTokenUsage(req.user?.institutionId, result.tokenUsage?.totalTokens);
       res.json(result);
     } catch (err: any) {
       if (err instanceof AiNotConfiguredError || err?.code === 'AI_NOT_CONFIGURED') {

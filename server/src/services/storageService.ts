@@ -587,7 +587,11 @@ export class StorageService {
     expiresInSeconds: number = 900,
     headersToSign: Record<string, string> = {}
   ): string {
-    const rawEndpoint = this.config.endpoint.replace(/\/+$/, '');
+    const rawEndpoint = (
+      this.config.endpoint.includes('://')
+        ? this.config.endpoint
+        : `https://${this.config.endpoint}`
+    ).replace(/\/+$/, '');
     const cleanKey = objectKey.replace(/^\/+/, '');
     const urlObj = new URL(rawEndpoint);
     const host = urlObj.host;

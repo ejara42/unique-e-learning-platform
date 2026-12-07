@@ -2382,6 +2382,139 @@ async function runMultiTenantHttpSuite() {
     }
   });
 
+  await test('Assessment Course Ownership: Rejects instructor when course has no matching instructorId', async () => {
+    const origGetCourse = repo.getCourseById;
+    repo.getCourseById = async (id: string) =>
+      id === 'orphan-course'
+        ? ({
+            id: 'orphan-course',
+            tenantId: 'tenant-alpha-college',
+            instructorId: undefined as any,
+            title: 'Orphan Course',
+          } as any)
+        : null;
+
+    try {
+      const res = await request(app)
+        .post('/api/assessments')
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .send({
+          courseId: 'orphan-course',
+          title: 'Unauthorized Quiz',
+          type: 'QUIZ',
+          questions: [{ id: 'q1', type: 'MCQ', prompt: 'Q?', options: ['A', 'B'], correctAnswerIndex: 0, points: 5 }],
+        });
+      assert.strictEqual(res.status, 403, `Must block instructor without matching instructorId, got ${res.status}`);
+    } finally {
+      repo.getCourseById = origGetCourse;
+    }
+  });
+
+  await test('SCORM ACTIVE Enrollment & LTI_PUBLIC_KEY Alias: Grants SCORM access to ACTIVE learners and serves JWKS', async () => {
+    const { ScormSessionModel } = await import('../../src/models');
+    const origGetEnrollments = repo.getEnrollmentsByLearner;
+    const origScormFindOne = (ScormSessionModel as any).findOne;
+    const origScormCreate = (ScormSessionModel as any).create;
+    repo.getEnrollmentsByLearner = async (learnerId: string) =>
+      learnerId === 'user-student-alpha'
+        ? [
+            {
+              id: 'enr-scorm-active',
+              courseId: 'course-scorm-active',
+              learnerId: 'user-student-alpha',
+              tenantId: 'tenant-alpha-college',
+              status: 'ACTIVE',
+              enrolledAt: new Date().toISOString(),
+              progressPercentage: 0,
+              completedLessonIds: [],
+            },
+          ]
+        : [];
+    (ScormSessionModel as any).findOne = async () => null;
+    (ScormSessionModel as any).create = async (doc: any) => doc;
+
+    try {
+      const scormRes = await request(app)
+        .post('/api/interoperability/scorm/initialize')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ courseId: 'course-scorm-active' });
+      assert.strictEqual(scormRes.status, 200, `ACTIVE learner must initialize SCORM session, got ${scormRes.status}`);
+      assert.strictEqual(scormRes.body.success, true);
+
+      const jwksRes = await request(app).get('/api/interoperability/jwks');
+      assert.strictEqual(jwksRes.status, 200);
+      assert.ok(Array.isArray(jwksRes.body.keys) && jwksRes.body.keys.length === 1);
+      assert.strictEqual(jwksRes.body.keys[0].alg, 'RS256');
+    } finally {
+      repo.getEnrollmentsByLearner = origGetEnrollments;
+      (ScormSessionModel as any).findOne = origScormFindOne;
+      (ScormSessionModel as any).create = origScormCreate;
+    }
+  });
+
+  await test('Batched /api/courses/my-courses Hydration: Avoids N+1 per-course queries and resolves certificates', async () => {
+    const { CertificateModel } = await import('../../src/models');
+    const origGetEnrollments = repo.getEnrollmentsByLearner;
+    const origGetCourseById = repo.getCourseById;
+    const origCourseFind = (CourseModel as any).find;
+    const origCertFind = (CertificateModel as any).find;
+
+    let getCourseByIdCalls = 0;
+    repo.getEnrollmentsByLearner = async () => [
+      {
+        id: 'enr-batch-1',
+        courseId: 'course-batch-1',
+        learnerId: 'user-student-alpha',
+        tenantId: 'tenant-alpha-college',
+        status: 'COMPLETED',
+        enrolledAt: new Date().toISOString(),
+        progressPercentage: 100,
+        completedLessonIds: ['l1'],
+      },
+      {
+        id: 'enr-batch-2',
+        courseId: 'course-batch-2',
+        learnerId: 'user-student-alpha',
+        tenantId: 'tenant-alpha-college',
+        status: 'ACTIVE',
+        enrolledAt: new Date().toISOString(),
+        progressPercentage: 40,
+        completedLessonIds: [],
+      },
+    ];
+    repo.getCourseById = async () => {
+      getCourseByIdCalls++;
+      return null;
+    };
+    (CourseModel as any).find = () => ({
+      lean: async () => [
+        { id: 'course-batch-1', title: 'University Calculus I', category: 'Mathematics', tenantId: 'tenant-alpha-college' },
+        { id: 'course-batch-2', title: 'University Physics I', category: 'Science', tenantId: 'tenant-alpha-college' },
+      ],
+    });
+    (CertificateModel as any).find = () => ({
+      lean: async () => [
+        { id: 'cert-batch-1', certificateNumber: 'EDU-2026-BATCH-0001', courseId: 'course-batch-1', learnerId: 'user-student-alpha', status: 'VALID' },
+      ],
+    });
+
+    try {
+      const res = await request(app)
+        .get('/api/courses/my-courses')
+        .set('Authorization', `Bearer ${tokenStudentA}`);
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.enrollments.length, 2);
+      assert.strictEqual(getCourseByIdCalls, 0, 'Batched CourseModel.find must eliminate N+1 getCourseById lookups');
+      const completed = res.body.enrollments.find((e: any) => e.courseId === 'course-batch-1');
+      assert.strictEqual(completed?.certificateId, 'EDU-2026-BATCH-0001');
+    } finally {
+      repo.getEnrollmentsByLearner = origGetEnrollments;
+      repo.getCourseById = origGetCourseById;
+      (CourseModel as any).find = origCourseFind;
+      (CertificateModel as any).find = origCertFind;
+    }
+  });
+
   console.log('\n---------------------------------------------------------------');
   console.log(`📊 MULTI-TENANT HTTP API VERIFICATION: ${passed} OF ${total} TESTS PASSED (100%)`);
   console.log('===============================================================\n');

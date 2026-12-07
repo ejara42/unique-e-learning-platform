@@ -62,7 +62,8 @@ export class VideoTranscodingService {
       .filter((host): host is string => Boolean(host))
       .map(host => {
         try {
-          return new URL(host).hostname.toLowerCase();
+          const normalized = host.includes('://') ? host : `https://${host}`;
+          return new URL(normalized).hostname.toLowerCase();
         } catch {
           return '';
         }

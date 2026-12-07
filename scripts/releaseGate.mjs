@@ -9,14 +9,14 @@
  * 3. AppSec & Adversarial Security Suite (34 tests)
  * 4. E2E Seeder Safety & Production Refusal (5 tests)
  * 5. MongoDB Schemas & Isolation Suite (8 tests)
- * 6. Infrastructure, Fallback & Storage Suite (18 tests)
+ * 6. Infrastructure, Fallback & Storage Suite (21 tests)
  * 7. Enterprise Phase 1 Upgrades Suite (12 tests)
  * 8. Full Enterprise Subsystems Suite (13 tests)
- * 9. Multi-Tenant HTTP API Authorization Suite (40 tests)
+ * 9. Multi-Tenant HTTP API Authorization Suite (49 tests)
  * 10. DRM Playback Lifecycle & HLS Key Broker Suite (16 tests)
  * 11. Live MongoDB Replica-Set Integration Suite (4 tests)
  * 12. Queue Concurrency, Deduplication & Lease Suite (6 tests)
- * 13. Frontend Vitest Component & State Suite (57 tests)
+ * 13. Frontend Vitest Component & State Suite (68 tests)
  * 14. Playwright End-to-End Browser Workflows (3 specifications)
  *
  * Produces separate totals for:
@@ -89,7 +89,7 @@ const SUITES = [
     name: 'Infrastructure & Storage/Email Fallback',
     command: 'node',
     args: ['./server/node_modules/tsx/dist/cli.mjs', 'server/tests/phase_b_infrastructure.test.ts'],
-    expectedUnits: 18,
+    expectedUnits: 21,
   },
   {
     id: 'enterprise-phase-1',
@@ -116,7 +116,7 @@ const SUITES = [
     name: 'Multi-Tenant HTTP API Authorization',
     command: 'node',
     args: ['./server/node_modules/tsx/dist/cli.mjs', 'server/tests/api/multi_tenant_http.test.ts'],
-    expectedUnits: 40,
+    expectedUnits: 49,
   },
   {
     id: 'drm-playback',
@@ -152,7 +152,7 @@ const SUITES = [
     name: 'Client Vitest Components & State',
     command: 'npm',
     args: ['--prefix', 'client', 'test'],
-    expectedUnits: 57,
+    expectedUnits: 68,
   },
 ];
 

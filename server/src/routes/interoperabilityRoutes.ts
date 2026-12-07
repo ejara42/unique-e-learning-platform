@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import { config } from '../config';
 import { interoperabilityService } from '../services/interoperabilityService';
 import { repo } from '../data/dbRepository';
 import { requireAuth, AuthRequest } from '../middleware/auth';
@@ -28,7 +29,7 @@ router.post('/login', validateBody(ltiLoginSchema), async (req: Request, res: Re
     const { authRedirectUrl, state, nonce } = await interoperabilityService.initiateLtiLogin(
       iss,
       login_hint || 'guest_hint',
-      target_link_uri || 'http://localhost:5000/api/interoperability/launch'
+      target_link_uri || `${config.apiBaseUrl}/api/interoperability/launch`
     );
 
     res.json({
@@ -52,10 +53,15 @@ router.post('/launch', validateBody(ltiLaunchSchema), async (req: Request, res: 
     }
 
     const context = await interoperabilityService.processLtiLaunch(id_token, state);
+    const frontendOrigin = (
+      process.env.FRONTEND_URL ||
+      config.corsOrigin.split(',')[0] ||
+      'http://localhost:5173'
+    ).trim().replace(/\/+$/, '');
     res.json({
       message: 'LTI 1.3 Advantage launch verified successfully',
       context,
-      embeddedViewUrl: `http://localhost:5173/course/${context.courseId}?lti=true`,
+      embeddedViewUrl: `${frontendOrigin}/courses/${context.courseId}?lti=true`,
     });
   } catch (err: any) {
     res.status(400).json({ message: 'LTI 1.3 launch verification failed', error: err.message });
@@ -67,7 +73,7 @@ let cachedLtiPublicJwk: Record<string, unknown> | null = null;
 async function getLtiPublicJwk(): Promise<Record<string, unknown>> {
   if (cachedLtiPublicJwk) return cachedLtiPublicJwk;
   const crypto = await import('crypto');
-  const configuredPem = (process.env.LTI_PUBLIC_KEY_PEM || '').replace(/\\n/g, '\n').trim();
+  const configuredPem = (process.env.LTI_PUBLIC_KEY_PEM || process.env.LTI_PUBLIC_KEY || '').replace(/\\n/g, '\n').trim();
   const publicKey = configuredPem
     ? crypto.createPublicKey(configuredPem)
     : crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey;
@@ -104,7 +110,12 @@ router.post('/scorm/initialize', requireAuth, validateBody(scormInitializeSchema
       return;
     }
     const enrollments = await repo.getEnrollmentsByLearner(req.user.id);
-    if (!enrollments.some(enrollment => enrollment.courseId === courseId && enrollment.status === 'ENROLLED')) {
+    const hasActiveScormAccess = enrollments.some(
+      enrollment =>
+        enrollment.courseId === courseId &&
+        ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(enrollment.status)
+    );
+    if (!hasActiveScormAccess) {
       res.status(403).json({ success: false, message: 'Active course enrollment is required for SCORM access.' });
       return;
     }

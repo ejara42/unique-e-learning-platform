@@ -129,6 +129,11 @@ export async function generateAiQuiz(params: {
 }): Promise<{
   questions: GeneratedQuizQuestion[];
   model: string;
+  tokenUsage?: {
+    promptTokens?: number;
+    candidateTokens?: number;
+    totalTokens?: number;
+  };
 }> {
   const ai = createGeminiClient();
   const model = getGeminiModelName();
@@ -230,5 +235,16 @@ export async function generateAiQuiz(params: {
     };
   }).filter(q => q.prompt.length > 0);
 
-  return { questions: normalized, model };
+  const usage = response.usageMetadata;
+  return {
+    questions: normalized,
+    model,
+    tokenUsage: usage
+      ? {
+          promptTokens: usage.promptTokenCount,
+          candidateTokens: usage.candidatesTokenCount,
+          totalTokens: usage.totalTokenCount,
+        }
+      : undefined,
+  };
 }

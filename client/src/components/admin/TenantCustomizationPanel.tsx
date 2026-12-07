@@ -253,8 +253,8 @@ export const TenantCustomizationPanel: React.FC<{
           <div
             role="status"
             className={`mt-4 px-4 py-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${feedback.type === 'success'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                : 'bg-rose-50 border-rose-200 text-rose-800'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
               }`}
           >
             {feedback.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
@@ -376,7 +376,7 @@ export const TenantCustomizationPanel: React.FC<{
             type="text"
             value={signatoryName}
             onChange={e => setSignatoryName(e.target.value)}
-            placeholder="e.g., Prof. Tadesse Bekele"
+            placeholder="e.g., Institutional Signatory Name"
           />
           <Input
             label="Signatory Title"
@@ -453,8 +453,8 @@ export const TenantCustomizationPanel: React.FC<{
                   type="button"
                   onClick={() => toggleFeature(f.id)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${active
-                      ? 'bg-blue-50 border-blue-300 text-blue-800'
-                      : 'bg-slate-50 border-slate-200 text-slate-500'
+                    ? 'bg-blue-50 border-blue-300 text-blue-800'
+                    : 'bg-slate-50 border-slate-200 text-slate-500'
                     }`}
                 >
                   {active && <Check size={12} />}

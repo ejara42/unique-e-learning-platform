@@ -2,7 +2,7 @@ import React from 'react';
 import { cn } from '../../lib/utils';
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: 'default' | 'flat' | 'elevated' | 'interactive' | 'bordered';
+  variant?: 'default' | 'flat' | 'elevated' | 'interactive' | 'bordered' | 'glass';
   padding?: 'none' | 'sm' | 'md' | 'lg';
   as?: React.ElementType;
 }
@@ -24,8 +24,9 @@ export const Card: React.FC<CardProps> = ({
     default: 'bg-white border border-slate-200/90 ring-1 ring-slate-900/[0.03] shadow-xs',
     flat: 'bg-slate-50/90 border border-slate-200/80',
     elevated: 'bg-white border border-slate-200/90 ring-1 ring-slate-900/[0.04] shadow-soft',
-    interactive: 'bg-white border border-slate-200/90 ring-1 ring-slate-900/[0.03] shadow-xs hover:border-slate-300 hover:shadow-elevated hover:-translate-y-0.5 transition-all duration-200 cursor-pointer',
+    interactive: 'bg-white border border-slate-200/90 ring-1 ring-slate-900/[0.03] shadow-xs hover:border-blue-300/80 hover:shadow-elevated hover:-translate-y-0.5 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40',
     bordered: 'bg-transparent border border-slate-300',
+    glass: 'bg-white/85 backdrop-blur-md border border-white/80 ring-1 ring-slate-900/[0.04] shadow-glass',
   }[variant];
 
   const paddingStyles = {

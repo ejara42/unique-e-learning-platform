@@ -14,11 +14,16 @@ import {
   ListFilter,
   TrendingUp,
   GraduationCap,
+  Eye,
+  Layers,
+  CheckCircle2,
+  ShieldCheck,
 } from 'lucide-react';
 import { api } from '../../api';
 import { ICourse } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { CourseCardSkeleton } from '../ui/Skeleton';
+import { Button, Modal } from '../ui';
 import { cn } from '../../lib/utils';
 import { isDisallowedPrimaryCourse } from '../../lib/courseScope';
 
@@ -87,6 +92,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
   const [selectedTier, setSelectedTier] = useState<string>('All');
   const [sortBy, setSortBy] = useState<SortOption>('POPULAR');
   const [isDenseGrid, setIsDenseGrid] = useState(false);
+  const [previewCourse, setPreviewCourse] = useState<ICourse | null>(null);
   const categoryLayoutGroupId = useId();
 
   useEffect(() => {
@@ -484,8 +490,20 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                     />
                     <div
                       aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-slate-950/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
+                      className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-slate-950/45 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
                     />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPreviewCourse(course);
+                      }}
+                      aria-label={`Quick preview syllabus for ${course.title}`}
+                      className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950/80 hover:bg-slate-950 text-white border border-white/20 backdrop-blur-md text-[11px] font-semibold shadow-sm opacity-95 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-all cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-sky-300" />
+                      <span>Preview Syllabus</span>
+                    </button>
                   </div>
 
                   {/* Body Content */}
@@ -562,10 +580,17 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                       <Clock className="w-3.5 h-3.5 text-slate-400" />
                       {course.durationHours || 12}h
                     </span>
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <TrendingUp className="w-3.5 h-3.5 text-slate-400" />
-                      {(course.enrolledCount || 0).toLocaleString()} enrolled
-                    </span>
+                    {Array.isArray(course.modules) && course.modules.length > 0 ? (
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <Layers className="w-3.5 h-3.5 text-slate-400" />
+                        {course.modules.length} {course.modules.length === 1 ? 'module' : 'modules'}
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <TrendingUp className="w-3.5 h-3.5 text-slate-400" />
+                        {(course.enrolledCount || 0).toLocaleString()} enrolled
+                      </span>
+                    )}
                   </div>
 
                   <span className="inline-flex items-center gap-1 text-blue-700 font-semibold group-hover:translate-x-1 transition-transform">
@@ -578,6 +603,100 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
           </AnimatePresence>
         </motion.div>
       )}
+
+      {/* Quick Syllabus Preview Dialog */}
+      <Modal
+        isOpen={Boolean(previewCourse)}
+        onClose={() => setPreviewCourse(null)}
+        title={previewCourse?.title || 'Course Syllabus'}
+        subtitle={
+          previewCourse
+            ? [previewCourse.category, previewCourse.level, previewCourse.institutionName].filter(Boolean).join(' • ')
+            : undefined
+        }
+        icon={<BookOpen className="w-5 h-5" />}
+        maxWidth={640}
+      >
+        {previewCourse && (
+          <div className="space-y-5 text-sm text-slate-700">
+            <p className="text-slate-600 leading-relaxed m-0">
+              {previewCourse.description || previewCourse.tagline}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold border border-slate-200">
+                <Clock className="w-3.5 h-3.5 text-slate-500" />
+                {previewCourse.durationHours || 12} hours
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-semibold border border-blue-200">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                {previewCourse.instructorName}
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
+                {previewCourse.price === 0 ? 'Free Access' : `$${previewCourse.price}`}
+              </span>
+            </div>
+
+            {Array.isArray(previewCourse.learningOutcomes) && previewCourse.learningOutcomes.length > 0 && (
+              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2.5">
+                  Learning Outcomes
+                </div>
+                <ul className="space-y-1.5 list-none p-0 m-0 text-xs sm:text-sm text-slate-700">
+                  {previewCourse.learningOutcomes.slice(0, 4).map((outcome, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>{outcome}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {Array.isArray(previewCourse.modules) && previewCourse.modules.length > 0 && (
+              <div>
+                <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2.5">
+                  Curriculum Structure ({previewCourse.modules.length} Modules)
+                </div>
+                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                  {previewCourse.modules.map((mod, idx) => (
+                    <div
+                      key={mod.id || idx}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm"
+                    >
+                      <div className="min-w-0 font-semibold text-slate-900 truncate">
+                        <span className="text-blue-700 font-bold mr-2">{String(idx + 1).padStart(2, '0')}</span>
+                        {mod.title}
+                      </div>
+                      <span className="text-xs text-slate-500 shrink-0 tabular-nums">
+                        {(mod.lessons || []).length} lessons
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+              <Button variant="secondary" size="md" onClick={() => setPreviewCourse(null)}>
+                Close
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                rightIcon={<ArrowRight className="w-4 h-4" />}
+                onClick={() => {
+                  const targetId = previewCourse.id;
+                  setPreviewCourse(null);
+                  handleCardClick(targetId);
+                }}
+              >
+                View Full Course
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </section>
   );
 };

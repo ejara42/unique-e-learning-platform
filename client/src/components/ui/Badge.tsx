@@ -31,6 +31,7 @@ export const badgeVariants = cva(
 export interface BadgeProps extends VariantProps<typeof badgeVariants> {
   children: React.ReactNode;
   icon?: React.ReactNode;
+  dot?: boolean;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -40,11 +41,13 @@ export const Badge: React.FC<BadgeProps> = ({
   size = 'md',
   children,
   icon,
+  dot = false,
   className,
   style,
 }) => {
   return (
     <span className={cn(badgeVariants({ variant, size }), className)} style={style}>
+      {dot && <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />}
       {icon && <span className="inline-flex items-center shrink-0">{icon}</span>}
       <span>{children}</span>
     </span>

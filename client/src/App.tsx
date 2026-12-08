@@ -7,6 +7,7 @@ import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { RoleGuard } from './components/RoleGuard';
 import { ScrollToTop } from './components/ScrollToTop';
+import { CommandPalette } from './components/CommandPalette';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 const LandingPage = React.lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
@@ -65,6 +66,7 @@ export const App: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F6F2] text-slate-900 antialiased">
       <ScrollToTop />
+      <CommandPalette />
       <Toaster richColors position="top-right" closeButton toastOptions={{ className: 'font-sans' }} />
       {!isDistractionFree && !isAuthPage && <Header />}
 

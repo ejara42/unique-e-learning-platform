@@ -19,8 +19,10 @@ import {
   BookOpen,
   Sparkles,
   ArrowRight,
-  Award
+  Award,
+  Search
 } from 'lucide-react';
+import { openCommandPalette } from './CommandPalette';
 import { LanguageCode } from '../i18n';
 
 export const Header: React.FC = () => {
@@ -306,8 +308,20 @@ export const Header: React.FC = () => {
             ))}
           </nav>
 
-          {/* Authentication Action Zone */}
+          {/* Authentication & Quick Jump Action Zone */}
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={openCommandPalette}
+              aria-label="Open quick search palette"
+              className="hidden lg:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white hover:bg-stone-50 border border-stone-200/90 hover:border-stone-300 text-slate-500 hover:text-slate-800 text-xs font-medium shadow-xs transition-all cursor-pointer"
+            >
+              <Search size={13} className="text-slate-400" />
+              <span>Quick Jump</span>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-stone-100 text-slate-500 border border-stone-200 rounded">
+                ⌘K
+              </kbd>
+            </button>
             {currentUser ? (
               <div className="flex items-center gap-2.5">
                 <NotificationBell />
@@ -389,6 +403,14 @@ export const Header: React.FC = () => {
 
         {/* Mobile Action Controls */}
         <div className="flex md:hidden items-center gap-2">
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            aria-label="Open quick search"
+            className="p-2 rounded-lg text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer inline-flex items-center justify-center"
+          >
+            <Search size={19} />
+          </button>
           {isDashboardPage && (
             <button
               type="button"

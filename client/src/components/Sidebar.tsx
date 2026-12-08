@@ -14,8 +14,10 @@ import {
   ShieldCheck,
   GraduationCap,
   X,
-  ChevronRight
+  ChevronRight,
+  Search
 } from 'lucide-react';
+import { openCommandPalette } from './CommandPalette';
 
 export const Sidebar: React.FC = () => {
   const { currentPage, setCurrentPage, currentUser, logoutUser, sidebarOpen, setSidebarOpen, openVerification, activeTenant } = useApp();
@@ -65,9 +67,10 @@ export const Sidebar: React.FC = () => {
         <div>
           {/* Brand Header & Mobile Close */}
           <div className="flex items-center justify-between mb-5 px-1.5 py-1">
-            <div
+            <button
+              type="button"
               onClick={() => handleNav(() => setCurrentPage('landing'))}
-              className="flex items-center gap-3 cursor-pointer"
+              className="flex items-center gap-3 cursor-pointer bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded-xl"
               title="Go to Homepage"
             >
               <Logo size={34} />
@@ -80,7 +83,7 @@ export const Sidebar: React.FC = () => {
                   Unified Enterprise LMS
                 </div>
               </div>
-            </div>
+            </button>
 
             {/* Close button visible exclusively on mobile */}
             <button
@@ -113,6 +116,19 @@ export const Sidebar: React.FC = () => {
 
           {/* Navigation Section */}
           <div className="flex flex-col">
+            <button
+              type="button"
+              onClick={() => handleNav(openCommandPalette)}
+              className="flex items-center justify-between w-full px-3 py-2 mb-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs text-slate-300 hover:text-white transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2 font-medium">
+                <Search size={13} className="text-slate-400" />
+                <span>Quick Jump</span>
+              </span>
+              <kbd className="px-1.5 py-0.5 rounded bg-slate-900 border border-white/10 font-mono text-[10px] text-slate-400">
+                ⌘K
+              </kbd>
+            </button>
             <div className={sectionLabelClass}>Main Workspace</div>
 
             {isSuperAdmin ? (

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Logo } from './Logo';
@@ -31,6 +31,16 @@ export const Footer: React.FC = () => {
   const [ticketMessage, setTicketMessage] = useState('');
   const [isSubmittingTicket, setIsSubmittingTicket] = useState(false);
   const [ticketSuccess, setTicketSuccess] = useState<string | null>(null);
+  const [showFloatingTop, setShowFloatingTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowFloatingTop(window.scrollY > 560);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const handleSupportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -537,6 +547,18 @@ export const Footer: React.FC = () => {
           </div>
         </div>
       </Modal>
+      {showFloatingTop && (
+        <button
+          type="button"
+          onClick={scrollToTop}
+          aria-label="Back to top"
+          title="Return to top"
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-slate-950/90 hover:bg-blue-700 text-white border border-white/15 backdrop-blur-md shadow-elevated text-xs font-bold transition-all cursor-pointer hover:-translate-y-0.5 print:hidden"
+        >
+          <ArrowUp size={14} />
+          <span className="hidden sm:inline">Top</span>
+        </button>
+      )}
     </>
   );
 };

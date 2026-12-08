@@ -53,6 +53,9 @@ export const LearnerDashboard: React.FC = () => {
   const enrolledCount = enrollments.length;
   const completedCount = enrollments.filter((e) => e.status === 'COMPLETED' || (e.progressPercentage || 0) >= 100).length;
   const inProgressCount = enrolledCount - completedCount;
+  const resumeEnrollment =
+    enrollments.find((e) => e.course && e.status !== 'COMPLETED' && (e.progressPercentage || 0) < 100) ||
+    enrollments.find((e) => Boolean(e.course));
 
   return (
     <div className="flex flex-col md:flex-row min-h-screen bg-[#F6F5F1] text-slate-900">
@@ -131,6 +134,39 @@ export const LearnerDashboard: React.FC = () => {
             color="purple"
           />
         </div>
+
+        {/* Personalized Up-Next Focus Banner when Learner Has Multiple Courses */}
+        {!isLoading && enrollments.length > 1 && resumeEnrollment?.course && (
+          <div className="mb-8 rounded-2xl bg-gradient-to-r from-[#0B1120] via-[#101C36] to-[#132A4A] text-white p-5 sm:p-6 border border-slate-800 shadow-elevated flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div className="min-w-0 flex-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-200 text-[10px] font-extrabold uppercase tracking-wider mb-2">
+                <Play size={11} />
+                <span>Up Next in Your Curriculum</span>
+              </div>
+              <h2 className="text-lg sm:text-xl font-extrabold text-white tracking-tight truncate m-0">
+                {resumeEnrollment.course.title}
+              </h2>
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-300">
+                <span className="font-semibold text-sky-300">{resumeEnrollment.course.category}</span>
+                {resumeEnrollment.course.institutionName && (
+                  <span>• {resumeEnrollment.course.institutionName}</span>
+                )}
+                <span className="tabular-nums font-bold text-white">
+                  {Math.min(100, Math.max(0, resumeEnrollment.progressPercentage || 0))}% Complete
+                </span>
+              </div>
+            </div>
+            <Button
+              variant="teal"
+              size="lg"
+              onClick={() => openCourse(resumeEnrollment.course!.id)}
+              rightIcon={<ArrowRight size={16} />}
+              className="shrink-0"
+            >
+              Resume Curriculum
+            </Button>
+          </div>
+        )}
 
         {/* 2-Column Responsive Workspace Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.6fr)] gap-6 items-start">

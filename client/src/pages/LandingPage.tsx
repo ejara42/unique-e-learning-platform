@@ -32,6 +32,7 @@ export const LandingPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [activeAudience, setActiveAudience] = useState<string>('All');
+  const [activeArchIndex, setActiveArchIndex] = useState<number>(0);
   const [heroImageError, setHeroImageError] = useState(false);
 
   const heroEase = [0.22, 1, 0.36, 1] as const;
@@ -120,6 +121,9 @@ export const LandingPage: React.FC = () => {
       title: 'Accreditation & Isolation',
       description:
         'Schools and universities upload official licenses for Platform Admin verification. Once approved, dedicated tenant barriers guarantee autonomous record management.',
+      highlights: ['Document Dossier Review', 'Custom Branded Portals', 'Role & Tenant Scoping'],
+      ctaLabel: 'Onboard Your Institution',
+      onAction: () => setCurrentPage('institution-register'),
       icon: <Building2 size={20} />,
       color: 'text-blue-600 bg-blue-50 border-blue-200/80',
     },
@@ -128,6 +132,9 @@ export const LandingPage: React.FC = () => {
       title: 'Curriculum Authoring',
       description:
         'Instructors publish modular syllabi with video lectures, reading materials, SCORM documents, and graded anti-cheating assessments with custom pass benchmarks.',
+      highlights: ['HLS Adaptive Streaming', 'Chapter Mandatory Quizzes', 'Excel / CSV Exam Import'],
+      ctaLabel: 'Explore Curricula',
+      onAction: scrollToCatalog,
       icon: <Layers size={20} />,
       color: 'text-indigo-600 bg-indigo-50 border-indigo-200/80',
     },
@@ -135,7 +142,10 @@ export const LandingPage: React.FC = () => {
       step: '03',
       title: 'Live Interactive Lectures',
       description:
-        'Integrated low-latency WebRTC stages enable synchronized lectures, live screen sharing, chat discourse, and automatic participant attendance logs.',
+        'Integrated low-latency virtual stages enable synchronized lectures, live screen sharing, chat discourse, and automatic participant attendance logs.',
+      highlights: ['Real-Time Q&A & Discourse', 'Host Moderation Controls', 'Attendance Recording'],
+      ctaLabel: 'Browse Live-Ready Courses',
+      onAction: scrollToCatalog,
       icon: <Video size={20} />,
       color: 'text-emerald-600 bg-emerald-50 border-emerald-200/80',
     },
@@ -144,6 +154,9 @@ export const LandingPage: React.FC = () => {
       title: 'Cryptographic Certificates',
       description:
         'Upon syllabus completion, scholars receive verifiable certificates stamped with SHA-256 hashes, instantly verifiable by employers without login requirements.',
+      highlights: ['Instant PDF Diploma Export', 'Embedded Verification QR', 'Public Audit Ledger'],
+      ctaLabel: 'Verify a Certificate',
+      onAction: () => openVerification(''),
       icon: <Award size={20} />,
       color: 'text-amber-600 bg-amber-50 border-amber-200/80',
     },
@@ -376,13 +389,23 @@ export const LandingPage: React.FC = () => {
               </p>
             </div>
             {activeAudience !== 'All' && (
-              <button
-                type="button"
-                onClick={() => setActiveAudience('All')}
-                className="self-start sm:self-auto text-xs font-bold text-blue-700 hover:text-blue-800 underline underline-offset-4 cursor-pointer"
-              >
-                Show all sectors
-              </button>
+              <div className="self-start sm:self-auto flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={scrollToCatalog}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-bold text-blue-700 cursor-pointer transition-colors"
+                >
+                  <span>Jump to filtered courses</span>
+                  <ArrowRight size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveAudience('All')}
+                  className="text-xs font-bold text-slate-600 hover:text-slate-900 underline underline-offset-4 cursor-pointer"
+                >
+                  Show all sectors
+                </button>
+              </div>
             )}
           </div>
 
@@ -476,31 +499,76 @@ export const LandingPage: React.FC = () => {
 
           <div className="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
             <div aria-hidden="true" className="hidden lg:block absolute top-11 left-16 right-16 h-px bg-stone-300/80 pointer-events-none" />
-            {architectureSteps.map((item) => (
-              <div
-                key={item.step}
-                className="relative bg-white rounded-2xl border border-stone-200/95 ring-1 ring-slate-900/[0.03] hover:border-stone-300 p-6 shadow-xs hover:shadow-soft transition-all duration-200 group"
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <div className={cn('w-10 h-10 rounded-xl border flex items-center justify-center', item.color)}>
-                    {item.icon}
+            {architectureSteps.map((item, idx) => {
+              const isSelected = activeArchIndex === idx;
+              return (
+                <button
+                  key={item.step}
+                  type="button"
+                  onClick={() => setActiveArchIndex(idx)}
+                  onMouseEnter={() => setActiveArchIndex(idx)}
+                  aria-pressed={isSelected}
+                  className={cn(
+                    'relative text-left bg-white rounded-2xl border p-6 transition-all duration-200 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600',
+                    isSelected
+                      ? 'border-blue-500/80 ring-2 ring-blue-600/15 shadow-soft -translate-y-0.5'
+                      : 'border-stone-200/95 ring-1 ring-slate-900/[0.03] hover:border-stone-300 shadow-xs'
+                  )}
+                >
+                  <div className="flex items-center justify-between mb-4">
+                    <div className={cn('w-10 h-10 rounded-xl border flex items-center justify-center', item.color)}>
+                      {item.icon}
+                    </div>
+                    <span className={cn(
+                      'font-serif italic text-2xl font-bold transition-colors select-none tabular-nums',
+                      isSelected ? 'text-blue-600/80' : 'text-stone-300 group-hover:text-blue-600/60'
+                    )}>
+                      {item.step}
+                    </span>
                   </div>
-                  <span className="font-serif italic text-2xl font-bold text-stone-300 group-hover:text-blue-600/60 transition-colors select-none tabular-nums">
-                    {item.step}
-                  </span>
-                </div>
-                <div className="text-[11px] font-bold text-blue-700 uppercase tracking-[0.08em] mb-1">
-                  Step {item.step}
-                </div>
-                <h3 className="text-base font-bold text-slate-950 tracking-tight mb-2">
-                  {item.title}
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  {item.description}
-                </p>
-              </div>
-            ))}
+                  <div className="text-[11px] font-bold text-blue-700 uppercase tracking-[0.08em] mb-1">
+                    Step {item.step}
+                  </div>
+                  <h3 className="text-base font-bold text-slate-950 tracking-tight mb-2">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {item.description}
+                  </p>
+                </button>
+              );
+            })}
           </div>
+
+          {architectureSteps[activeArchIndex] && (
+            <div className="mt-6 rounded-2xl bg-white/95 border border-stone-200/90 p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-2">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-blue-700">
+                  Stage {architectureSteps[activeArchIndex].step} • {architectureSteps[activeArchIndex].title}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {architectureSteps[activeArchIndex].highlights.map((highlight) => (
+                    <span
+                      key={highlight}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
+                    >
+                      <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                      <span>{highlight}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={architectureSteps[activeArchIndex].onAction}
+                rightIcon={<ArrowRight size={14} />}
+                className="shrink-0 self-start md:self-auto"
+              >
+                {architectureSteps[activeArchIndex].ctaLabel}
+              </Button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -509,8 +577,13 @@ export const LandingPage: React.FC = () => {
         <div className="max-w-[1240px] mx-auto">
           <div className="flex justify-between items-end mb-8 flex-wrap gap-4">
             <div>
-              <div className="text-xs font-bold text-blue-700 uppercase tracking-wider mb-1.5">
-                Accredited Institutional Partners
+              <div className="text-xs font-bold text-blue-700 uppercase tracking-wider mb-1.5 flex items-center gap-2 flex-wrap">
+                <span>Accredited Institutional Partners</span>
+                {tenants.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold normal-case tracking-normal">
+                    {tenants.filter(t => t.status === 'VERIFIED').length || tenants.length} Active Portals
+                  </span>
+                )}
               </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight">
                 Higher Education & Certified Academies

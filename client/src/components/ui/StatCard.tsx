@@ -65,11 +65,15 @@ export const StatCard: React.FC<StatCardProps> = ({
   return (
     <div
       className={cn(
-        'relative overflow-hidden bg-white border border-slate-200/90 ring-1 ring-slate-900/[0.03] rounded-2xl p-5 shadow-xs hover:border-slate-300 hover:shadow-soft transition-all duration-200 flex items-center gap-4 group',
+        'relative overflow-hidden bg-white border border-slate-200/90 ring-1 ring-slate-900/[0.03] rounded-2xl p-5 shadow-xs hover:border-slate-300 hover:shadow-soft hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-4 group',
         className
       )}
       style={borderAccentColor ? { borderTopWidth: 3, borderTopColor: borderAccentColor } : undefined}
     >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-8 -top-8 w-24 h-24 rounded-full bg-gradient-to-br from-slate-100/80 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+      />
       {!borderAccentColor && (
         <div className={cn('absolute top-0 inset-x-0 h-[2px] opacity-80', preset.accentBorder)} />
       )}

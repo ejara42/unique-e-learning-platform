@@ -29,7 +29,14 @@ router.get('/resolve', validateQuery(tenantResolveQuerySchema), async (req: Requ
     const effectiveSlug = querySlug || ctxSlug;
     const rawHost = queryHost || String(req.headers['x-forwarded-host'] || req.headers.host || '').split(':')[0].toLowerCase();
 
-    if (!effectiveSlug && !rawHost) {
+    const isSharedPlatformHost =
+      !rawHost ||
+      rawHost === 'localhost' ||
+      rawHost === '127.0.0.1' ||
+      rawHost.endsWith('.pages.dev') ||
+      rawHost.endsWith('.onrender.com');
+
+    if (!effectiveSlug && isSharedPlatformHost) {
       res.json({ tenant: null, resolvedBy: 'none' });
       return;
     }

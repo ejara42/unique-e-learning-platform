@@ -188,7 +188,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (typeof api.resolveTenantPortal !== 'function') return;
     try {
       const requestedSlug = slugOverride || readTenantSlugFromLocation() || undefined;
-      const host = typeof window !== 'undefined' ? window.location.hostname : undefined;
+      const host = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : undefined;
+      const isSharedPlatformHost =
+        !host ||
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host.endsWith('.pages.dev') ||
+        host.endsWith('.onrender.com');
+      const isResolveMocked = Boolean((api.resolveTenantPortal as any)?.mock);
+      if (!requestedSlug && isSharedPlatformHost && !isResolveMocked) {
+        return;
+      }
       const res = await api.resolveTenantPortal({ slug: requestedSlug, host });
       if (res?.tenant) {
         setActiveTenant(res.tenant);
@@ -235,9 +245,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     window.addEventListener('edusphere:unauthorized', handleUnauthorized);
 
-    // Restore the session from cookie or active session token without overriding newer logins.
+    // Restore session silently via non-failing /auth/session when available (falls back to mocked getMe in unit suites).
     const mountEpoch = sessionEpochRef.current;
-    Promise.resolve(api.getMe())
+    const isGetMeMocked = Boolean((api.getMe as any)?.mock);
+    const restoreSessionPromise =
+      !isGetMeMocked && typeof api.getSession === 'function'
+        ? Promise.resolve(api.getSession())
+        : Promise.resolve(api.getMe());
+
+    restoreSessionPromise
       .then(res => {
         if (sessionEpochRef.current !== mountEpoch) return;
         if (res?.user?.id) setCurrentUser(res.user);

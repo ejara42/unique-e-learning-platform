@@ -9,6 +9,7 @@ import {
   createCsrfToken,
   getCookieAuthToken,
   isTrustedCsrfRequest,
+  optionalAuth,
   requireAuth,
   setAuthCookie,
   AuthRequest,
@@ -199,6 +200,52 @@ router.post('/register', validateBody(registerSchema), async (req: Request, res:
   }
 });
 
+function formatSafeUserProfile(user: any) {
+  const sanitizedAuthorizedRoles: UserRole[] = user.activeRole === 'INSTRUCTOR'
+    ? ['INSTRUCTOR']
+    : user.activeRole === 'STUDENT'
+      ? ['STUDENT']
+      : user.authorizedRoles || [user.activeRole];
+
+  return {
+    id: user.id,
+    email: user.email,
+    fullName: user.fullName,
+    avatarUrl: user.avatarUrl,
+    activeRole: user.activeRole,
+    authorizedRoles: sanitizedAuthorizedRoles,
+    institutionId: user.institutionId,
+    institutionalRole: user.institutionalRole || null,
+    institutionalTitle: user.institutionalTitle || null,
+    tokenVersion: user.tokenVersion ?? 0,
+    bio: user.bio,
+  };
+}
+
+// GET /api/auth/session - Non-failing session probe for browser startup hydration (returns HTTP 200)
+router.get('/session', optionalAuth, validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!req.user?.id) {
+    res.json({ authenticated: false, user: null });
+    return;
+  }
+
+  try {
+    const user = await repo.getUserById(req.user.id);
+    if (!user) {
+      res.json({ authenticated: false, user: null });
+      return;
+    }
+
+    res.json({
+      authenticated: true,
+      user: formatSafeUserProfile(user),
+    });
+  } catch {
+    res.json({ authenticated: false, user: null });
+  }
+});
+
 // GET /api/auth/me - Authenticated User Profile
 router.get('/me', requireAuth, validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
   try {
@@ -208,26 +255,8 @@ router.get('/me', requireAuth, validateQuery(emptyQuerySchema), async (req: Auth
       return;
     }
 
-    const sanitizedAuthorizedRoles: UserRole[] = user.activeRole === 'INSTRUCTOR'
-      ? ['INSTRUCTOR']
-      : user.activeRole === 'STUDENT'
-        ? ['STUDENT']
-        : user.authorizedRoles || [user.activeRole];
-
     res.json({
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        avatarUrl: user.avatarUrl,
-        activeRole: user.activeRole,
-        authorizedRoles: sanitizedAuthorizedRoles,
-        institutionId: user.institutionId,
-        institutionalRole: (user as any).institutionalRole || null,
-        institutionalTitle: (user as any).institutionalTitle || null,
-        tokenVersion: user.tokenVersion ?? 0,
-        bio: user.bio,
-      },
+      user: formatSafeUserProfile(user),
     });
   } catch (err: any) {
     res.status(500).json({ message: 'Error retrieving profile', error: err.message });

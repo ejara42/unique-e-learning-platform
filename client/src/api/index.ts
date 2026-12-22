@@ -455,6 +455,9 @@ export const api = {
     }
     return res;
   },
+  async getSession(): Promise<{ authenticated: boolean; user: IUser | null }> {
+    return request('/auth/session');
+  },
   async getMe(): Promise<{ user: IUser }> {
     return request('/auth/me');
   },

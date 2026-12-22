@@ -401,4 +401,40 @@ describe('System-Wide Reliability & UX Upgrade Tests', () => {
     expect(notifSpy).toHaveBeenCalledTimes(1);
     expect(myCoursesSpy).not.toHaveBeenCalled();
   });
+
+  it('AppProvider restores guest session via non-failing api.getSession without calling 401 getMe', async () => {
+    const getSessionSpy = vi.spyOn(api, 'getSession').mockResolvedValue({ authenticated: false, user: null });
+    const getMeCalls: number[] = [];
+    const origGetMe = api.getMe.bind(api);
+    (api as any).getMe = async () => {
+      getMeCalls.push(1);
+      return origGetMe();
+    };
+    const origResolve = api.resolveTenantPortal.bind(api);
+    const resolveCalls: number[] = [];
+    (api as any).resolveTenantPortal = async (params: any) => {
+      resolveCalls.push(1);
+      return origResolve(params);
+    };
+
+    try {
+      render(
+        <MemoryRouter>
+          <AppProvider>
+            <div>Guest Shell</div>
+          </AppProvider>
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByText('Guest Shell')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(getSessionSpy).toHaveBeenCalledTimes(1);
+      });
+      expect(getMeCalls.length).toBe(0);
+      expect(resolveCalls.length).toBe(0);
+    } finally {
+      (api as any).getMe = origGetMe;
+      (api as any).resolveTenantPortal = origResolve;
+    }
+  });
 });

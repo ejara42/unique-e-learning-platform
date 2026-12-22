@@ -2764,6 +2764,45 @@ async function runMultiTenantHttpSuite() {
     }
   });
 
+  await test('Public Startup Endpoints: /api/auth/session returns 200 for guests/users and /api/tenants/resolve short-circuits shared Pages/Render hosts', async () => {
+    const anonSessionRes = await request(app).get('/api/auth/session');
+    assert.strictEqual(anonSessionRes.status, 200);
+    assert.strictEqual(anonSessionRes.body.authenticated, false);
+    assert.strictEqual(anonSessionRes.body.user, null);
+
+    const origGetUserById = repo.getUserById;
+    repo.getUserById = async (id: string) =>
+      id === 'user-student-alpha'
+        ? ({
+            id: 'user-student-alpha',
+            email: 'student.alpha@alpha-college.edu',
+            fullName: 'Student Alpha',
+            activeRole: 'STUDENT',
+            authorizedRoles: ['STUDENT'],
+            institutionId: 'tenant-alpha-college',
+            tokenVersion: 0,
+          } as any)
+        : null;
+
+    try {
+      const authSessionRes = await request(app)
+        .get('/api/auth/session')
+        .set('Authorization', `Bearer ${tokenStudentA}`);
+      assert.strictEqual(authSessionRes.status, 200);
+      assert.strictEqual(authSessionRes.body.authenticated, true);
+      assert.strictEqual(authSessionRes.body.user?.id, 'user-student-alpha');
+    } finally {
+      repo.getUserById = origGetUserById;
+    }
+
+    const pagesResolveRes = await request(app).get(
+      '/api/tenants/resolve?host=unique-e-learning-platform.pages.dev'
+    );
+    assert.strictEqual(pagesResolveRes.status, 200);
+    assert.strictEqual(pagesResolveRes.body.tenant, null);
+    assert.strictEqual(pagesResolveRes.body.resolvedBy, 'none');
+  });
+
   console.log('\n---------------------------------------------------------------');
   console.log(`📊 MULTI-TENANT HTTP API VERIFICATION: ${passed} OF ${total} TESTS PASSED (100%)`);
   console.log('===============================================================\n');

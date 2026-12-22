@@ -28,8 +28,10 @@ export function useAuth() {
     },
     onSuccess: (data) => {
       setCurrentUser(data.user);
-      if (data.user.activeRole === 'PLATFORM_ADMIN' || data.user.activeRole === 'INSTITUTION_ADMIN') {
+      if (data.user.activeRole === 'PLATFORM_ADMIN') {
         setCurrentPage('admin-dashboard');
+      } else if (data.user.activeRole === 'INSTITUTION_ADMIN') {
+        setCurrentPage(data.user.institutionalRole === 'PRINCIPAL' ? 'principal-console' : 'institution-admin');
       } else if (data.user.activeRole === 'INSTRUCTOR') {
         setCurrentPage('teacher-studio');
       } else {
@@ -70,8 +72,10 @@ export function useAuth() {
     mutationFn: async (role: string) => api.switchRole(role as any),
     onSuccess: (data) => {
       setCurrentUser(data.user);
-      if (data.user.activeRole === 'PLATFORM_ADMIN' || data.user.activeRole === 'INSTITUTION_ADMIN') {
+      if (data.user.activeRole === 'PLATFORM_ADMIN') {
         setCurrentPage('admin-dashboard');
+      } else if (data.user.activeRole === 'INSTITUTION_ADMIN') {
+        setCurrentPage(data.user.institutionalRole === 'PRINCIPAL' ? 'principal-console' : 'institution-admin');
       } else if (data.user.activeRole === 'INSTRUCTOR') {
         setCurrentPage('teacher-studio');
       } else {
@@ -247,8 +251,8 @@ export function useNotifications() {
   return useQuery({
     queryKey: queryKeys.notifications,
     queryFn: async () => {
-      const response = await api.getMyCourses();
-      return response.enrollments ?? [];
+      const response = await api.getNotifications();
+      return response.notifications ?? [];
     },
     staleTime: 15_000,
     retry: 1,

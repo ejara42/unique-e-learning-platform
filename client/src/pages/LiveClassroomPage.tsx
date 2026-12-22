@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { useApp } from '../context/AppContext';
+import { useSocket } from '../context/SocketContext';
 import { api } from '../api';
 import { ILiveSession } from '../types';
 import { cn } from '../lib/utils';
@@ -167,6 +168,7 @@ const MeetControlBtn: React.FC<{
 /* ─── Main Google Meet-Grade Live Classroom Page ─────────────────────────── */
 export const LiveClassroomPage: React.FC = () => {
   const { currentUser, setCurrentPage, activeLiveSessionId } = useApp();
+  const { socket, isConnected: socketConnected } = useSocket();
 
   /* Session State */
   const [liveSession, setLiveSession] = useState<ILiveSession | null>(null);
@@ -231,8 +233,25 @@ export const LiveClassroomPage: React.FC = () => {
   const hostName = liveSession?.instructorName || '';
   const currentUserId = currentUser?.id || 'self-user';
 
-  /* Group Participants List (Classroom Roster) — populated dynamically from LiveKit/session join */
+  /* Group Participants List (Classroom Roster) — populated dynamically from LiveKit/Socket session join */
   const [participants, setParticipants] = useState<Participant[]>([]);
+  const activeSessionId = liveSession?.id || activeLiveSessionId || 'live-1';
+  const latestMediaStateRef = useRef({
+    micOn: true,
+    videoOn: false,
+    screenSharing: false,
+    handRaised: false,
+    isSpeaking: false,
+  });
+  latestMediaStateRef.current = {
+    micOn,
+    videoOn,
+    screenSharing: screenShare,
+    handRaised,
+    isSpeaking: userSpeaking,
+  };
+  const chatOpenRef = useRef(false);
+  chatOpenRef.current = sidePanelOpen && activeTab === 'chat';
 
   /* ── 1. Fetch Session from Backend ── */
   useEffect(() => {
@@ -271,6 +290,110 @@ export const LiveClassroomPage: React.FC = () => {
         .catch(() => {});
     }
   }, [activeLiveSessionId, currentUser]);
+
+  /* ── 1b. Real-Time Multi-User Socket.IO Classroom Synchronization ── */
+  useEffect(() => {
+    if (!socket || !socketConnected || !liveSession?.id || !currentUser) return;
+    const sessionId = liveSession.id;
+
+    const handleRoster = (payload: { sessionId?: string; participants?: Participant[] }) => {
+      if (payload?.sessionId !== sessionId || !Array.isArray(payload.participants)) return;
+      const selfRemote = payload.participants.find((p) => p.id === currentUser.id);
+      if (selfRemote && !selfRemote.micOn && latestMediaStateRef.current.micOn) {
+        setMicOn(false);
+      }
+      setParticipants(payload.participants.filter((p) => p.id !== currentUser.id));
+    };
+
+    const handleSettings = (payload: {
+      sessionId?: string;
+      locked?: boolean;
+      allowScreenShare?: boolean;
+      allowChat?: boolean;
+    }) => {
+      if (payload?.sessionId !== sessionId) return;
+      if (typeof payload.locked === 'boolean') setIsRoomLocked(payload.locked);
+      if (typeof payload.allowScreenShare === 'boolean') setAllowParticipantScreenShare(payload.allowScreenShare);
+      if (typeof payload.allowChat === 'boolean') setAllowParticipantChat(payload.allowChat);
+    };
+
+    const handleChat = (msg: ChatMsg & { sessionId?: string; senderId?: string }) => {
+      if (msg?.sessionId && msg.sessionId !== sessionId) return;
+      setChatMessages((prev) => {
+        if (prev.some((existing) => existing.id === msg.id)) return prev;
+        return [...prev, msg];
+      });
+      if (msg.senderId !== currentUser.id && !chatOpenRef.current) {
+        setUnreadCount((c) => c + 1);
+      }
+      setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
+    };
+
+    const handleReaction = (payload: { id?: string; sessionId?: string; senderId?: string; emoji?: string }) => {
+      if (payload?.sessionId !== sessionId || !payload.emoji) return;
+      if (payload.senderId === currentUser.id) return;
+      const id = ++reactionCounter.current;
+      const left = 20 + Math.random() * 60;
+      const emoji = payload.emoji;
+      setReactionsList((prev) => [...prev, { id, emoji, left }]);
+      setTimeout(() => {
+        setReactionsList((prev) => prev.filter((r) => r.id !== id));
+      }, 2800);
+    };
+
+    const handleForceMute = (payload: { sessionId?: string }) => {
+      if (payload?.sessionId !== sessionId) return;
+      setMicOn(false);
+      toast.info('The session host muted participant microphones.');
+    };
+
+    const handleKicked = (payload: { sessionId?: string }) => {
+      if (payload?.sessionId !== sessionId) return;
+      toast.error('You were removed from this live classroom by the host.');
+      setCurrentPage('learner-dashboard');
+    };
+
+    const handleClassroomError = (payload: { sessionId?: string; message?: string }) => {
+      if (payload?.sessionId && payload.sessionId !== sessionId) return;
+      if (payload?.message) toast.error(payload.message);
+    };
+
+    socket.on('classroom:roster', handleRoster);
+    socket.on('classroom:settings', handleSettings);
+    socket.on('classroom:chat', handleChat);
+    socket.on('classroom:reaction', handleReaction);
+    socket.on('classroom:force-mute', handleForceMute);
+    socket.on('classroom:kicked', handleKicked);
+    socket.on('classroom:error', handleClassroomError);
+
+    socket.emit('classroom:join', {
+      sessionId,
+      state: latestMediaStateRef.current,
+    });
+
+    return () => {
+      socket.emit('classroom:leave', { sessionId });
+      socket.off('classroom:roster', handleRoster);
+      socket.off('classroom:settings', handleSettings);
+      socket.off('classroom:chat', handleChat);
+      socket.off('classroom:reaction', handleReaction);
+      socket.off('classroom:force-mute', handleForceMute);
+      socket.off('classroom:kicked', handleKicked);
+      socket.off('classroom:error', handleClassroomError);
+    };
+  }, [socket, socketConnected, liveSession?.id, currentUser, setCurrentPage]);
+
+  useEffect(() => {
+    if (!socket || !socketConnected || !liveSession?.id || !currentUser) return;
+    socket.emit('classroom:state-update', {
+      sessionId: liveSession.id,
+      micOn,
+      videoOn,
+      screenSharing: screenShare,
+      handRaised,
+      isSpeaking: userSpeaking,
+    });
+  }, [socket, socketConnected, liveSession?.id, currentUser, micOn, videoOn, screenShare, handRaised, userSpeaking]);
 
   /* ── 2. Real Camera Stream Handling ── */
   useEffect(() => {
@@ -469,6 +592,9 @@ export const LiveClassroomPage: React.FC = () => {
     const left = 20 + Math.random() * 60;
     setReactionsList(prev => [...prev, { id, emoji, left }]);
     setShowReactionsTray(false);
+    if (socket && socketConnected && liveSession?.id) {
+      socket.emit('classroom:reaction', { id: String(id), sessionId: liveSession.id, emoji });
+    }
     setTimeout(() => {
       setReactionsList(prev => prev.filter(r => r.id !== id));
     }, 2800);
@@ -484,20 +610,34 @@ export const LiveClassroomPage: React.FC = () => {
       return;
     }
 
+    const recipientTarget = participants.find(
+      (p) => p.id === directRecipient || p.name === directRecipient
+    );
+
     const newMsg: ChatMsg = {
-      id: `msg-${Date.now()}`,
+      id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       sender: currentUser?.fullName || 'You (Participant)',
       senderRole: role.replace('_', ' '),
       text: newMsgText.trim(),
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       isTeacher: isInstructor,
       isPrivate: directRecipient !== 'Everyone',
-      recipient: directRecipient !== 'Everyone' ? directRecipient : undefined,
+      recipient: recipientTarget ? recipientTarget.name : (directRecipient !== 'Everyone' ? directRecipient : undefined),
       isQuestion: chatMode === 'qa',
       upvotes: 0,
     };
 
     setChatMessages(prev => [...prev, newMsg]);
+    if (socket && socketConnected && liveSession?.id) {
+      socket.emit('classroom:chat', {
+        id: newMsg.id,
+        sessionId: liveSession.id,
+        text: newMsg.text,
+        isQuestion: chatMode === 'qa',
+        recipientId: recipientTarget?.id,
+        recipientName: recipientTarget?.name,
+      });
+    }
     setNewMsgText('');
     setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
   };
@@ -505,14 +645,67 @@ export const LiveClassroomPage: React.FC = () => {
   /* ── 9. Host Actions ── */
   const handleMuteAll = () => {
     setParticipants(prev => prev.map(p => (p.isHost ? p : { ...p, micOn: false, isSpeaking: false })));
+    if (socket && socketConnected && liveSession?.id) {
+      socket.emit('classroom:moderate', { sessionId: liveSession.id, action: 'MUTE_ALL' });
+    }
   };
 
   const handleRemoveParticipant = (id: string) => {
     setParticipants(prev => prev.filter(p => p.id !== id));
+    if (socket && socketConnected && liveSession?.id) {
+      socket.emit('classroom:moderate', {
+        sessionId: liveSession.id,
+        action: 'REMOVE_PARTICIPANT',
+        targetUserId: id,
+      });
+    }
   };
 
   const handleLowerHand = (id: string) => {
     setParticipants(prev => prev.map(p => (p.id === id ? { ...p, handRaised: false } : p)));
+    if (socket && socketConnected && liveSession?.id) {
+      socket.emit('classroom:moderate', {
+        sessionId: liveSession.id,
+        action: 'LOWER_HAND',
+        targetUserId: id,
+      });
+    }
+  };
+
+  const handleToggleLockRoom = () => {
+    const next = !isRoomLocked;
+    setIsRoomLocked(next);
+    if (socket && socketConnected && liveSession?.id) {
+      socket.emit('classroom:moderate', {
+        sessionId: liveSession.id,
+        action: 'LOCK_ROOM',
+        value: next,
+      });
+    }
+  };
+
+  const handleToggleParticipantScreenShare = () => {
+    const next = !allowParticipantScreenShare;
+    setAllowParticipantScreenShare(next);
+    if (socket && socketConnected && liveSession?.id) {
+      socket.emit('classroom:moderate', {
+        sessionId: liveSession.id,
+        action: 'SCREENSHARE_POLICY',
+        value: next,
+      });
+    }
+  };
+
+  const handleToggleParticipantChat = () => {
+    const next = !allowParticipantChat;
+    setAllowParticipantChat(next);
+    if (socket && socketConnected && liveSession?.id) {
+      socket.emit('classroom:moderate', {
+        sessionId: liveSession.id,
+        action: 'CHAT_POLICY',
+        value: next,
+      });
+    }
   };
 
   const handleToggleRecording = async () => {
@@ -969,13 +1162,11 @@ export const LiveClassroomPage: React.FC = () => {
                         className="bg-[#2D2E30] text-[#E8EAED] border border-[#3C4043] rounded-md px-2 py-0.5 text-xs outline-none"
                       >
                         <option value="Everyone">Everyone</option>
-                        {participants
-                          .filter((p) => p.isHost)
-                          .map((p) => (
-                            <option key={p.id} value={p.name}>
-                              {p.name} (Host)
-                            </option>
-                          ))}
+                        {participants.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}{p.isHost ? ' (Host)' : ''}
+                          </option>
+                        ))}
                       </select>
                     </div>
 
@@ -1118,7 +1309,7 @@ export const LiveClassroomPage: React.FC = () => {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setIsRoomLocked((l) => !l)}
+                        onClick={handleToggleLockRoom}
                         className={cn(
                           'px-3 py-1.5 rounded-lg border-0 text-white font-bold text-xs cursor-pointer transition-colors',
                           isRoomLocked ? 'bg-[#EA4335]' : 'bg-[#3C4043] hover:bg-[#4E5357]'
@@ -1136,7 +1327,7 @@ export const LiveClassroomPage: React.FC = () => {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setAllowParticipantScreenShare((s) => !s)}
+                        onClick={handleToggleParticipantScreenShare}
                         className={cn(
                           'px-3 py-1.5 rounded-lg border-0 text-white font-bold text-xs cursor-pointer transition-colors',
                           allowParticipantScreenShare ? 'bg-[#1E8E3E]' : 'bg-[#3C4043] hover:bg-[#4E5357]'
@@ -1154,7 +1345,7 @@ export const LiveClassroomPage: React.FC = () => {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setAllowParticipantChat((c) => !c)}
+                        onClick={handleToggleParticipantChat}
                         className={cn(
                           'px-3 py-1.5 rounded-lg border-0 text-white font-bold text-xs cursor-pointer transition-colors',
                           allowParticipantChat ? 'bg-[#1E8E3E]' : 'bg-[#3C4043] hover:bg-[#4E5357]'
@@ -1218,7 +1409,7 @@ export const LiveClassroomPage: React.FC = () => {
         {/* Left Info: Meeting Code */}
         <div className="hidden lg:flex items-center gap-2.5 min-w-[160px]">
           <div className="text-sm font-bold text-[#E8EAED]">
-            {liveSession?.id || 'edu-meet-live'}
+            {activeSessionId}
           </div>
           <span className="text-[#5F6368]">|</span>
           <div className="flex items-center gap-1 text-[#81C995] text-xs font-semibold">

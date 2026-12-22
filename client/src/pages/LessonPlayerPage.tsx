@@ -57,6 +57,7 @@ export const LessonPlayerPage: React.FC = () => {
   }, [selectedCourseId]);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const autoCompletedRef = useRef<Set<string>>(new Set());
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [completedLessons, setCompletedLessons] = useState<Record<string, boolean>>({});
   const [isTheaterMode, setIsTheaterMode] = useState<boolean>(false);
@@ -131,13 +132,28 @@ export const LessonPlayerPage: React.FC = () => {
       .getChaptersQuizProgress(resolvedCourseId)
       .then((res) => {
         const map: Record<string, any> = {};
-        (res?.chapters || []).forEach((ch) => {
-          map[ch.moduleId] = ch;
+        (res?.chapters || []).forEach((ch: any) => {
+          const nested = ch?.quiz;
+          map[ch.moduleId] = {
+            ...ch,
+            quizId: ch.quizId ?? nested?.id ?? null,
+            quizTitle: ch.quizTitle ?? nested?.title ?? null,
+            quizMode: ch.quizMode ?? nested?.quizMode ?? null,
+            passed: ch.passed ?? nested?.passed ?? false,
+            attemptsUsed: ch.attemptsUsed ?? nested?.attemptsUsed ?? 0,
+            maxAttempts: ch.maxAttempts ?? nested?.maxAttempts ?? 3,
+            bestScorePct: ch.bestScorePct ?? nested?.bestScorePct ?? null,
+            lockReason:
+              ch.lockReason ??
+              (ch.locked
+                ? 'Complete and pass the mandatory quiz in the previous chapter to unlock this chapter.'
+                : undefined),
+          };
         });
         setChapterQuizStatuses(map);
       })
       .catch(() => undefined);
-  }, [selectedCourseId, course?.id]);
+  }, [resolvedCourseId, course?.id]);
 
   const lessons: ILesson[] = useMemo(() => {
     if (!course) return [];
@@ -176,10 +192,15 @@ export const LessonPlayerPage: React.FC = () => {
     return map;
   }, [course]);
 
-  // Mark lesson progress on first view
+  // Auto-mark reading (DOCUMENT) lessons once viewed; VIDEO completes onEnded or explicit button, QUIZ on assessment completion
   useEffect(() => {
     if (!resolvedCourseId || !lesson || accessDeniedMessage) return;
+    if (lesson.contentType !== 'DOCUMENT') return;
     if (completedLessons[lesson.id]) return;
+
+    const attemptKey = `${resolvedCourseId}:${lesson.id}`;
+    if (autoCompletedRef.current.has(attemptKey)) return;
+    autoCompletedRef.current.add(attemptKey);
 
     api.updateProgress(resolvedCourseId, lesson.id)
       .then(() => {
@@ -188,7 +209,7 @@ export const LessonPlayerPage: React.FC = () => {
       .catch(() => {
         // Keep locked or denied lessons unmarked on backend failure
       });
-  }, [resolvedCourseId, lesson, completedLessons, accessDeniedMessage]);
+  }, [resolvedCourseId, lesson?.id, lesson?.contentType, accessDeniedMessage]);
 
   const lessonIndex = Math.max(0, lessons.findIndex(item => item.id === lesson?.id));
   const completedCount = lessons.filter(item => completedLessons[item.id]).length;
@@ -631,7 +652,21 @@ export const LessonPlayerPage: React.FC = () => {
               </div>
 
               {/* Navigation Pagination Buttons */}
-              <div className="flex items-center gap-2.5 self-end sm:self-auto">
+              <div className="flex items-center gap-2.5 self-end sm:self-auto flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleVideoEnded}
+                  disabled={Boolean(completedLessons[lesson.id])}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all border',
+                    completedLessons[lesson.id]
+                      ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 cursor-default'
+                      : 'bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white cursor-pointer active:scale-95'
+                  )}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {completedLessons[lesson.id] ? 'Completed ✓' : 'Mark Complete'}
+                </button>
                 <button
                   disabled={!previousLesson}
                   onClick={() => handleNavigateLesson(previousLesson)}

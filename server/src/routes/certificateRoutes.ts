@@ -33,7 +33,7 @@ router.get('/:code/pdf', validateParams(certificateCodeParamsSchema), validateQu
     }
 
     const tenant = certificate.tenantId ? await repo.getTenantById(certificate.tenantId).catch(() => null) : null;
-    const tenantOrigin = tenant?.domains?.[0] ? `https://${tenant.domains[0]}` : config.apiBaseUrl;
+    const tenantOrigin = tenant?.domains?.[0] ? `https://${tenant.domains[0]}` : config.frontendUrl;
     const verifyUrl = certificate.qrCodeData || `${tenantOrigin}/verify/${certificate.certificateNumber}`;
 
     const pdfBuffer = await generateCertificatePdfBuffer({

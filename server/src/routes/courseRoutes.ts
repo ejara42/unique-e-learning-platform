@@ -5,8 +5,9 @@ import { repo } from '../data/dbRepository';
 import { cacheService } from '../cache/cacheService';
 import { requireAuth, requireRole, optionalAuth, AuthRequest } from '../middleware/auth';
 import { ICourse, IEnrollment } from '../types';
-import { CourseReviewModel, CourseAnnouncementModel, CourseModel, EnrollmentModel, CertificateModel, SubmissionModel, AssessmentModel, LiveSessionModel } from '../models';
+import { CourseReviewModel, CourseAnnouncementModel, CourseModel, EnrollmentModel, CertificateModel, SubmissionModel, AssessmentModel, AssessmentAttemptModel, LiveSessionModel } from '../models';
 import { eventBus } from '../events/eventBus';
+import { searchService } from '../search/searchService';
 import { DISALLOWED_PRIMARY_COURSE_REGEX, isDisallowedPrimaryCourse } from '../services/primaryScopeCleanup';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
 import {
@@ -311,6 +312,16 @@ router.get('/:id/learn', requireAuth, validateParams(identifierParamsSchema), va
   }
 });
 
+function computeCourseDurationHours(modules?: any[]): number {
+  if (!Array.isArray(modules) || modules.length === 0) return 0;
+  const totalMinutes = modules.reduce((acc, mod) => {
+    const lessons = Array.isArray(mod?.lessons) ? mod.lessons : [];
+    const modMins = lessons.reduce((lAcc: number, les: any) => lAcc + (Number(les?.durationMinutes) || 0), 0);
+    return acc + modMins;
+  }, 0);
+  return Math.max(0, Math.round((totalMinutes / 60) * 10) / 10);
+}
+
 // POST /api/courses - Course Builder 4-Step Wizard (Mockup 6)
 router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateBody(createCourseSchema), async (req: AuthRequest, res: Response) => {
   try {
@@ -351,7 +362,7 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
       description: description || '',
       category,
       level: level || 'All Levels',
-      durationHours: 0,
+      durationHours: computeCourseDurationHours(modules),
       instructorId: req.user?.id || '',
       instructorName: req.user?.fullName || '',
       thumbnailUrl: typeof thumbnailUrl === 'string' ? thumbnailUrl : '',
@@ -412,11 +423,18 @@ router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', '
     if (typeof updates.description === 'string' && !updates.tagline) {
       updates.tagline = updates.description.slice(0, 100);
     }
+    if (Array.isArray(updates.modules)) {
+      updates.durationHours = computeCourseDurationHours(updates.modules);
+    }
 
     const updatedCourse = await repo.updateCourse(course.id, updates);
     await cacheService.invalidateByTag('courses:catalog');
     await cacheService.invalidateByTag(`course:${course.id}`);
-    eventBus.publish('COURSE_UPDATED', course.id, updatedCourse);
+    eventBus.publish('COURSE_UPDATED', course.id, {
+      courseId: course.id,
+      updates,
+      course: updatedCourse,
+    });
 
     res.json({
       message: 'Course updated successfully',
@@ -450,6 +468,8 @@ router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN'
       await Promise.all([
         EnrollmentModel.deleteMany({ courseId: course.id }),
         AssessmentModel.deleteMany({ courseId: course.id }),
+        SubmissionModel.deleteMany({ courseId: course.id }),
+        AssessmentAttemptModel.deleteMany({ courseId: course.id }),
         LiveSessionModel.deleteMany({ courseId: course.id }),
         CourseReviewModel.deleteMany({ courseId: course.id }),
         CourseAnnouncementModel.deleteMany({ courseId: course.id }),
@@ -459,6 +479,7 @@ router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN'
     }
     await cacheService.invalidateByTag('courses:catalog');
     await cacheService.invalidateByTag(`course:${course.id}`);
+    await searchService.deleteCourse(course.id);
     eventBus.publish('COURSE_DELETED', course.id, { courseId: course.id });
 
     res.json({
@@ -510,6 +531,41 @@ router.post('/:id/enroll', requireAuth, validateParams(identifierParamsSchema), 
     const alreadyEnrolled = existing.find(e => e.courseId === course.id);
 
     if (alreadyEnrolled) {
+      if (['CANCELLED', 'EXPIRED'].includes(alreadyEnrolled.status)) {
+        const reactivatedAt = new Date().toISOString();
+        let reactivated: any = null;
+        if (repo.isMongoActive() && typeof EnrollmentModel.findOneAndUpdate === 'function') {
+          reactivated = await EnrollmentModel.findOneAndUpdate(
+            { id: alreadyEnrolled.id },
+            { $set: { status: 'ENROLLED', enrolledAt: reactivatedAt } },
+            { new: true }
+          ).lean().catch(() => null);
+        }
+        if (!reactivated) {
+          reactivated = { ...alreadyEnrolled, status: 'ENROLLED', enrolledAt: reactivatedAt };
+        }
+        eventBus.publish('COURSE_ENROLLED', reactivated.id, {
+          enrollmentId: reactivated.id,
+          courseId: course.id,
+          learnerId,
+          courseTitle: course.title,
+          enrolledAt: reactivated.enrolledAt || reactivatedAt,
+        });
+        res.status(201).json({
+          message: 'Enrollment reactivated!',
+          enrollment: reactivated,
+        });
+        return;
+      }
+
+      if (alreadyEnrolled.status === 'REJECTED') {
+        res.status(403).json({
+          message: 'Your previous enrollment request for this curriculum was declined.',
+          enrollment: alreadyEnrolled,
+        });
+        return;
+      }
+
       res.json({ message: 'Already enrolled in this course', enrollment: alreadyEnrolled });
       return;
     }
@@ -652,13 +708,20 @@ router.post('/:id/reviews', requireAuth, validateParams(identifierParamsSchema),
       return;
     }
 
-    // Verify student is actually enrolled in the course
+    // Verify student holds an active or completed enrollment in the course
+    const eligibleReviewStatuses = ['ENROLLED', 'ACTIVE', 'COMPLETED'];
     let isEnrolled: any = null;
     if (repo.isMongoActive()) {
-      isEnrolled = await EnrollmentModel.findOne({ courseId, learnerId: userId });
+      isEnrolled = await EnrollmentModel.findOne({
+        courseId,
+        learnerId: userId,
+        status: { $in: eligibleReviewStatuses },
+      });
     } else {
       const enrollments = await repo.getEnrollmentsByLearner(userId || '');
-      isEnrolled = enrollments.find(e => e.courseId === courseId);
+      isEnrolled = enrollments.find(
+        e => e.courseId === courseId && eligibleReviewStatuses.includes(e.status)
+      );
     }
     if (!isEnrolled && req.user?.activeRole !== 'PLATFORM_ADMIN') {
       res.status(403).json({ message: 'Only enrolled scholars can submit course reviews' });
@@ -674,15 +737,24 @@ router.post('/:id/reviews', requireAuth, validateParams(identifierParamsSchema),
       return;
     }
 
-    const review = await CourseReviewModel.create({
-      id: `rev-${uuidv4().slice(0, 8)}`,
-      courseId,
-      userId,
-      userName,
-      rating: Number(rating),
-      comment: comment.trim(),
-      createdAt: new Date().toISOString(),
-    });
+    let review: any;
+    try {
+      review = await CourseReviewModel.create({
+        id: `rev-${uuidv4().slice(0, 8)}`,
+        courseId,
+        userId,
+        userName,
+        rating: Number(rating),
+        comment: comment.trim(),
+        createdAt: new Date().toISOString(),
+      });
+    } catch (createErr: any) {
+      if (createErr?.code === 11000) {
+        res.status(409).json({ message: 'You have already submitted a review for this curriculum' });
+        return;
+      }
+      throw createErr;
+    }
 
     // Dispatch asynchronous event to decoupled event bus for rating recalculation & search indexing
     eventBus.publish('REVIEW_SUBMITTED', courseId, {

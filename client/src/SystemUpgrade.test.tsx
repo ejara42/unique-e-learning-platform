@@ -8,6 +8,8 @@ import { CourseDetailPage } from './pages/CourseDetailPage';
 import { LessonPlayerPage } from './pages/LessonPlayerPage';
 import { TenantCustomizationPanel } from './components/admin/TenantCustomizationPanel';
 import { AiTutorPanel } from './components/ai/AiTutorPanel';
+import { LiveClassroomPage } from './pages/LiveClassroomPage';
+import { useNotifications } from './hooks/useData';
 import { api, setSessionToken, clearSessionToken } from './api';
 
 describe('System-Wide Reliability & UX Upgrade Tests', () => {
@@ -269,5 +271,134 @@ describe('System-Wide Reliability & UX Upgrade Tests', () => {
         }),
       })
     );
+  });
+
+  it('LessonPlayerPage normalizes nested chapter quiz objects and waits for explicit Mark Complete on VIDEO lessons', async () => {
+    vi.spyOn(api, 'getMe').mockResolvedValue({
+      user: {
+        id: 'stu-vid-1',
+        fullName: 'Samuel Tadesse',
+        email: 'samuel@uni.edu',
+        activeRole: 'STUDENT',
+        authorizedRoles: ['STUDENT'],
+      } as any,
+    });
+    vi.spyOn(api, 'resolveTenantPortal').mockResolvedValue({ tenant: null, resolvedBy: 'none' });
+    vi.spyOn(api, 'getCourseProtectedLearn').mockResolvedValue({
+      course: {
+        id: 'course-vid-1',
+        title: 'Operating Systems Kernel Lab',
+        tagline: 'Scheduling and virtual memory',
+        instructorName: 'Dr. Bereket',
+        institutionName: 'Tech Institute',
+        modules: [
+          {
+            id: 'mod-v1',
+            title: 'Process Scheduling',
+            order: 1,
+            lessons: [
+              {
+                id: 'les-vid-1',
+                title: 'Preemptive Multitasking Lecture',
+                order: 1,
+                contentType: 'VIDEO',
+                durationMinutes: 18,
+              },
+            ],
+          },
+        ],
+      } as any,
+      enrollment: {
+        id: 'enr-vid-1',
+        courseId: 'course-vid-1',
+        learnerId: 'stu-vid-1',
+        status: 'ACTIVE',
+        completedLessonIds: [],
+        progressPercentage: 0,
+      } as any,
+    });
+    vi.spyOn(api, 'getChaptersQuizProgress').mockResolvedValue({
+      chapters: [
+        {
+          moduleId: 'mod-v1',
+          locked: false,
+          quiz: {
+            id: 'quiz-nested-v1',
+            title: 'Scheduling Mastery Quiz',
+            quizMode: 'MANDATORY',
+            passed: false,
+          },
+        },
+      ],
+    } as any);
+    const updateProgressSpy = vi.spyOn(api, 'updateProgress').mockResolvedValue({ enrollment: {} as any });
+
+    sessionStorage.setItem('edusphere_active_course_id', 'course-vid-1');
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    render(
+      <MemoryRouter initialEntries={['/lessons/les-vid-1']}>
+        <AppProvider>
+          <QueryClientProvider client={qc}>
+            <LessonPlayerPage />
+          </QueryClientProvider>
+        </AppProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/Scheduling Mastery Quiz/i)).toBeInTheDocument();
+    expect(updateProgressSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Mark Complete$/i }));
+    await waitFor(() => {
+      expect(updateProgressSpy).toHaveBeenCalledWith('course-vid-1', 'les-vid-1');
+    });
+  });
+
+  it('useNotifications queries api.getNotifications and LiveClassroomPage renders room controls cleanly', async () => {
+    vi.spyOn(api, 'getMe').mockRejectedValue(new Error('No session'));
+    vi.spyOn(api, 'resolveTenantPortal').mockResolvedValue({ tenant: null, resolvedBy: 'none' });
+    const notifSpy = vi.spyOn(api, 'getNotifications').mockResolvedValue({
+      notifications: [
+        {
+          id: 'notif-1',
+          userId: 'stu-1',
+          type: 'ASSESSMENT_GRADED',
+          title: 'Midterm Graded',
+          message: 'Your grade has been published.',
+          read: false,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    } as any);
+    const myCoursesSpy = vi.spyOn(api, 'getMyCourses').mockResolvedValue({ enrollments: [] });
+    vi.spyOn(api, 'getLiveSessions').mockResolvedValue({ sessions: [] });
+
+    const NotificationProbe: React.FC = () => {
+      const { data = [] } = useNotifications();
+      return (
+        <div>
+          {(data as any[]).map((n) => (
+            <span key={n.id}>{n.title}</span>
+          ))}
+        </div>
+      );
+    };
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MemoryRouter>
+        <AppProvider>
+          <QueryClientProvider client={qc}>
+            <NotificationProbe />
+            <LiveClassroomPage />
+          </QueryClientProvider>
+        </AppProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Midterm Graded')).toBeInTheDocument();
+    expect(notifSpy).toHaveBeenCalledTimes(1);
+    expect(myCoursesSpy).not.toHaveBeenCalled();
   });
 });

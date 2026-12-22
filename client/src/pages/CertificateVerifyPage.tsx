@@ -60,7 +60,9 @@ const QrImage: React.FC<{ data: string; size?: number }> = ({ data, size = 100 }
 
   useEffect(() => {
     let active = true;
-    QRCode.toDataURL(data || 'https://edusphere.io/verify', {
+    const defaultVerifyUrl =
+      typeof window !== 'undefined' ? `${window.location.origin}/verify` : 'https://edusphere.io/verify';
+    QRCode.toDataURL(data || defaultVerifyUrl, {
       width: size * 2,
       margin: 1,
       color: { dark: '#1E293B', light: '#FFFFFF' },

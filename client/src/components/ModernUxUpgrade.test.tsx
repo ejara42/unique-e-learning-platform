@@ -155,6 +155,6 @@ describe('Modern UI & Smart UX Upgrade Suite', () => {
 
     expect(await screen.findByText(/Up Next in Your Curriculum/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Resume Curriculum/i })).toBeInTheDocument();
-    expect(screen.getByText(/65% Complete/i)).toBeInTheDocument();
+    expect(screen.getByText('65% Complete')).toBeInTheDocument();
   });
 });

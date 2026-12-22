@@ -10,6 +10,11 @@ export interface CourseCreatedPayload extends ICourse {}
 export interface CourseUpdatedPayload {
   courseId: string;
   updates: Partial<ICourse>;
+  course?: ICourse | null;
+}
+
+export interface CourseDeletedPayload {
+  courseId: string;
 }
 
 export interface ReviewSubmittedPayload {
@@ -52,14 +57,38 @@ export function registerCourseSubscribers(): void {
   // COURSE_UPDATED
   eventBus.subscribe<CourseUpdatedPayload>('COURSE_UPDATED', async (event: DomainEvent<CourseUpdatedPayload>) => {
     try {
-      const { courseId, updates } = event.payload;
+      const { courseId, updates, course } = event.payload || ({} as CourseUpdatedPayload);
+      if (!courseId || !updates) return;
       await cacheService.invalidateByTag('courses:catalog');
       await cacheService.invalidateByTag(`course:${courseId}`);
+
+      if (updates.isPublished === true && course) {
+        await searchService.indexCourse({
+          id: course.id,
+          title: course.title,
+          slug: course.slug,
+          category: course.category,
+          level: course.level,
+          instructorName: course.instructorName,
+          institutionName: course.institutionName || 'EduSphere Academy',
+          price: course.price,
+          rating: course.rating,
+          ratingCount: course.ratingCount,
+          durationHours: course.durationHours,
+          tags: course.learningOutcomes || [],
+          isPublished: true,
+          visibility: course.visibility,
+          tenantId: course.tenantId || null,
+        });
+        return;
+      }
 
       await searchService.updateCourse(courseId, {
         ...(updates.title && { title: updates.title }),
         ...(updates.category && { category: updates.category }),
         ...(updates.level && { level: updates.level }),
+        ...(updates.visibility && { visibility: updates.visibility }),
+        ...(typeof updates.durationHours === 'number' && { durationHours: updates.durationHours }),
         ...(typeof updates.price === 'number' && { price: updates.price }),
         ...(typeof updates.rating === 'number' && { rating: updates.rating }),
         ...(typeof updates.ratingCount === 'number' && { ratingCount: updates.ratingCount }),
@@ -67,6 +96,19 @@ export function registerCourseSubscribers(): void {
       });
     } catch (err: any) {
       console.error(`[CourseSubscriber Error - COURSE_UPDATED]`, err?.message || err);
+    }
+  });
+
+  // COURSE_DELETED
+  eventBus.subscribe<CourseDeletedPayload>('COURSE_DELETED', async (event: DomainEvent<CourseDeletedPayload>) => {
+    try {
+      const courseId = event.payload?.courseId;
+      if (!courseId) return;
+      await cacheService.invalidateByTag('courses:catalog');
+      await cacheService.invalidateByTag(`course:${courseId}`);
+      await searchService.deleteCourse(courseId);
+    } catch (err: any) {
+      console.error(`[CourseSubscriber Error - COURSE_DELETED]`, err?.message || err);
     }
   });
 

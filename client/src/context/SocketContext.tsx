@@ -5,6 +5,7 @@ import { api, getSessionToken, getSocketBaseUrl } from '../api';
 import { useApp } from './AppContext';
 
 interface SocketContextType {
+  socket: Socket | null;
   notifications: INotification[];
   unreadCount: number;
   isConnected: boolean;
@@ -19,6 +20,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const { currentUser } = useApp();
   const [notifications, setNotifications] = useState<INotification[]>([]);
   const [isConnected, setIsConnected] = useState(false);
+  const [socketState, setSocketState] = useState<Socket | null>(null);
   const socketRef = useRef<Socket | null>(null);
 
   const refreshNotifications = useCallback(async () => {
@@ -42,6 +44,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         socketRef.current.disconnect();
         socketRef.current = null;
       }
+      setSocketState(null);
       return;
     }
 
@@ -68,8 +71,10 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
 
       socketRef.current = socket;
+      setSocketState(socket);
     } catch {
       setIsConnected(false);
+      setSocketState(null);
     }
 
     return () => {
@@ -77,6 +82,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         socket.disconnect();
       }
       socketRef.current = null;
+      setSocketState(null);
       setIsConnected(false);
     };
   }, [currentUser, refreshNotifications]);
@@ -108,6 +114,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   return (
     <SocketContext.Provider
       value={{
+        socket: socketState,
         notifications,
         unreadCount,
         isConnected,
@@ -125,6 +132,7 @@ export const useSocket = () => {
   const ctx = useContext(SocketContext);
   if (!ctx) {
     return {
+      socket: null,
       notifications: [],
       unreadCount: 0,
       isConnected: false,

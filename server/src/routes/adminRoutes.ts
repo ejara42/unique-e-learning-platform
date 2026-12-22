@@ -260,10 +260,26 @@ router.get('/enrollments', requireAuth, requireRole('PLATFORM_ADMIN', 'INSTITUTI
     if (courseIdFilter) filter.courseId = courseIdFilter;
     if (statusFilter && statusFilter !== 'ALL') filter.status = statusFilter;
 
-    const enrollments = await EnrollmentModel.find(filter).sort({ enrolledAt: -1 }).limit(200).lean();
+    const rawPage = typeof req.query.page === 'string' ? parseInt(req.query.page, 10) : 1;
+    const rawLimit = typeof req.query.limit === 'string' ? parseInt(req.query.limit, 10) : 200;
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 500) : 200;
+    const skip = (page - 1) * limit;
+
+    const queryChain: any = EnrollmentModel.find(filter).sort({ enrolledAt: -1 });
+    const skippedChain: any = typeof queryChain.skip === 'function' ? queryChain.skip(skip) : queryChain;
+    const limitedChain: any = typeof skippedChain.limit === 'function' ? skippedChain.limit(limit) : skippedChain;
+    const enrollments = await limitedChain.lean();
+    const total =
+      typeof (EnrollmentModel as any).countDocuments === 'function'
+        ? await EnrollmentModel.countDocuments(filter).catch(() => enrollments.length)
+        : enrollments.length;
 
     if (enrollments.length === 0) {
-      res.json({ enrollments });
+      res.json({
+        enrollments,
+        pagination: { page, limit, total, hasMore: false },
+      });
       return;
     }
 
@@ -288,7 +304,15 @@ router.get('/enrollments', requireAuth, requireRole('PLATFORM_ADMIN', 'INSTITUTI
       course: e.course || coursesById.get(e.courseId) || null,
     }));
 
-    res.json({ enrollments: hydrated });
+    res.json({
+      enrollments: hydrated,
+      pagination: {
+        page,
+        limit,
+        total,
+        hasMore: skip + hydrated.length < total,
+      },
+    });
   } catch (err: any) {
     res.status(500).json({ message: 'Failed to list enrollments', error: err.message });
   }

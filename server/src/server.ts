@@ -105,6 +105,7 @@ const apiMutationRateLimiter = createWindowRateLimiter(
 );
 
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 app.use((req, res, next) => {
   const incomingRequestId = typeof req.headers['x-request-id'] === 'string' && /^[A-Za-z0-9._-]{4,64}$/.test(req.headers['x-request-id'])
     ? req.headers['x-request-id']

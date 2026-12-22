@@ -2515,6 +2515,255 @@ async function runMultiTenantHttpSuite() {
     }
   });
 
+  await test('Chapter Quiz Progress Contract: Returns both nested quiz metadata and flat fields + lockReason', async () => {
+    const { SubmissionModel } = await import('../../src/models');
+    const origGetCourseById = repo.getCourseById;
+    const origGetAssessments = repo.getAssessmentsByCourseId;
+    const origSubFind = (SubmissionModel as any).find;
+
+    repo.getCourseById = async () => ({
+      id: 'course-chapters-contract',
+      title: 'Distributed Algorithms',
+      tenantId: 'tenant-alpha-college',
+      modules: [
+        { id: 'mod-c1', title: 'Foundations', order: 1, lessons: [] },
+        { id: 'mod-c2', title: 'Consensus', order: 2, lessons: [] },
+      ],
+    } as any);
+    repo.getAssessmentsByCourseId = async () => ([
+      {
+        id: 'quiz-c1',
+        courseId: 'course-chapters-contract',
+        moduleId: 'mod-c1',
+        title: 'Module 1 Gate',
+        quizMode: 'MANDATORY',
+        passingScorePct: 70,
+        maxAttempts: 3,
+        totalMarks: 20,
+        questions: [],
+      } as any,
+    ]);
+    (SubmissionModel as any).find = () => ({
+      lean: async () => [],
+    });
+
+    try {
+      const res = await request(app)
+        .get('/api/assessments/course/course-chapters-contract/chapters-progress')
+        .set('Authorization', `Bearer ${tokenStudentA}`);
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.chapters.length, 2);
+      assert.strictEqual(res.body.chapters[0].quiz?.id, 'quiz-c1');
+      assert.strictEqual(res.body.chapters[0].quizId, 'quiz-c1');
+      assert.strictEqual(res.body.chapters[0].quizTitle, 'Module 1 Gate');
+      assert.strictEqual(res.body.chapters[0].locked, false);
+      assert.strictEqual(res.body.chapters[1].locked, true);
+      assert(String(res.body.chapters[1].lockReason || '').includes('Module 1 Gate'));
+    } finally {
+      repo.getCourseById = origGetCourseById;
+      repo.getAssessmentsByCourseId = origGetAssessments;
+      (SubmissionModel as any).find = origSubFind;
+    }
+  });
+
+  await test('Free Course Re-Enrollment & Review Eligibility: Reactivates CANCELLED enrollment and blocks inactive learner reviews', async () => {
+    const { EnrollmentModel, CourseReviewModel } = await import('../../src/models');
+    const origGetCourseById = repo.getCourseById;
+    const origGetEnrollments = repo.getEnrollmentsByLearner;
+    const origEnrollFindOne = (EnrollmentModel as any).findOne;
+    const origEnrollFindUpdate = (EnrollmentModel as any).findOneAndUpdate;
+    const origReviewFindOne = (CourseReviewModel as any).findOne;
+
+    repo.getCourseById = async () => ({
+      id: 'course-free-reenroll',
+      title: 'Public Free Seminar',
+      isPublished: true,
+      price: 0,
+      visibility: 'PUBLIC',
+      tenantId: 'tenant-alpha-college',
+      modules: [],
+    } as any);
+    repo.getEnrollmentsByLearner = async () => ([
+      {
+        id: 'enr-cancelled-1',
+        courseId: 'course-free-reenroll',
+        learnerId: 'user-student-alpha',
+        status: 'CANCELLED',
+        enrolledAt: '2026-01-01T00:00:00.000Z',
+        progressPercentage: 10,
+        completedLessonIds: [],
+      },
+    ]);
+    (EnrollmentModel as any).findOne = async (query: any) => {
+      if (query?.status?.$in) return null;
+      return { id: 'enr-cancelled-1', status: 'CANCELLED' };
+    };
+    (EnrollmentModel as any).findOneAndUpdate = (_q: any, update: any) => ({
+      lean: async () => ({
+        id: 'enr-cancelled-1',
+        courseId: 'course-free-reenroll',
+        learnerId: 'user-student-alpha',
+        status: update?.$set?.status || 'ENROLLED',
+        enrolledAt: update?.$set?.enrolledAt || new Date().toISOString(),
+        progressPercentage: 10,
+        completedLessonIds: [],
+      }),
+    });
+    (CourseReviewModel as any).findOne = async () => null;
+
+    try {
+      const reviewRes = await request(app)
+        .post('/api/courses/course-free-reenroll/reviews')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ rating: 5, comment: 'Attempting review while cancelled' });
+      assert.strictEqual(reviewRes.status, 403, 'CANCELLED enrollment must not be allowed to post a course review');
+
+      const reenrollRes = await request(app)
+        .post('/api/courses/course-free-reenroll/enroll')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({});
+      assert.strictEqual(reenrollRes.status, 201);
+      assert.strictEqual(reenrollRes.body.enrollment?.status, 'ENROLLED');
+    } finally {
+      repo.getCourseById = origGetCourseById;
+      repo.getEnrollmentsByLearner = origGetEnrollments;
+      (EnrollmentModel as any).findOne = origEnrollFindOne;
+      (EnrollmentModel as any).findOneAndUpdate = origEnrollFindUpdate;
+      (CourseReviewModel as any).findOne = origReviewFindOne;
+    }
+  });
+
+  await test('Admin Enrollments Pagination: Respects page & limit query params and returns pagination metadata', async () => {
+    const { EnrollmentModel } = await import('../../src/models');
+    const origFind = (EnrollmentModel as any).find;
+    const origCount = (EnrollmentModel as any).countDocuments;
+    const origUserFind = (UserModel as any).find;
+    const origCourseFind = (CourseModel as any).find;
+
+    let capturedSkip = 0;
+    let capturedLimit = 0;
+    (EnrollmentModel as any).find = () => ({
+      sort: () => ({
+        skip: (s: number) => {
+          capturedSkip = s;
+          return {
+            limit: (l: number) => {
+              capturedLimit = l;
+              return {
+                lean: async () => [
+                  {
+                    id: 'enr-pg-6',
+                    courseId: 'c-pg-1',
+                    learnerId: 'u-pg-1',
+                    status: 'ENROLLED',
+                    enrolledAt: '2026-02-01T00:00:00.000Z',
+                  },
+                ],
+              };
+            },
+          };
+        },
+      }),
+    });
+    (EnrollmentModel as any).countDocuments = async () => 12;
+    (UserModel as any).find = () => ({
+      select: () => ({ lean: async () => [{ id: 'u-pg-1', fullName: 'Scholar Six', email: 's6@alpha.edu' }] }),
+    });
+    (CourseModel as any).find = () => ({
+      select: () => ({ lean: async () => [{ id: 'c-pg-1', title: 'Linear Algebra' }] }),
+    });
+
+    try {
+      const res = await request(app)
+        .get('/api/admin/enrollments?page=2&limit=5')
+        .set('Authorization', `Bearer ${tokenAdminA}`);
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(capturedSkip, 5);
+      assert.strictEqual(capturedLimit, 5);
+      assert.strictEqual(res.body.pagination?.page, 2);
+      assert.strictEqual(res.body.pagination?.limit, 5);
+      assert.strictEqual(res.body.pagination?.total, 12);
+      assert.strictEqual(res.body.pagination?.hasMore, true);
+    } finally {
+      (EnrollmentModel as any).find = origFind;
+      (EnrollmentModel as any).countDocuments = origCount;
+      (UserModel as any).find = origUserFind;
+      (CourseModel as any).find = origCourseFind;
+    }
+  });
+
+  await test('Course Delete Search Cleanup: Removing a course purges it from enterprise search index immediately', async () => {
+    const { searchService } = await import('../../src/search/searchService');
+    const { EnrollmentModel, AssessmentModel, SubmissionModel, AssessmentAttemptModel, LiveSessionModel, CourseReviewModel, CourseAnnouncementModel } =
+      await import('../../src/models');
+
+    const origGetCourseById = repo.getCourseById;
+    const origDeleteCourse = repo.deleteCourse;
+    const origDelEnroll = (EnrollmentModel as any).deleteMany;
+    const origDelAssess = (AssessmentModel as any).deleteMany;
+    const origDelSub = (SubmissionModel as any).deleteMany;
+    const origDelAtt = (AssessmentAttemptModel as any).deleteMany;
+    const origDelLive = (LiveSessionModel as any).deleteMany;
+    const origDelRev = (CourseReviewModel as any).deleteMany;
+    const origDelAnn = (CourseAnnouncementModel as any).deleteMany;
+
+    await searchService.indexCourse({
+      id: 'course-del-search',
+      title: 'UniqueQuantumTopology Course',
+      slug: 'unique-quantum-topology',
+      category: 'Physics',
+      level: 'Advanced',
+      instructorName: 'Prof. Alpha',
+      institutionName: 'Alpha College',
+      price: 0,
+      rating: 5,
+      ratingCount: 1,
+      durationHours: 10,
+      tags: ['topology'],
+      isPublished: true,
+      visibility: 'PUBLIC',
+      tenantId: 'tenant-alpha-college',
+    });
+
+    repo.getCourseById = async () => ({
+      id: 'course-del-search',
+      title: 'UniqueQuantumTopology Course',
+      instructorId: 'instructor-alpha',
+      tenantId: 'tenant-alpha-college',
+    } as any);
+    repo.deleteCourse = async () => true as any;
+    (EnrollmentModel as any).deleteMany = async () => ({ deletedCount: 0 });
+    (AssessmentModel as any).deleteMany = async () => ({ deletedCount: 0 });
+    (SubmissionModel as any).deleteMany = async () => ({ deletedCount: 0 });
+    (AssessmentAttemptModel as any).deleteMany = async () => ({ deletedCount: 0 });
+    (LiveSessionModel as any).deleteMany = async () => ({ deletedCount: 0 });
+    (CourseReviewModel as any).deleteMany = async () => ({ deletedCount: 0 });
+    (CourseAnnouncementModel as any).deleteMany = async () => ({ deletedCount: 0 });
+
+    try {
+      const preSearch = await searchService.searchCourses({ query: 'UniqueQuantumTopology' });
+      assert.strictEqual(preSearch.totalHits, 1);
+
+      const delRes = await request(app)
+        .delete('/api/courses/course-del-search')
+        .set('Authorization', `Bearer ${tokenInstructorA}`);
+      assert.strictEqual(delRes.status, 200);
+
+      const postSearch = await searchService.searchCourses({ query: 'UniqueQuantumTopology' });
+      assert.strictEqual(postSearch.totalHits, 0, 'Deleted course must be removed from search index');
+    } finally {
+      repo.getCourseById = origGetCourseById;
+      repo.deleteCourse = origDeleteCourse;
+      (EnrollmentModel as any).deleteMany = origDelEnroll;
+      (AssessmentModel as any).deleteMany = origDelAssess;
+      (SubmissionModel as any).deleteMany = origDelSub;
+      (AssessmentAttemptModel as any).deleteMany = origDelAtt;
+      (LiveSessionModel as any).deleteMany = origDelLive;
+      (CourseReviewModel as any).deleteMany = origDelRev;
+      (CourseAnnouncementModel as any).deleteMany = origDelAnn;
+    }
+  });
+
   console.log('\n---------------------------------------------------------------');
   console.log(`📊 MULTI-TENANT HTTP API VERIFICATION: ${passed} OF ${total} TESTS PASSED (100%)`);
   console.log('===============================================================\n');

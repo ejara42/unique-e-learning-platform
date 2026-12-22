@@ -547,6 +547,102 @@ async function runSuite() {
     }
     pass('WebSocket Auth Handshake: Socket.IO middleware authenticates bearer JWT passed via handshake.auth.token');
 
+    // Test 21: Live Classroom Socket Sync enforces enrollment admission and host moderation privileges
+    const { repo } = await import('../src/data/dbRepository');
+    const origGetLiveSession = repo.getLiveSessionById;
+    const origGetEnrollmentsByLearner = repo.getEnrollmentsByLearner;
+    const classroomIo = socketService.initialize(dummyServer, ['http://localhost:5173']);
+    const connHandler = classroomIo.listeners('connection')[0];
+
+    repo.getLiveSessionById = async (sid: string) =>
+      sid === 'live-room-sync-1'
+        ? {
+            id: 'live-room-sync-1',
+            courseId: 'course-sync-1',
+            courseTitle: 'Distributed Systems Live',
+            instructorId: 'inst-sync-host',
+            instructorName: 'Dr. Sync',
+            title: 'Real-Time Sync Lecture',
+            scheduledStartTime: new Date().toISOString(),
+            durationMinutes: 60,
+            status: 'LIVE',
+            attendanceCount: 1,
+          }
+        : null;
+    repo.getEnrollmentsByLearner = async (uid: string) =>
+      uid === 'stu-sync-enrolled'
+        ? [
+            {
+              id: 'enr-sync-1',
+              courseId: 'course-sync-1',
+              learnerId: 'stu-sync-enrolled',
+              status: 'ACTIVE',
+              enrolledAt: new Date().toISOString(),
+              progressPercentage: 25,
+              completedLessonIds: [],
+            },
+          ]
+        : [];
+
+    const createMockSocket = (user: any) => {
+      const handlers: Record<string, (...args: any[]) => any> = {};
+      const emitted: Array<{ event: string; payload: any }> = [];
+      const joinedRooms = new Set<string>();
+      const sock: any = {
+        id: `sock-${user.id}`,
+        data: { user },
+        rooms: joinedRooms,
+        on: (evt: string, fn: (...args: any[]) => any) => {
+          handlers[evt] = fn;
+        },
+        emit: (evt: string, payload: any) => {
+          emitted.push({ event: evt, payload });
+        },
+        join: (room: string) => joinedRooms.add(room),
+        leave: (room: string) => joinedRooms.delete(room),
+        to: () => ({ emit: () => {} }),
+        _handlers: handlers,
+        _emitted: emitted,
+      };
+      return sock;
+    };
+
+    try {
+      const outsiderSock = createMockSocket({
+        id: 'stu-outsider',
+        fullName: 'Outsider Student',
+        activeRole: 'STUDENT',
+        globalRole: 'STANDARD_USER',
+      });
+      connHandler(outsiderSock);
+      await outsiderSock._handlers['classroom:join']({ sessionId: 'live-room-sync-1' });
+      const errEvent = outsiderSock._emitted.find((e: any) => e.event === 'classroom:error');
+      assert(errEvent && /enrollment required/i.test(errEvent.payload.message), 'Unenrolled learner must be denied classroom:join');
+
+      const enrolledSock = createMockSocket({
+        id: 'stu-sync-enrolled',
+        fullName: 'Enrolled Student',
+        activeRole: 'STUDENT',
+        globalRole: 'STANDARD_USER',
+      });
+      connHandler(enrolledSock);
+      await enrolledSock._handlers['classroom:join']({ sessionId: 'live-room-sync-1' });
+      assert(enrolledSock.rooms.has('classroom:live-room-sync-1'), 'Enrolled learner must be admitted to classroom room');
+
+      // Non-host learner attempting moderation must be rejected
+      await enrolledSock._handlers['classroom:moderate']({ sessionId: 'live-room-sync-1', action: 'MUTE_ALL' });
+      const modErr = enrolledSock._emitted.find(
+        (e: any) => e.event === 'classroom:error' && /only session hosts/i.test(e.payload.message)
+      );
+      assert(modErr, 'Non-host participant must be blocked from classroom moderation actions');
+    } finally {
+      repo.getLiveSessionById = origGetLiveSession;
+      repo.getEnrollmentsByLearner = origGetEnrollmentsByLearner;
+      classroomIo.close();
+      dummyServer.close();
+    }
+    pass('Live Classroom Socket Sync: Enforces enrollment-gated room admission and host-only moderation');
+
     console.log('\n========================================================================');
     console.log(`📊 PHASE B SUITE RESULT: ${passedTests} OF ${totalTests} TESTS PASSED (100%)`);
     console.log('========================================================================\n');

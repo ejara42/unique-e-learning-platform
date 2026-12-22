@@ -90,9 +90,16 @@ export const config = {
   nodeEnv,
   isProduction,
   jwtSecret: resolveJwtSecret(),
+  certificateSigningSecret: process.env.CERTIFICATE_SIGNING_SECRET?.trim() || resolveJwtSecret(),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   mongoUri: process.env.MONGODB_URI || 'mongodb://localhost:27017/edusphere',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  frontendUrl: (
+    process.env.FRONTEND_URL ||
+    (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',')[0]
+  )
+    .trim()
+    .replace(/\/+$/, ''),
   csrfTrustedOrigins: resolveCsrfTrustedOrigins(),
   apiBaseUrl: resolveApiBaseUrl(),
   storagePublicUrl: resolveStoragePublicUrl(),

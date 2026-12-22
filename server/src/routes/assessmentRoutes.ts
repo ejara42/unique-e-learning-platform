@@ -76,7 +76,7 @@ async function ensureCertificateForSubmission(
   const customCertTitle = assessment.certificateTitle?.trim();
   const certNumber = `EDU-${new Date().getFullYear()}-${uuidv4().slice(0, 4).toUpperCase()}-${uuidv4().slice(0, 4).toUpperCase()}`;
   const verificationHash = crypto
-    .createHmac('sha256', config.jwtSecret)
+    .createHmac('sha256', config.certificateSigningSecret)
     .update(`${submission.learnerId}-${submission.courseId}-${certNumber}`)
     .digest('hex');
   const candidate: ICertificate = {
@@ -91,7 +91,7 @@ async function ensureCertificateForSubmission(
     institutionName: course?.institutionName,
     issueDate: new Date().toISOString(),
     gradePercentage: submission.percentageScore,
-    qrCodeData: `https://edusphere.io/verify/${certNumber}`,
+    qrCodeData: `${config.frontendUrl}/verify/${certNumber}`,
     status: 'VALID',
     type: isDistinction || customCertTitle ? 'ACHIEVEMENT' : 'COMPLETION',
     achievementTitle:
@@ -711,6 +711,7 @@ router.get('/course/:courseId/chapters-progress', requireAuth, validateParams(co
 
     const modules = [...(course.modules || [])].sort((a, b) => (a.order || 0) - (b.order || 0));
     let blockedByPreviousMandatory = false;
+    let blockingQuizTitle: string | null = null;
 
     const chapters = modules.map((mod) => {
       const modQuiz = publishedAssessments.find(a => a.moduleId === mod.id);
@@ -721,27 +722,43 @@ router.get('/course/:courseId/chapters-progress', requireAuth, validateParams(co
       );
       const passedQuiz = Boolean(bestSub?.passed);
       const isLocked = blockedByPreviousMandatory;
+      const lockReason = isLocked
+        ? blockingQuizTitle
+          ? `Complete and pass "${blockingQuizTitle}" in a prior chapter to unlock this chapter.`
+          : 'Complete the previous mandatory chapter quiz to unlock this chapter.'
+        : undefined;
       if (modQuiz?.quizMode === 'MANDATORY' && !passedQuiz) {
         blockedByPreviousMandatory = true;
+        blockingQuizTitle = blockingQuizTitle || modQuiz.title;
       }
+
+      const quizSummary = modQuiz
+        ? {
+            id: modQuiz.id,
+            title: modQuiz.title,
+            quizMode: modQuiz.quizMode || 'GRADED',
+            passingScorePct: modQuiz.passingScorePct,
+            maxAttempts: modQuiz.maxAttempts ?? 3,
+            attemptsUsed: quizSubs.length,
+            passed: passedQuiz,
+            bestScorePct: bestSub?.percentageScore ?? null,
+            totalMarks: modQuiz.totalMarks ?? computeTotalMarks(modQuiz.questions || []),
+          }
+        : null;
 
       return {
         moduleId: mod.id,
         title: mod.title,
         locked: isLocked,
-        quiz: modQuiz
-          ? {
-              id: modQuiz.id,
-              title: modQuiz.title,
-              quizMode: modQuiz.quizMode || 'GRADED',
-              passingScorePct: modQuiz.passingScorePct,
-              maxAttempts: modQuiz.maxAttempts ?? 3,
-              attemptsUsed: quizSubs.length,
-              passed: passedQuiz,
-              bestScorePct: bestSub?.percentageScore ?? null,
-              totalMarks: modQuiz.totalMarks ?? computeTotalMarks(modQuiz.questions || []),
-            }
-          : null,
+        lockReason,
+        quizId: quizSummary?.id ?? null,
+        quizTitle: quizSummary?.title ?? null,
+        quizMode: quizSummary?.quizMode ?? null,
+        passed: quizSummary?.passed ?? false,
+        attemptsUsed: quizSummary?.attemptsUsed ?? 0,
+        maxAttempts: quizSummary?.maxAttempts ?? 3,
+        bestScorePct: quizSummary?.bestScorePct ?? null,
+        quiz: quizSummary,
       };
     });
 

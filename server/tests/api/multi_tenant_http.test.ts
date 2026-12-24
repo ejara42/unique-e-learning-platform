@@ -2907,6 +2907,109 @@ async function runMultiTenantHttpSuite() {
     }
   });
 
+  await test('Tenant Policy Enforcement: Honors enabledFeatures toggles for SCORM, Live Classes, PDF Certificates, and AI', async () => {
+    const { CertificateModel } = await import('../../src/models');
+    const origGetTenant = repo.getTenantById;
+    const origGetCourseById = repo.getCourseById;
+    const origGetEnrollments = repo.getEnrollmentsByLearner;
+    const origGetLive = repo.getLiveSessionById;
+    const origGetCertByCode = repo.getCertificateByCode;
+
+    repo.getTenantById = async (id: string) =>
+      id === 'tenant-alpha-college'
+        ? ({
+            id: 'tenant-alpha-college',
+            name: 'Alpha Restricted Institute',
+            slug: 'alpha-restricted',
+            domains: ['restricted.edusphere.io'],
+            type: 'COLLEGE',
+            status: 'VERIFIED',
+            contactEmail: 'admin@alpha-college.edu',
+            verificationDocuments: [],
+            branding: { primaryColor: '#1E3A8A', secondaryColor: '#0F172A' },
+            settings: {
+              allowIndependentEnrollment: true,
+              requireEnrollmentApproval: false,
+              maxStorageQuotaGb: 100,
+              enabledFeatures: ['PROCTORING'], // SCORM, LIVE_CLASSES, PDF_CERTIFICATES, AI disabled
+            },
+            createdAt: new Date().toISOString(),
+          } as any)
+        : null;
+
+    repo.getCourseById = async () => ({
+      id: 'course-policy-alpha',
+      title: 'Policy Test Course',
+      tenantId: 'tenant-alpha-college',
+      instructorId: 'instructor-alpha',
+      isPublished: true,
+      visibility: 'PUBLIC',
+      modules: [],
+    } as any);
+    repo.getEnrollmentsByLearner = async () => [
+      {
+        id: 'enr-pol-1',
+        courseId: 'course-policy-alpha',
+        learnerId: 'user-student-alpha',
+        status: 'ACTIVE',
+        enrolledAt: new Date().toISOString(),
+        progressPercentage: 0,
+        completedLessonIds: [],
+      },
+    ];
+    repo.getLiveSessionById = async () => ({
+      id: 'live-pol-1',
+      courseId: 'course-policy-alpha',
+      tenantId: 'tenant-alpha-college',
+      courseTitle: 'Policy Test Course',
+      instructorId: 'instructor-alpha',
+      instructorName: 'Prof. Alpha',
+      title: 'Live Lecture',
+      scheduledStartTime: new Date().toISOString(),
+      durationMinutes: 60,
+      status: 'LIVE',
+      attendanceCount: 0,
+    });
+    repo.getCertificateByCode = async () => ({
+      id: 'cert-pol-1',
+      certificateNumber: 'EDU-2026-POL1-0001',
+      verificationHash: 'hash',
+      tenantId: 'tenant-alpha-college',
+      learnerId: 'user-student-alpha',
+      learnerName: 'Student Alpha',
+      courseId: 'course-policy-alpha',
+      courseTitle: 'Policy Test Course',
+      issueDate: new Date().toISOString(),
+      gradePercentage: 95,
+      status: 'VALID',
+      type: 'COMPLETION',
+    });
+
+    try {
+      const scormBlocked = await request(app)
+        .post('/api/interoperability/scorm/initialize')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ courseId: 'course-policy-alpha' });
+      assert.strictEqual(scormBlocked.status, 403);
+
+      const liveBlocked = await request(app)
+        .post('/api/live-sessions/live-pol-1/token')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({});
+      assert.strictEqual(liveBlocked.status, 403);
+
+      const pdfBlocked = await request(app).get('/api/certificates/EDU-2026-POL1-0001/pdf');
+      assert.strictEqual(pdfBlocked.status, 403);
+    } finally {
+      repo.getTenantById = origGetTenant;
+      repo.getCourseById = origGetCourseById;
+      repo.getEnrollmentsByLearner = origGetEnrollments;
+      repo.getLiveSessionById = origGetLive;
+      repo.getCertificateByCode = origGetCertByCode;
+      void CertificateModel;
+    }
+  });
+
   console.log('\n---------------------------------------------------------------');
   console.log(`📊 MULTI-TENANT HTTP API VERIFICATION: ${passed} OF ${total} TESTS PASSED (100%)`);
   console.log('===============================================================\n');

@@ -40,6 +40,7 @@ export const LessonPlayerPage: React.FC = () => {
     setSelectedLessonId,
     setCurrentPage,
     startExam,
+    activeTenant,
   } = useApp();
 
   const resolvedCourseId = useMemo(() => {
@@ -945,14 +946,17 @@ export const LessonPlayerPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Context-Aware Socratic Gemini AI Study Tutor (strictly excluded from exam views) */}
-            <AiTutorPanel
-              courseId={course.id}
-              courseTitle={course.title}
-              lessonId={lesson.id}
-              lessonTitle={lesson.title}
-              lessonContext={lesson.body || course.description}
-            />
+            {/* Context-Aware Socratic Gemini AI Study Tutor (strictly excluded from exam views and respects tenant policy) */}
+            {(!activeTenant?.settings?.enabledFeatures?.length ||
+              activeTenant.settings.enabledFeatures.includes('AI_TUTOR')) && (
+              <AiTutorPanel
+                courseId={course.id}
+                courseTitle={course.title}
+                lessonId={lesson.id}
+                lessonTitle={lesson.title}
+                lessonContext={lesson.body || course.description}
+              />
+            )}
           </aside>
         </div>
       </main>

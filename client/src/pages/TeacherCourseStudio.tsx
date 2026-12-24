@@ -42,7 +42,7 @@ import {
 import { Button, Badge, StatCard, ToastViewport, useToast } from '../components/ui';
 
 export const TeacherCourseStudio: React.FC = () => {
-  const { setCurrentPage, openCourse } = useApp();
+  const { setCurrentPage, openCourse, activeTenant } = useApp();
   const { toast, showToast, dismissToast } = useToast();
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
   const [activeTab, setActiveTab] = useState<'creator' | 'my-courses' | 'exams'>('creator');
@@ -70,6 +70,19 @@ export const TeacherCourseStudio: React.FC = () => {
   useEffect(() => {
     void loadStudioCourses();
   }, []);
+
+  useEffect(() => {
+    if (!activeTenant?.settings) return;
+    if (!editingCourseId && !editingDraftId) {
+      if (typeof activeTenant.settings.defaultPassingPct === 'number') {
+        setPassingGrade(activeTenant.settings.defaultPassingPct);
+        setStandalonePassing(activeTenant.settings.defaultPassingPct);
+      }
+      if (typeof activeTenant.settings.maxExamAttempts === 'number') {
+        setStandaloneMaxAttempts(activeTenant.settings.maxExamAttempts);
+      }
+    }
+  }, [activeTenant?.id, activeTenant?.settings?.defaultPassingPct, activeTenant?.settings?.maxExamAttempts, editingCourseId, editingDraftId]);
 
   // Step 1: Basic Info
   const [title, setTitle] = useState('');

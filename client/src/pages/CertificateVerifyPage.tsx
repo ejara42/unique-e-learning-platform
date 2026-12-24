@@ -103,12 +103,13 @@ const QrImage: React.FC<{ data: string; size?: number }> = ({ data, size = 100 }
 /* ─── Main Component ────────────────────────────────────────────────────── */
 export const CertificateVerifyPage: React.FC = () => {
   const { code: routeCode } = useParams<{ code?: string }>();
-  const { verificationCode, setVerificationCode, setCurrentPage, currentUser } = useApp();
+  const { verificationCode, setVerificationCode, setCurrentPage, currentUser, activeTenant } = useApp();
   const { toast, showToast, dismissToast } = useToast();
   const initialCode = routeCode || verificationCode || (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('code') || '' : '');
   const [searchInput, setSearchInput] = useState(initialCode);
   const [hasSearched, setHasSearched] = useState(Boolean(initialCode));
   const [certData, setCertData] = useState<ICertificate | null>(null);
+  const [certBranding, setCertBranding] = useState<any | null>(null);
   const [isValid, setIsValid] = useState<boolean>(true);
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
@@ -130,14 +131,17 @@ export const CertificateVerifyPage: React.FC = () => {
     setIsLoading(true);
     setHasSearched(true);
     setCertData(null);
+    setCertBranding(null);
     try {
-      const res = await api.verifyCertificate(code.trim());
+      const res: any = await api.verifyCertificate(code.trim());
       setIsValid(res.valid);
       setCertData(res.certificate || null);
+      setCertBranding(res.branding || null);
       setStatusMessage(res.message);
     } catch {
       setIsValid(false);
       setCertData(null);
+      setCertBranding(null);
       setStatusMessage('Invalid or unrecognized credential identifier.');
     } finally {
       setIsLoading(false);
@@ -178,6 +182,7 @@ export const CertificateVerifyPage: React.FC = () => {
 
   const handleReset = () => {
     setCertData(null);
+    setCertBranding(null);
     setHasSearched(false);
     setIsValid(true);
     setStatusMessage('');
@@ -340,10 +345,36 @@ export const CertificateVerifyPage: React.FC = () => {
                 </div>
 
                 {/* ── Embossed Diploma canvas ── */}
+                {(() => {
+                  const effectiveBranding =
+                    certBranding ||
+                    (activeTenant && certData.tenantId && activeTenant.id === certData.tenantId
+                      ? activeTenant.branding
+                      : null);
+                  const brandPrimary =
+                    effectiveBranding?.primaryColor && /^#[0-9A-Fa-f]{6}$/.test(effectiveBranding.primaryColor)
+                      ? effectiveBranding.primaryColor
+                      : undefined;
+                  const brandSignatoryName = effectiveBranding?.signatoryName || 'Authorized Signatory';
+                  const brandSignatoryTitle =
+                    effectiveBranding?.signatoryTitle ||
+                    (certData.institutionName ? `Academic Director, ${certData.institutionName}` : 'Academic Director, EduSphere');
+                  const brandLogoUrl = effectiveBranding?.logoUrl;
+                  const brandSealUrl = effectiveBranding?.sealImageUrl;
+                  const brandTagline = effectiveBranding?.portalTagline;
+
+                  return (
                 <div className="p-3 sm:p-5 bg-gradient-to-br from-slate-50 via-amber-50/20 to-blue-50/20">
-                  <div className="px-5 sm:px-10 pt-10 pb-9 relative overflow-hidden bg-white rounded-xl border-2 border-amber-200/75 shadow-inner">
+                  <div
+                    className="px-5 sm:px-10 pt-10 pb-9 relative overflow-hidden bg-white rounded-xl border-2 border-amber-200/75 shadow-inner"
+                    style={brandPrimary ? { borderColor: brandPrimary } : undefined}
+                  >
                     {/* Inner hairline rule */}
-                    <div aria-hidden className="pointer-events-none absolute inset-2.5 rounded-lg border border-blue-200/50" />
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-2.5 rounded-lg border border-blue-200/50"
+                      style={brandPrimary ? { borderColor: `${brandPrimary}55` } : undefined}
+                    />
 
                     {/* Watermark */}
                     <div
@@ -359,12 +390,13 @@ export const CertificateVerifyPage: React.FC = () => {
                         key={pos}
                         aria-hidden
                         className={cn('absolute w-10 h-10 border-amber-500/75 pointer-events-none', cornerClasses[pos])}
+                        style={brandPrimary ? { borderColor: brandPrimary } : undefined}
                       />
                     ))}
 
                   <div className="relative z-10">
                     {/* Header: seals row */}
-                    <div className="flex justify-between items-center mb-8">
+                    <div className="flex justify-between items-center mb-8 gap-3 flex-wrap">
                       <div className="flex items-center gap-2.5">
                         <MinistryLogo size={34} />
                         <div>
@@ -377,11 +409,24 @@ export const CertificateVerifyPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <Logo size={26} />
-                        <span className="font-extrabold text-base text-slate-950">
-                          EduSphere
-                        </span>
+                      <div className="flex items-center gap-2.5">
+                        {brandLogoUrl ? (
+                          <img
+                            src={brandLogoUrl}
+                            alt={`${certData.institutionName || 'Institution'} seal`}
+                            className="w-8 h-8 rounded-lg object-contain bg-white border border-slate-200 p-0.5"
+                          />
+                        ) : (
+                          <Logo size={26} />
+                        )}
+                        <div className="text-right">
+                          <span className="font-extrabold text-base text-slate-950 block leading-tight">
+                            {certData.institutionName || 'EduSphere'}
+                          </span>
+                          {brandTagline && (
+                            <span className="text-[10px] text-slate-500 block">{brandTagline}</span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
@@ -392,6 +437,7 @@ export const CertificateVerifyPage: React.FC = () => {
                           'text-xs tracking-[0.18em] uppercase font-extrabold mb-1.5',
                           certData.type === 'ACHIEVEMENT' ? 'text-amber-600' : 'text-blue-600'
                         )}
+                        style={certData.type !== 'ACHIEVEMENT' && brandPrimary ? { color: brandPrimary } : undefined}
                       >
                         {certData.type === 'ACHIEVEMENT'
                           ? certData.achievementTitle || 'Certificate of Academic Excellence with Distinction'
@@ -440,6 +486,7 @@ export const CertificateVerifyPage: React.FC = () => {
                               item.primary ? 'text-blue-600' : 'text-slate-950',
                               item.mono ? 'font-mono text-xs' : 'text-xs sm:text-sm'
                             )}
+                            style={item.primary && brandPrimary ? { color: brandPrimary } : undefined}
                           >
                             {item.value}
                           </div>
@@ -452,10 +499,10 @@ export const CertificateVerifyPage: React.FC = () => {
                       {/* Signatory 1 */}
                       <div className="text-left">
                         <div className="font-serif text-base sm:text-lg text-slate-800 font-bold italic mb-1.5">
-                          Authorized Signatory
+                          {brandSignatoryName}
                         </div>
                         <div className="text-[11px] text-slate-400 border-t border-slate-300 pt-1 min-w-[150px]">
-                          Academic Director, EduSphere
+                          {brandSignatoryTitle}
                         </div>
                       </div>
 
@@ -476,7 +523,14 @@ export const CertificateVerifyPage: React.FC = () => {
                       </div>
 
                       {/* Signatory 2 */}
-                      <div className="text-right">
+                      <div className="text-right flex flex-col items-end">
+                        {brandSealUrl && (
+                          <img
+                            src={brandSealUrl}
+                            alt="Official institutional seal"
+                            className="w-12 h-12 rounded-full object-contain bg-white border border-slate-200 p-0.5 mb-1.5"
+                          />
+                        )}
                         <div className="font-serif text-base sm:text-lg text-slate-800 font-bold italic mb-1.5">
                           National Board
                         </div>
@@ -498,6 +552,8 @@ export const CertificateVerifyPage: React.FC = () => {
                   </div>
                 </div>
                 </div>
+                  );
+                })()}
 
                 {/* ── Actions bar ── */}
                 <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-between items-center flex-wrap gap-2.5 print:hidden">
@@ -537,8 +593,16 @@ export const CertificateVerifyPage: React.FC = () => {
                             URL.revokeObjectURL(blobUrl);
                             return;
                           }
-                        } catch {
-                          // fallback to print dialog
+                        } catch (err: any) {
+                          if (err?.status === 403) {
+                            showToast({
+                              title: 'PDF Export Restricted',
+                              description: err?.message || 'PDF credential export is disabled by institution settings.',
+                              tone: 'warning',
+                            });
+                            return;
+                          }
+                          // fallback to print dialog for network/dev issues
                         }
                         window.print();
                       }}

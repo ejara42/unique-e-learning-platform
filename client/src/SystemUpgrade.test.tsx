@@ -9,6 +9,7 @@ import { LessonPlayerPage } from './pages/LessonPlayerPage';
 import { TenantCustomizationPanel } from './components/admin/TenantCustomizationPanel';
 import { AiTutorPanel } from './components/ai/AiTutorPanel';
 import { LiveClassroomPage } from './pages/LiveClassroomPage';
+import { CertificateVerifyPage } from './pages/CertificateVerifyPage';
 import { useNotifications } from './hooks/useData';
 import { api, setSessionToken, clearSessionToken } from './api';
 
@@ -436,5 +437,57 @@ describe('System-Wide Reliability & UX Upgrade Tests', () => {
       (api as any).getMe = origGetMe;
       (api as any).resolveTenantPortal = origResolve;
     }
+  });
+
+  it('CertificateVerifyPage applies institutional signatory, seal image, and portal tagline from verify response', async () => {
+    vi.spyOn(api, 'getSession').mockResolvedValue({ authenticated: false, user: null });
+    vi.spyOn(api, 'resolveTenantPortal').mockResolvedValue({ tenant: null, resolvedBy: 'none' });
+    vi.spyOn(api, 'verifyCertificate').mockResolvedValue({
+      valid: true,
+      certificate: {
+        id: 'cert-brand-1',
+        certificateNumber: 'EDU-2026-AAU-9999',
+        verificationHash: 'abc123def456',
+        tenantId: 'tenant-aau',
+        learnerId: 'stu-aau-1',
+        learnerName: 'Selamawit Bekele',
+        courseId: 'c-aau-1',
+        courseTitle: 'Structural Engineering II',
+        institutionName: 'Addis Ababa University',
+        issueDate: '2026-12-01T00:00:00.000Z',
+        gradePercentage: 96,
+        qrCodeData: 'https://aau.edusphere.io/verify/EDU-2026-AAU-9999',
+        status: 'VALID',
+        type: 'ACHIEVEMENT',
+      },
+      branding: {
+        primaryColor: '#0F766E',
+        secondaryColor: '#134E4A',
+        portalTagline: 'Seek Wisdom, Elevate Your Intellect',
+        signatoryName: 'Prof. Solomon Tadesse',
+        signatoryTitle: 'University Registrar & Dean',
+        logoUrl: 'https://cdn.edusphere.io/aau-logo.png',
+        sealImageUrl: 'https://cdn.edusphere.io/aau-seal.png',
+      },
+      message: 'Verified credential',
+    } as any);
+
+    render(
+      <MemoryRouter initialEntries={['/verify/EDU-2026-AAU-9999']}>
+        <AppProvider>
+          <Routes>
+            <Route path="/verify/:code" element={<CertificateVerifyPage />} />
+          </Routes>
+        </AppProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Prof. Solomon Tadesse')).toBeInTheDocument();
+    expect(screen.getByText('University Registrar & Dean')).toBeInTheDocument();
+    expect(screen.getByText('Seek Wisdom, Elevate Your Intellect')).toBeInTheDocument();
+    expect(screen.getByAltText('Official institutional seal')).toHaveAttribute(
+      'src',
+      'https://cdn.edusphere.io/aau-seal.png'
+    );
   });
 });

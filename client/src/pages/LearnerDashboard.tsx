@@ -21,7 +21,7 @@ import {
 import { Button, StatCard, Badge } from '../components/ui';
 
 export const LearnerDashboard: React.FC = () => {
-  const { currentUser, openCourse, setCurrentPage, openVerification, openLiveClass } = useApp();
+  const { currentUser, openCourse, setCurrentPage, openVerification, openLiveClass, activeTenant } = useApp();
   const [enrollments, setEnrollments] = useState<IEnrollment[]>([]);
   const [liveSessions, setLiveSessions] = useState<ILiveSession[]>([]);
   const [certificates, setCertificates] = useState<ICertificate[]>([]);
@@ -69,17 +69,19 @@ export const LearnerDashboard: React.FC = () => {
           initial={false}
           animate={{ opacity: 1, y: 0 }}
           className="relative overflow-hidden flex flex-wrap justify-between items-start gap-4 mb-7 p-6 sm:p-7 rounded-2xl border border-slate-200/90 border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] bg-white shadow-xs"
+          style={activeTenant?.branding?.primaryColor ? { borderLeftColor: activeTenant.branding.primaryColor } : undefined}
         >
           <div className="relative z-10">
             <div className="inline-flex items-center gap-2 text-blue-700 bg-blue-50 border border-blue-200/70 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2.5">
               <ShieldCheck size={14} />
-              <span>Learner Workspace</span>
+              <span>{activeTenant ? `${activeTenant.name} • Learner Workspace` : 'Learner Workspace'}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
               Welcome back, {currentUser?.fullName || 'Scholar'}
             </h1>
             <p className="text-slate-600 text-sm mt-1.5 max-w-2xl leading-relaxed">
-              Track courseware progress, join scheduled live lectures, and review your cryptographically verified certificates.
+              {activeTenant?.branding?.welcomeMessage ||
+                'Track courseware progress, join scheduled live lectures, and review your cryptographically verified certificates.'}
             </p>
           </div>
 

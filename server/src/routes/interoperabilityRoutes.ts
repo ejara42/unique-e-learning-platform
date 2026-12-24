@@ -101,6 +101,17 @@ router.get('/jwks', async (_req: Request, res: Response) => {
 // SCORM 1.2 / 2004 CMI Runtime API Endpoints
 // ==============================================================================
 
+async function assertScormAllowedForCourse(courseId: string): Promise<boolean> {
+  const course = await repo.getCourseById(courseId).catch(() => null);
+  if (!course?.tenantId) return true;
+  const tenant = await repo.getTenantById(course.tenantId).catch(() => null);
+  const features = tenant?.settings?.enabledFeatures;
+  if (Array.isArray(features) && features.length > 0 && !features.includes('SCORM')) {
+    return false;
+  }
+  return true;
+}
+
 // POST /api/interoperability/scorm/initialize
 router.post('/scorm/initialize', requireAuth, validateBody(scormInitializeSchema), async (req: AuthRequest, res: Response) => {
   try {
@@ -117,6 +128,10 @@ router.post('/scorm/initialize', requireAuth, validateBody(scormInitializeSchema
     );
     if (!hasActiveScormAccess) {
       res.status(403).json({ success: false, message: 'Active course enrollment is required for SCORM access.' });
+      return;
+    }
+    if (!(await assertScormAllowedForCourse(courseId))) {
+      res.status(403).json({ success: false, message: 'SCORM integration is disabled by your institution feature settings.' });
       return;
     }
     const scormSessionId = sessionId || `scorm-${uuidv4()}`;

@@ -73,14 +73,30 @@ export const Sidebar: React.FC = () => {
               className="flex items-center gap-3 cursor-pointer bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded-xl"
               title="Go to Homepage"
             >
-              <Logo size={34} />
-              <div>
-                <div className="text-xl font-black tracking-tight leading-none text-white">
-                  <span>Edu</span>
-                  <span className="text-indigo-400">Sphere</span>
+              {activeTenant?.branding?.logoUrl ? (
+                <img
+                  src={activeTenant.branding.logoUrl}
+                  alt={activeTenant.name}
+                  className="w-9 h-9 rounded-xl object-contain bg-white p-0.5 shrink-0"
+                />
+              ) : (
+                <Logo size={34} />
+              )}
+              <div className="min-w-0">
+                <div className="text-lg font-black tracking-tight leading-none text-white truncate">
+                  {activeTenant ? (
+                    <span style={{ color: activeTenant.branding?.primaryColor || '#FFFFFF' }}>
+                      {activeTenant.name}
+                    </span>
+                  ) : (
+                    <>
+                      <span>Edu</span>
+                      <span className="text-indigo-400">Sphere</span>
+                    </>
+                  )}
                 </div>
-                <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-1">
-                  Unified Enterprise LMS
+                <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-1 truncate">
+                  {activeTenant?.branding?.portalTagline || 'Unified Enterprise LMS'}
                 </div>
               </div>
             </button>

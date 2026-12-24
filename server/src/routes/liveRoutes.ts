@@ -100,6 +100,18 @@ router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), async (
   }
 });
 
+async function assertLiveClassFeatureAllowed(session: ILiveSession): Promise<boolean> {
+  const course = await repo.getCourseById(session.courseId);
+  const resolvedTenantId = (session as any).tenantId ?? course?.tenantId ?? null;
+  if (!resolvedTenantId) return true;
+  const tenant = await repo.getTenantById(resolvedTenantId).catch(() => null);
+  const features = tenant?.settings?.enabledFeatures;
+  if (Array.isArray(features) && features.length > 0 && !features.includes('LIVE_CLASSES')) {
+    return false;
+  }
+  return true;
+}
+
 // POST /api/live-sessions/:id/token - Request real-time LiveKit WebRTC access token
 router.post('/:id/token', requireAuth, validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
   try {
@@ -116,6 +128,11 @@ router.post('/:id/token', requireAuth, validateParams(identifierParamsSchema), v
 
     if (!req.user?.id) {
       res.status(401).json({ message: 'Unauthorized: User identity required' });
+      return;
+    }
+
+    if (!(await assertLiveClassFeatureAllowed(session))) {
+      res.status(403).json({ message: 'Live classrooms are disabled by your institution feature settings.' });
       return;
     }
 
@@ -168,6 +185,11 @@ router.post('/:id/join', requireAuth, validateParams(identifierParamsSchema), va
 
     if (!await mayJoinSession(session, req)) {
       res.status(403).json({ message: 'Active course enrollment or session ownership is required.' });
+      return;
+    }
+
+    if (!(await assertLiveClassFeatureAllowed(session))) {
+      res.status(403).json({ message: 'Live classrooms are disabled by your institution feature settings.' });
       return;
     }
 

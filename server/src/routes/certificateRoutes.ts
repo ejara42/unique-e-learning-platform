@@ -33,6 +33,11 @@ router.get('/:code/pdf', validateParams(certificateCodeParamsSchema), validateQu
     }
 
     const tenant = certificate.tenantId ? await repo.getTenantById(certificate.tenantId).catch(() => null) : null;
+    const tenantFeatures = tenant?.settings?.enabledFeatures;
+    if (Array.isArray(tenantFeatures) && tenantFeatures.length > 0 && !tenantFeatures.includes('PDF_CERTIFICATES')) {
+      res.status(403).json({ message: 'PDF credential export is disabled by institution policy.' });
+      return;
+    }
     const tenantOrigin = tenant?.domains?.[0] ? `https://${tenant.domains[0]}` : config.frontendUrl;
     const verifyUrl = certificate.qrCodeData || `${tenantOrigin}/verify/${certificate.certificateNumber}`;
 

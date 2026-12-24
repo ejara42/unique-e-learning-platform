@@ -20,9 +20,21 @@ function getCurrentMonthKey(): string {
   return new Date().toISOString().slice(0, 7);
 }
 
-async function checkTenantAiQuota(tenantId: string | null | undefined, disabledMessage: string): Promise<{ allowed: true } | { allowed: false; status: number; message: string }> {
+async function checkTenantAiPolicy(
+  tenantId: string | null | undefined,
+  featureFlag: 'AI_TUTOR' | 'AI_QUIZ_GENERATOR',
+  disabledMessage: string
+): Promise<{ allowed: true } | { allowed: false; status: number; message: string }> {
   if (!tenantId) return { allowed: true };
   const tenant = await repo.getTenantById(tenantId).catch(() => null);
+  const enabledFeatures = tenant?.settings?.enabledFeatures;
+  if (Array.isArray(enabledFeatures) && enabledFeatures.length > 0 && !enabledFeatures.includes(featureFlag)) {
+    return {
+      allowed: false,
+      status: 403,
+      message: `${featureFlag === 'AI_TUTOR' ? 'AI Socratic Tutor' : 'AI Quiz Generator'} is disabled by institution feature policy.`,
+    };
+  }
   const quota = tenant?.settings?.aiMonthlyTokenQuota;
   if (quota === 0) {
     return { allowed: false, status: 403, message: disabledMessage };
@@ -108,7 +120,7 @@ router.post('/tutor', requireAuth, validateBody(aiTutorSchema), async (req: Auth
       }
     }
 
-    const quotaCheck = await checkTenantAiQuota(course.tenantId, 'AI Tutor quota is disabled by institution policy.');
+    const quotaCheck = await checkTenantAiPolicy(course.tenantId, 'AI_TUTOR', 'AI Tutor quota is disabled by institution policy.');
     if (!quotaCheck.allowed) {
       res.status(quotaCheck.status).json({ message: quotaCheck.message });
       return;
@@ -151,8 +163,9 @@ router.post(
 
       const { topic, sourceMaterial, level, count, includeTypes, language } = req.body;
 
-      const quotaCheck = await checkTenantAiQuota(
+      const quotaCheck = await checkTenantAiPolicy(
         req.user?.institutionId,
+        'AI_QUIZ_GENERATOR',
         'AI generation is disabled by institution quota policy.'
       );
       if (!quotaCheck.allowed) {

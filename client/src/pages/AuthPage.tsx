@@ -37,7 +37,7 @@ const isStrongPassword = (value: string) =>
   /[^A-Za-z0-9]/.test(value);
 
 export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) => {
-  const { loginUser, registerUser, setCurrentPage, t, isRTL } = useApp();
+  const { loginUser, registerUser, setCurrentPage, t, isRTL, activeTenant } = useApp();
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot' | 'reset'>(initialMode);
 
   // Dynamic Sign In State
@@ -205,14 +205,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
             className="group inline-flex items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl p-1.5 -m-1.5 transition-transform hover:-translate-y-0.5 cursor-pointer"
             aria-label="Return to EduSphere homepage"
           >
-            <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center transition-colors group-hover:bg-white/15 shadow-sm">
-              <Logo size={26} />
+            <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center transition-colors group-hover:bg-white/15 shadow-sm overflow-hidden">
+              {activeTenant?.branding?.logoUrl ? (
+                <img
+                  src={activeTenant.branding.logoUrl}
+                  alt={activeTenant.name}
+                  className="w-full h-full object-contain bg-white p-1"
+                />
+              ) : (
+                <Logo size={26} />
+              )}
             </div>
             <div>
-              <div className="text-xl font-extrabold text-white tracking-tight">EduSphere</div>
+              <div className="text-xl font-extrabold text-white tracking-tight">
+                {activeTenant?.name || 'EduSphere'}
+              </div>
               <div className="text-xs text-slate-400 font-semibold flex items-center gap-1.5 mt-0.5">
                 <MinistryLogo size={13} />
-                <span>{t.nationalPortal}</span>
+                <span>{activeTenant?.branding?.portalTagline || t.nationalPortal}</span>
               </div>
             </div>
           </button>

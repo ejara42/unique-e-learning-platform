@@ -22,6 +22,17 @@ import {
 
 const router = Router();
 
+async function isGoogleClassroomEnabledForUser(req: AuthRequest): Promise<boolean> {
+  const tenantId = req.user?.institutionId;
+  if (!tenantId) return true;
+  const tenant = await repo.getTenantById(tenantId).catch(() => null);
+  const features = tenant?.settings?.enabledFeatures;
+  if (Array.isArray(features) && features.length > 0 && !features.includes('GOOGLE_CLASSROOM')) {
+    return false;
+  }
+  return true;
+}
+
 // GET /api/integrations/google/status - Check Google Classroom OAuth configuration & user connection
 router.get('/status', requireAuth, async (req: AuthRequest, res: Response) => {
   const configured = isGoogleClassroomConfigured();
@@ -40,8 +51,12 @@ router.get(
   '/auth-url',
   requireAuth,
   requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'),
-  (req: AuthRequest, res: Response) => {
+  async (req: AuthRequest, res: Response) => {
     try {
+      if (!(await isGoogleClassroomEnabledForUser(req))) {
+        res.status(403).json({ message: 'Google Classroom sync is disabled by your institution feature settings.' });
+        return;
+      }
       const authUrl = buildGoogleAuthUrl({
         userId: req.user!.id,
         tenantId: req.user?.institutionId || null,
@@ -99,6 +114,10 @@ router.get(
   requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'),
   async (req: AuthRequest, res: Response) => {
     try {
+      if (!(await isGoogleClassroomEnabledForUser(req))) {
+        res.status(403).json({ message: 'Google Classroom sync is disabled by your institution feature settings.' });
+        return;
+      }
       const courses = await fetchGoogleClassroomCourses(req.user!.id);
       res.json({ courses });
     } catch (err: any) {
@@ -123,6 +142,10 @@ router.post(
   validateBody(googleImportCourseSchema),
   async (req: AuthRequest, res: Response) => {
     try {
+      if (!(await isGoogleClassroomEnabledForUser(req))) {
+        res.status(403).json({ message: 'Google Classroom sync is disabled by your institution feature settings.' });
+        return;
+      }
       const { classroomId, category, level, passingScorePct } = req.body;
       const { course: gcCourse, courseWork } = await fetchGoogleClassroomCourseDetail(req.user!.id, classroomId);
 

@@ -48,6 +48,13 @@ function resolveStoragePublicUrl(): string {
   return 'https://stream.edusphere.io';
 }
 
+function isLoopbackHttpOrigin(parsed: URL): boolean {
+  return (
+    parsed.protocol === 'http:' &&
+    (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+  );
+}
+
 function resolveCsrfTrustedOrigins(): string[] {
   const explicitOrigins = process.env.CSRF_TRUSTED_ORIGINS?.trim();
   const fallbackOrigins = [process.env.FRONTEND_URL, process.env.CORS_ORIGIN]
@@ -58,25 +65,75 @@ function resolveCsrfTrustedOrigins(): string[] {
     throw new Error('[FATAL] CSRF_TRUSTED_ORIGINS must explicitly list the trusted frontend origins in production.');
   }
 
-  const origins = (configuredOrigins || 'http://localhost:5173')
+  const rawEntries = (configuredOrigins || 'http://localhost:5173')
     .split(',')
     .map(origin => origin.trim())
-    .filter(Boolean)
-    .map(origin => {
-      let parsed: URL;
-      try {
-        parsed = new URL(origin);
-      } catch {
-        throw new Error(`[FATAL] Invalid CSRF trusted origin: ${origin}`);
-      }
+    .filter(Boolean);
 
-      if (parsed.origin !== origin.replace(/\/+$/, '') || (isProduction && parsed.protocol !== 'https:')) {
-        throw new Error(`[FATAL] CSRF trusted origins must be exact origins${isProduction ? ' using HTTPS' : ''}: ${origin}`);
+  const origins: string[] = [];
+  for (const origin of rawEntries) {
+    let parsed: URL;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      throw new Error(`[FATAL] Invalid CSRF trusted origin: ${origin}`);
+    }
+
+    if (parsed.origin !== origin.replace(/\/+$/, '')) {
+      throw new Error(`[FATAL] CSRF trusted origins must be exact origins${isProduction ? ' using HTTPS' : ''}: ${origin}`);
+    }
+
+    if (isProduction && parsed.protocol !== 'https:') {
+      if (isLoopbackHttpOrigin(parsed)) {
+        console.warn(`[Config] Ignoring non-HTTPS loopback origin in production CSRF allowlist: ${origin}`);
+        continue;
       }
-      return parsed.origin;
-    });
+      throw new Error(`[FATAL] CSRF trusted origins must be exact origins using HTTPS: ${origin}`);
+    }
+
+    origins.push(parsed.origin);
+  }
+
+  if (isProduction && origins.length === 0) {
+    const httpsFallbackCandidates = [
+      process.env.FRONTEND_URL,
+      ...(process.env.CORS_ORIGIN || '').split(','),
+      process.env.API_BASE_URL,
+      process.env.RENDER_EXTERNAL_URL,
+    ];
+    for (const candidate of httpsFallbackCandidates) {
+      const trimmed = candidate?.trim().replace(/\/+$/, '');
+      if (!trimmed || !trimmed.startsWith('https://')) continue;
+      try {
+        origins.push(new URL(trimmed).origin);
+      } catch {
+        // ignore invalid URL
+      }
+    }
+  }
+
+  if (isProduction && origins.length === 0) {
+    throw new Error('[FATAL] At least one HTTPS origin is required in CSRF_TRUSTED_ORIGINS, FRONTEND_URL, or CORS_ORIGIN in production.');
+  }
 
   return [...new Set(origins)];
+}
+
+function resolveFrontendUrl(): string {
+  const candidates = [
+    process.env.FRONTEND_URL,
+    ...(process.env.CORS_ORIGIN || '').split(','),
+    process.env.RENDER_EXTERNAL_URL,
+  ]
+    .map(v => v?.trim().replace(/\/+$/, ''))
+    .filter((v): v is string => Boolean(v));
+
+  if (isProduction) {
+    const httpsCandidate = candidates.find(v => v.startsWith('https://'));
+    if (httpsCandidate) return httpsCandidate;
+  }
+
+  return candidates[0] || 'http://localhost:5173';
 }
 
 if (isProduction) {
@@ -98,12 +155,7 @@ export const config = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   mongoUri: process.env.MONGODB_URI || 'mongodb://localhost:27017/edusphere',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
-  frontendUrl: (
-    process.env.FRONTEND_URL ||
-    (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',')[0]
-  )
-    .trim()
-    .replace(/\/+$/, ''),
+  frontendUrl: resolveFrontendUrl(),
   csrfTrustedOrigins: resolveCsrfTrustedOrigins(),
   apiBaseUrl: resolveApiBaseUrl(),
   storagePublicUrl: resolveStoragePublicUrl(),

@@ -60,6 +60,8 @@ const ALLOWED_MIME_TYPES: Record<FileCategory, string[]> = {
     'image/jpeg',
     'image/png',
     'image/webp',
+    'image/gif',
+    'image/avif',
   ],
   IMAGE: [
     'image/jpeg',
@@ -103,6 +105,7 @@ const EXTENSION_MIME_MAP: Record<string, string> = {
   md: 'text/markdown',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
+  jfif: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
   gif: 'image/gif',
@@ -111,6 +114,19 @@ const EXTENSION_MIME_MAP: Record<string, string> = {
   mov: 'video/quicktime',
   webm: 'video/webm',
   mkv: 'video/x-matroska',
+};
+
+const MIME_ALIASES: Record<string, string> = {
+  'image/jpg': 'image/jpeg',
+  'image/pjpeg': 'image/jpeg',
+  'image/x-png': 'image/png',
+  'image/x-webp': 'image/webp',
+  'application/x-zip-compressed': 'application/zip',
+  'application/x-compressed': 'application/zip',
+  'application/x-csv': 'text/csv',
+  'text/x-csv': 'text/csv',
+  'text/comma-separated-values': 'text/csv',
+  'application/x-msexcel': 'application/vnd.ms-excel',
 };
 
 const MAX_INLINE_MONGO_BYTES = 12 * 1024 * 1024;
@@ -141,11 +157,17 @@ export class StorageService {
 
   public resolveMimeType(fileName: string, rawFileType?: string): string {
     const normalized = rawFileType?.trim().toLowerCase().split(';')[0] || '';
-    if (normalized && normalized !== 'application/octet-stream') {
-      return normalized === 'image/jpg' ? 'image/jpeg' : normalized;
-    }
+    const aliased = MIME_ALIASES[normalized] || normalized;
     const ext = fileName.split('.').pop()?.toLowerCase() || '';
-    return EXTENSION_MIME_MAP[ext] || normalized || 'application/octet-stream';
+    const fromExt = EXTENSION_MIME_MAP[ext];
+    if (aliased && aliased !== 'application/octet-stream') {
+      // Windows/Linux tools sometimes tag Office Open XML or CSV files with generic zip/text MIME types; prefer the known extension type
+      if (fromExt && ['xlsx', 'docx', 'pptx', 'csv'].includes(ext) && aliased !== fromExt) {
+        return fromExt;
+      }
+      return aliased;
+    }
+    return fromExt || aliased || 'application/octet-stream';
   }
 
   public validateUploadRequest(options: {

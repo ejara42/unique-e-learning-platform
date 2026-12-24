@@ -168,6 +168,7 @@ const UPLOAD_MIME_BY_EXT: Record<string, string> = {
   zip: 'application/zip',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
+  jfif: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
   gif: 'image/gif',
@@ -185,6 +186,40 @@ function inferUploadMimeType(file: File): string {
   }
   const ext = file.name.split('.').pop()?.toLowerCase() || '';
   return UPLOAD_MIME_BY_EXT[ext] || raw || 'application/octet-stream';
+}
+
+function extractHtmlErrorSummary(text: string, status: number): string {
+  const preMatch = text.match(/<pre[^>]*>([\s\S]*?)<\/pre>/i);
+  const cleanSummary = (preMatch?.[1] || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleanSummary
+    ? `${cleanSummary}. Ensure the latest EduSphere backend API server is built, restarted, or deployed.`
+    : `The backend API server returned an unexpected HTML error response (HTTP ${status}). Ensure the latest backend is deployed.`;
+}
+
+async function parseExamImportFileWithFallback(
+  res: Response
+): Promise<{ data: any; htmlErrorSummary: string | null }> {
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('application/json')) {
+    return {
+      data: await res.json().catch(() => ({})),
+      htmlErrorSummary: null,
+    };
+  }
+  const text = await res.text().catch(() => '');
+  if (isHtmlResponseText(text)) {
+    return {
+      data: {},
+      htmlErrorSummary: extractHtmlErrorSummary(text, res.status),
+    };
+  }
+  return {
+    data: { message: text || `Failed with HTTP ${res.status}` },
+    htmlErrorSummary: null,
+  };
 }
 
 function isHtmlResponseText(text: string): boolean {
@@ -717,7 +752,7 @@ export const api = {
       credentials: 'include',
     });
 
-    const data = await res.json().catch(() => ({}));
+    const { data, htmlErrorSummary } = await parseExamImportFileWithFallback(res);
     if (
       res.status === 403 &&
       !bearerToken &&
@@ -730,9 +765,10 @@ export const api = {
     }
     if (!res.ok) {
       throw new ApiError(
-        data?.message || 'Failed to parse uploaded examination file.',
+        htmlErrorSummary || data?.message || 'Failed to parse uploaded examination file.',
         res.status,
-        data?.error || 'PARSE_ERROR'
+        htmlErrorSummary ? (res.status === 404 ? 'ENDPOINT_NOT_FOUND' : 'API_HTML_ERROR') : (data?.error || 'PARSE_ERROR'),
+        res.status >= 500
       );
     }
     return data;
@@ -1090,30 +1126,44 @@ export const api = {
       }
     }
 
-    const presigned = await this.getPresignedUpload({
-      fileName: file.name,
-      fileType: inferredMimeType,
-      fileSize: file.size,
-      category,
-      isPublic,
-    });
+    try {
+      const presigned = await this.getPresignedUpload({
+        fileName: file.name,
+        fileType: inferredMimeType,
+        fileSize: file.size,
+        category,
+        isPublic,
+      });
 
-    const putRes = await fetch(presigned.uploadUrl, {
-      method: 'PUT',
-      headers: presigned.headers || { 'Content-Type': inferredMimeType },
-      body: file,
-    });
+      const putRes = await fetch(presigned.uploadUrl, {
+        method: 'PUT',
+        headers: presigned.headers || { 'Content-Type': inferredMimeType },
+        body: file,
+      });
 
-    if (!putRes.ok) {
-      throw new Error(`Direct storage upload failed with HTTP status ${putRes.status}`);
+      if (!putRes.ok) {
+        throw new Error(`Direct storage upload failed with HTTP status ${putRes.status}`);
+      }
+
+      const confirmed = await this.confirmUpload(presigned.assetId);
+      const rawUrl = confirmed.asset?.fileUrl || presigned.downloadUrl || presigned.uploadUrl.split('?')[0];
+      return {
+        assetId: presigned.assetId,
+        fileUrl: resolveApiFileUrl(rawUrl),
+      };
+    } catch (presignErr: any) {
+      if (file.size <= MAX_DIRECT_MULTIPART_BYTES) {
+        throw new ApiError(
+          presignErr?.message
+            ? `${presignErr.message} (Ensure the latest EduSphere backend API server with /api/storage/upload is deployed.)`
+            : 'Upload endpoint /api/storage/upload is unavailable on the active backend server.',
+          presignErr?.status || 502,
+          'UPLOAD_ENDPOINT_UNAVAILABLE',
+          false
+        );
+      }
+      throw presignErr;
     }
-
-    const confirmed = await this.confirmUpload(presigned.assetId);
-    const rawUrl = confirmed.asset?.fileUrl || presigned.downloadUrl || presigned.uploadUrl.split('?')[0];
-    return {
-      assetId: presigned.assetId,
-      fileUrl: resolveApiFileUrl(rawUrl),
-    };
   },
 
   // Password Recovery & Security Tokens

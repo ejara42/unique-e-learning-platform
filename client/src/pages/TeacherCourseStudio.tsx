@@ -1647,7 +1647,7 @@ export const TeacherCourseStudio: React.FC = () => {
                         <span>{uploadingThumbnail ? 'Uploading image...' : thumbnailUrl ? 'Cover Image Ready ✓' : 'Upload Cover Image'}</span>
                         <input
                           type="file"
-                          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                          accept="image/jpeg,image/png,image/webp,image/gif,image/avif,.jpg,.jpeg,.jfif,.png,.webp,.gif,.avif"
                           className="hidden"
                           disabled={uploadingThumbnail}
                           onChange={async (e) => {
@@ -1989,8 +1989,8 @@ export const TeacherCourseStudio: React.FC = () => {
                                 type="file"
                                 accept={
                                   lesson.type === 'DOCUMENT'
-                                    ? '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.md,.zip,image/*'
-                                    : 'video/*,.pdf,.doc,.docx,.ppt,.pptx,image/*'
+                                    ? '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.md,.zip,image/*,.jfif'
+                                    : 'video/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.md,.zip,image/*,.jfif'
                                 }
                                 className="hidden"
                                 disabled={lesson.uploading}

@@ -99,6 +99,26 @@ function resolveCorrectAnswerIndex(
   return matchedIdx >= 0 ? matchedIdx : 0;
 }
 
+function detectCsvDelimiter(cleanText: string): string {
+  const firstLine = (cleanText.split('\n').find((l) => l.trim().length > 0) || '');
+  let inQuotes = false;
+  let commaCount = 0;
+  let semiCount = 0;
+  let tabCount = 0;
+  for (let i = 0; i < firstLine.length; i++) {
+    const c = firstLine[i];
+    if (c === '"') inQuotes = !inQuotes;
+    else if (!inQuotes) {
+      if (c === ',') commaCount++;
+      else if (c === ';') semiCount++;
+      else if (c === '\t') tabCount++;
+    }
+  }
+  if (semiCount > commaCount && semiCount >= tabCount) return ';';
+  if (tabCount > commaCount && tabCount > semiCount) return '\t';
+  return ',';
+}
+
 function parseCsvRows(text: string): string[][] {
   const rows: string[][] = [];
   let currentRow: string[] = [];
@@ -106,6 +126,7 @@ function parseCsvRows(text: string): string[][] {
   let inQuotes = false;
 
   const cleanText = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const delimiter = detectCsvDelimiter(cleanText);
 
   for (let i = 0; i < cleanText.length; i++) {
     const char = cleanText[i];
@@ -122,7 +143,7 @@ function parseCsvRows(text: string): string[][] {
       }
     } else if (char === '"') {
       inQuotes = true;
-    } else if (char === ',') {
+    } else if (char === delimiter) {
       currentRow.push(currentCell.trim());
       currentCell = '';
     } else if (char === '\n') {
@@ -173,8 +194,8 @@ export function parseExamJson(rawText: string): ImportedExamData {
     const rawOptions: string[] = Array.isArray(item?.options)
       ? item.options.map((o: unknown) => String(o ?? '').trim()).filter(Boolean)
       : [item?.optionA, item?.optionB, item?.optionC, item?.optionD, item?.optionE, item?.optionF]
-          .map((o) => String(o ?? '').trim())
-          .filter(Boolean);
+        .map((o) => String(o ?? '').trim())
+        .filter(Boolean);
 
     const type = normalizeQuestionType(item?.type, rawOptions);
     const options =

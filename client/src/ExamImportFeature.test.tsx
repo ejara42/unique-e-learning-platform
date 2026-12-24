@@ -93,6 +93,15 @@ describe('Feature 1: Examination Import (.xlsx / .csv), Validation, Editing & Dr
     expect(codes).toContain('MISSING_QUESTION');
     expect(codes).toContain('INVALID_ANSWER');
     expect(codes).toContain('DUPLICATE_QUESTION');
+
+    const semicolonCsv = [
+      'Question text;Question type;Answer options;Correct answer;Question mark',
+      '"Does TLS encrypt HTTP traffic?";TRUE_FALSE;"True | False";True;10',
+    ].join('\n');
+    const semiParsed = parseExamCsv(semicolonCsv);
+    expect(semiParsed.questions).toHaveLength(1);
+    expect(semiParsed.questions[0].type).toBe('TRUE_FALSE');
+    expect(semiParsed.questions[0].points).toBe(10);
   });
 
   it('supports downloading Excel template, uploading .xlsx, editing/deleting in preview, associating course+chapter, and saving as DRAFT', async () => {

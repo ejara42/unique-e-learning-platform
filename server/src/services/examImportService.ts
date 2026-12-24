@@ -55,6 +55,9 @@ export class ExamImportValidationError extends Error {
 
 export function extractCellText(raw: unknown): string {
   if (raw === null || raw === undefined) return '';
+  if (raw instanceof Date) {
+    return raw.toISOString();
+  }
   if (typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean') {
     return sanitizeHtmlString(String(raw)).trim();
   }
@@ -62,6 +65,8 @@ export function extractCellText(raw: unknown): string {
     const obj = raw as Record<string, any>;
     // Read precomputed static value only; never execute Excel formulas
     if ('result' in obj && obj.result !== undefined) {
+      if (obj.result instanceof Date) return obj.result.toISOString();
+      if (typeof obj.result === 'object') return '';
       return sanitizeHtmlString(String(obj.result)).trim();
     }
     if (Array.isArray(obj.richText)) {
@@ -81,6 +86,26 @@ function normalizeHeaderKey(header: string): string {
   return header.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+function detectCsvDelimiter(cleanText: string): string {
+  const firstLine = (cleanText.split('\n').find(l => l.trim().length > 0) || '');
+  let inQuotes = false;
+  let commaCount = 0;
+  let semiCount = 0;
+  let tabCount = 0;
+  for (let i = 0; i < firstLine.length; i++) {
+    const c = firstLine[i];
+    if (c === '"') inQuotes = !inQuotes;
+    else if (!inQuotes) {
+      if (c === ',') commaCount++;
+      else if (c === ';') semiCount++;
+      else if (c === '\t') tabCount++;
+    }
+  }
+  if (semiCount > commaCount && semiCount >= tabCount) return ';';
+  if (tabCount > commaCount && tabCount > semiCount) return '\t';
+  return ',';
+}
+
 function parseCsvRows(rawText: string): string[][] {
   const rows: string[][] = [];
   let currentRow: string[] = [];
@@ -88,6 +113,7 @@ function parseCsvRows(rawText: string): string[][] {
   let inQuotes = false;
 
   const cleanText = rawText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const delimiter = detectCsvDelimiter(cleanText);
 
   for (let i = 0; i < cleanText.length; i++) {
     const char = cleanText[i];
@@ -104,7 +130,7 @@ function parseCsvRows(rawText: string): string[][] {
       }
     } else if (char === '"') {
       inQuotes = true;
-    } else if (char === ',') {
+    } else if (char === delimiter) {
       currentRow.push(currentCell.trim());
       currentCell = '';
     } else if (char === '\n') {
@@ -201,6 +227,22 @@ function validateUploadedFileMagicAndExtension(params: {
     return 'csv';
   }
 
+  if (lower.endsWith('.xls')) {
+    throw new ExamImportValidationError(
+      'Legacy Excel (.xls) binary files are not supported. Open the workbook in Excel and click Save As -> Excel Workbook (.xlsx) or CSV (.csv).',
+      400,
+      'LEGACY_XLS_UNSUPPORTED'
+    );
+  }
+
+  if (lower.endsWith('.xlsm')) {
+    throw new ExamImportValidationError(
+      'Macro-enabled Excel (.xlsm) workbooks are blocked for security reasons. Save as a standard .xlsx workbook without macros.',
+      400,
+      'MACROS_FORBIDDEN'
+    );
+  }
+
   throw new ExamImportValidationError(
     'Unsupported file extension. Only Excel (.xlsx) and CSV (.csv) examination files are accepted.',
     400,
@@ -294,8 +336,7 @@ function parseRowsIntoStructuredQuestions(params: {
     );
   }
 
-  const headerKeys = params.rows[0].map(normalizeHeaderKey);
-  const findCol = (...candidates: string[]): number => {
+  const findColFrom = (headerKeys: string[], ...candidates: string[]): number => {
     for (const candidate of candidates) {
       const idx = headerKeys.indexOf(candidate);
       if (idx !== -1) return idx;
@@ -303,16 +344,42 @@ function parseRowsIntoStructuredQuestions(params: {
     return -1;
   };
 
-  const idxQuestionText = findCol('questiontext', 'prompt', 'question', 'text');
+  // Scan the first 5 non-empty rows so sheets with a leading title/course banner above the column headers still import cleanly.
+  let headerRowIdx = 0;
+  let idxQuestionText = -1;
+  const maxHeaderScan = Math.min(params.rows.length - 1, 5);
+  for (let scanIdx = 0; scanIdx < maxHeaderScan; scanIdx++) {
+    const candidateKeys = (params.rows[scanIdx] || []).map(normalizeHeaderKey);
+    const foundIdx = findColFrom(candidateKeys, 'questiontext', 'prompt', 'question', 'text', 'questionprompt', 'qtext', 'item');
+    if (foundIdx !== -1) {
+      headerRowIdx = scanIdx;
+      idxQuestionText = foundIdx;
+      break;
+    }
+  }
+
+  const headerKeys = (params.rows[headerRowIdx] || []).map(normalizeHeaderKey);
+  const findCol = (...candidates: string[]): number => findColFrom(headerKeys, ...candidates);
+
   const idxQuestionType = findCol('questiontype', 'type');
   const idxAnswerOptions = findCol('answeroptions', 'options', 'choices', 'answerchoices');
-  const idxOptA = findCol('optiona', 'a', 'choicea', 'opt1', 'option1');
-  const idxOptB = findCol('optionb', 'b', 'choiceb', 'opt2', 'option2');
-  const idxOptC = findCol('optionc', 'c', 'choicec', 'opt3', 'option3');
-  const idxOptD = findCol('optiond', 'd', 'choiced', 'opt4', 'option4');
-  const idxOptE = findCol('optione', 'e', 'choicee', 'opt5', 'option5');
-  const idxCorrectAnswer = findCol('correctanswer', 'answer', 'correctoption', 'correct', 'key');
-  const idxMark = findCol('questionmark', 'points', 'mark', 'marks', 'score', 'weight');
+  const idxOptA = findCol('optiona', 'a', 'choicea', 'opt1', 'option1', 'opta', 'answera', 'choice1');
+  const idxOptB = findCol('optionb', 'b', 'choiceb', 'opt2', 'option2', 'optb', 'answerb', 'choice2');
+  const idxOptC = findCol('optionc', 'c', 'choicec', 'opt3', 'option3', 'optc', 'answerc', 'choice3');
+  const idxOptD = findCol('optiond', 'd', 'choiced', 'opt4', 'option4', 'optd', 'answerd', 'choice4');
+  const idxOptE = findCol('optione', 'e', 'choicee', 'opt5', 'option5', 'opte', 'answere', 'choice5');
+  const idxCorrectAnswer = findCol(
+    'correctanswer',
+    'answer',
+    'correctoption',
+    'correct',
+    'key',
+    'correctchoice',
+    'correctanswerletter',
+    'rightanswer',
+    'answerkey'
+  );
+  const idxMark = findCol('questionmark', 'points', 'mark', 'marks', 'score', 'weight', 'maxmarks', 'pts', 'weightage');
   const idxExplanation = findCol('optionalexplanation', 'explanation', 'rationale', 'feedback', 'notes');
 
   if (idxQuestionText === -1) {
@@ -328,18 +395,26 @@ function parseRowsIntoStructuredQuestions(params: {
   const seenPrompts = new Map<string, number>();
   let duplicateCount = 0;
 
-  const dataRowCount = params.rows.length - 1;
+  const dataStartRow = headerRowIdx + 1;
+  const dataRowCount = params.rows.length - dataStartRow;
+  if (dataRowCount <= 0) {
+    throw new ExamImportValidationError(
+      'Uploaded template must contain a header row and at least one question row.',
+      400,
+      'NO_DATA_ROWS'
+    );
+  }
   if (dataRowCount > MAX_IMPORTED_QUESTIONS) {
     issues.push({
-      rowNumber: MAX_IMPORTED_QUESTIONS + 2,
+      rowNumber: dataStartRow + MAX_IMPORTED_QUESTIONS + 1,
       severity: 'warning',
       code: 'FORMAT_ERROR',
       message: `File contains ${dataRowCount} rows; only the first ${MAX_IMPORTED_QUESTIONS} questions can be imported per exam.`,
     });
   }
 
-  const limit = Math.min(params.rows.length, MAX_IMPORTED_QUESTIONS + 1);
-  for (let r = 1; r < limit; r++) {
+  const limit = Math.min(params.rows.length, dataStartRow + MAX_IMPORTED_QUESTIONS);
+  for (let r = dataStartRow; r < limit; r++) {
     const row = params.rows[r];
     const rowNumber = r + 1;
 
@@ -484,6 +559,32 @@ function parseRowsIntoStructuredQuestions(params: {
   };
 }
 
+function extractWorksheetRows(worksheet: ExcelJS.Worksheet): string[][] {
+  const rows: string[][] = [];
+  worksheet.eachRow({ includeEmpty: false }, row => {
+    const values = row.values;
+    if (!Array.isArray(values)) return;
+    // ExcelJS row.values is 1-indexed and sparse (values[0] is empty); build a dense array so column offsets never stay undefined
+    const cells = Array.from({ length: Math.max(0, values.length - 1) }, (_, idx) =>
+      extractCellText(values[idx + 1])
+    );
+    if (cells.some(c => c.length > 0)) {
+      rows.push(cells);
+    }
+  });
+  return rows;
+}
+
+const QUESTION_HEADER_CANDIDATES = new Set([
+  'questiontext',
+  'prompt',
+  'question',
+  'text',
+  'questionprompt',
+  'qtext',
+  'item',
+]);
+
 export async function validateAndParseExamUpload(params: {
   fileName: string;
   buffer: Buffer;
@@ -513,8 +614,7 @@ export async function validateAndParseExamUpload(params: {
     );
   }
 
-  const worksheet = workbook.worksheets[0];
-  if (!worksheet) {
+  if (!workbook.worksheets.length) {
     throw new ExamImportValidationError(
       'Excel workbook contains no worksheets.',
       400,
@@ -522,19 +622,24 @@ export async function validateAndParseExamUpload(params: {
     );
   }
 
-  const rows: string[][] = [];
-  worksheet.eachRow({ includeEmpty: false }, row => {
-    const values = row.values;
-    if (!Array.isArray(values)) return;
-    // ExcelJS row.values is 1-indexed (values[0] is empty)
-    const cells = values.slice(1).map(extractCellText);
-    if (cells.some(c => c.length > 0)) {
-      rows.push(cells);
+  // Prefer the worksheet containing a recognizable question column header (even if placed on Sheet2 or after an Instructions tab)
+  let selectedRows: string[][] | null = null;
+  for (const sheet of workbook.worksheets) {
+    const sheetRows = extractWorksheetRows(sheet);
+    const hasHeader = sheetRows.slice(0, 6).some(row =>
+      row.some(cell => QUESTION_HEADER_CANDIDATES.has(normalizeHeaderKey(cell)))
+    );
+    if (hasHeader && sheetRows.length >= 2) {
+      selectedRows = sheetRows;
+      break;
     }
-  });
+    if (!selectedRows && sheetRows.length > 0) {
+      selectedRows = sheetRows;
+    }
+  }
 
   return parseRowsIntoStructuredQuestions({
-    rows,
+    rows: selectedRows || [],
     format: 'xlsx',
     fileName: params.fileName,
     fileSize: params.buffer.length,

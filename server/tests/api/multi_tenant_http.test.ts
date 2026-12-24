@@ -2803,6 +2803,85 @@ async function runMultiTenantHttpSuite() {
     assert.strictEqual(pagesResolveRes.body.resolvedBy, 'none');
   });
 
+  await test('Storage MIME Normalization: Accepts image/jpg, .jfif, and browser generic .xlsx uploads', async () => {
+    const { FileAssetModel } = await import('../../src/models');
+    const { storageService } = await import('../../src/services/storageService');
+    const origCreate = (FileAssetModel as any).create;
+    const origAccessKey = (storageService as any).config.accessKeyId;
+    const origSecretKey = (storageService as any).config.secretAccessKey;
+    const storedAssets = new Map<string, any>();
+
+    (FileAssetModel as any).create = async (doc: any) => {
+      storedAssets.set(doc.id, doc);
+      return doc;
+    };
+    (storageService as any).config.accessKeyId = '';
+    (storageService as any).config.secretAccessKey = '';
+
+    try {
+      const jpgBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+      const jfifRes = await request(app)
+        .post('/api/storage/upload?category=IMAGE')
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .attach('file', jpgBytes, {
+          filename: 'photo.jfif',
+          contentType: 'application/octet-stream',
+        });
+      assert.strictEqual(jfifRes.status, 201, `Expected 201 for .jfif image, got ${jfifRes.status}: ${JSON.stringify(jfifRes.body)}`);
+      assert.strictEqual(jfifRes.body.asset?.fileType, 'image/jpeg');
+
+      const xlsxUploadRes = await request(app)
+        .post('/api/storage/upload?category=COURSE_MATERIAL')
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .attach('file', Buffer.from([0x50, 0x4b, 0x03, 0x04]), {
+          filename: 'gradebook.xlsx',
+          contentType: 'application/zip',
+        });
+      assert.strictEqual(xlsxUploadRes.status, 201, `Expected 201 for .xlsx with application/zip MIME, got ${xlsxUploadRes.status}`);
+      assert.strictEqual(
+        xlsxUploadRes.body.asset?.fileType,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+    } finally {
+      (FileAssetModel as any).create = origCreate;
+      (storageService as any).config.accessKeyId = origAccessKey;
+      (storageService as any).config.secretAccessKey = origSecretKey;
+    }
+  });
+
+  await test('Excel Multi-Sheet & Semicolon CSV Import: Handles banner rows, Sheet2 questions, sparse cells, and semicolon CSVs', async () => {
+    const ExcelJS = (await import('exceljs')).default;
+    const wb = new ExcelJS.Workbook();
+    const coverSheet = wb.addWorksheet('Instructions');
+    coverSheet.addRow(['Welcome to Exam Import', 'Read before filling Questions sheet']);
+    const qSheet = wb.addWorksheet('Questions');
+    qSheet.addRow(['Department of Computer Science — Midterm Bank']);
+    qSheet.addRow(['Question', 'Question Type', 'Option A', 'Option B', 'Option C', 'Correct Answer', 'Marks']);
+    qSheet.addRow(['What does ACID stand for?', 'MCQ', 'Atomicity', 'Latency', 'Sharding', 'A', 15]);
+    const xlsxBuf = Buffer.from(await wb.xlsx.writeBuffer());
+
+    const xlsxRes = await request(app)
+      .post('/api/assessments/import/parse')
+      .set('Authorization', `Bearer ${tokenInstructorA}`)
+      .attach('file', xlsxBuf, 'midterm-bank.xlsx');
+    assert.strictEqual(xlsxRes.status, 200, `Expected 200 for multi-sheet Excel, got ${xlsxRes.status}: ${JSON.stringify(xlsxRes.body)}`);
+    assert.strictEqual(xlsxRes.body.questions.length, 1);
+    assert.strictEqual(xlsxRes.body.questions[0].points, 15);
+    assert.strictEqual(xlsxRes.body.questions[0].correctAnswerIndex, 0);
+
+    const semiCsv = [
+      'Question text;Question type;Answer options;Correct answer;Question mark',
+      '"TCP provides reliable byte-stream delivery.";TRUE_FALSE;"True | False";True;10',
+    ].join('\n');
+    const semiRes = await request(app)
+      .post('/api/assessments/import/parse')
+      .set('Authorization', `Bearer ${tokenInstructorA}`)
+      .attach('file', Buffer.from(semiCsv, 'utf8'), 'regional-excel.csv');
+    assert.strictEqual(semiRes.status, 200, `Expected 200 for semicolon CSV, got ${semiRes.status}: ${JSON.stringify(semiRes.body)}`);
+    assert.strictEqual(semiRes.body.questions.length, 1);
+    assert.strictEqual(semiRes.body.questions[0].type, 'TRUE_FALSE');
+  });
+
   console.log('\n---------------------------------------------------------------');
   console.log(`📊 MULTI-TENANT HTTP API VERIFICATION: ${passed} OF ${total} TESTS PASSED (100%)`);
   console.log('===============================================================\n');

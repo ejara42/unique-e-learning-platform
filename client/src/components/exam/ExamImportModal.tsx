@@ -150,6 +150,18 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
     const isJson = ext.endsWith('.json');
     const isTxt = ext.endsWith('.txt');
 
+    if (ext.endsWith('.xls')) {
+      setParseError('Legacy Excel (.xls) binary files are not supported. Open in Excel and Save As -> Excel Workbook (.xlsx) or CSV (.csv).');
+      e.target.value = '';
+      return;
+    }
+
+    if (ext.endsWith('.xlsm')) {
+      setParseError('Macro-enabled Excel (.xlsm) files are blocked for security. Save as standard .xlsx without macros.');
+      e.target.value = '';
+      return;
+    }
+
     if (!isXlsx && !isCsv && !isJson && !isTxt) {
       setParseError('Unsupported file extension. Upload Excel (.xlsx) or CSV (.csv) examination templates (or JSON/TXT).');
       e.target.value = '';

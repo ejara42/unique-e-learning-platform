@@ -49,12 +49,16 @@ function resolveStoragePublicUrl(): string {
 }
 
 function resolveCsrfTrustedOrigins(): string[] {
-  const configuredOrigins = process.env.CSRF_TRUSTED_ORIGINS?.trim();
+  const explicitOrigins = process.env.CSRF_TRUSTED_ORIGINS?.trim();
+  const fallbackOrigins = [process.env.FRONTEND_URL, process.env.CORS_ORIGIN]
+    .filter((v): v is string => Boolean(v && v.trim()))
+    .join(',');
+  const configuredOrigins = explicitOrigins || fallbackOrigins;
   if (isProduction && !configuredOrigins) {
     throw new Error('[FATAL] CSRF_TRUSTED_ORIGINS must explicitly list the trusted frontend origins in production.');
   }
 
-  const origins = (configuredOrigins || process.env.CORS_ORIGIN || 'http://localhost:5173')
+  const origins = (configuredOrigins || 'http://localhost:5173')
     .split(',')
     .map(origin => origin.trim())
     .filter(Boolean)

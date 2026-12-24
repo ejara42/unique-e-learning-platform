@@ -51,8 +51,8 @@ export async function connectMongoDB(customUri?: string): Promise<boolean> {
     mongoose.set('strictQuery', true);
 
     await mongoose.connect(targetUri, {
-      serverSelectionTimeoutMS: 8000,
-      connectTimeoutMS: 8000,
+      serverSelectionTimeoutMS: 15000,
+      connectTimeoutMS: 15000,
     });
 
     connectionState.isConnected = true;

@@ -321,21 +321,29 @@ export class StorageService {
     let localPath: string | undefined;
 
     if (this.isConfigured()) {
-      r2PublicUrl = await this.uploadBuffer(key, buffer, resolvedFileType);
-      storageProvider = 'R2';
-    } else if (connectionState.isConnected && fileSize <= MAX_INLINE_MONGO_BYTES) {
-      inlineData = buffer;
-      storageProvider = 'MANAGED_DB';
-    } else {
-      fs.mkdirSync(LOCAL_UPLOADS_DIR, { recursive: true });
-      const diskFileName = `${assetId}-${sanitizedFileName}`;
-      const resolvedPath = path.resolve(LOCAL_UPLOADS_DIR, diskFileName);
-      if (!resolvedPath.startsWith(LOCAL_UPLOADS_DIR + path.sep)) {
-        throw new Error('Security Violation: Resolved storage path escapes upload root.');
+      try {
+        r2PublicUrl = await this.uploadBuffer(key, buffer, resolvedFileType);
+        storageProvider = 'R2';
+      } catch (r2Err: any) {
+        console.warn('[Storage] R2 managed upload fallback activated:', r2Err?.message || r2Err);
       }
-      fs.writeFileSync(resolvedPath, buffer);
-      localPath = diskFileName;
-      storageProvider = 'LOCAL_DISK';
+    }
+
+    if (storageProvider !== 'R2') {
+      if (connectionState.isConnected && fileSize <= MAX_INLINE_MONGO_BYTES) {
+        inlineData = buffer;
+        storageProvider = 'MANAGED_DB';
+      } else {
+        fs.mkdirSync(LOCAL_UPLOADS_DIR, { recursive: true });
+        const diskFileName = `${assetId}-${sanitizedFileName}`;
+        const resolvedPath = path.resolve(LOCAL_UPLOADS_DIR, diskFileName);
+        if (!resolvedPath.startsWith(LOCAL_UPLOADS_DIR + path.sep)) {
+          throw new Error('Security Violation: Resolved storage path escapes upload root.');
+        }
+        fs.writeFileSync(resolvedPath, buffer);
+        localPath = diskFileName;
+        storageProvider = 'LOCAL_DISK';
+      }
     }
 
     const assetRecord = {

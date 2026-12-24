@@ -2882,6 +2882,31 @@ async function runMultiTenantHttpSuite() {
     assert.strictEqual(semiRes.body.questions[0].type, 'TRUE_FALSE');
   });
 
+  await test('Auth Rate Limiting: Allows normal /session & /csrf traffic without lockout while rate-limiting login bursts', async () => {
+    for (let i = 0; i < 35; i++) {
+      const sessionProbe = await request(app).get('/api/auth/session');
+      assert.strictEqual(sessionProbe.status, 200, `Session probe #${i + 1} must not trigger 429 lockout`);
+      const csrfProbe = await request(app).get('/api/auth/csrf');
+      assert.strictEqual(csrfProbe.status, 200, `CSRF probe #${i + 1} must not trigger 429 lockout`);
+    }
+
+    const origGetUserByEmail = repo.getUserByEmail;
+    repo.getUserByEmail = async () => null;
+    try {
+      const targetEmail = `ratelimit-${Date.now()}@edusphere.test`;
+      let blockedStatus = 0;
+      for (let i = 0; i < 32; i++) {
+        const res = await request(app)
+          .post('/api/auth/login')
+          .send({ email: targetEmail, password: 'WrongPassword123!' });
+        blockedStatus = res.status;
+      }
+      assert.strictEqual(blockedStatus, 429, 'Excessive /login attempts must still enforce HTTP 429 rate limit');
+    } finally {
+      repo.getUserByEmail = origGetUserByEmail;
+    }
+  });
+
   console.log('\n---------------------------------------------------------------');
   console.log(`📊 MULTI-TENANT HTTP API VERIFICATION: ${passed} OF ${total} TESTS PASSED (100%)`);
   console.log('===============================================================\n');

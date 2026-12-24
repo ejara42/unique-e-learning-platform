@@ -50,7 +50,20 @@ function canManageCourse(
   );
 }
 
-function createWindowRateLimiter(windowMs: number, maxRequests: number, errorMessage: string) {
+function resolveRateLimitClientIp(req: express.Request): string {
+  const cfIp = typeof req.headers['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'].trim() : '';
+  if (cfIp) return cfIp;
+  const trueClientIp = typeof req.headers['true-client-ip'] === 'string' ? req.headers['true-client-ip'].trim() : '';
+  if (trueClientIp) return trueClientIp;
+  return req.ip || req.socket.remoteAddress || 'unknown';
+}
+
+function createWindowRateLimiter(
+  windowMs: number,
+  maxRequests: number,
+  errorMessage: string,
+  keyResolver?: (req: express.Request) => string
+) {
   const buckets = new Map<string, { count: number; resetAt: number }>();
 
   const cleanupInterval = setInterval(() => {
@@ -64,12 +77,12 @@ function createWindowRateLimiter(windowMs: number, maxRequests: number, errorMes
   cleanupInterval.unref();
 
   return (req: express.Request, res: express.Response, next: express.NextFunction) => {
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const bucketKey = keyResolver ? keyResolver(req) : resolveRateLimitClientIp(req);
     const now = Date.now();
-    const existing = buckets.get(ip);
+    const existing = buckets.get(bucketKey);
 
     if (!existing || existing.resetAt <= now) {
-      buckets.set(ip, { count: 1, resetAt: now + windowMs });
+      buckets.set(bucketKey, { count: 1, resetAt: now + windowMs });
       res.setHeader('X-RateLimit-Limit', String(maxRequests));
       res.setHeader('X-RateLimit-Remaining', String(Math.max(0, maxRequests - 1)));
       next();
@@ -92,10 +105,30 @@ function createWindowRateLimiter(windowMs: number, maxRequests: number, errorMes
   };
 }
 
+const SENSITIVE_CREDENTIAL_AUTH_PATHS = new Set([
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/change-password',
+]);
+
 const authRateLimiter = createWindowRateLimiter(
   authRequestWindowMs,
-  20,
-  'Too many authentication requests. Please retry shortly.'
+  30,
+  'Too many authentication requests. Please retry shortly.',
+  (req) => {
+    const ip = resolveRateLimitClientIp(req);
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    return email ? `${ip}:${req.path}:${email}` : `${ip}:${req.path}`;
+  }
+);
+
+const authReadRateLimiter = createWindowRateLimiter(
+  apiRateWindowMs,
+  180,
+  'Request rate threshold exceeded. Please pause briefly and try again.'
 );
 
 const apiMutationRateLimiter = createWindowRateLimiter(
@@ -163,7 +196,13 @@ app.use(express.json({
 app.use(mongoSanitize);
 app.use(csrfProtection);
 
-app.use('/api/auth', authRateLimiter);
+app.use('/api/auth', (req, res, next) => {
+  if (req.method === 'POST' && SENSITIVE_CREDENTIAL_AUTH_PATHS.has(req.path)) {
+    authRateLimiter(req, res, next);
+    return;
+  }
+  authReadRateLimiter(req, res, next);
+});
 app.use('/api', (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS' || req.path.startsWith('/auth')) {
     next();

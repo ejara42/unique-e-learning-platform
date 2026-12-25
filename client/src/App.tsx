@@ -8,7 +8,7 @@ import { Footer } from './components/Footer';
 import { RoleGuard } from './components/RoleGuard';
 import { ScrollToTop } from './components/ScrollToTop';
 import { CommandPalette } from './components/CommandPalette';
-import { Button, AuroraBackground } from './components/ui';
+import { Button, AuroraBackground, ErrorBoundary } from './components/ui';
 
 const LandingPage = React.lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const AuthPage = React.lazy(() => import('./pages/AuthPage').then(module => ({ default: module.AuthPage })));

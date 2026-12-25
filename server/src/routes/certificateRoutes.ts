@@ -75,18 +75,19 @@ function extractManagedAssetId(url: string): string | null {
     const parsed = new URL(trimmed);
     const absMatch = /^\/api\/storage\/files\/([A-Za-z0-9_-]+)$/.exec(parsed.pathname);
     if (!absMatch) return null;
-    const apiHost = (() => {
+    const trustedApiHosts = new Set<string>(['localhost', '127.0.0.1']);
+    for (const base of [config.apiBaseUrl, process.env.RENDER_EXTERNAL_URL, process.env.API_BASE_URL]) {
+      if (!base?.trim()) continue;
       try {
-        return new URL(config.apiBaseUrl).hostname.toLowerCase();
+        trustedApiHosts.add(new URL(base.trim()).hostname.toLowerCase());
       } catch {
-        return '';
+        // Ignore invalid origin strings
       }
-    })();
-    if (
-      parsed.hostname.toLowerCase() === apiHost ||
-      parsed.hostname.toLowerCase() === 'localhost' ||
-      parsed.hostname === '127.0.0.1'
-    ) {
+    }
+    for (const host of getAllowedAssetHostnames()) {
+      trustedApiHosts.add(host);
+    }
+    if (trustedApiHosts.has(parsed.hostname.toLowerCase())) {
       return absMatch[1];
     }
   } catch {

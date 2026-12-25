@@ -141,7 +141,7 @@ export const CourseDetailPage: React.FC = () => {
     return (
       <>
         <ToastViewport toast={toast} onDismiss={dismissToast} />
-        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 bg-slate-50">
+        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 bg-background">
           {loadError ? (
             <div className="max-w-[520px] w-full">
               <ErrorState
@@ -456,10 +456,10 @@ export const CourseDetailPage: React.FC = () => {
                 <div>
                   <div className="flex justify-between items-center mb-4 flex-wrap gap-3">
                     <div>
-                      <h3 className="text-lg font-extrabold text-slate-950 m-0">
+                      <h3 className="text-lg font-extrabold text-foreground m-0">
                         Structured Curriculum
                       </h3>
-                      <p className="text-slate-500 text-xs sm:text-sm mt-0.5 m-0">
+                      <p className="text-muted-foreground text-xs sm:text-sm mt-0.5 m-0">
                         {course.modules?.length || 0} Modules • {totalLessons} Lessons total
                       </p>
                     </div>

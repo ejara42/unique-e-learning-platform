@@ -272,28 +272,28 @@ export const CertificateVerifyPage: React.FC = () => {
 
             {/* ── Direct Access to User's Earned Certificates ── */}
             {!hasSearched && myCertificates.length > 0 && (
-              <div className="bg-white rounded-2xl border border-slate-200 px-6 py-5 mb-9 shadow-sm print:hidden">
+              <div className="bg-card rounded-2xl border border-border px-6 py-5 mb-9 shadow-sm print:hidden">
                 <div className="flex items-center gap-2 mb-2">
-                  <Award size={18} className="text-blue-700" />
-                  <h3 className="text-base font-extrabold text-slate-950 m-0">
+                  <Award size={18} className="text-blue-600 dark:text-sky-400" />
+                  <h3 className="text-base font-extrabold text-foreground m-0">
                     Your Earned Certificates ({myCertificates.length})
                   </h3>
                 </div>
-                <p className="text-xs sm:text-sm text-slate-500 mt-0 mb-4">
+                <p className="text-xs sm:text-sm text-muted-foreground mt-0 mb-4">
                   Click "Get Certificate" below to open the official verifiable certificate with cryptographic SHA-256 seal and print or download in high resolution.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {myCertificates.map((c) => (
                     <div
                       key={c.id}
-                      className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between gap-2.5"
+                      className="bg-surface-subtle border border-border rounded-xl p-3.5 flex flex-col justify-between gap-2.5"
                     >
                       <div>
-                        <div className="font-bold text-sm text-slate-950">
+                        <div className="font-bold text-sm text-foreground">
                           {c.courseTitle}
                         </div>
-                        <div className="text-xs text-slate-500 mt-1">
-                          Code: <code className="font-mono text-slate-700">{c.certificateNumber}</code>
+                        <div className="text-xs text-muted-foreground mt-1">
+                          Code: <code className="font-mono text-foreground">{c.certificateNumber}</code>
                         </div>
                       </div>
                       <div className="flex justify-between items-center">
@@ -776,17 +776,17 @@ export const CertificateVerifyPage: React.FC = () => {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.25 }}
-                className="bg-white border border-red-200 rounded-2xl px-6 sm:px-8 py-12 text-center shadow-sm"
+                className="bg-card border border-red-200 dark:border-red-900/60 rounded-2xl px-6 sm:px-8 py-12 text-center shadow-sm"
               >
-                <div className="w-16 h-16 rounded-full bg-red-50 border border-red-200 flex items-center justify-center mx-auto mb-5">
-                  <AlertCircle size={30} className="text-red-500" />
+                <div className="w-16 h-16 rounded-full bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 flex items-center justify-center mx-auto mb-5">
+                  <AlertCircle size={30} className="text-red-500 dark:text-red-400" />
                 </div>
 
-                <h3 className="text-xl font-extrabold text-slate-950 mb-2">
+                <h3 className="text-xl font-extrabold text-foreground mb-2">
                   Credential Verification Failed
                 </h3>
 
-                <p className="text-slate-500 text-sm max-w-md mx-auto mb-7 leading-relaxed">
+                <p className="text-muted-foreground text-sm max-w-md mx-auto mb-7 leading-relaxed">
                   {statusMessage ||
                     'The entered credential identifier could not be verified in the national cryptographic ledger. Ensure the code is entered exactly as printed on the certificate.'}
                 </p>

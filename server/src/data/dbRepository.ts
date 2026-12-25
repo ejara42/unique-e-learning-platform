@@ -250,6 +250,13 @@ export class DatabaseRepository {
     return await EnrollmentModel.find({ learnerId }).lean() as any;
   }
 
+  async getEnrollment(courseId: string, learnerId: string): Promise<IEnrollment | null> {
+    this.assertActiveStorage();
+
+    const doc = await EnrollmentModel.findOne({ courseId, learnerId }).lean();
+    return (doc as any) || null;
+  }
+
   async createEnrollment(enrollmentData: IEnrollment): Promise<IEnrollment> {
     this.assertActiveStorage();
 
@@ -394,6 +401,30 @@ export class DatabaseRepository {
 
     await SubmissionModel.create(submissionData);
     return submissionData;
+  }
+
+  async getSubmissionById(id: string): Promise<ISubmission | null> {
+    this.assertActiveStorage();
+
+    const doc = await SubmissionModel.findOne({ id }).lean();
+    return (doc as any) || null;
+  }
+
+  async updateSubmission(id: string, updates: Partial<ISubmission>): Promise<ISubmission | null> {
+    this.assertActiveStorage();
+
+    const doc = await SubmissionModel.findOneAndUpdate(
+      { id },
+      { $set: updates },
+      { new: true }
+    ).lean();
+    return (doc as any) || null;
+  }
+
+  async getSubmissionsByStudent(learnerId: string): Promise<ISubmission[]> {
+    this.assertActiveStorage();
+
+    return await SubmissionModel.find({ learnerId }).sort({ submittedAt: -1 }).lean() as any;
   }
 
   // ==========================================================================

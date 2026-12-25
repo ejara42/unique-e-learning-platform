@@ -5,7 +5,7 @@ services:
     plan: starter
     region: oregon
     rootDir: server
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run start
     healthCheckPath: /healthz
     autoDeploy: true
@@ -17,7 +17,7 @@ services:
       - key: PORT
         value: 10000
       - key: API_BASE_URL
-        value: https://api.edusphere.io
+        sync: false
       - key: ALLOW_SIMULATED_TRANSCODE
         value: "false"
       - key: CORS_ORIGIN
@@ -101,5 +101,5 @@ services:
       - key: R2_PUBLIC_DOMAIN
         sync: false
       - key: API_BASE_URL
-        value: https://api.edusphere.io
+        sync: false
 

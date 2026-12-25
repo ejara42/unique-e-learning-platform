@@ -481,18 +481,27 @@ export const principalAnnouncementSchema = z.object({
 
 const hexColorSchema = z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/, 'Color must be a 6-digit hex code such as #2563EB');
 
+const brandingAssetUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine(
+    (v) => !v || v.startsWith('/') || /^https?:\/\//i.test(v),
+    'Asset URL must be a valid HTTP(S) URL or storage path'
+  );
+
 export const tenantCustomizationSchema = z.object({
   name: sanitizedString(2, 150).optional(),
   domains: z.array(z.string().trim().toLowerCase().min(3).max(160)).max(10).optional(),
   branding: z.object({
-    logoUrl: z.string().trim().url().max(2048).optional().or(z.literal('')),
+    logoUrl: brandingAssetUrlSchema.optional().or(z.literal('')),
     primaryColor: hexColorSchema.optional(),
     secondaryColor: hexColorSchema.optional(),
     portalTagline: z.string().trim().max(200).transform(sanitizeHtmlString).optional(),
     welcomeMessage: z.string().trim().max(500).transform(sanitizeHtmlString).optional(),
     signatoryName: z.string().trim().max(120).transform(sanitizeHtmlString).optional(),
     signatoryTitle: z.string().trim().max(120).transform(sanitizeHtmlString).optional(),
-    sealImageUrl: z.string().trim().url().max(2048).optional().or(z.literal('')),
+    sealImageUrl: brandingAssetUrlSchema.optional().or(z.literal('')),
   }).strict().optional(),
   settings: z.object({
     allowIndependentEnrollment: z.boolean().optional(),

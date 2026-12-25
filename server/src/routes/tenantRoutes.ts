@@ -34,6 +34,7 @@ router.get('/resolve', validateQuery(tenantResolveQuerySchema), async (req: Requ
       rawHost === 'localhost' ||
       rawHost === '127.0.0.1' ||
       rawHost.endsWith('.pages.dev') ||
+      rawHost.endsWith('.workers.dev') ||
       rawHost.endsWith('.onrender.com');
 
     if (!effectiveSlug && isSharedPlatformHost) {

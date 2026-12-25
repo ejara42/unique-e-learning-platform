@@ -71,6 +71,7 @@ export function getActiveTenantSlug(): string | null {
       hostname !== 'localhost' &&
       hostname !== '127.0.0.1' &&
       !hostname.endsWith('.pages.dev') &&
+      !hostname.endsWith('.workers.dev') &&
       !hostname.endsWith('.onrender.com')
     ) {
       const parts = hostname.split('.');

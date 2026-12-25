@@ -15,6 +15,7 @@ function readTenantSlugFromLocation(): string | null {
       host !== 'localhost' &&
       host !== '127.0.0.1' &&
       !host.endsWith('.pages.dev') &&
+      !host.endsWith('.workers.dev') &&
       !host.endsWith('.onrender.com')
     ) {
       const parts = host.split('.');
@@ -202,6 +203,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         host === 'localhost' ||
         host === '127.0.0.1' ||
         host.endsWith('.pages.dev') ||
+        host.endsWith('.workers.dev') ||
         host.endsWith('.onrender.com');
       const isResolveMocked = Boolean((api.resolveTenantPortal as any)?.mock);
       if (!requestedSlug && isSharedPlatformHost && !isResolveMocked) {

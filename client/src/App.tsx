@@ -1,5 +1,5 @@
 import React from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { Loader2, Compass } from 'lucide-react';
 import { useApp } from './context/AppContext';
@@ -127,6 +127,8 @@ export const App: React.FC = () => {
                 }
               />
 
+              <Route path="/teacher/courses" element={<Navigate to="/teacher-studio" replace />} />
+
               <Route path="/institution/register" element={<InstitutionRegisterPage />} />
 
               <Route
@@ -198,6 +200,8 @@ export const App: React.FC = () => {
 
               <Route path="/verify/:code" element={<CertificateVerifyPage />} />
               <Route path="/verify-certificate" element={<CertificateVerifyPage />} />
+              <Route path="/certificates/verify" element={<CertificateVerifyPage />} />
+              <Route path="/certificates/verify/:code" element={<CertificateVerifyPage />} />
               <Route path="/get-certificate" element={<CertificateVerifyPage />} />
 
               <Route path="*" element={<NotFoundPage />} />

@@ -1,2 +1,1 @@
-/*    /index.html   200
-
+# SPA routing is handled natively by Cloudflare Pages (no 404.html) and Workers ("not_found_handling": "single-page-application").

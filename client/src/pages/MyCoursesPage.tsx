@@ -5,7 +5,7 @@ import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
 import { IEnrollment } from '../types';
 import { cn } from '../lib/utils';
-import { EmptyState, Button, Badge, LoadingState, ErrorState } from '../components/ui';
+import { EmptyState, Button, Badge, LoadingState, ErrorState, Breadcrumbs } from '../components/ui';
 import { BookOpen, Play, Award, Compass, Search } from 'lucide-react';
 import { isDisallowedPrimaryCourse } from '../lib/courseScope';
 
@@ -67,25 +67,31 @@ export const MyCoursesPage: React.FC = () => {
     : baseList;
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-[#F6F5F1] text-slate-900">
+    <div className="flex flex-col md:flex-row min-h-screen bg-background text-foreground transition-colors duration-200">
       <Sidebar />
 
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
+        <Breadcrumbs
+          items={[
+            { label: 'Dashboard', onClick: () => setCurrentPage('learner-dashboard') },
+            { label: 'My Enrollments' },
+          ]}
+        />
         {/* Page Header */}
         <motion.div
           initial={false}
           animate={{ opacity: 1, y: 0 }}
-          className="flex flex-wrap justify-between items-center gap-4 mb-6 p-6 sm:p-7 rounded-2xl border border-slate-200/90 border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] bg-white shadow-xs"
+          className="flex flex-wrap justify-between items-center gap-4 mb-6 p-6 sm:p-7 rounded-2xl border border-border border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] bg-card shadow-xs"
         >
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200/70 text-blue-700 text-xs font-bold uppercase tracking-wider mb-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/15 border border-blue-200/70 dark:border-blue-500/30 text-blue-700 dark:text-sky-300 text-xs font-bold uppercase tracking-wider mb-2">
               <BookOpen size={13} />
               <span>Learning Portfolio</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0">
               My Enrollments &amp; Learning Path
             </h1>
-            <p className="text-slate-600 text-sm mt-1 m-0">
+            <p className="text-muted-foreground text-sm mt-1 m-0">
               Track courseware progress, resume active lessons, and view earned verifiable certificates.
             </p>
           </div>
@@ -110,8 +116,8 @@ export const MyCoursesPage: React.FC = () => {
               className={cn(
                 'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer tabular-nums',
                 activeTab === 'all'
-                  ? 'border-slate-950 bg-slate-950 text-white font-semibold shadow-xs'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold'
+                  ? 'border-blue-600 bg-blue-600 text-white font-semibold shadow-xs'
+                  : 'border-border bg-card text-foreground hover:bg-muted font-semibold'
               )}
             >
               All Enrolled ({enrollments.length})
@@ -122,8 +128,8 @@ export const MyCoursesPage: React.FC = () => {
               className={cn(
                 'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer tabular-nums',
                 activeTab === 'in-progress'
-                  ? 'border-slate-950 bg-slate-950 text-white font-semibold shadow-xs'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold'
+                  ? 'border-blue-600 bg-blue-600 text-white font-semibold shadow-xs'
+                  : 'border-border bg-card text-foreground hover:bg-muted font-semibold'
               )}
             >
               In Progress ({inProgressList.length})
@@ -134,8 +140,8 @@ export const MyCoursesPage: React.FC = () => {
               className={cn(
                 'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer tabular-nums',
                 activeTab === 'completed'
-                  ? 'border-slate-950 bg-slate-950 text-white font-semibold shadow-xs'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold'
+                  ? 'border-blue-600 bg-blue-600 text-white font-semibold shadow-xs'
+                  : 'border-border bg-card text-foreground hover:bg-muted font-semibold'
               )}
             >
               Completed ({completedList.length})
@@ -144,13 +150,13 @@ export const MyCoursesPage: React.FC = () => {
 
           {/* Search Box */}
           <div className="relative w-full sm:w-72">
-            <Search size={15} className="text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search size={15} className="text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by course title..."
-              className="w-full h-10 pl-10 pr-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 placeholder:text-slate-400"
+              className="w-full h-10 pl-10 pr-3 rounded-xl border border-input bg-card text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-4 focus:ring-blue-500/10 placeholder:text-muted-foreground"
             />
           </div>
         </div>
@@ -189,21 +195,21 @@ export const MyCoursesPage: React.FC = () => {
               return (
                 <div
                   key={enr.id}
-                  className="bg-white border border-slate-200/90 hover:border-blue-300/80 hover:shadow-elevated rounded-2xl px-5 py-4 flex flex-wrap items-center gap-4 shadow-soft transition-all"
+                  className="bg-card border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 card-hover-lift rounded-2xl px-5 py-4 flex flex-wrap items-center gap-4 shadow-soft"
                 >
                   {/* Course Thumbnail */}
                   {course.thumbnailUrl && (
                     <img
                       src={course.thumbnailUrl}
                       alt=""
-                      className="w-28 h-[72px] rounded-xl object-cover shrink-0 border border-slate-200"
+                      className="w-28 h-[72px] rounded-xl object-cover shrink-0 border border-border"
                     />
                   )}
 
                   {/* Course Details & Progress */}
                   <div className="flex-1 min-w-[240px]">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">
+                      <span className="text-xs font-bold text-blue-700 dark:text-sky-400 uppercase tracking-wider">
                         {course.category}
                       </span>
                       {isCompleted && (
@@ -213,16 +219,16 @@ export const MyCoursesPage: React.FC = () => {
                       )}
                     </div>
 
-                    <h3 className="text-base font-bold text-slate-950 m-0 mb-2 leading-snug">
+                    <h3 className="text-base font-bold text-foreground m-0 mb-2 leading-snug">
                       {course.title}
                     </h3>
 
                     <div className="max-w-sm">
-                      <div className="flex justify-between text-xs font-semibold text-slate-500 mb-1">
+                      <div className="flex justify-between text-xs font-semibold text-muted-foreground mb-1">
                         <span>Progress</span>
                         <span>{pct}%</span>
                       </div>
-                      <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
                         <div
                           style={{ width: `${pct}%` }}
                           className={cn(

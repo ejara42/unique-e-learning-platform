@@ -6,6 +6,7 @@ import {
   IAssessment,
   IAssessmentSubmission,
   ICertificate,
+  ICertificateBrandingSnapshot,
   ILiveSession,
   IAuditLog,
   UserRole,
@@ -966,7 +967,13 @@ export const api = {
   async getCertificates(): Promise<{ certificates: ICertificate[] }> {
     return request('/certificates');
   },
-  async verifyCertificate(code: string): Promise<{ valid: boolean; certificate?: ICertificate; message: string }> {
+  async verifyCertificate(code: string): Promise<{
+    valid: boolean;
+    status?: 'VALID' | 'REVOKED';
+    certificate?: ICertificate;
+    branding?: ICertificateBrandingSnapshot | null;
+    message: string;
+  }> {
     return request(`/certificates/verify/${code}`);
   },
 

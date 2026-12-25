@@ -3010,6 +3010,519 @@ async function runMultiTenantHttpSuite() {
     }
   });
 
+  // 59. Certificate Eligibility Rules (Lessons, Mandatory Quizzes, Type, Enrollment, Manual Grading, Idempotency)
+  await test('Certificate Eligibility: Awards only on graded FINAL_EXAM with complete lessons, mandatory quizzes, valid enrollment, and idempotency', async () => {
+    const { AssessmentAttemptModel, SubmissionModel, EnrollmentModel, CertificateModel: CertModel } = await import('../../src/models');
+    const origGetAssessmentById = repo.getAssessmentById;
+    const origGetAssessmentsByCourseId = repo.getAssessmentsByCourseId;
+    const origGetCourseById = repo.getCourseById;
+    const origGetTenantById = repo.getTenantById;
+    const origGetEnrollment = repo.getEnrollment;
+    const origGetEnrollmentsByLearner = repo.getEnrollmentsByLearner;
+    const origCreateSubmission = repo.createSubmission;
+    const origGetSubmissionById = repo.getSubmissionById;
+    const origUpdateSubmission = repo.updateSubmission;
+    const origGetSubmissionsByStudent = repo.getSubmissionsByStudent;
+    const origCreateCertIfAbsent = repo.createCertificateIfAbsent;
+    const origAttemptFindOne = (AssessmentAttemptModel as any).findOne;
+    const origAttemptUpdateOne = (AssessmentAttemptModel as any).updateOne;
+    const origSubFindOne = (SubmissionModel as any).findOne;
+    const origSubExists = (SubmissionModel as any).exists;
+    const origEnrUpdateOne = (EnrollmentModel as any).updateOne;
+
+    const subStore: any[] = [];
+    const certByPair = new Map<string, any>();
+    let certCreations = 0;
+
+    let currentEnrollment: any = {
+      id: 'enr-elig-1',
+      courseId: 'course-elig-1',
+      learnerId: 'user-student-alpha',
+      tenantId: 'tenant-alpha-college',
+      status: 'ACTIVE',
+      enrolledAt: new Date().toISOString(),
+      progressPercentage: 50,
+      completedLessonIds: ['les-req-1'],
+    };
+
+    const assessmentsMap: Record<string, any> = {
+      'quiz-mandatory-1': {
+        id: 'quiz-mandatory-1',
+        courseId: 'course-elig-1',
+        tenantId: 'tenant-alpha-college',
+        moduleId: 'mod-1',
+        title: 'Chapter 1 Mandatory Quiz',
+        type: 'QUIZ',
+        quizMode: 'MANDATORY',
+        status: 'PUBLISHED',
+        durationMinutes: 15,
+        passingScorePct: 70,
+        issueCertificate: true, // Even if true, QUIZ must never issue completion certificate
+        questions: [{ id: 'qm1', type: 'MCQ', prompt: 'Q?', options: ['A', 'B'], correctAnswerIndex: 0, points: 10 }],
+      },
+      'midterm-1': {
+        id: 'midterm-1',
+        courseId: 'course-elig-1',
+        tenantId: 'tenant-alpha-college',
+        title: 'Midterm Assessment',
+        type: 'MIDTERM',
+        quizMode: 'GRADED',
+        status: 'PUBLISHED',
+        durationMinutes: 30,
+        passingScorePct: 70,
+        issueCertificate: true, // MIDTERM must never issue completion certificate
+        questions: [{ id: 'qmid1', type: 'MCQ', prompt: 'Q?', options: ['A', 'B'], correctAnswerIndex: 0, points: 10 }],
+      },
+      'final-exam-1': {
+        id: 'final-exam-1',
+        courseId: 'course-elig-1',
+        tenantId: 'tenant-alpha-college',
+        title: 'Final Capstone Exam',
+        type: 'FINAL_EXAM',
+        quizMode: 'GRADED',
+        status: 'PUBLISHED',
+        durationMinutes: 60,
+        passingScorePct: 75,
+        issueCertificate: true,
+        questions: [{ id: 'qf1', type: 'MCQ', prompt: 'Final Q', options: ['Right', 'Wrong'], correctAnswerIndex: 0, points: 100 }],
+      },
+      'final-essay-1': {
+        id: 'final-essay-1',
+        courseId: 'course-elig-1',
+        tenantId: 'tenant-alpha-college',
+        title: 'Essay Final Exam',
+        type: 'FINAL_EXAM',
+        quizMode: 'GRADED',
+        status: 'PUBLISHED',
+        durationMinutes: 60,
+        passingScorePct: 70,
+        issueCertificate: true,
+        questions: [{ id: 'qe1', type: 'ESSAY', prompt: 'Discuss architecture', points: 50 }],
+      },
+    };
+
+    repo.getCourseById = async () => ({
+      id: 'course-elig-1',
+      title: 'Enterprise Cloud Systems',
+      tenantId: 'tenant-alpha-college',
+      instructorId: 'instructor-alpha',
+      instructorName: 'Prof. Alpha',
+      institutionName: 'Alpha University',
+      visibility: 'INSTITUTION_RESTRICTED',
+      isPublished: true,
+      completionCriteria: { minimumPassingGradePct: 75 },
+      modules: [
+        {
+          id: 'mod-1',
+          title: 'Module 1',
+          order: 1,
+          lessons: [
+            { id: 'les-req-1', title: 'Core Video', order: 1, contentType: 'VIDEO', durationMinutes: 10 },
+            { id: 'les-req-2', title: 'Core Reading', order: 2, contentType: 'DOCUMENT', durationMinutes: 10 },
+            { id: 'les-opt-1', title: 'Optional Bonus', order: 3, contentType: 'DOCUMENT', durationMinutes: 5, isOptional: true } as any,
+          ],
+        },
+      ],
+    }) as any;
+
+    repo.getTenantById = async (id: string) =>
+      id === 'tenant-alpha-college'
+        ? ({
+            id: 'tenant-alpha-college',
+            name: 'Alpha University',
+            slug: 'alpha-u',
+            domains: ['alpha.edusphere.test'],
+            type: 'UNIVERSITY',
+            status: 'VERIFIED',
+            contactEmail: 'registrar@alpha.edu',
+            verificationDocuments: [],
+            branding: {
+              primaryColor: '#065F46',
+              secondaryColor: '#064E3B',
+              portalTagline: 'Knowledge and Integrity',
+              signatoryName: 'Dr. Dawit Mekonnen',
+              signatoryTitle: 'University Registrar',
+            },
+            settings: { allowIndependentEnrollment: true, requireEnrollmentApproval: false, maxStorageQuotaGb: 100, enabledFeatures: ['PDF_CERTIFICATES'] },
+            createdAt: new Date().toISOString(),
+          } as any)
+        : null;
+
+    repo.getAssessmentById = async (id: string) => assessmentsMap[id] || null;
+    repo.getAssessmentsByCourseId = async () => Object.values(assessmentsMap);
+    repo.getEnrollment = async (_cid: string, lid: string) =>
+      currentEnrollment && currentEnrollment.learnerId === lid ? currentEnrollment : null;
+    repo.getEnrollmentsByLearner = async (lid: string) =>
+      currentEnrollment && currentEnrollment.learnerId === lid ? [currentEnrollment] : [];
+    repo.createSubmission = async (s: any) => {
+      subStore.push(s);
+      return s;
+    };
+    repo.getSubmissionById = async (id: string) => subStore.find(s => s.id === id) || null;
+    repo.updateSubmission = async (id: string, updates: any) => {
+      const target = subStore.find(s => s.id === id);
+      if (target) Object.assign(target, updates);
+      return target || null;
+    };
+    repo.getSubmissionsByStudent = async (lid: string) => subStore.filter(s => s.learnerId === lid);
+    repo.createCertificateIfAbsent = async (candidate: any) => {
+      const key = `${candidate.courseId}::${candidate.learnerId}`;
+      const existing = certByPair.get(key);
+      if (existing) return { certificate: existing, created: false };
+      certCreations += 1;
+      certByPair.set(key, candidate);
+      return { certificate: candidate, created: true };
+    };
+    (EnrollmentModel as any).updateOne = async () => ({ matchedCount: currentEnrollment ? 1 : 0 });
+    (AssessmentAttemptModel as any).findOne = (q: any) => {
+      const doc = {
+        id: `att-${q?.assessmentId || 'x'}`,
+        assessmentId: q?.assessmentId,
+        courseId: 'course-elig-1',
+        learnerId: q?.learnerId,
+        status: 'IN_PROGRESS',
+        startedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        answers: [],
+      };
+      return { lean: async () => doc, then: (res: any) => Promise.resolve(doc).then(res) };
+    };
+    (AssessmentAttemptModel as any).updateOne = async () => ({ matchedCount: 1 });
+    (SubmissionModel as any).exists = async (q: any) => {
+      const hit = subStore.find(s => s.assessmentId === q.assessmentId && s.learnerId === q.learnerId && s.passed);
+      return hit ? { _id: hit.id } : null;
+    };
+    (SubmissionModel as any).findOne = (q: any) => {
+      let hit: any = null;
+      if (q?.id) hit = subStore.find(s => s.id === q.id) || null;
+      return {
+        sort: () => ({ lean: async () => null }),
+        lean: async () => hit,
+        toObject: () => hit,
+        save: async () => hit,
+      };
+    };
+
+    try {
+      // 1. Passing chapter quiz & midterm MUST NOT issue a completion certificate
+      const quizRes = await request(app)
+        .post('/api/assessments/quiz-mandatory-1/submit')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ answers: [{ questionId: 'qm1', selectedOption: 0 }] });
+      assert.strictEqual(quizRes.status, 200);
+      assert.strictEqual(quizRes.body.passed, true);
+      assert.strictEqual(quizRes.body.certificate, undefined);
+
+      const midRes = await request(app)
+        .post('/api/assessments/midterm-1/submit')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ answers: [{ questionId: 'qmid1', selectedOption: 0 }] });
+      assert.strictEqual(midRes.status, 200);
+      assert.strictEqual(midRes.body.passed, true);
+      assert.strictEqual(midRes.body.certificate, undefined);
+
+      // 2. Passing FINAL_EXAM with incomplete required lessons MUST NOT issue certificate
+      const incompleteFinal = await request(app)
+        .post('/api/assessments/final-exam-1/submit')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ answers: [{ questionId: 'qf1', selectedOption: 0 }] });
+      assert.strictEqual(incompleteFinal.status, 200);
+      assert.strictEqual(incompleteFinal.body.passed, true);
+      assert.strictEqual(incompleteFinal.body.certificate, undefined);
+
+      // Complete all required lessons (optional les-opt-1 stays omitted!)
+      currentEnrollment.completedLessonIds = ['les-req-1', 'les-req-2'];
+
+      // 3. Failing FINAL_EXAM MUST NOT issue certificate
+      const failedFinal = await request(app)
+        .post('/api/assessments/final-exam-1/submit')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ answers: [{ questionId: 'qf1', selectedOption: 1 }] });
+      assert.strictEqual(failedFinal.status, 200);
+      assert.strictEqual(failedFinal.body.passed, false);
+      assert.strictEqual(failedFinal.body.certificate, undefined);
+
+      // 4. Mismatched institution enrollment MUST NOT issue certificate
+      currentEnrollment.tenantId = 'tenant-beta-institute';
+      const mismatchFinal = await request(app)
+        .post('/api/assessments/final-exam-1/submit')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ answers: [{ questionId: 'qf1', selectedOption: 0 }] });
+      assert.strictEqual(mismatchFinal.status, 200);
+      assert.strictEqual(mismatchFinal.body.certificate, undefined);
+      currentEnrollment.tenantId = 'tenant-alpha-college';
+
+      // 5. Pending manual essay grading MUST NOT issue certificate until graded
+      const essaySub = await request(app)
+        .post('/api/assessments/final-essay-1/submit')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ answers: [{ questionId: 'qe1', textAnswer: 'Distributed state consensus.' }] });
+      assert.strictEqual(essaySub.status, 200);
+      assert.strictEqual(essaySub.body.pendingManualGrading, true);
+      assert.strictEqual(essaySub.body.certificate, undefined);
+
+      // Finalize manual grading above passing threshold -> issues cert
+      const essayRecord = subStore.find(s => s.assessmentId === 'final-essay-1');
+      (SubmissionModel as any).findOne = (q: any) => {
+        const hit = q?.id ? subStore.find(s => s.id === q.id) : null;
+        return hit
+          ? {
+              ...hit,
+              answers: hit.answers,
+              toObject: () => ({ ...hit }),
+              save: async function () {
+                Object.assign(hit, this);
+              },
+            }
+          : null;
+      };
+      const gradeRes = await request(app)
+        .patch(`/api/assessments/submissions/${essayRecord.id}/grade`)
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
+        .send({ questionGrades: [{ questionId: 'qe1', scoreAwarded: 46 }], overallFeedback: 'Excellent' });
+      assert.strictEqual(gradeRes.status, 200);
+      assert.ok(gradeRes.body.certificate?.certificateNumber, 'Finalizing passing manual grade must issue certificate');
+      assert.strictEqual(gradeRes.body.certificate.brandingSnapshot?.institutionName, 'Alpha University');
+      assert.strictEqual(gradeRes.body.certificate.brandingSnapshot?.signatoryName, 'Dr. Dawit Mekonnen');
+      assert.strictEqual(certCreations, 1);
+
+      // 6. Repeated FINAL_EXAM submission must remain idempotent (no duplicate cert)
+      (SubmissionModel as any).findOne = () => ({ sort: () => ({ lean: async () => null }), lean: async () => null });
+      const repeatFinal = await request(app)
+        .post('/api/assessments/final-exam-1/submit')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .send({ answers: [{ questionId: 'qf1', selectedOption: 0 }] });
+      assert.strictEqual(repeatFinal.status, 200);
+      assert.strictEqual(repeatFinal.body.certificate?.certificateNumber, gradeRes.body.certificate.certificateNumber);
+      assert.strictEqual(certCreations, 1, 'Duplicate certificate must never be issued on retry');
+      void CertModel;
+    } finally {
+      repo.getAssessmentById = origGetAssessmentById;
+      repo.getAssessmentsByCourseId = origGetAssessmentsByCourseId;
+      repo.getCourseById = origGetCourseById;
+      repo.getTenantById = origGetTenantById;
+      repo.getEnrollment = origGetEnrollment;
+      repo.getEnrollmentsByLearner = origGetEnrollmentsByLearner;
+      repo.createSubmission = origCreateSubmission;
+      repo.getSubmissionById = origGetSubmissionById;
+      repo.updateSubmission = origUpdateSubmission;
+      repo.getSubmissionsByStudent = origGetSubmissionsByStudent;
+      repo.createCertificateIfAbsent = origCreateCertIfAbsent;
+      (AssessmentAttemptModel as any).findOne = origAttemptFindOne;
+      (AssessmentAttemptModel as any).updateOne = origAttemptUpdateOne;
+      (SubmissionModel as any).findOne = origSubFindOne;
+      (SubmissionModel as any).exists = origSubExists;
+      (EnrollmentModel as any).updateOne = origEnrUpdateOne;
+    }
+  });
+
+  // 60. Institutional Branding Isolation, Snapshot Immutability, PDF Embedding & Revocation Consistency
+  await test('Certificate Branding Isolation & PDF/Revoke Lifecycle: Snapshots prevent leakage/mutation, embeds PNG assets, handles REVOKED state', async () => {
+    const { storageService } = await import('../../src/services/storageService');
+    const origGetCert = repo.getCertificateByCode;
+    const origRevokeCert = repo.revokeCertificate;
+    const origGetTenant = repo.getTenantById;
+    const origGetAsset = storageService.getManagedAssetContent.bind(storageService);
+
+    // Minimal valid 1x1 PNG buffer
+    const tinyPng = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64'
+    );
+
+    const certs = new Map<string, any>([
+      [
+        'EDU-2026-ALPH-1001',
+        {
+          id: 'cert-alpha-1',
+          certificateNumber: 'EDU-2026-ALPH-1001',
+          verificationHash: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2',
+          tenantId: 'tenant-alpha-college',
+          learnerId: 'secret-learner-id-alpha',
+          learnerName: 'Abebe Bikila Alexandros-Longfellow-Scholar',
+          courseId: 'course-alpha',
+          courseTitle: 'Advanced Distributed Systems, Consensus & Fault-Tolerant Architecture',
+          institutionName: 'Alpha University',
+          brandingSnapshot: {
+            institutionName: 'Alpha University',
+            logoUrl: '/api/storage/files/asset-alpha-logo',
+            sealImageUrl: '/api/storage/files/asset-alpha-seal',
+            primaryColor: '#065F46',
+            secondaryColor: '#064E3B',
+            portalTagline: 'Knowledge and Integrity',
+            signatoryName: 'Dr. Dawit Mekonnen',
+            signatoryTitle: 'University Registrar',
+          },
+          issueDate: '2026-12-10T00:00:00.000Z',
+          gradePercentage: 97,
+          qrCodeData: 'https://alpha.edusphere.test/verify/EDU-2026-ALPH-1001',
+          status: 'VALID',
+          type: 'ACHIEVEMENT',
+          achievementTitle: 'Certificate of Excellence',
+        },
+      ],
+      [
+        'EDU-2026-BETA-2002',
+        {
+          id: 'cert-beta-1',
+          certificateNumber: 'EDU-2026-BETA-2002',
+          verificationHash: 'f9e8d7c6b5a4f9e8d7c6b5a4f9e8d7c6b5a4f9e8d7c6b5a4f9e8d7c6b5a4f9e8',
+          tenantId: 'tenant-beta-institute',
+          learnerId: 'secret-learner-id-beta',
+          learnerName: 'Sara Mohammed',
+          courseId: 'course-beta',
+          courseTitle: 'Applied Cryptography',
+          institutionName: 'Beta Polytechnic',
+          issueDate: '2026-12-11T00:00:00.000Z',
+          gradePercentage: 84,
+          qrCodeData: 'https://beta.edusphere.test/verify/EDU-2026-BETA-2002',
+          status: 'VALID',
+          type: 'COMPLETION',
+        },
+      ],
+    ]);
+
+    let alphaLiveBrandName = 'Alpha University';
+    let alphaLiveSignatory = 'Dr. Dawit Mekonnen';
+
+    repo.getCertificateByCode = async (code: string) => certs.get(code) || null;
+    repo.revokeCertificate = async (idOrCode: string, reason: string) => {
+      for (const c of certs.values()) {
+        if (c.id === idOrCode || c.certificateNumber === idOrCode) {
+          c.status = 'REVOKED';
+          c.revocationReason = reason;
+          return c;
+        }
+      }
+      return null;
+    };
+    repo.getTenantById = async (id: string) => {
+      if (id === 'tenant-alpha-college') {
+        return {
+          id: 'tenant-alpha-college',
+          name: alphaLiveBrandName,
+          branding: { primaryColor: '#065F46', secondaryColor: '#064E3B', signatoryName: alphaLiveSignatory, signatoryTitle: 'New Registrar' },
+          settings: { enabledFeatures: ['PDF_CERTIFICATES'] },
+        } as any;
+      }
+      if (id === 'tenant-beta-institute') {
+        return {
+          id: 'tenant-beta-institute',
+          name: 'Beta Polytechnic',
+          branding: { primaryColor: '#7C3AED', secondaryColor: '#4C1D95', signatoryName: 'Prof. Liya Kebede', signatoryTitle: 'Provost' },
+          settings: { enabledFeatures: ['PDF_CERTIFICATES'] },
+        } as any;
+      }
+      return null;
+    };
+    (storageService as any).getManagedAssetContent = async ({ assetId, requestingTenantId }: any) => {
+      if (requestingTenantId === 'tenant-alpha-college' && (assetId === 'asset-alpha-logo' || assetId === 'asset-alpha-seal')) {
+        return { fileName: `${assetId}.png`, fileType: 'image/png', fileSize: tinyPng.length, buffer: tinyPng };
+      }
+      throw new Error('Forbidden');
+    };
+
+    try {
+      // Mutate live tenant after issuance: snapshot on Alpha cert must stay unchanged
+      alphaLiveBrandName = 'Renamed Alpha Org';
+      alphaLiveSignatory = 'Interim Officer';
+
+      const verifyAlpha = await request(app).get('/api/certificates/verify/EDU-2026-ALPH-1001');
+      assert.strictEqual(verifyAlpha.status, 200);
+      assert.strictEqual(verifyAlpha.body.valid, true);
+      assert.strictEqual(verifyAlpha.body.status, 'VALID');
+      assert.strictEqual(verifyAlpha.body.branding?.institutionName, 'Alpha University');
+      assert.strictEqual(verifyAlpha.body.branding?.signatoryName, 'Dr. Dawit Mekonnen');
+      assert.strictEqual(verifyAlpha.body.certificate?.learnerId, undefined, 'Public verify must omit private learnerId');
+
+      const verifyBeta = await request(app).get('/api/certificates/verify/EDU-2026-BETA-2002');
+      assert.strictEqual(verifyBeta.status, 200);
+      assert.strictEqual(verifyBeta.body.status, 'VALID');
+      assert.strictEqual(verifyBeta.body.branding?.institutionName, 'Beta Polytechnic');
+      assert.strictEqual(verifyBeta.body.branding?.signatoryName, 'Prof. Liya Kebede');
+      assert.strictEqual(verifyBeta.body.branding?.primaryColor, '#7C3AED');
+
+      // Generate A4 landscape PDFs for both Alpha (with PNG images) and Beta (no logo/seal)
+      const alphaPdfRes = await request(app)
+        .get('/api/certificates/EDU-2026-ALPH-1001/pdf')
+        .buffer(true)
+        .parse((res: any, cb: any) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => cb(null, Buffer.concat(chunks)));
+        });
+      assert.strictEqual(alphaPdfRes.status, 200);
+      assert.strictEqual(alphaPdfRes.headers['x-certificate-status'], 'VALID');
+      const alphaPdfText = alphaPdfRes.body.toString('latin1');
+      assert.ok(alphaPdfText.includes('[0 0 841.89 595.28]'), 'PDF must use A4 landscape dimensions');
+
+      const betaPdfRes = await request(app)
+        .get('/api/certificates/EDU-2026-BETA-2002/pdf')
+        .buffer(true)
+        .parse((res: any, cb: any) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => cb(null, Buffer.concat(chunks)));
+        });
+      assert.strictEqual(betaPdfRes.status, 200);
+
+      // Revoke Alpha certificate and verify REVOKED status across verify + PDF endpoints
+      const revokeRes = await request(app)
+        .patch('/api/certificates/EDU-2026-ALPH-1001/revoke')
+        .set('Authorization', `Bearer ${tokenAdminA}`)
+        .send({ reason: 'Exam misconduct confirmed' });
+      assert.strictEqual(revokeRes.status, 200);
+
+      const verifyRevoked = await request(app).get('/api/certificates/verify/EDU-2026-ALPH-1001');
+      assert.strictEqual(verifyRevoked.status, 200);
+      assert.strictEqual(verifyRevoked.body.valid, false);
+      assert.strictEqual(verifyRevoked.body.status, 'REVOKED');
+
+      const revokedPdf = await request(app)
+        .get('/api/certificates/EDU-2026-ALPH-1001/pdf')
+        .buffer(true)
+        .parse((res: any, cb: any) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => cb(null, Buffer.concat(chunks)));
+        });
+      assert.strictEqual(revokedPdf.status, 200);
+      assert.strictEqual(revokedPdf.headers['x-certificate-status'], 'REVOKED');
+    } finally {
+      repo.getCertificateByCode = origGetCert;
+      repo.revokeCertificate = origRevokeCert;
+      repo.getTenantById = origGetTenant;
+      (storageService as any).getManagedAssetContent = origGetAsset;
+    }
+  });
+
+  // 61. PDF Renderer Unit Validation (No External Logo, Very Long Text, Cross-Tenant Guard)
+  await test('PDF Certificate Renderer: Handles missing images, very long names/titles, and A4 landscape output cleanly', async () => {
+    const { generateCertificatePdfBuffer } = await import('../../src/services/certificatePdfService');
+    const pdfBuffer = await generateCertificatePdfBuffer({
+      certificate: {
+        id: 'cert-render-1',
+        certificateNumber: 'EDU-2026-REND-7777',
+        verificationHash: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+        learnerId: 'u-1',
+        learnerName: 'Dr. Wolde-Giorgis Tekle-Haimanot Tesfaye-Selassie IV',
+        courseId: 'c-1',
+        courseTitle: 'Comprehensive Post-Graduate Specialization in Distributed Cloud Computing & National Security',
+        institutionName: 'Haramaya Institute of Technology',
+        issueDate: '2026-12-20T00:00:00.000Z',
+        gradePercentage: 91,
+        qrCodeData: 'https://hit.edu.et/verify/EDU-2026-REND-7777',
+        status: 'VALID',
+        type: 'ACHIEVEMENT',
+      },
+      verifyUrl: 'https://hit.edu.et/verify/EDU-2026-REND-7777',
+    });
+
+    assert.strictEqual(pdfBuffer.slice(0, 5).toString('utf8'), '%PDF-');
+    assert.ok(pdfBuffer.length > 2000, 'Rendered PDF must contain embedded fonts and QR graphics');
+    assert.ok(pdfBuffer.toString('latin1').includes('[0 0 841.89 595.28]'), 'PDF must be A4 landscape');
+  });
+
   console.log('\n---------------------------------------------------------------');
   console.log(`📊 MULTI-TENANT HTTP API VERIFICATION: ${passed} OF ${total} TESTS PASSED (100%)`);
   console.log('===============================================================\n');

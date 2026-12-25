@@ -24,7 +24,7 @@ import {
   X,
   GraduationCap,
 } from 'lucide-react';
-import { Button, StatCard, Badge, Modal, Input, EmptyState, LoadingState, ToastViewport, useToast } from '../components/ui';
+import { Button, StatCard, Badge, Modal, Input, EmptyState, DashboardSkeleton, ToastViewport, useToast, Breadcrumbs } from '../components/ui';
 
 type InstTab = 'users' | 'branding' | 'courses' | 'exams' | 'admissions' | 'announcements';
 
@@ -158,24 +158,30 @@ export const InstitutionAdminDashboard: React.FC = () => {
   const tabClass = (key: InstTab) =>
     cn(
       'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors whitespace-nowrap',
-      activeTab === key ? 'text-teal-700 font-bold' : 'text-slate-600 hover:text-slate-900 font-semibold'
+      activeTab === key ? 'text-teal-700 dark:text-teal-300 font-bold border-b-2 border-teal-600 dark:border-teal-400' : 'text-muted-foreground hover:text-foreground font-semibold'
     );
 
   const pendingCoursesCount = coursesQueue.filter((c) => c.approvalStatus !== 'APPROVED').length;
   const pendingExamsCount = examQueue.filter((e) => e.status === 'PENDING_REVIEW').length;
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-[#F6F5F1] text-slate-900">
+    <div className="flex flex-col md:flex-row min-h-screen bg-background text-foreground transition-colors duration-200">
       <Sidebar />
 
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
+        <Breadcrumbs
+          items={[
+            { label: 'Platform', onClick: () => setCurrentPage('landing') },
+            { label: 'Institution Admin Dashboard' },
+          ]}
+        />
         <ToastViewport toast={toast} onDismiss={dismissToast} />
 
         {/* Dedicated Organization Admin Banner */}
         <motion.div
           initial={false}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl border border-slate-200/90 ring-1 ring-slate-900/[0.03] bg-white px-6 py-6 sm:px-7 sm:py-7 mb-7 shadow-xs flex flex-wrap justify-between items-center gap-4"
+          className="rounded-2xl border border-border ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] bg-card px-6 py-6 sm:px-7 sm:py-7 mb-7 shadow-xs flex flex-wrap justify-between items-center gap-4"
           style={{ borderTopWidth: '3px', borderTopColor: brandPrimary }}
         >
           <div className="flex items-start gap-4">
@@ -193,18 +199,18 @@ export const InstitutionAdminDashboard: React.FC = () => {
 
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                <span className="inline-flex items-center gap-1.5 bg-teal-50 border border-teal-200 text-teal-800 px-3 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider">
+                <span className="inline-flex items-center gap-1.5 bg-teal-50 dark:bg-teal-500/15 border border-teal-200 dark:border-teal-500/30 text-teal-800 dark:text-teal-300 px-3 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider">
                   <Building2 size={13} />
                   Institution Admin Dashboard
                 </span>
-                <span className="text-xs font-semibold text-slate-600">
+                <span className="text-xs font-semibold text-muted-foreground">
                   {orgName}
                 </span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0">
                 Organization Management Console
               </h1>
-              <p className="text-slate-600 text-xs sm:text-sm mt-1 mb-0">
+              <p className="text-muted-foreground text-xs sm:text-sm mt-1 mb-0">
                 {activeTenant?.branding?.portalTagline ||
                   'Manage your organization’s instructors, learners, enrollments, course & exam approvals, and portal branding.'}
               </p>
@@ -273,7 +279,7 @@ export const InstitutionAdminDashboard: React.FC = () => {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex gap-1 border-b border-slate-200 mb-6 overflow-x-auto whitespace-nowrap">
+        <div className="flex gap-1 border-b border-border mb-6 overflow-x-auto whitespace-nowrap">
           <button type="button" onClick={() => setActiveTab('users')} className={tabClass('users')}>
             <Users size={16} /> Instructors, Students &amp; Enrollments
           </button>
@@ -295,7 +301,7 @@ export const InstitutionAdminDashboard: React.FC = () => {
         </div>
 
         {isLoading ? (
-          <LoadingState message="Loading your organization workspace…" rows={3} />
+          <DashboardSkeleton />
         ) : (
           <>
             {activeTab === 'users' && (
@@ -331,7 +337,7 @@ export const InstitutionAdminDashboard: React.FC = () => {
                   coursesQueue.map((course) => (
                     <div
                       key={course.id}
-                      className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap justify-between items-center gap-4 shadow-xs"
+                      className="bg-card rounded-2xl border border-border p-5 flex flex-wrap justify-between items-center gap-4 shadow-xs card-hover-lift"
                     >
                       <div className="flex-1 min-w-[240px]">
                         <div className="flex items-center gap-2 mb-1.5 flex-wrap">
@@ -347,12 +353,12 @@ export const InstitutionAdminDashboard: React.FC = () => {
                           >
                             {course.approvalStatus || (course.isPublished ? 'APPROVED' : 'DRAFT')}
                           </Badge>
-                          <span className="text-xs font-semibold text-slate-500">
+                          <span className="text-xs font-semibold text-muted-foreground">
                             {course.category} • {course.level}
                           </span>
                         </div>
-                        <h3 className="text-base font-extrabold text-slate-950 m-0">{course.title}</h3>
-                        <p className="text-xs sm:text-sm text-slate-600 mt-1 mb-0 line-clamp-2">
+                        <h3 className="text-base font-extrabold text-foreground m-0">{course.title}</h3>
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-1 mb-0 line-clamp-2">
                           {course.description}
                         </p>
                       </div>
@@ -409,17 +415,17 @@ export const InstitutionAdminDashboard: React.FC = () => {
                     return (
                       <div
                         key={exam.id}
-                        className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap justify-between items-center gap-4 shadow-xs"
+                        className="bg-card rounded-2xl border border-border p-5 flex flex-wrap justify-between items-center gap-4 shadow-xs card-hover-lift"
                       >
                         <div className="flex-1 min-w-[240px]">
                           <div className="flex items-center gap-2 mb-1.5">
                             <Badge variant={exam.status === 'APPROVED' ? 'verified' : 'primary'} size="sm">
                               {exam.status}
                             </Badge>
-                            <span className="text-xs font-bold text-slate-700">Total Marks: {totalMarks}</span>
+                            <span className="text-xs font-bold text-foreground">Total Marks: {totalMarks}</span>
                           </div>
-                          <h3 className="text-base font-extrabold text-slate-950 m-0">{exam.title}</h3>
-                          <p className="text-xs text-slate-500 mt-1 mb-0">
+                          <h3 className="text-base font-extrabold text-foreground m-0">{exam.title}</h3>
+                          <p className="text-xs text-muted-foreground mt-1 mb-0">
                             {exam.questions?.length || 0} questions • {exam.durationMinutes} min • Pass {exam.passingScorePct}%
                           </p>
                         </div>
@@ -456,7 +462,7 @@ export const InstitutionAdminDashboard: React.FC = () => {
             )}
 
             {activeTab === 'admissions' && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+              <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs">
                 {admissions.length === 0 ? (
                   <EmptyState
                     icon={<UserCheck size={30} />}
@@ -464,24 +470,24 @@ export const InstitutionAdminDashboard: React.FC = () => {
                     description={`No student admission applications are currently queued for ${orgName}.`}
                   />
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <div className="overflow-x-auto rounded-xl border border-border">
                     <table className="w-full border-collapse text-sm">
                       <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase text-slate-500">
+                        <tr className="border-b border-border bg-surface-subtle text-left text-xs font-bold uppercase text-muted-foreground">
                           <th className="py-3 px-3.5">Applicant</th>
                           <th className="py-3 px-3.5">Program / Course</th>
                           <th className="py-3 px-3.5">Status</th>
                           <th className="py-3 px-3.5 text-right">Action</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-border">
                         {admissions.map((adm) => (
-                          <tr key={adm.id}>
+                          <tr key={adm.id} className="hover:bg-surface-subtle/50 transition-colors">
                             <td className="py-3 px-3.5">
-                              <div className="font-bold text-slate-950">{adm.studentName}</div>
-                              <div className="text-xs text-slate-500">{adm.studentEmail}</div>
+                              <div className="font-bold text-foreground">{adm.studentName}</div>
+                              <div className="text-xs text-muted-foreground">{adm.studentEmail}</div>
                             </td>
-                            <td className="py-3 px-3.5 font-semibold text-slate-800">{adm.programOrCourse}</td>
+                            <td className="py-3 px-3.5 font-semibold text-foreground">{adm.programOrCourse}</td>
                             <td className="py-3 px-3.5">
                               <Badge
                                 variant={
@@ -526,9 +532,9 @@ export const InstitutionAdminDashboard: React.FC = () => {
             )}
 
             {activeTab === 'announcements' && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 max-w-2xl shadow-xs">
-                <h3 className="text-lg font-extrabold text-slate-950 mb-1">Organization Bulletin</h3>
-                <p className="text-xs sm:text-sm text-slate-500 mb-5">
+              <div className="bg-card rounded-2xl border border-border p-6 max-w-2xl shadow-xs">
+                <h3 className="text-lg font-extrabold text-foreground mb-1">Organization Bulletin</h3>
+                <p className="text-xs sm:text-sm text-muted-foreground mb-5">
                   Send official announcements strictly to learners and instructors inside {orgName}.
                 </p>
                 <form onSubmit={handleBroadcast} className="flex flex-col gap-4">
@@ -541,11 +547,11 @@ export const InstitutionAdminDashboard: React.FC = () => {
                   />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">Target Audience</label>
+                      <label className="block text-xs font-bold text-muted-foreground mb-1.5">Target Audience</label>
                       <select
                         value={annAudience}
                         onChange={(e) => setAnnAudience(e.target.value as any)}
-                        className="w-full h-11 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900"
+                        className="w-full h-11 px-3 rounded-xl border border-input bg-surface text-sm text-foreground"
                       >
                         <option value="ALL">All Campus Community</option>
                         <option value="STUDENTS">Students Only</option>
@@ -553,11 +559,11 @@ export const InstitutionAdminDashboard: React.FC = () => {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">Priority</label>
+                      <label className="block text-xs font-bold text-muted-foreground mb-1.5">Priority</label>
                       <select
                         value={annPriority}
                         onChange={(e) => setAnnPriority(e.target.value as any)}
-                        className="w-full h-11 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900"
+                        className="w-full h-11 px-3 rounded-xl border border-input bg-surface text-sm text-foreground"
                       >
                         <option value="NORMAL">Normal</option>
                         <option value="URGENT">Urgent</option>
@@ -565,13 +571,13 @@ export const InstitutionAdminDashboard: React.FC = () => {
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">Message Content *</label>
+                    <label className="block text-xs font-bold text-muted-foreground mb-1.5">Message Content *</label>
                     <textarea
                       rows={4}
                       value={annContent}
                       onChange={(e) => setAnnContent(e.target.value)}
                       placeholder="Write institutional message..."
-                      className="w-full p-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
+                      className="w-full p-3 rounded-xl border border-input bg-surface text-sm text-foreground outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
                       required
                     />
                   </div>

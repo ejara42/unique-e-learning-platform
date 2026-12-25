@@ -18,7 +18,7 @@ import {
   Lock,
   Compass
 } from 'lucide-react';
-import { Button, StatCard, Badge } from '../components/ui';
+import { Button, StatCard, Badge, Breadcrumbs } from '../components/ui';
 
 export const LearnerDashboard: React.FC = () => {
   const { currentUser, openCourse, setCurrentPage, openVerification, openLiveClass, activeTenant } = useApp();
@@ -58,28 +58,35 @@ export const LearnerDashboard: React.FC = () => {
     enrollments.find((e) => Boolean(e.course));
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-[#F6F5F1] text-slate-900">
+    <div className="flex flex-col md:flex-row min-h-screen bg-background text-foreground transition-colors duration-200">
       {/* Sidebar Navigation */}
       <Sidebar />
 
       {/* Main Content Area */}
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
+        <Breadcrumbs
+          items={[
+            { label: 'Platform', onClick: () => setCurrentPage('landing') },
+            { label: 'Student Dashboard' },
+          ]}
+        />
+
         {/* Architectural Workspace Header */}
         <motion.div
           initial={false}
           animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden flex flex-wrap justify-between items-start gap-4 mb-7 p-6 sm:p-7 rounded-2xl border border-slate-200/90 border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] bg-white shadow-xs"
+          className="relative overflow-hidden flex flex-wrap justify-between items-start gap-4 mb-7 p-6 sm:p-7 rounded-2xl border border-border border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] bg-card shadow-xs"
           style={activeTenant?.branding?.primaryColor ? { borderLeftColor: activeTenant.branding.primaryColor } : undefined}
         >
           <div className="relative z-10">
-            <div className="inline-flex items-center gap-2 text-blue-700 bg-blue-50 border border-blue-200/70 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2.5">
+            <div className="inline-flex items-center gap-2 text-blue-700 dark:text-sky-300 bg-blue-50 dark:bg-blue-500/15 border border-blue-200/70 dark:border-blue-500/30 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2.5">
               <ShieldCheck size={14} />
               <span>{activeTenant ? `${activeTenant.name} • Learner Workspace` : 'Learner Workspace'}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0">
               Welcome back, {currentUser?.fullName || 'Scholar'}
             </h1>
-            <p className="text-slate-600 text-sm mt-1.5 max-w-2xl leading-relaxed">
+            <p className="text-muted-foreground text-sm mt-1.5 max-w-2xl leading-relaxed">
               {activeTenant?.branding?.welcomeMessage ||
                 'Track courseware progress, join scheduled live lectures, and review your cryptographically verified certificates.'}
             </p>
@@ -175,13 +182,13 @@ export const LearnerDashboard: React.FC = () => {
           {/* Main Learning Track Column */}
           <div className="flex flex-col gap-7 min-w-0">
             {/* Continue Learning Section */}
-            <section className="bg-white border border-slate-200/85 rounded-2xl p-5 sm:p-6 shadow-soft">
+            <section className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-soft">
               <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
                 <div>
-                  <h2 className="text-lg font-extrabold text-slate-950 m-0">
+                  <h2 className="text-lg font-extrabold text-foreground m-0">
                     Continue Learning
                   </h2>
-                  <p className="text-slate-500 text-xs sm:text-sm mt-0.5 m-0">
+                  <p className="text-muted-foreground text-xs sm:text-sm mt-0.5 m-0">
                     Resume your current active courses and completed assignments.
                   </p>
                 </div>
@@ -189,7 +196,7 @@ export const LearnerDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setCurrentPage('my-courses')}
-                    className="inline-flex items-center gap-1 text-blue-700 hover:text-blue-800 font-bold text-xs sm:text-sm bg-transparent border-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-blue-700 dark:text-sky-400 hover:text-blue-800 font-bold text-xs sm:text-sm bg-transparent border-0 cursor-pointer"
                   >
                     <span>View all enrollments</span>
                     <ArrowRight size={13} />
@@ -203,24 +210,24 @@ export const LearnerDashboard: React.FC = () => {
                     <div
                       key={i}
                       data-testid="enrollment-skeleton"
-                      className="border border-slate-200 rounded-xl p-4 flex items-center gap-4 bg-white animate-pulse"
+                      className="border border-border rounded-xl p-4 flex items-center gap-4 bg-card animate-pulse"
                     >
-                      <div className="w-16 h-16 rounded-xl bg-slate-200 shrink-0" />
+                      <div className="w-16 h-16 rounded-xl bg-muted shrink-0" />
                       <div className="flex-1 flex flex-col gap-2">
-                        <div className="w-[30%] h-3.5 bg-slate-200 rounded" />
-                        <div className="w-[60%] h-4 bg-slate-200 rounded" />
-                        <div className="w-[40%] h-3 bg-slate-200 rounded" />
+                        <div className="w-[30%] h-3.5 bg-muted rounded" />
+                        <div className="w-[60%] h-4 bg-muted rounded" />
+                        <div className="w-[40%] h-3 bg-muted rounded" />
                       </div>
                     </div>
                   ))}
                 </div>
               ) : enrollments.length === 0 ? (
-                <div className="py-10 px-5 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300">
-                  <BookOpen size={36} className="text-slate-400 mx-auto mb-3" />
-                  <h3 className="text-base font-bold text-slate-950 mb-1">
+                <div className="py-10 px-5 text-center bg-surface-subtle rounded-xl border border-dashed border-border">
+                  <BookOpen size={36} className="text-muted-foreground mx-auto mb-3" />
+                  <h3 className="text-base font-bold text-foreground mb-1">
                     No active enrollments found
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mb-4">
+                  <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto mb-4">
                     Browse our multi-tier course catalog to register for secondary high school, college, university, or vocational coursework.
                   </p>
                   <Button
@@ -243,24 +250,24 @@ export const LearnerDashboard: React.FC = () => {
                     return (
                       <div
                         key={enr.id}
-                        className="border border-slate-200/90 hover:border-blue-300/80 hover:shadow-soft rounded-2xl p-4 flex items-center justify-between gap-4 flex-wrap bg-white transition-all"
+                        className="border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 card-hover-lift rounded-2xl p-4 flex items-center justify-between gap-4 flex-wrap bg-card"
                       >
                         <div className="flex items-center gap-3.5 min-w-[220px] flex-1">
                           {course.thumbnailUrl && (
                             <img
                               src={course.thumbnailUrl}
                               alt=""
-                              className="w-16 h-16 rounded-xl object-cover shrink-0 border border-slate-200 shadow-xs"
+                              className="w-16 h-16 rounded-xl object-cover shrink-0 border border-border shadow-xs"
                             />
                           )}
                           <div className="min-w-0 flex-1">
-                            <div className="text-[11px] font-extrabold text-blue-700 uppercase tracking-wider">
+                            <div className="text-[11px] font-extrabold text-blue-700 dark:text-sky-400 uppercase tracking-wider">
                               {course.category}
                             </div>
-                            <h3 className="text-sm sm:text-base font-extrabold text-slate-950 mt-0.5 mb-1.5 truncate">
+                            <h3 className="text-sm sm:text-base font-bold text-foreground mt-0.5 mb-1.5 truncate">
                               {course.title}
                             </h3>
-                            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                               <Clock size={12} />
                               <span>{isCompleted ? 'Curriculum Completed' : `${pct}% completed`}</span>
                               {course.institutionName && (
@@ -276,11 +283,11 @@ export const LearnerDashboard: React.FC = () => {
                         {/* Progress Meter & Action */}
                         <div className="flex items-center gap-4 min-w-[200px] justify-end ml-auto">
                           <div className="w-28">
-                            <div className="flex justify-between text-xs font-semibold text-slate-500 mb-1">
+                            <div className="flex justify-between text-xs font-semibold text-muted-foreground mb-1">
                               <span>Progress</span>
-                              <span className="tabular-nums font-bold text-slate-700">{pct}%</span>
+                              <span className="tabular-nums font-bold text-foreground">{pct}%</span>
                             </div>
-                            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
                               <div
                                 style={{ width: `${pct}%` }}
                                 className={`h-full rounded-full transition-all duration-300 ${
@@ -307,13 +314,13 @@ export const LearnerDashboard: React.FC = () => {
             </section>
 
             {/* Upcoming Live Sessions & Lectures */}
-            <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs">
+            <section className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-xs">
               <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
                 <div>
-                  <h2 className="text-lg font-extrabold text-slate-950 m-0">
+                  <h2 className="text-lg font-extrabold text-foreground m-0">
                     Live Synchronous Classrooms
                   </h2>
-                  <p className="text-slate-500 text-xs sm:text-sm mt-0.5 m-0">
+                  <p className="text-muted-foreground text-xs sm:text-sm mt-0.5 m-0">
                     Interactive WebRTC cloud lectures scheduled with your faculty.
                   </p>
                 </div>
@@ -328,7 +335,7 @@ export const LearnerDashboard: React.FC = () => {
               </div>
 
               {liveSessions.length === 0 ? (
-                <div className="py-7 px-5 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300 text-xs sm:text-sm text-slate-500">
+                <div className="py-7 px-5 text-center bg-surface-subtle rounded-xl border border-dashed border-border text-xs sm:text-sm text-muted-foreground">
                   No live sessions currently scheduled. You will be notified when your instructor begins a broadcast.
                 </div>
               ) : (
@@ -336,23 +343,23 @@ export const LearnerDashboard: React.FC = () => {
                   {liveSessions.map((sess) => (
                     <div
                       key={sess.id}
-                      className="border border-slate-200 rounded-xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-4 hover:border-slate-300 transition-colors"
+                      className="border border-border rounded-xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-4 hover:border-blue-300/60 dark:hover:border-sky-500/40 transition-colors"
                     >
                       <div className="flex items-center gap-3">
                         <div
                           className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                             sess.status === 'LIVE'
                               ? 'bg-red-500/10 text-red-500'
-                              : 'bg-slate-100 text-slate-800'
+                              : 'bg-muted text-foreground'
                           }`}
                         >
                           <Video size={18} />
                         </div>
                         <div>
-                          <div className="font-bold text-sm text-slate-950">
+                          <div className="font-bold text-sm text-foreground">
                             {sess.title}
                           </div>
-                          <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
+                          <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2 mt-0.5">
                             <Calendar size={12} />
                             <span>{new Date(sess.scheduledStartTime).toLocaleString()}</span>
                             <span>•</span>
@@ -376,20 +383,20 @@ export const LearnerDashboard: React.FC = () => {
 
             {/* Recommended Programs */}
             {recommended.length > 0 && (
-              <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs">
+              <section className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-xs">
                 <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
                   <div>
-                    <h2 className="text-lg font-extrabold text-slate-950 m-0">
+                    <h2 className="text-lg font-extrabold text-foreground m-0">
                       Recommended Curricula
                     </h2>
-                    <p className="text-slate-500 text-xs sm:text-sm mt-0.5 m-0">
+                    <p className="text-muted-foreground text-xs sm:text-sm mt-0.5 m-0">
                       Accredited coursework relevant to your learning path.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setCurrentPage('landing')}
-                    className="inline-flex items-center gap-1 text-blue-700 hover:text-blue-800 font-bold text-xs sm:text-sm bg-transparent border-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-blue-700 dark:text-sky-400 hover:text-blue-800 font-bold text-xs sm:text-sm bg-transparent border-0 cursor-pointer"
                   >
                     <span>Browse catalog</span>
                     <ArrowRight size={13} />
@@ -409,26 +416,26 @@ export const LearnerDashboard: React.FC = () => {
                           openCourse(course.id);
                         }
                       }}
-                      className="border border-slate-200 hover:border-slate-400 hover:shadow-sm rounded-xl overflow-hidden cursor-pointer transition-all bg-white group"
+                      className="border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 card-hover-lift rounded-xl overflow-hidden cursor-pointer bg-surface group"
                     >
                       <img
                         src={course.thumbnailUrl}
                         alt={course.title}
-                        className="w-full h-28 object-cover group-hover:scale-[1.02] transition-transform duration-200"
+                        className="w-full h-28 object-cover group-hover:scale-[1.03] transition-transform duration-200"
                       />
                       <div className="p-3">
-                        <div className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
+                        <div className="text-[11px] font-bold text-blue-700 dark:text-sky-400 uppercase tracking-wider">
                           {course.category}
                         </div>
-                        <h4 className="text-sm font-bold text-slate-950 mt-1 mb-2 truncate">
+                        <h4 className="text-sm font-bold text-foreground mt-1 mb-2 truncate">
                           {course.title}
                         </h4>
                         <div className="flex items-center justify-between text-xs">
-                          <span className="inline-flex items-center gap-1 font-bold text-amber-600">
+                          <span className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">
                             <Star size={12} className="fill-amber-500 text-amber-500" />
                             <span>{course.rating.toFixed(1)}</span>
                           </span>
-                          <span className="font-extrabold text-slate-950">
+                          <span className="font-extrabold text-foreground">
                             {course.price === 0 ? 'Free' : `$${course.price}`}
                           </span>
                         </div>
@@ -443,19 +450,19 @@ export const LearnerDashboard: React.FC = () => {
           {/* Right Rail: Credentials & Compliance Dossier */}
           <div className="flex flex-col gap-6 min-w-0">
             {/* Verifiable Credentials Dossier */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs">
+            <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-xs">
               <div className="flex items-center gap-2 mb-3">
-                <Award size={18} className="text-blue-700" />
-                <h3 className="text-base font-extrabold text-slate-950 m-0">
+                <Award size={18} className="text-blue-700 dark:text-sky-400" />
+                <h3 className="text-base font-extrabold text-foreground m-0">
                   Earned Credentials
                 </h3>
               </div>
-              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed mb-4">
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mb-4">
                 Official certificates granted upon passing proctored assessments, cryptographically verifiable via SHA-256 hash.
               </p>
 
               {certificates.length === 0 ? (
-                <div className="py-6 px-4 text-center bg-slate-50 rounded-xl text-xs sm:text-sm text-slate-500 border border-dashed border-slate-300">
+                <div className="py-6 px-4 text-center bg-surface-subtle rounded-xl text-xs sm:text-sm text-muted-foreground border border-dashed border-border">
                   Complete all modules and achieve a passing score in the final assessment to earn your official certificate.
                 </div>
               ) : (
@@ -463,18 +470,18 @@ export const LearnerDashboard: React.FC = () => {
                   {certificates.map((cert) => (
                     <div
                       key={cert.id}
-                      className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3"
+                      className="bg-surface-subtle border border-border rounded-xl px-3.5 py-3"
                     >
                       <div className="flex justify-between items-start gap-2 mb-1">
-                        <div className="font-bold text-sm text-slate-950">
+                        <div className="font-bold text-sm text-foreground">
                           {cert.courseTitle}
                         </div>
                         <Badge variant="verified" size="sm">
                           Score: {cert.gradePercentage}%
                         </Badge>
                       </div>
-                      <div className="text-xs text-slate-500 mb-2.5">
-                        Code: <code className="font-mono text-slate-700">{cert.certificateNumber}</code>
+                      <div className="text-xs text-muted-foreground mb-2.5">
+                        Code: <code className="font-mono text-foreground">{cert.certificateNumber}</code>
                       </div>
                       <div className="flex gap-2 items-center">
                         <button
@@ -488,7 +495,7 @@ export const LearnerDashboard: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => openVerification(cert.certificateNumber)}
-                          className="bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-slate-600 text-xs font-semibold cursor-pointer inline-flex items-center gap-1 px-2.5 py-1.5 transition-colors"
+                          className="bg-card hover:bg-muted border border-border rounded-lg text-foreground text-xs font-semibold cursor-pointer inline-flex items-center gap-1 px-2.5 py-1.5 transition-colors"
                         >
                           <ShieldCheck size={12} />
                           <span>Verify</span>
@@ -501,14 +508,14 @@ export const LearnerDashboard: React.FC = () => {
             </div>
 
             {/* Academic Integrity & Proctoring Telemetry Card */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs">
+            <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-xs">
               <div className="flex items-center gap-2 mb-3">
-                <Lock size={16} className="text-blue-700" />
-                <h3 className="text-sm sm:text-base font-extrabold text-slate-950 m-0">
+                <Lock size={16} className="text-blue-700 dark:text-sky-400" />
+                <h3 className="text-sm sm:text-base font-extrabold text-foreground m-0">
                   Academic Integrity Standards
                 </h3>
               </div>
-              <ul className="pl-4 m-0 text-xs sm:text-sm text-slate-600 leading-relaxed flex flex-col gap-2 list-disc">
+              <ul className="pl-4 m-0 text-xs sm:text-sm text-muted-foreground leading-relaxed flex flex-col gap-2 list-disc">
                 <li>Assessments monitor window focus and tab switches to ensure independent examination integrity.</li>
                 <li>Minimum syllabus passing benchmark is strictly enforced before credential generation.</li>
                 <li>All certificate records are permanently recorded in the institution's immutable ledger.</li>

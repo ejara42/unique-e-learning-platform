@@ -151,17 +151,17 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
   };
 
   const inputCls =
-    'w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20';
+    'w-full h-9 px-3 rounded-lg border border-input bg-surface text-xs sm:text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-600/20';
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xs">
         <div>
-          <h3 className="text-base sm:text-lg font-extrabold text-slate-950 m-0 flex items-center gap-2">
-            <ShieldCheck size={18} className="text-blue-700" />
+          <h3 className="text-base sm:text-lg font-extrabold text-foreground m-0 flex items-center gap-2">
+            <ShieldCheck size={18} className="text-blue-700 dark:text-sky-400" />
             <span>Organization Users &amp; Course Enrollments</span>
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5 mb-0">
+          <p className="text-xs text-muted-foreground mt-0.5 mb-0">
             Manage tenant-scoped instructors, students, and strict enrollment access controls.
           </p>
         </div>
@@ -171,7 +171,7 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
               aria-label="Filter by Organization"
               value={selectedTenantId}
               onChange={(e) => setSelectedTenantId(e.target.value)}
-              className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900"
+              className="h-9 px-3 rounded-lg border border-input bg-surface text-xs sm:text-sm font-semibold text-foreground"
             >
               <option value="">All Organizations</option>
               {tenants.map((t) => (
@@ -199,15 +199,15 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
         {/* Create Org User */}
         <form
           onSubmit={handleCreateUser}
-          className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col gap-3"
+          className="bg-card border border-border rounded-2xl p-5 shadow-xs flex flex-col gap-3"
         >
-          <div className="flex items-center gap-2 font-extrabold text-sm text-slate-950">
-            <UserPlus size={16} className="text-blue-700" />
+          <div className="flex items-center gap-2 font-extrabold text-sm text-foreground">
+            <UserPlus size={16} className="text-blue-700 dark:text-sky-400" />
             <span>Provision Organization User</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Full Name *</label>
+              <label className="block text-[11px] font-bold text-muted-foreground mb-1">Full Name *</label>
               <input
                 type="text"
                 value={newName}
@@ -218,7 +218,7 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Email *</label>
+              <label className="block text-[11px] font-bold text-muted-foreground mb-1">Email *</label>
               <input
                 type="email"
                 value={newEmail}
@@ -229,7 +229,7 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Role *</label>
+              <label className="block text-[11px] font-bold text-muted-foreground mb-1">Role *</label>
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as any)}
@@ -243,7 +243,7 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Temporary Password (Optional)</label>
+              <label className="block text-[11px] font-bold text-muted-foreground mb-1">Temporary Password (Optional)</label>
               <input
                 type="text"
                 value={newPassword}
@@ -263,15 +263,15 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
         {/* Manual Enrollment */}
         <form
           onSubmit={handleManualEnroll}
-          className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col gap-3"
+          className="bg-card border border-border rounded-2xl p-5 shadow-xs flex flex-col gap-3"
         >
-          <div className="flex items-center gap-2 font-extrabold text-sm text-slate-950">
-            <BookOpen size={16} className="text-emerald-700" />
+          <div className="flex items-center gap-2 font-extrabold text-sm text-foreground">
+            <BookOpen size={16} className="text-emerald-700 dark:text-emerald-400" />
             <span>Manual Course Enrollment</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Student Email or ID *</label>
+              <label className="block text-[11px] font-bold text-muted-foreground mb-1">Student Email or ID *</label>
               <input
                 type="text"
                 value={enrollStudentEmail}
@@ -282,7 +282,7 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Target Course *</label>
+              <label className="block text-[11px] font-bold text-muted-foreground mb-1">Target Course *</label>
               <select
                 value={enrollCourseId}
                 onChange={(e) => setEnrollCourseId(e.target.value)}
@@ -301,7 +301,7 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Initial Status</label>
+              <label className="block text-[11px] font-bold text-muted-foreground mb-1">Initial Status</label>
               <select
                 value={enrollStatus}
                 onChange={(e) => setEnrollStatus(e.target.value as IEnrollment['status'])}
@@ -324,9 +324,9 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
       </div>
 
       {/* Enrollments Table */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+      <div className="bg-card border border-border rounded-2xl p-5 shadow-xs">
         <div className="flex items-center justify-between gap-2 mb-3">
-          <h4 className="text-sm font-extrabold text-slate-950 m-0">
+          <h4 className="text-sm font-extrabold text-foreground m-0">
             Course Enrollments ({enrollments.length})
           </h4>
         </div>
@@ -337,10 +337,10 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
             description="Enroll students manually above or approve pending enrollment requests."
           />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full border-collapse text-xs sm:text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-bold uppercase text-slate-500">
+                <tr className="border-b border-border bg-surface-subtle text-left text-[11px] font-bold uppercase text-muted-foreground">
                   <th className="py-2.5 px-3">Student</th>
                   <th className="py-2.5 px-3">Course</th>
                   <th className="py-2.5 px-3">Progress</th>
@@ -348,20 +348,20 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
                   <th className="py-2.5 px-3 text-right">Update Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {enrollments.map((enr) => {
                   const sId = enr.student?.id || (enr as any).studentId || '';
                   const progressVal = (enr as any).progressPct ?? enr.progressPercentage ?? 0;
                   return (
-                    <tr key={enr.id}>
+                    <tr key={enr.id} className="hover:bg-surface-subtle/50 transition-colors">
                       <td className="py-2.5 px-3">
-                        <div className="font-bold text-slate-900">{enr.student?.name || sId}</div>
-                        <div className="text-[11px] text-slate-500">{enr.student?.email || ''}</div>
+                        <div className="font-bold text-foreground">{enr.student?.name || sId}</div>
+                        <div className="text-[11px] text-muted-foreground">{enr.student?.email || ''}</div>
                       </td>
-                      <td className="py-2.5 px-3 font-semibold text-slate-800">
+                      <td className="py-2.5 px-3 font-semibold text-foreground">
                         {enr.course?.title || enr.courseId}
                       </td>
-                      <td className="py-2.5 px-3 font-mono">{progressVal}%</td>
+                      <td className="py-2.5 px-3 font-mono text-foreground">{progressVal}%</td>
                       <td className="py-2.5 px-3">
                         <Badge
                           variant={
@@ -381,7 +381,7 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
                           aria-label={`Enrollment status for ${enr.student?.email || sId}`}
                           value={enr.status}
                           onChange={(e) => handleStatusChange(enr.id, e.target.value as IEnrollment['status'])}
-                          className="h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-900"
+                          className="h-8 px-2 rounded-lg border border-input bg-surface text-xs font-semibold text-foreground"
                         >
                           <option value="ACTIVE">ACTIVE</option>
                           <option value="ENROLLED">ENROLLED</option>
@@ -401,40 +401,40 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
       </div>
 
       {/* Users Table */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+      <div className="bg-card border border-border rounded-2xl p-5 shadow-xs">
         <div className="flex items-center gap-2 mb-3">
-          <Users size={16} className="text-slate-700" />
-          <h4 className="text-sm font-extrabold text-slate-950 m-0">
+          <Users size={16} className="text-muted-foreground" />
+          <h4 className="text-sm font-extrabold text-foreground m-0">
             Directory Users ({users.length})
           </h4>
         </div>
         {users.length === 0 ? (
-          <p className="text-xs text-slate-500">No organization users returned for this scope.</p>
+          <p className="text-xs text-muted-foreground">No organization users returned for this scope.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full border-collapse text-xs sm:text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-bold uppercase text-slate-500">
+                <tr className="border-b border-border bg-surface-subtle text-left text-[11px] font-bold uppercase text-muted-foreground">
                   <th className="py-2.5 px-3">Name</th>
                   <th className="py-2.5 px-3">Email</th>
                   <th className="py-2.5 px-3">Role</th>
                   <th className="py-2.5 px-3">Organization ID</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {users.map((u) => {
                   const displayName = u.fullName || (u as any).name || u.email;
                   const roleVal = u.activeRole || (u as any).role || 'STUDENT';
                   return (
-                    <tr key={u.id}>
-                      <td className="py-2.5 px-3 font-bold text-slate-900">{displayName}</td>
-                      <td className="py-2.5 px-3 text-slate-600">{u.email}</td>
+                    <tr key={u.id} className="hover:bg-surface-subtle/50 transition-colors">
+                      <td className="py-2.5 px-3 font-bold text-foreground">{displayName}</td>
+                      <td className="py-2.5 px-3 text-muted-foreground">{u.email}</td>
                       <td className="py-2.5 px-3">
                         <Badge variant="primary" size="sm">
                           {roleVal.replace('_', ' ')}
                         </Badge>
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500">
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-muted-foreground">
                         {u.institutionId || 'global'}
                       </td>
                     </tr>

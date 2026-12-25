@@ -26,7 +26,7 @@ import {
   PauseCircle,
   PlayCircle,
 } from 'lucide-react';
-import { Button, Badge, Modal, EmptyState, StatCard, ToastViewport, useToast } from '../components/ui';
+import { Button, Badge, Modal, EmptyState, StatCard, ToastViewport, useToast, Breadcrumbs } from '../components/ui';
 
 export const AdminDashboard: React.FC = () => {
   const { toast, showToast, dismissToast } = useToast();
@@ -202,13 +202,19 @@ export const AdminDashboard: React.FC = () => {
   });
 
   const inputCls =
-    'w-full h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400';
+    'w-full h-10 px-3 rounded-xl border border-input bg-card text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-600/20 placeholder:text-muted-foreground';
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-[#F6F5F1] text-slate-900">
+    <div className="flex flex-col md:flex-row min-h-screen bg-background text-foreground transition-colors duration-200">
       <Sidebar />
 
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
+        <Breadcrumbs
+          items={[
+            { label: 'Platform' },
+            { label: 'Super Admin Console' },
+          ]}
+        />
         <ToastViewport toast={toast} onDismiss={dismissToast} />
 
         {/* Super Admin Console Header Bar (Distinct Dark Sovereign Control Plane) */}
@@ -291,20 +297,20 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         {/* Segmented Tab Navigation Bar */}
-        <div className="flex items-center gap-1 border-b border-slate-200 mb-6 overflow-x-auto whitespace-nowrap">
+        <div className="flex items-center gap-1 border-b border-border mb-6 overflow-x-auto whitespace-nowrap">
           <button
             type="button"
             onClick={() => setActiveTab('institutions')}
             className={cn(
               'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
               activeTab === 'institutions'
-                ? 'text-blue-700 font-bold'
-                : 'text-slate-500 hover:text-slate-900 font-semibold'
+                ? 'text-blue-700 dark:text-sky-400 font-bold'
+                : 'text-muted-foreground hover:text-foreground font-semibold'
             )}
           >
             <Building2 size={16} />
             <span>Institution Accreditation &amp; Onboarding</span>
-            <span className="bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded-full text-xs font-bold">
+            <span className="bg-muted text-foreground px-1.5 py-0.5 rounded-full text-xs font-bold">
               {tenants.length}
             </span>
             {activeTab === 'institutions' && (
@@ -322,8 +328,8 @@ export const AdminDashboard: React.FC = () => {
             className={cn(
               'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
               activeTab === 'admissions'
-                ? 'text-blue-700 font-bold'
-                : 'text-slate-500 hover:text-slate-900 font-semibold'
+                ? 'text-blue-700 dark:text-sky-400 font-bold'
+                : 'text-muted-foreground hover:text-foreground font-semibold'
             )}
           >
             <UserCheck size={16} />
@@ -332,8 +338,8 @@ export const AdminDashboard: React.FC = () => {
               className={cn(
                 'px-1.5 py-0.5 rounded-full text-xs font-bold',
                 admissions.filter((a) => a.status === 'PENDING').length > 0
-                  ? 'bg-amber-100 text-amber-700'
-                  : 'bg-slate-100 text-slate-700'
+                  ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                  : 'bg-muted text-muted-foreground'
               )}
             >
               {admissions.length}
@@ -342,7 +348,7 @@ export const AdminDashboard: React.FC = () => {
               <motion.span
                 layoutId="admin-console-tab"
                 transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
               />
             )}
           </button>
@@ -353,8 +359,8 @@ export const AdminDashboard: React.FC = () => {
             className={cn(
               'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
               activeTab === 'org-users'
-                ? 'text-blue-700 font-bold'
-                : 'text-slate-500 hover:text-slate-900 font-semibold'
+                ? 'text-blue-700 dark:text-sky-400 font-bold'
+                : 'text-muted-foreground hover:text-foreground font-semibold'
             )}
           >
             <Users size={16} />
@@ -363,7 +369,7 @@ export const AdminDashboard: React.FC = () => {
               <motion.span
                 layoutId="admin-console-tab"
                 transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
               />
             )}
           </button>
@@ -374,8 +380,8 @@ export const AdminDashboard: React.FC = () => {
             className={cn(
               'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
               activeTab === 'audit'
-                ? 'text-blue-700 font-bold'
-                : 'text-slate-500 hover:text-slate-900 font-semibold'
+                ? 'text-blue-700 dark:text-sky-400 font-bold'
+                : 'text-muted-foreground hover:text-foreground font-semibold'
             )}
           >
             <Clock size={16} />
@@ -384,7 +390,7 @@ export const AdminDashboard: React.FC = () => {
               <motion.span
                 layoutId="admin-console-tab"
                 transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
               />
             )}
           </button>
@@ -392,11 +398,11 @@ export const AdminDashboard: React.FC = () => {
 
         {/* TAB 1: INSTITUTION ACCREDITATION */}
         {activeTab === 'institutions' && (
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-soft">
+          <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-soft">
             {/* Search and Filters */}
             <div className="flex flex-wrap justify-between items-center gap-4 mb-5">
               <div className="relative min-w-[240px] flex-1 max-w-sm">
-                <Search size={15} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search size={15} className="text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -419,7 +425,7 @@ export const AdminDashboard: React.FC = () => {
                         'px-3 py-1.5 text-xs rounded-lg border transition-all cursor-pointer',
                         isSelected
                           ? 'border-blue-700 bg-blue-700 text-white font-bold shadow-xs'
-                          : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 font-medium'
+                          : 'border-border bg-surface text-foreground hover:bg-muted font-medium'
                       )}
                     >
                       {st === 'ALL' && 'All Statuses'}
@@ -433,10 +439,10 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             {/* Institutions Table */}
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <div className="overflow-x-auto rounded-xl border border-border">
               <table className="w-full border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-left text-slate-500 text-xs font-bold uppercase tracking-wider bg-slate-50">
+                  <tr className="border-b border-border text-left text-muted-foreground text-xs font-bold uppercase tracking-wider bg-surface-subtle">
                     <th className="py-3 px-3.5">Institution</th>
                     <th className="py-3 px-3.5">Type</th>
                     <th className="py-3 px-3.5">Domain Slug</th>
@@ -445,29 +451,29 @@ export const AdminDashboard: React.FC = () => {
                     <th className="py-3 px-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                   {filteredTenants.length > 0 ? (
                     filteredTenants.map((t) => {
                       const isPending = t.status === 'PENDING_VERIFICATION';
                       const isVerified = t.status === 'VERIFIED';
 
                       return (
-                        <tr key={t.id} className="hover:bg-slate-50/70 transition-colors">
+                        <tr key={t.id} className="hover:bg-surface-subtle/60 transition-colors">
                           {/* Name & Contact */}
                           <td className="py-3 px-3.5">
-                            <div className="font-bold text-slate-950">{t.name}</div>
-                            <div className="text-xs text-slate-500">{t.contactEmail}</div>
+                            <div className="font-bold text-foreground">{t.name}</div>
+                            <div className="text-xs text-muted-foreground">{t.contactEmail}</div>
                           </td>
 
                           {/* Type */}
                           <td className="py-3 px-3.5">
-                            <span className="text-xs text-slate-600 bg-slate-100 px-2 py-0.5 rounded font-medium">
+                            <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded font-medium">
                               {t.type.replace('_', ' ')}
                             </span>
                           </td>
 
                           {/* Domain */}
-                          <td className="py-3 px-3.5 text-xs font-mono text-blue-700">
+                          <td className="py-3 px-3.5 text-xs font-mono text-blue-700 dark:text-sky-400">
                             {t.domains[0] || `${t.slug}.edusphere.io`}
                           </td>
 
@@ -476,9 +482,9 @@ export const AdminDashboard: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setSelectedTenantDossier(t)}
-                              className="bg-white hover:bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-900 cursor-pointer inline-flex items-center gap-1.5 font-medium transition-colors"
+                              className="bg-surface hover:bg-muted border border-border rounded-lg px-2.5 py-1 text-xs text-foreground cursor-pointer inline-flex items-center gap-1.5 font-medium transition-colors"
                             >
-                              <FileText size={13} className="text-blue-700" />
+                              <FileText size={13} className="text-blue-700 dark:text-sky-400" />
                               <span>{t.verificationDocuments?.length || 1} doc(s)</span>
                             </button>
                           </td>
@@ -580,20 +586,20 @@ export const AdminDashboard: React.FC = () => {
 
         {/* TAB 2: STUDENT ADMISSIONS QUEUE */}
         {activeTab === 'admissions' && (
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-soft">
+          <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-soft">
             <div className="mb-4">
-              <h3 className="text-lg font-extrabold text-slate-950 m-0">
+              <h3 className="text-lg font-extrabold text-foreground m-0">
                 Student Admissions & Cohort Enrollment
               </h3>
-              <p className="text-slate-500 text-xs sm:text-sm mt-0.5 m-0">
+              <p className="text-muted-foreground text-xs sm:text-sm mt-0.5 m-0">
                 Review incoming student enrollment applications to institutional programs and accept them into active cohorts.
               </p>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <div className="overflow-x-auto rounded-xl border border-border">
               <table className="w-full border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-left text-slate-500 text-xs font-bold uppercase tracking-wider bg-slate-50">
+                  <tr className="border-b border-border text-left text-muted-foreground text-xs font-bold uppercase tracking-wider bg-surface-subtle">
                     <th className="py-3 px-3.5">Applicant</th>
                     <th className="py-3 px-3.5">Target Institution</th>
                     <th className="py-3 px-3.5">Applied Program</th>
@@ -602,21 +608,21 @@ export const AdminDashboard: React.FC = () => {
                     <th className="py-3 px-3.5 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                   {admissions.length > 0 ? (
                     admissions.map((adm) => (
-                      <tr key={adm.id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={adm.id} className="hover:bg-surface-subtle/60 transition-colors">
                         <td className="py-3 px-3.5">
-                          <div className="font-bold text-slate-950">{adm.studentName}</div>
-                          <div className="text-xs text-slate-500">{adm.studentEmail}</div>
+                          <div className="font-bold text-foreground">{adm.studentName}</div>
+                          <div className="text-xs text-muted-foreground">{adm.studentEmail}</div>
                         </td>
-                        <td className="py-3 px-3.5 font-semibold text-blue-700">
+                        <td className="py-3 px-3.5 font-semibold text-blue-700 dark:text-sky-400">
                           {adm.institutionName}
                         </td>
-                        <td className="py-3 px-3.5 font-semibold text-slate-950">
+                        <td className="py-3 px-3.5 font-semibold text-foreground">
                           {adm.programOrCourse}
                         </td>
-                        <td className="py-3 px-3.5 text-xs text-slate-600">
+                        <td className="py-3 px-3.5 text-xs text-muted-foreground">
                           {adm.qualifications}
                         </td>
                         <td className="py-3 px-3.5">
@@ -645,7 +651,7 @@ export const AdminDashboard: React.FC = () => {
                               </Button>
                             </div>
                           ) : adm.status === 'ACCEPTED' ? (
-                            <span className="text-xs text-emerald-700 font-bold">
+                            <span className="text-xs text-emerald-700 dark:text-emerald-400 font-bold">
                               ✓ Active Roster
                             </span>
                           ) : (
@@ -713,8 +719,8 @@ export const AdminDashboard: React.FC = () => {
 
         {/* TAB 3: AUDIT FEED */}
         {activeTab === 'audit' && (
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-            <h3 className="text-lg font-extrabold text-slate-950 mb-4">
+          <div className="bg-card border border-border rounded-2xl p-5 shadow-xs">
+            <h3 className="text-lg font-extrabold text-foreground mb-4">
               Security & Compliance Audit Trail
             </h3>
             <div className="flex flex-col gap-2.5">
@@ -722,22 +728,22 @@ export const AdminDashboard: React.FC = () => {
                 activities.map((act) => (
                   <div
                     key={act.id}
-                    className="flex gap-3.5 items-start px-3.5 py-3 bg-slate-50 rounded-xl border border-slate-200 text-sm"
+                    className="flex gap-3.5 items-start px-3.5 py-3 bg-surface-subtle rounded-xl border border-border text-sm"
                   >
-                    <div className="p-2 rounded-lg bg-slate-200 text-slate-900 flex items-center justify-center shrink-0">
+                    <div className="p-2 rounded-lg bg-muted text-foreground flex items-center justify-center shrink-0">
                       <ShieldCheck size={18} />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap justify-between items-center gap-2">
-                        <span className="font-bold text-slate-950">
+                        <span className="font-bold text-foreground">
                           {act.actorName} ({act.actorRole})
                         </span>
-                        <span className="text-xs text-slate-500">
+                        <span className="text-xs text-muted-foreground">
                           {new Date(act.timestamp).toLocaleString()}
                         </span>
                       </div>
-                      <div className="text-slate-700 mt-0.5">{act.details}</div>
-                      <div className="text-xs text-slate-500 mt-0.5 font-mono">
+                      <div className="text-foreground/90 mt-0.5">{act.details}</div>
+                      <div className="text-xs text-muted-foreground mt-0.5 font-mono">
                         IP Address: {act.ipAddress}
                       </div>
                     </div>

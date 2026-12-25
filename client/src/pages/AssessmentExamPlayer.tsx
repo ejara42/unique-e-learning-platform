@@ -427,10 +427,10 @@ export const AssessmentExamPlayer: React.FC = () => {
     return (
       <>
         <ToastViewport toast={toast} onDismiss={dismissToast} />
-        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 text-center bg-slate-50">
+        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 text-center bg-background text-foreground">
           <AlertTriangle size={36} className="text-red-500" />
-          <h3 className="m-0 font-bold text-slate-900 text-lg">Examination Not Available</h3>
-          <p className="text-slate-500 text-sm max-w-md m-0">{loadError}</p>
+          <h3 className="m-0 font-bold text-foreground text-lg">Examination Not Available</h3>
+          <p className="text-muted-foreground text-sm max-w-md m-0">{loadError}</p>
           <Button variant="primary" onClick={() => setCurrentPage('my-courses')}>
             Return to My Courses
           </Button>
@@ -442,8 +442,8 @@ export const AssessmentExamPlayer: React.FC = () => {
   if (!assessment) {
     if (!effectiveAssessmentId) {
       return (
-        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 bg-slate-50">
-          <p className="text-slate-500 text-sm">No assessment selected.</p>
+        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 bg-background text-foreground">
+          <p className="text-muted-foreground text-sm">No assessment selected.</p>
           <Button variant="primary" onClick={() => setCurrentPage('learner-dashboard')}>
             Return to Dashboard
           </Button>
@@ -453,9 +453,9 @@ export const AssessmentExamPlayer: React.FC = () => {
     return (
       <>
         <ToastViewport toast={toast} onDismiss={dismissToast} />
-        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 bg-slate-50">
-          <Loader2 className="w-9 h-9 animate-spin text-blue-600" />
-          <p className="text-slate-500 text-sm">Loading proctored examination environment...</p>
+        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 bg-background text-foreground">
+          <Loader2 className="w-9 h-9 animate-spin text-blue-600 dark:text-sky-400" />
+          <p className="text-muted-foreground text-sm">Loading proctored examination environment...</p>
         </div>
       </>
     );
@@ -465,10 +465,10 @@ export const AssessmentExamPlayer: React.FC = () => {
     return (
       <>
         <ToastViewport toast={toast} onDismiss={dismissToast} />
-        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 text-center bg-slate-50">
+        <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 p-10 text-center bg-background text-foreground">
           <HelpCircle size={36} className="text-amber-500" />
-          <h3 className="m-0 font-bold text-slate-900 text-lg">No Questions Found</h3>
-          <p className="text-slate-500 text-sm max-w-md m-0">
+          <h3 className="m-0 font-bold text-foreground text-lg">No Questions Found</h3>
+          <p className="text-muted-foreground text-sm max-w-md m-0">
             This assessment currently has no published questions. Please check back later.
           </p>
           <Button variant="primary" onClick={() => setCurrentPage('my-courses')}>

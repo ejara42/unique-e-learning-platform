@@ -117,7 +117,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
   const [previewFlags, setPreviewFlags] = useState<Record<string, boolean>>({});
 
   const inputCls =
-    'w-full h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400';
+    'w-full h-10 px-3 rounded-xl border border-input bg-surface text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-600/20 placeholder:text-muted-foreground';
 
   const handleAddQuestion = (type: 'MCQ' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'ESSAY' = 'MCQ') => {
     const newQ: EditableQuestion = {

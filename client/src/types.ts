@@ -220,15 +220,30 @@ export interface IAssessment {
   questions: IQuestion[];
 }
 
+export interface ICertificateBrandingSnapshot {
+  institutionName?: string;
+  logoUrl?: string;
+  sealImageUrl?: string;
+  primaryColor?: string;
+  secondaryColor?: string;
+  portalTagline?: string;
+  signatoryName?: string;
+  signatoryTitle?: string;
+}
+
 export interface ICertificate {
   id: string;
   certificateNumber: string;
   verificationHash: string;
-  learnerId: string;
+  tenantId?: string | null;
+  learnerId?: string;
   learnerName: string;
   courseId: string;
   courseTitle: string;
+  assessmentId?: string;
+  assessmentTitle?: string;
   institutionName?: string;
+  brandingSnapshot?: ICertificateBrandingSnapshot;
   issueDate: string;
   gradePercentage: number;
   qrCodeData: string;

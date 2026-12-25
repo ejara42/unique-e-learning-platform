@@ -10,6 +10,8 @@ import { TenantCustomizationPanel } from './components/admin/TenantCustomization
 import { AiTutorPanel } from './components/ai/AiTutorPanel';
 import { LiveClassroomPage } from './pages/LiveClassroomPage';
 import { CertificateVerifyPage } from './pages/CertificateVerifyPage';
+import { Footer } from './components/Footer';
+import { ThemeToggle, AuroraBackground, ScrollReveal } from './components/ui';
 import { useNotifications } from './hooks/useData';
 import { api, setSessionToken, clearSessionToken } from './api';
 
@@ -489,5 +491,54 @@ describe('System-Wide Reliability & UX Upgrade Tests', () => {
       'src',
       'https://cdn.edusphere.io/aau-seal.png'
     );
+  });
+
+  it('ThemeToggle switches between light and dark mode and persists preference across renders', async () => {
+    vi.spyOn(api, 'getSession').mockResolvedValue({ authenticated: false, user: null });
+    document.documentElement.classList.remove('dark');
+
+    render(
+      <MemoryRouter>
+        <AppProvider>
+          <ThemeToggle variant="segmented" />
+        </AppProvider>
+      </MemoryRouter>
+    );
+
+    const darkBtn = await screen.findByRole('button', { name: /Dark/i });
+    fireEvent.click(darkBtn);
+
+    await waitFor(() => {
+      expect(document.documentElement.classList.contains('dark')).toBe(true);
+    });
+    expect(localStorage.getItem('edusphere_theme')).toBe('dark');
+
+    const lightBtn = screen.getByRole('button', { name: /Light/i });
+    fireEvent.click(lightBtn);
+    await waitFor(() => {
+      expect(document.documentElement.classList.contains('dark')).toBe(false);
+    });
+    expect(localStorage.getItem('edusphere_theme')).toBe('light');
+  });
+
+  it('Footer renders navy animated gradient class and AuroraBackground + ScrollReveal render cleanly', async () => {
+    vi.spyOn(api, 'getSession').mockResolvedValue({ authenticated: false, user: null });
+
+    render(
+      <MemoryRouter>
+        <AppProvider>
+          <AuroraBackground variant="hero" showGrid>
+            <ScrollReveal>
+              <div>Modern Academic Shell</div>
+            </ScrollReveal>
+          </AuroraBackground>
+          <Footer />
+        </AppProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Modern Academic Shell')).toBeInTheDocument();
+    const footerEl = screen.getByRole('contentinfo');
+    expect(footerEl.className).toContain('footer-navy-animated');
   });
 });

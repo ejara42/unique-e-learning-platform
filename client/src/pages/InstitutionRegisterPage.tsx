@@ -107,13 +107,13 @@ export const InstitutionRegisterPage: React.FC = () => {
   };
 
   const inputCls =
-    'w-full h-11 px-3.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400';
+    'w-full h-11 px-3.5 rounded-xl border border-input bg-card text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-600/20 placeholder:text-muted-foreground';
 
   const iconInputCls =
-    'w-full h-11 pl-10 pr-3.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400';
+    'w-full h-11 pl-10 pr-3.5 rounded-xl border border-input bg-card text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-600/20 placeholder:text-muted-foreground';
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-[#F6F5F1] text-slate-900">
+    <div className="flex flex-col md:flex-row min-h-screen bg-background text-foreground transition-colors duration-200">
       <Sidebar />
       <ToastViewport toast={toast} onDismiss={dismissToast} />
 
@@ -125,32 +125,32 @@ export const InstitutionRegisterPage: React.FC = () => {
           className="max-w-3xl mx-auto"
         >
           {/* Header */}
-          <div className="mb-7 p-6 sm:p-7 rounded-2xl border border-slate-200/90 border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] bg-white shadow-xs">
+          <div className="mb-7 p-6 sm:p-7 rounded-2xl border border-border border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] bg-card shadow-xs">
             <div className="flex flex-wrap items-center gap-2.5 mb-2.5">
-              <span className="inline-flex items-center gap-1.5 bg-white border border-blue-200/80 text-slate-900 px-3 py-1 rounded-full text-xs font-bold shadow-xs">
+              <span className="inline-flex items-center gap-1.5 bg-surface-subtle border border-blue-200/80 dark:border-blue-500/30 text-foreground px-3 py-1 rounded-full text-xs font-bold shadow-xs">
                 <MinistryLogo size={14} />
                 <span>Ministry Accreditation Onboarding</span>
               </span>
-              <span className="text-xs text-slate-500 font-semibold">Multi-Tenant Architecture</span>
+              <span className="text-xs text-muted-foreground font-semibold">Multi-Tenant Architecture</span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0 mb-1.5">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0 mb-1.5">
               Register Institutional Tenant
             </h1>
-            <p className="text-slate-600 text-sm leading-relaxed m-0">
+            <p className="text-muted-foreground text-sm leading-relaxed m-0">
               Onboard a university, college, high school, or TVET academy. Applications are submitted to the platform governance queue for official verification.
             </p>
           </div>
 
           {successMsg ? (
-            <div className="bg-white border border-slate-200 rounded-2xl px-6 py-10 sm:px-8 text-center shadow-xs">
-              <div className="w-14 h-14 rounded-full bg-emerald-50 text-emerald-800 flex items-center justify-center mx-auto mb-4 border border-emerald-200">
+            <div className="bg-card border border-border rounded-2xl px-6 py-10 sm:px-8 text-center shadow-xs">
+              <div className="w-14 h-14 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 flex items-center justify-center mx-auto mb-4 border border-emerald-200 dark:border-emerald-500/30">
                 <CheckCircle2 size={32} />
               </div>
-              <h2 className="text-xl font-extrabold text-slate-950 mb-2">
+              <h2 className="text-xl font-extrabold text-foreground mb-2">
                 Dossier Successfully Submitted
               </h2>
-              <p className="text-slate-600 text-sm max-w-lg mx-auto mb-6 leading-relaxed">
+              <p className="text-muted-foreground text-sm max-w-lg mx-auto mb-6 leading-relaxed">
                 {successMsg}
               </p>
               <div className="flex justify-center gap-3 flex-wrap">
@@ -189,14 +189,14 @@ export const InstitutionRegisterPage: React.FC = () => {
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-elevated">
-              <h2 className="text-lg font-extrabold text-slate-950 mb-5 mt-0">
+            <form onSubmit={handleSubmit} className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-elevated">
+              <h2 className="text-lg font-extrabold text-foreground mb-5 mt-0">
                 Institution Profile & Accreditation Dossier
               </h2>
 
               <div className="flex flex-col gap-5">
                 <div>
-                  <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
+                  <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
                     Institution Official Name *
                   </label>
                   <div className="relative">

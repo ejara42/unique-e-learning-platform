@@ -67,7 +67,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
       {label && (
         <label
           htmlFor={inputId}
-          className="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1 select-none"
+          className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1 select-none"
         >
           {label}
           {required && <span className="text-red-500 font-bold" aria-hidden="true">*</span>}
@@ -77,7 +77,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
       <div className="relative flex items-center w-full group">
         {leftIcon && (
           <span
-            className="absolute left-3.5 text-slate-400 group-focus-within:text-blue-600 flex items-center justify-center pointer-events-none transition-colors z-10"
+            className="absolute left-3.5 text-slate-400 dark:text-slate-500 group-focus-within:text-blue-600 dark:group-focus-within:text-sky-400 flex items-center justify-center pointer-events-none transition-colors z-10"
             aria-hidden="true"
           >
             {leftIcon}
@@ -92,13 +92,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
           aria-invalid={!!error}
           aria-describedby={error ? errorId : helperText ? helperId : undefined}
           className={cn(
-            'w-full bg-white text-slate-900 border transition-all duration-200 outline-none placeholder:text-slate-400 shadow-xs',
+            'w-full bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border transition-all duration-200 outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-xs',
             sizeConfig.base,
             paddingStyles,
             error
-              ? 'border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-              : 'border-slate-200 hover:border-slate-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10',
-            disabled && 'bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed opacity-75',
+              ? 'border-red-400 dark:border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-500/15'
+              : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 focus:border-blue-600 dark:focus:border-sky-400 focus:ring-4 focus:ring-blue-500/10 dark:focus:ring-sky-500/15',
+            disabled && 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 cursor-not-allowed opacity-75',
             className
           )}
           {...props}
@@ -123,7 +123,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
       )}
 
       {!error && helperText && (
-        <p id={helperId} className="text-xs text-slate-500 mt-0.5">
+        <p id={helperId} className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
           {helperText}
         </p>
       )}

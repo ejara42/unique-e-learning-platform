@@ -177,19 +177,19 @@ export const TenantCustomizationPanel: React.FC<{
   return (
     <form onSubmit={handleSave} className="space-y-6">
       <Card padding="md">
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-border">
           <div>
-            <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2 m-0">
-              <Palette size={19} className="text-blue-600" />
+            <h3 className="text-lg font-extrabold text-foreground flex items-center gap-2 m-0">
+              <Palette size={19} className="text-blue-600 dark:text-sky-400" />
               Institution Portal Branding &amp; Subdomain Studio
             </h3>
-            <p className="text-xs text-slate-500 mt-1 mb-0">
+            <p className="text-xs text-muted-foreground mt-1 mb-0">
               Customize your university or school logo, portal colors, signatory seal, grading thresholds, and dedicated subdomain URL.
             </p>
           </div>
           <a
             href={previewSubdomainUrl}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-blue-900 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200 no-underline"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 dark:text-sky-300 hover:text-blue-900 bg-blue-50 dark:bg-blue-500/15 px-3 py-1.5 rounded-lg border border-blue-200 dark:border-blue-500/30 no-underline"
           >
             <Globe size={14} /> Preview Tenant Portal <ExternalLink size={12} />
           </a>
@@ -197,9 +197,9 @@ export const TenantCustomizationPanel: React.FC<{
 
         {/* Live Brand & Seal Preview Bar */}
         <div
-          className="mt-5 rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4"
+          className="mt-5 rounded-xl border border-border p-4 flex flex-wrap items-center justify-between gap-4"
           style={{
-            background: `linear-gradient(120deg, ${primaryColor}12 0%, ${secondaryColor}08 100%)`,
+            background: `linear-gradient(120deg, ${primaryColor}14 0%, ${secondaryColor}0A 100%)`,
             borderLeftWidth: 4,
             borderLeftColor: primaryColor,
           }}
@@ -209,7 +209,7 @@ export const TenantCustomizationPanel: React.FC<{
               <img
                 src={logoUrl}
                 alt="Portal logo preview"
-                className="w-11 h-11 rounded-xl object-contain bg-white border border-slate-200 p-1 shrink-0"
+                className="w-11 h-11 rounded-xl object-contain bg-white border border-border p-1 shrink-0"
               />
             ) : (
               <div
@@ -221,14 +221,14 @@ export const TenantCustomizationPanel: React.FC<{
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-extrabold text-slate-950 truncate">
+                <span className="text-sm font-extrabold text-foreground truncate">
                   {name || 'Institution Display Name'}
                 </span>
                 <Badge variant="neutral" size="sm">
                   <Eye size={11} className="mr-1" /> Live Portal Preview
                 </Badge>
               </div>
-              <div className="text-xs text-slate-600 truncate mt-0.5">
+              <div className="text-xs text-muted-foreground truncate mt-0.5">
                 {portalTagline || 'Seek Wisdom, Elevate Your Intellect'}
               </div>
             </div>
@@ -243,8 +243,8 @@ export const TenantCustomizationPanel: React.FC<{
               />
             )}
             <div className="text-right">
-              <div className="text-xs font-bold text-slate-800">{signatoryName || 'Registrar / Dean'}</div>
-              <div className="text-[11px] text-slate-500">{signatoryTitle || 'Academic Signatory'}</div>
+              <div className="text-xs font-bold text-foreground">{signatoryName || 'Registrar / Dean'}</div>
+              <div className="text-[11px] text-muted-foreground">{signatoryTitle || 'Academic Signatory'}</div>
             </div>
           </div>
         </div>
@@ -253,8 +253,8 @@ export const TenantCustomizationPanel: React.FC<{
           <div
             role="status"
             className={`mt-4 px-4 py-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${feedback.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
+              ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+              : 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-300'
               }`}
           >
             {feedback.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
@@ -287,7 +287,7 @@ export const TenantCustomizationPanel: React.FC<{
               onChange={e => setLogoUrl(e.target.value)}
               placeholder="https://example.edu/assets/logo.png"
             />
-            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-800 cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-sky-400 hover:text-blue-800 cursor-pointer">
               {uploadingAsset === 'logo' ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
               <span>{uploadingAsset === 'logo' ? 'Uploading logo...' : 'Upload Logo Image'}</span>
               <input
@@ -314,7 +314,7 @@ export const TenantCustomizationPanel: React.FC<{
 
           <div className="flex items-center gap-4">
             <div className="flex-1">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Primary Theme Color
               </label>
               <div className="flex items-center gap-2">
@@ -323,19 +323,19 @@ export const TenantCustomizationPanel: React.FC<{
                   aria-label="Primary color picker"
                   value={primaryColor}
                   onChange={e => setPrimaryColor(e.target.value)}
-                  className="w-10 h-10 rounded-lg border border-slate-300 cursor-pointer shrink-0"
+                  className="w-10 h-10 rounded-lg border border-input cursor-pointer shrink-0 bg-transparent"
                 />
                 <input
                   type="text"
                   value={primaryColor}
                   onChange={e => setPrimaryColor(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+                  className="flex-1 px-3 py-2 rounded-xl border border-input bg-surface text-foreground text-xs font-mono"
                 />
               </div>
             </div>
 
             <div className="flex-1">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Secondary Accent Color
               </label>
               <div className="flex items-center gap-2">
@@ -344,13 +344,13 @@ export const TenantCustomizationPanel: React.FC<{
                   aria-label="Secondary color picker"
                   value={secondaryColor}
                   onChange={e => setSecondaryColor(e.target.value)}
-                  className="w-10 h-10 rounded-lg border border-slate-300 cursor-pointer shrink-0"
+                  className="w-10 h-10 rounded-lg border border-input cursor-pointer shrink-0 bg-transparent"
                 />
                 <input
                   type="text"
                   value={secondaryColor}
                   onChange={e => setSecondaryColor(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+                  className="flex-1 px-3 py-2 rounded-xl border border-input bg-surface text-foreground text-xs font-mono"
                 />
               </div>
             </div>
@@ -368,8 +368,8 @@ export const TenantCustomizationPanel: React.FC<{
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card padding="md" className="space-y-4">
-          <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2 m-0">
-            <Award size={16} className="text-amber-600" /> Certificate Signatory &amp; Official Seal
+          <h4 className="text-sm font-extrabold text-foreground flex items-center gap-2 m-0">
+            <Award size={16} className="text-amber-600 dark:text-amber-400" /> Certificate Signatory &amp; Official Seal
           </h4>
           <Input
             label="Signatory Full Name"
@@ -393,7 +393,7 @@ export const TenantCustomizationPanel: React.FC<{
               onChange={e => setSealImageUrl(e.target.value)}
               placeholder="https://example.edu/assets/seal.png"
             />
-            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-800 cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-sky-400 hover:text-blue-800 cursor-pointer">
               {uploadingAsset === 'seal' ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
               <span>{uploadingAsset === 'seal' ? 'Uploading seal...' : 'Upload Official Seal'}</span>
               <input
@@ -412,8 +412,8 @@ export const TenantCustomizationPanel: React.FC<{
         </Card>
 
         <Card padding="md" className="space-y-4">
-          <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2 m-0">
-            <Sliders size={16} className="text-indigo-600" /> Academic Policy &amp; Enabled SaaS Modules
+          <h4 className="text-sm font-extrabold text-foreground flex items-center gap-2 m-0">
+            <Sliders size={16} className="text-indigo-600 dark:text-indigo-400" /> Academic Policy &amp; Enabled SaaS Modules
           </h4>
           <div className="grid grid-cols-3 gap-3">
             <Input
@@ -453,8 +453,8 @@ export const TenantCustomizationPanel: React.FC<{
                   type="button"
                   onClick={() => toggleFeature(f.id)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${active
-                    ? 'bg-blue-50 border-blue-300 text-blue-800'
-                    : 'bg-slate-50 border-slate-200 text-slate-500'
+                    ? 'bg-blue-50 dark:bg-blue-500/20 border-blue-300 dark:border-blue-500/40 text-blue-800 dark:text-sky-200'
+                    : 'bg-surface-subtle border-border text-muted-foreground'
                     }`}
                 >
                   {active && <Check size={12} />}

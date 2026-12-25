@@ -39,7 +39,7 @@ import {
   ChevronDown,
   X,
 } from 'lucide-react';
-import { Button, Badge, StatCard, ToastViewport, useToast } from '../components/ui';
+import { Button, Badge, StatCard, ToastViewport, useToast, Breadcrumbs } from '../components/ui';
 
 export const TeacherCourseStudio: React.FC = () => {
   const { setCurrentPage, openCourse, activeTenant } = useApp();
@@ -723,29 +723,35 @@ export const TeacherCourseStudio: React.FC = () => {
   ];
 
   const inputCls =
-    'w-full h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-slate-400';
+    'w-full h-10 px-3 rounded-xl border border-input bg-card text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-600/20 placeholder:text-muted-foreground';
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-[#F6F5F1] text-slate-900">
+    <div className="flex flex-col md:flex-row min-h-screen bg-background text-foreground transition-colors duration-200">
       <Sidebar />
       <ToastViewport toast={toast} onDismiss={dismissToast} />
 
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
+        <Breadcrumbs
+          items={[
+            { label: 'Platform', onClick: () => setCurrentPage('landing') },
+            { label: 'Instructor Studio' },
+          ]}
+        />
         {/* Header Section */}
         <motion.div
           initial={false}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-7 p-6 sm:p-7 rounded-2xl border border-slate-200/90 border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] bg-white shadow-xs"
+          className="mb-7 p-6 sm:p-7 rounded-2xl border border-border border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] bg-card shadow-xs"
         >
           <div className="flex items-center gap-2 mb-2">
-            <span className="inline-flex items-center gap-1.5 bg-blue-50 text-blue-700 border border-blue-200/80 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-sky-300 border border-blue-200/80 dark:border-blue-500/30 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
               Curriculum Authoring Studio
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0">
             Course Creator
           </h1>
-          <p className="text-slate-600 text-sm mt-1.5 mb-0">
+          <p className="text-muted-foreground text-sm mt-1.5 mb-0">
             Design accredited multi-tier courses, upload media lessons, and set proctored examination benchmarks.
           </p>
         </motion.div>
@@ -776,15 +782,15 @@ export const TeacherCourseStudio: React.FC = () => {
         </div>
 
         {/* Workspace Mode Switcher Tabs */}
-        <div className="flex flex-wrap gap-2.5 mb-6 border-b border-slate-200 pb-3.5">
+        <div className="flex flex-wrap gap-2.5 mb-6 border-b border-border pb-3.5">
           <button
             type="button"
             onClick={() => setActiveTab('creator')}
             className={cn(
               'px-4 py-2 rounded-xl text-sm flex items-center gap-2 cursor-pointer transition-all',
               activeTab === 'creator'
-                ? 'bg-slate-950 text-white font-semibold shadow-xs border border-slate-950'
-                : 'bg-white text-slate-700 font-semibold border border-slate-200 hover:bg-slate-50 shadow-xs'
+                ? 'bg-blue-600 text-white font-semibold shadow-xs border border-blue-600'
+                : 'bg-card text-foreground font-semibold border border-border hover:bg-muted shadow-xs'
             )}
           >
             <Plus size={16} />
@@ -796,8 +802,8 @@ export const TeacherCourseStudio: React.FC = () => {
             className={cn(
               'px-4 py-2 rounded-xl text-sm flex items-center gap-2 cursor-pointer transition-all tabular-nums',
               activeTab === 'my-courses'
-                ? 'bg-slate-950 text-white font-semibold shadow-xs border border-slate-950'
-                : 'bg-white text-slate-700 font-semibold border border-slate-200 hover:bg-slate-50 shadow-xs'
+                ? 'bg-blue-600 text-white font-semibold shadow-xs border border-blue-600'
+                : 'bg-card text-foreground font-semibold border border-border hover:bg-muted shadow-xs'
             )}
           >
             <Layers size={16} />
@@ -809,8 +815,8 @@ export const TeacherCourseStudio: React.FC = () => {
             className={cn(
               'px-4 py-2 rounded-xl text-sm flex items-center gap-2 cursor-pointer transition-all',
               activeTab === 'exams'
-                ? 'bg-slate-950 text-white font-semibold shadow-xs border border-slate-950'
-                : 'bg-white text-slate-700 font-semibold border border-slate-200 hover:bg-slate-50 shadow-xs'
+                ? 'bg-blue-600 text-white font-semibold shadow-xs border border-blue-600'
+                : 'bg-card text-foreground font-semibold border border-border hover:bg-muted shadow-xs'
             )}
           >
             <ClipboardCheck size={16} />
@@ -822,10 +828,10 @@ export const TeacherCourseStudio: React.FC = () => {
           <div className="flex flex-col gap-5">
             <div className="flex justify-between items-center flex-wrap gap-3">
               <div>
-                <h2 className="text-xl font-extrabold text-slate-950 m-0">
+                <h2 className="text-xl font-extrabold text-foreground m-0">
                   Curriculum Portfolio
                 </h2>
-                <p className="text-slate-500 text-sm mt-1 mb-0">
+                <p className="text-muted-foreground text-sm mt-1 mb-0">
                   Manage and preview courses authored by faculty instructors.
                 </p>
               </div>
@@ -843,12 +849,12 @@ export const TeacherCourseStudio: React.FC = () => {
             </div>
 
             {existingCourses.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 py-12 px-6 text-center shadow-xs">
-                <BookOpen size={40} className="text-slate-400 mx-auto mb-3" />
-                <h3 className="text-lg font-bold text-slate-900 mb-1.5">
+              <div className="bg-card rounded-2xl border border-border py-12 px-6 text-center shadow-xs">
+                <BookOpen size={40} className="text-muted-foreground mx-auto mb-3" />
+                <h3 className="text-lg font-bold text-foreground mb-1.5">
                   No Courses Authored Yet
                 </h3>
-                <p className="text-slate-500 text-sm max-w-md mx-auto mb-5">
+                <p className="text-muted-foreground text-sm max-w-md mx-auto mb-5">
                   You have not created any courses yet. Launch the Course Creator Studio to design your first accredited curriculum.
                 </p>
                 <Button
@@ -868,7 +874,7 @@ export const TeacherCourseStudio: React.FC = () => {
                 {existingCourses.map((course) => (
                   <div
                     key={course.id}
-                    className="bg-white rounded-2xl border border-slate-200 hover:border-slate-300 shadow-xs p-5 flex flex-col justify-between transition-all"
+                    className="bg-card rounded-2xl border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 shadow-xs card-hover-lift p-5 flex flex-col justify-between"
                   >
                     <div>
                       <div className="flex justify-between items-start gap-2 mb-2.5 flex-wrap">
@@ -897,19 +903,19 @@ export const TeacherCourseStudio: React.FC = () => {
                         <span
                           className={cn(
                             'text-xs font-bold',
-                            course.price && course.price > 0 ? 'text-emerald-600' : 'text-slate-500'
+                            course.price && course.price > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'
                           )}
                         >
                           {course.price && course.price > 0 ? `$${course.price.toFixed(2)}` : 'FREE'}
                         </span>
                       </div>
-                      <h3 className="text-base font-extrabold text-slate-950 mb-2 leading-snug">
+                      <h3 className="text-base font-extrabold text-foreground mb-2 leading-snug">
                         {course.title}
                       </h3>
-                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4 line-clamp-2">
+                      <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mb-4 line-clamp-2">
                         {course.description || 'No description provided.'}
                       </p>
-                      <div className="flex gap-3.5 text-xs text-slate-500 mb-4">
+                      <div className="flex gap-3.5 text-xs text-muted-foreground mb-4">
                         <span className="flex items-center gap-1">
                           <Layers size={14} />
                           {course.modules?.length || 0} Modules
@@ -921,7 +927,7 @@ export const TeacherCourseStudio: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex gap-2 pt-3.5 border-t border-slate-200 flex-wrap">
+                    <div className="flex gap-2 pt-3.5 border-t border-border flex-wrap">
                       <Button
                         variant="secondary"
                         size="sm"
@@ -972,23 +978,23 @@ export const TeacherCourseStudio: React.FC = () => {
         ) : activeTab === 'exams' ? (
           <div className="flex flex-col gap-6 max-w-5xl">
             {/* Course Selector & Existing Exams */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
+            <div className="bg-card border border-border rounded-2xl p-6 shadow-xs">
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
                 <div>
                   <Badge variant="primary" size="sm" className="mb-1.5">
                     Assessment &amp; Certificate Authoring
                   </Badge>
-                  <h2 className="text-xl font-extrabold text-slate-950 m-0">
+                  <h2 className="text-xl font-extrabold text-foreground m-0">
                     Manage Exams, Quizzes &amp; Exam Certificates
                   </h2>
-                  <p className="text-slate-500 text-sm mt-1 mb-0">
+                  <p className="text-muted-foreground text-sm mt-1 mb-0">
                     Prepare new quizzes or proctored exams, import Excel/CSV question banks as drafts, associate chapters, and grade essay submissions.
                   </p>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
                   <div className="w-full sm:w-56">
-                    <label className="block text-xs font-bold text-slate-950 mb-1.5">
+                    <label className="block text-xs font-bold text-foreground mb-1.5">
                       Target Course
                     </label>
                     <select
@@ -1013,7 +1019,7 @@ export const TeacherCourseStudio: React.FC = () => {
                   </div>
 
                   <div className="w-full sm:w-52">
-                    <label className="block text-xs font-bold text-slate-950 mb-1.5">
+                    <label className="block text-xs font-bold text-foreground mb-1.5">
                       Chapter / Module (Optional)
                     </label>
                     <select
@@ -1045,15 +1051,15 @@ export const TeacherCourseStudio: React.FC = () => {
               </div>
 
               {/* Existing Assessments List */}
-              <div className="border-t border-slate-100 pt-4">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">
+              <div className="border-t border-border pt-4">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground mb-3">
                   Exams &amp; Drafts for Selected Course ({courseAssessments.length})
                 </div>
 
                 {loadingAssessments ? (
-                  <p className="text-xs text-slate-500 py-3">Loading course assessments...</p>
+                  <p className="text-xs text-muted-foreground py-3">Loading course assessments...</p>
                 ) : courseAssessments.length === 0 ? (
-                  <div className="bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-xs text-slate-600">
+                  <div className="bg-surface-subtle border border-dashed border-border rounded-xl p-4 text-xs text-muted-foreground">
                     No exams or quizzes created for this course yet. Click <strong>Import Exam</strong> above or use the builder below.
                   </div>
                 ) : (
@@ -1092,8 +1098,8 @@ export const TeacherCourseStudio: React.FC = () => {
                           className={cn(
                             'rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all',
                             selectedExamForSubmissions?.id === exam.id
-                              ? 'border-blue-500 bg-blue-50/30 ring-2 ring-blue-500/15'
-                              : 'border-slate-200 bg-slate-50/70'
+                              ? 'border-blue-500 bg-blue-50/30 dark:bg-blue-500/15 ring-2 ring-blue-500/15'
+                              : 'border-border bg-surface-subtle/70'
                           )}
                         >
                           <div>
@@ -1121,26 +1127,26 @@ export const TeacherCourseStudio: React.FC = () => {
                                 </Badge>
                               )}
                             </div>
-                            <div className="font-extrabold text-sm text-slate-950">{exam.title}</div>
+                            <div className="font-extrabold text-sm text-foreground">{exam.title}</div>
                             {exam.chapterTitle && (
-                              <div className="text-xs text-indigo-700 font-semibold mt-0.5">
+                              <div className="text-xs text-indigo-700 dark:text-indigo-300 font-semibold mt-0.5">
                                 Chapter: {exam.chapterTitle}
                               </div>
                             )}
                             {exam.certificateTitle && exam.issueCertificate !== false && (
-                              <div className="text-xs text-emerald-700 font-semibold mt-0.5">
+                              <div className="text-xs text-emerald-700 dark:text-emerald-300 font-semibold mt-0.5">
                                 Certificate: {exam.certificateTitle}
                               </div>
                             )}
                             {exam.status === 'REJECTED' && exam.rejectionReason && (
-                              <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-800">
+                              <div className="mt-2 rounded-lg border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/15 px-2.5 py-1.5 text-xs text-red-800 dark:text-red-300">
                                 <strong>Revision requested:</strong> {exam.rejectionReason}
                               </div>
                             )}
-                            <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-500 mt-1.5">
+                            <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground mt-1.5">
                               <span>{exam.questions?.length || 0} Questions</span>
                               <span>•</span>
-                              <span className="font-bold text-slate-700">Total Marks: {totalExamMarks}</span>
+                              <span className="font-bold text-foreground">Total Marks: {totalExamMarks}</span>
                               <span>•</span>
                               <span>{exam.durationMinutes} min</span>
                               <span>•</span>
@@ -1148,7 +1154,7 @@ export const TeacherCourseStudio: React.FC = () => {
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
+                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
                             <Button
                               type="button"
                               size="sm"
@@ -1221,13 +1227,13 @@ export const TeacherCourseStudio: React.FC = () => {
 
             {/* Submission Inspection & Essay Grading Drawer */}
             {selectedExamForSubmissions && (
-              <div className="bg-white border border-blue-200 rounded-2xl p-6 shadow-sm">
-                <div className="flex items-center justify-between flex-wrap gap-3 mb-4 pb-3 border-b border-slate-100">
+              <div className="bg-card border border-blue-200 dark:border-blue-500/40 rounded-2xl p-6 shadow-sm">
+                <div className="flex items-center justify-between flex-wrap gap-3 mb-4 pb-3 border-b border-border">
                   <div>
-                    <h3 className="text-lg font-extrabold text-slate-950 m-0">
+                    <h3 className="text-lg font-extrabold text-foreground m-0">
                       Submissions for: {selectedExamForSubmissions.title}
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5 mb-0">
+                    <p className="text-xs text-muted-foreground mt-0.5 mb-0">
                       Award manual essay scores and finalize submissions to trigger automatic exam certificates.
                     </p>
                   </div>
@@ -1483,7 +1489,7 @@ export const TeacherCourseStudio: React.FC = () => {
         ) : (
           <>
             {/* 4-Stage Stepper Header */}
-            <div className="bg-white px-5 py-4 rounded-2xl border border-slate-200/90 flex justify-between items-center mb-7 shadow-soft overflow-x-auto gap-4">
+            <div className="bg-card px-5 py-4 rounded-2xl border border-border flex justify-between items-center mb-7 shadow-soft overflow-x-auto gap-4">
               {steps.map((s, idx) => {
                 const isCompleted = currentStep > s.number;
                 const isCurrent = currentStep === s.number;
@@ -1511,7 +1517,7 @@ export const TeacherCourseStudio: React.FC = () => {
                             ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs'
                             : isCurrent
                               ? 'bg-gradient-to-r from-blue-600 to-indigo-600 border-transparent text-white shadow-sm'
-                              : 'bg-slate-100 border-slate-200 text-slate-600'
+                              : 'bg-muted border-border text-muted-foreground'
                         )}
                       >
                         {isCompleted ? <Check size={14} /> : s.number}
@@ -1519,7 +1525,7 @@ export const TeacherCourseStudio: React.FC = () => {
                       <span
                         className={cn(
                           'text-xs sm:text-sm whitespace-nowrap',
-                          isCurrent ? 'font-bold text-slate-950' : 'font-medium text-slate-600'
+                          isCurrent ? 'font-bold text-foreground' : 'font-medium text-muted-foreground'
                         )}
                       >
                         {s.label}
@@ -1529,7 +1535,7 @@ export const TeacherCourseStudio: React.FC = () => {
                       <div
                         className={cn(
                           'flex-1 h-px min-w-[24px]',
-                          currentStep > s.number ? 'bg-emerald-500' : 'bg-slate-200'
+                          currentStep > s.number ? 'bg-emerald-500' : 'bg-border'
                         )}
                       />
                     )}
@@ -1540,25 +1546,25 @@ export const TeacherCourseStudio: React.FC = () => {
 
             {/* Success Alert Banner */}
             {successMsg && (
-              <div className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-5 py-4 rounded-xl mb-6 font-semibold flex items-center gap-3 text-sm">
-                <CheckCircle2 size={20} className="text-emerald-800 shrink-0" />
+              <div className="bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 px-5 py-4 rounded-xl mb-6 font-semibold flex items-center gap-3 text-sm">
+                <CheckCircle2 size={20} className="text-emerald-800 dark:text-emerald-300 shrink-0" />
                 <span>{successMsg}</span>
               </div>
             )}
 
             {/* Step 1: Basic Info Form */}
             {currentStep === 1 && (
-              <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-elevated max-w-3xl">
-                <h2 className="text-xl font-extrabold text-slate-950 mb-1.5 mt-0">
+              <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-elevated max-w-3xl">
+                <h2 className="text-xl font-extrabold text-foreground mb-1.5 mt-0">
                   1. Course Information & Scope
                 </h2>
-                <p className="text-sm text-slate-500 mb-6 mt-0">
+                <p className="text-sm text-muted-foreground mb-6 mt-0">
                   Provide clear academic identifiers, accreditation tiers, and enrollment pricing.
                 </p>
 
                 <div className="flex flex-col gap-5">
                   <div>
-                    <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
+                    <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
                       Course Title *
                     </label>
                     <input
@@ -1571,7 +1577,7 @@ export const TeacherCourseStudio: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
+                    <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
                       Course Syllabus & Learning Objectives *
                     </label>
                     <textarea
@@ -1579,13 +1585,13 @@ export const TeacherCourseStudio: React.FC = () => {
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="Outline syllabus prerequisites, core topics covered, and target learning outcomes..."
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 resize-y min-h-[100px] placeholder:text-slate-400"
+                      className="w-full px-3 py-2.5 rounded-xl border border-input bg-surface text-sm text-foreground outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 resize-y min-h-[100px] placeholder:text-muted-foreground"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
+                      <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
                         Academic Category
                       </label>
                       <select
@@ -1607,7 +1613,7 @@ export const TeacherCourseStudio: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
+                      <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
                         Education Level / Tier
                       </label>
                       <select
@@ -1625,11 +1631,11 @@ export const TeacherCourseStudio: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
+                      <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
                         Tuition Price ($ USD)
                       </label>
                       <div className="relative">
-                        <DollarSign size={15} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <DollarSign size={15} className="text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="number"
                           min={0}
@@ -1643,7 +1649,7 @@ export const TeacherCourseStudio: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
+                    <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
                       Course Cover Image
                     </label>
                     <div className="flex flex-wrap items-center gap-3.5">
@@ -1652,8 +1658,8 @@ export const TeacherCourseStudio: React.FC = () => {
                           'inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-semibold transition-colors',
                           uploadingThumbnail ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
                           thumbnailUrl
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                            : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-900'
+                            ? 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+                            : 'border-border bg-surface-subtle hover:bg-muted text-foreground'
                         )}
                       >
                         <UploadCloud size={16} />
@@ -1726,13 +1732,13 @@ export const TeacherCourseStudio: React.FC = () => {
 
             {/* Step 2: Content Modules */}
             {currentStep === 2 && (
-              <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-elevated max-w-3xl">
+              <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-elevated max-w-3xl">
                 <div className="flex justify-between items-center mb-5 flex-wrap gap-3">
                   <div>
-                    <h2 className="text-xl font-extrabold text-slate-950 m-0">
+                    <h2 className="text-xl font-extrabold text-foreground m-0">
                       2. Curriculum Modules & Lessons
                     </h2>
-                    <p className="text-slate-500 text-sm mt-0.5 mb-0">
+                    <p className="text-muted-foreground text-sm mt-0.5 mb-0">
                       Organize your syllabus into sequential modules, video lectures, and learning units.
                     </p>
                   </div>
@@ -1749,7 +1755,7 @@ export const TeacherCourseStudio: React.FC = () => {
 
                 <div className="flex flex-col gap-4 mb-6">
                   {modules.map((mod, mIdx) => (
-                    <div key={mIdx} className="border border-slate-200 rounded-xl p-4 sm:p-5 bg-slate-50">
+                    <div key={mIdx} className="border border-border rounded-xl p-4 sm:p-5 bg-surface-subtle">
                       {/* Module Title Bar */}
                       <div className="flex justify-between items-center mb-3.5 flex-wrap gap-3">
                         <div className="flex items-center gap-2.5 flex-1 min-w-[200px]">
@@ -2085,16 +2091,16 @@ export const TeacherCourseStudio: React.FC = () => {
 
             {/* Step 3: Settings & Assessment Builder */}
             {currentStep === 3 && (
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs max-w-4xl">
+              <div className="bg-card border border-border rounded-2xl p-6 sm:p-7 shadow-xs max-w-4xl">
                 <div className="flex items-center justify-between mb-1.5 flex-wrap gap-2.5">
-                  <h2 className="text-xl font-extrabold text-slate-950 m-0">
+                  <h2 className="text-xl font-extrabold text-foreground m-0">
                     3. Examination & Certification Standards
                   </h2>
                   <Badge variant="primary" size="sm">
                     {questions.length} Questions • {questions.reduce((sum, q) => sum + (q.points || 0), 0)} Total Points
                   </Badge>
                 </div>
-                <p className="text-slate-500 text-sm mb-6 mt-0">
+                <p className="text-muted-foreground text-sm mb-6 mt-0">
                   Author or import an exam/quiz, configure automated or manual essay grading, preview the learner experience, and enable exam certificate issuance.
                 </p>
 
@@ -2150,15 +2156,15 @@ export const TeacherCourseStudio: React.FC = () => {
 
             {/* Step 4: Publish & Review */}
             {currentStep === 4 && (
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs max-w-4xl">
-                <h2 className="text-xl font-extrabold text-slate-950 mb-1.5 mt-0">
+              <div className="bg-card border border-border rounded-2xl p-6 sm:p-7 shadow-xs max-w-4xl">
+                <h2 className="text-xl font-extrabold text-foreground mb-1.5 mt-0">
                   4. Review Curriculum &amp; Examination Dossier
                 </h2>
-                <p className="text-slate-500 mb-5 text-sm mt-0">
+                <p className="text-muted-foreground mb-5 text-sm mt-0">
                   Verify syllabus structure, assessment passing benchmark, and catalog discovery before publishing.
                 </p>
 
-                <div className="bg-slate-50 p-5 sm:p-6 rounded-xl border border-slate-200 mb-6">
+                <div className="bg-surface-subtle p-5 sm:p-6 rounded-xl border border-border mb-6">
                   <div className="flex items-center gap-2 mb-2.5 flex-wrap">
                     <Badge variant="neutral" size="sm">{category}</Badge>
                     <Badge variant="neutral" size="sm">{level}</Badge>
@@ -2166,47 +2172,47 @@ export const TeacherCourseStudio: React.FC = () => {
                     <Badge variant="primary" size="sm">{examType.replace('_', ' ')}</Badge>
                   </div>
 
-                  <div className="font-extrabold text-xl text-slate-950 mb-2">
+                  <div className="font-extrabold text-xl text-foreground mb-2">
                     {title || 'Untitled Course'}
                   </div>
 
-                  <p className="text-sm text-slate-600 mb-4 leading-relaxed">
+                  <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
                     {description || 'No description provided.'}
                   </p>
 
                   {/* Curriculum Breakdown */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-slate-200 pt-4 mb-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-border pt-4 mb-4">
                     <div>
-                      <div className="text-[11px] text-slate-500 uppercase font-bold">Curriculum Modules</div>
-                      <div className="text-lg font-extrabold text-slate-950">{modules.length} Modules</div>
+                      <div className="text-[11px] text-muted-foreground uppercase font-bold">Curriculum Modules</div>
+                      <div className="text-lg font-extrabold text-foreground">{modules.length} Modules</div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500 uppercase font-bold">Total Lessons</div>
-                      <div className="text-lg font-extrabold text-slate-950">
+                      <div className="text-[11px] text-muted-foreground uppercase font-bold">Total Lessons</div>
+                      <div className="text-lg font-extrabold text-foreground">
                         {modules.reduce((acc, m) => acc + m.lessons.length, 0)} Lessons
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500 uppercase font-bold">Exam Questions</div>
-                      <div className="text-lg font-extrabold text-slate-950">{questions.length} Questions</div>
+                      <div className="text-[11px] text-muted-foreground uppercase font-bold">Exam Questions</div>
+                      <div className="text-lg font-extrabold text-foreground">{questions.length} Questions</div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-slate-500 uppercase font-bold">Total Point Value</div>
-                      <div className="text-lg font-extrabold text-slate-950">
+                      <div className="text-[11px] text-muted-foreground uppercase font-bold">Total Point Value</div>
+                      <div className="text-lg font-extrabold text-foreground">
                         {questions.reduce((sum, q) => sum + (q.points || 0), 0)} Points
                       </div>
                     </div>
                   </div>
 
                   {/* Examination & Certification Credentials Banner */}
-                  <div className="bg-white border border-slate-200 rounded-xl px-4 py-3.5 flex items-center justify-between flex-wrap gap-3">
+                  <div className="bg-card border border-border rounded-xl px-4 py-3.5 flex items-center justify-between flex-wrap gap-3">
                     <div className="flex items-center gap-2.5">
-                      <Award size={22} className="text-blue-700 shrink-0" />
+                      <Award size={22} className="text-blue-700 dark:text-sky-400 shrink-0" />
                       <div>
-                        <div className="font-extrabold text-sm text-slate-950">
+                        <div className="font-extrabold text-sm text-foreground">
                           {examTitle || `${title || 'Course'} Official Certification Exam`}
                         </div>
-                        <div className="text-xs text-slate-500">
+                        <div className="text-xs text-muted-foreground">
                           Passing Benchmark: <strong>{passingGrade}%</strong> • Time Limit: <strong>{examDuration} min</strong> • Telemetry: <strong>{antiCheatingEnabled ? 'Active' : 'Disabled'}</strong>
                         </div>
                       </div>
@@ -2281,7 +2287,7 @@ export const TeacherCourseStudio: React.FC = () => {
           </>
         )}
 
-        {/* Confirm Course Deletion Dialog */}
+            {/* Confirm Course Deletion Dialog */}
         {courseToDelete && (
           <div
             role="dialog"
@@ -2289,13 +2295,13 @@ export const TeacherCourseStudio: React.FC = () => {
             aria-label="Confirm Course Deletion"
             className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
           >
-            <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 shadow-2xl space-y-4">
-              <h3 className="text-lg font-extrabold text-slate-950 m-0">
+            <div className="bg-card rounded-3xl border border-border max-w-md w-full p-6 shadow-2xl space-y-4">
+              <h3 className="text-lg font-extrabold text-foreground m-0">
                 Delete Course?
               </h3>
-              <p className="text-sm text-slate-600 leading-relaxed m-0">
+              <p className="text-sm text-muted-foreground leading-relaxed m-0">
                 Are you sure you want to permanently delete{' '}
-                <strong>{courseToDelete.title}</strong>? This works for Draft, Under Review, Approved, and Published courses and removes associated enrollments and assessments.
+                <strong className="text-foreground">{courseToDelete.title}</strong>? This works for Draft, Under Review, Approved, and Published courses and removes associated enrollments and assessments.
               </p>
               <div className="flex justify-end gap-2.5 pt-2">
                 <Button

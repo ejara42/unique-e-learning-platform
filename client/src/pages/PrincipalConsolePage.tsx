@@ -25,7 +25,7 @@ import {
   ClipboardCheck,
   Eye,
 } from 'lucide-react';
-import { Button, StatCard, Badge, Modal, Input, EmptyState, LoadingState, ErrorState, ToastViewport, useToast } from '../components/ui';
+import { Button, StatCard, Badge, Modal, Input, EmptyState, DashboardSkeleton, ErrorState, ToastViewport, useToast, Breadcrumbs } from '../components/ui';
 
 export const PrincipalConsolePage: React.FC = () => {
   const { currentUser } = useApp();
@@ -210,33 +210,39 @@ export const PrincipalConsolePage: React.FC = () => {
   };
 
   const selectCls =
-    'w-full h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20';
+    'w-full h-10 px-3 rounded-xl border border-input bg-card text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-600/20';
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-[#F6F5F1] text-slate-900">
+    <div className="flex flex-col md:flex-row min-h-screen bg-background text-foreground transition-colors duration-200">
       <ToastViewport toast={toast} onDismiss={dismissToast} />
       <Sidebar />
 
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
+        <Breadcrumbs
+          items={[
+            { label: 'Institution Admin', onClick: () => {} },
+            { label: 'Principal Governance' },
+          ]}
+        />
         {/* Principal Header */}
         <motion.div
           initial={false}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl border border-slate-200/90 border-l-4 border-l-indigo-600 ring-1 ring-slate-900/[0.03] bg-white px-6 py-6 sm:px-7 sm:py-7 mb-7 shadow-xs flex flex-wrap justify-between items-center gap-4"
+          className="rounded-2xl border border-border border-l-4 border-l-indigo-600 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] bg-card px-6 py-6 sm:px-7 sm:py-7 mb-7 shadow-xs flex flex-wrap justify-between items-center gap-4"
         >
           <div>
             <div className="flex flex-wrap items-center gap-2.5 mb-2">
-              <span className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200/80 text-blue-700 px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
+              <span className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-500/15 border border-blue-200/80 dark:border-blue-500/30 text-blue-700 dark:text-sky-300 px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
                 <GraduationCap size={14} /> Institution Admin &amp; Governance
               </span>
-              <span className="text-xs text-slate-600 font-semibold">
+              <span className="text-xs text-muted-foreground font-semibold">
                 {overview?.academicTerm || 'Academic Year 2026/2027'}
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight m-0">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0">
               Academic Governance &amp; Leadership Console
             </h1>
-            <p className="text-slate-600 text-xs sm:text-sm mt-1.5 mb-0">
+            <p className="text-muted-foreground text-xs sm:text-sm mt-1.5 mb-0">
               Dedicated Institution Admin dashboard for organization branding, user enrollments, course &amp; exam approvals, and academic interventions.
             </p>
           </div>
@@ -258,7 +264,7 @@ export const PrincipalConsolePage: React.FC = () => {
 
         {/* Executive Stat Cards */}
         {isLoading ? (
-          <LoadingState message="Loading institutional telemetry…" rows={2} />
+          <DashboardSkeleton />
         ) : errorMsg ? (
           <ErrorState title="Console Error" message={errorMsg} onRetry={loadData} />
         ) : (
@@ -299,15 +305,15 @@ export const PrincipalConsolePage: React.FC = () => {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex gap-1 border-b border-slate-200 mb-6 overflow-x-auto whitespace-nowrap">
+            <div className="flex gap-1 border-b border-border mb-6 overflow-x-auto whitespace-nowrap">
               <button
                 type="button"
                 onClick={() => setActiveTab('curriculum')}
                 className={cn(
                   'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
                   activeTab === 'curriculum'
-                    ? 'text-blue-700 font-bold'
-                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                    ? 'text-blue-700 dark:text-sky-400 font-bold'
+                    : 'text-muted-foreground hover:text-foreground font-semibold'
                 )}
               >
                 <FileCheck size={16} /> Curriculum Approval ({coursesQueue.length})
@@ -325,8 +331,8 @@ export const PrincipalConsolePage: React.FC = () => {
                 className={cn(
                   'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
                   activeTab === 'exams'
-                    ? 'text-blue-700 font-bold'
-                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                    ? 'text-blue-700 dark:text-sky-400 font-bold'
+                    : 'text-muted-foreground hover:text-foreground font-semibold'
                 )}
               >
                 <ClipboardCheck size={16} /> Exam Approval Queue ({examQueue.length})
@@ -334,7 +340,7 @@ export const PrincipalConsolePage: React.FC = () => {
                   <motion.span
                     layoutId="principal-console-tab"
                     transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
                   />
                 )}
               </button>
@@ -344,8 +350,8 @@ export const PrincipalConsolePage: React.FC = () => {
                 className={cn(
                   'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
                   activeTab === 'users'
-                    ? 'text-blue-700 font-bold'
-                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                    ? 'text-blue-700 dark:text-sky-400 font-bold'
+                    : 'text-muted-foreground hover:text-foreground font-semibold'
                 )}
               >
                 <Users size={16} /> Users &amp; Enrollments
@@ -353,7 +359,7 @@ export const PrincipalConsolePage: React.FC = () => {
                   <motion.span
                     layoutId="principal-console-tab"
                     transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
                   />
                 )}
               </button>
@@ -363,8 +369,8 @@ export const PrincipalConsolePage: React.FC = () => {
                 className={cn(
                   'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
                   activeTab === 'faculty'
-                    ? 'text-blue-700 font-bold'
-                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                    ? 'text-blue-700 dark:text-sky-400 font-bold'
+                    : 'text-muted-foreground hover:text-foreground font-semibold'
                 )}
               >
                 <Users size={16} /> Faculty Supervision ({teachers.length})
@@ -372,7 +378,7 @@ export const PrincipalConsolePage: React.FC = () => {
                   <motion.span
                     layoutId="principal-console-tab"
                     transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
                   />
                 )}
               </button>
@@ -382,8 +388,8 @@ export const PrincipalConsolePage: React.FC = () => {
                 className={cn(
                   'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
                   activeTab === 'interventions'
-                    ? 'text-blue-700 font-bold'
-                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                    ? 'text-blue-700 dark:text-sky-400 font-bold'
+                    : 'text-muted-foreground hover:text-foreground font-semibold'
                 )}
               >
                 <AlertTriangle size={16} /> At-Risk Early Warning ({atRiskStudents.length})
@@ -391,7 +397,7 @@ export const PrincipalConsolePage: React.FC = () => {
                   <motion.span
                     layoutId="principal-console-tab"
                     transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
                   />
                 )}
               </button>
@@ -401,8 +407,8 @@ export const PrincipalConsolePage: React.FC = () => {
                 className={cn(
                   'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
                   activeTab === 'broadcast'
-                    ? 'text-blue-700 font-bold'
-                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                    ? 'text-blue-700 dark:text-sky-400 font-bold'
+                    : 'text-muted-foreground hover:text-foreground font-semibold'
                 )}
               >
                 <Megaphone size={16} /> School Announcements
@@ -410,7 +416,7 @@ export const PrincipalConsolePage: React.FC = () => {
                   <motion.span
                     layoutId="principal-console-tab"
                     transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
                   />
                 )}
               </button>
@@ -420,8 +426,8 @@ export const PrincipalConsolePage: React.FC = () => {
                 className={cn(
                   'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
                   activeTab === 'branding'
-                    ? 'text-blue-700 font-bold'
-                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                    ? 'text-blue-700 dark:text-sky-400 font-bold'
+                    : 'text-muted-foreground hover:text-foreground font-semibold'
                 )}
               >
                 <Palette size={16} /> Branding & Portal
@@ -429,7 +435,7 @@ export const PrincipalConsolePage: React.FC = () => {
                   <motion.span
                     layoutId="principal-console-tab"
                     transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
                   />
                 )}
               </button>
@@ -448,11 +454,11 @@ export const PrincipalConsolePage: React.FC = () => {
                   coursesQueue.map((course) => (
                     <div
                       key={course.id}
-                      className="bg-white rounded-2xl border border-slate-200 px-5 py-5 sm:px-6 flex items-center justify-between flex-wrap gap-4 shadow-xs"
+                      className="bg-card rounded-2xl border border-border px-5 py-5 sm:px-6 flex items-center justify-between flex-wrap gap-4 shadow-xs card-hover-lift"
                     >
                       <div className="min-w-[260px]">
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="text-xs font-bold text-blue-700 uppercase">
+                          <span className="text-xs font-bold text-blue-700 dark:text-sky-400 uppercase">
                             {course.category}
                           </span>
                           <Badge
@@ -468,14 +474,14 @@ export const PrincipalConsolePage: React.FC = () => {
                           </Badge>
                           {course.isPublished && <Badge variant="primary">Live in Catalog</Badge>}
                         </div>
-                        <h3 className="text-base font-bold text-slate-900 mt-0 mb-1">
+                        <h3 className="text-base font-bold text-foreground mt-0 mb-1">
                           {course.title}
                         </h3>
-                        <div className="text-xs sm:text-sm text-slate-500">
+                        <div className="text-xs sm:text-sm text-muted-foreground">
                           Author: {course.instructorName} • Modules: {course.modules?.length || 0} • Duration: {course.durationHours || 0} hrs
                         </div>
                         {course.approvalRemarks && (
-                          <div className="text-xs text-slate-600 italic mt-1">
+                          <div className="text-xs text-muted-foreground italic mt-1">
                             Principal Note: "{course.approvalRemarks}"
                           </div>
                         )}
@@ -526,17 +532,17 @@ export const PrincipalConsolePage: React.FC = () => {
                   teachers.map((t) => (
                     <div
                       key={t.id}
-                      className="bg-white rounded-2xl border border-slate-200 px-5 py-5 sm:px-6 flex items-center justify-between flex-wrap gap-4 shadow-xs"
+                      className="bg-card rounded-2xl border border-border px-5 py-5 sm:px-6 flex items-center justify-between flex-wrap gap-4 shadow-xs card-hover-lift"
                     >
                       <div className="flex items-center gap-3.5">
                         <div className="w-11 h-11 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white text-base font-bold flex items-center justify-center shrink-0 shadow-xs">
                           {t.fullName?.charAt(0) || 'T'}
                         </div>
                         <div>
-                          <h4 className="text-base font-bold text-slate-900 mt-0 mb-0.5">
+                          <h4 className="text-base font-bold text-foreground mt-0 mb-0.5">
                             {t.fullName}
                           </h4>
-                          <span className="text-xs sm:text-sm text-slate-500">
+                          <span className="text-xs sm:text-sm text-muted-foreground">
                             {t.email} • Assigned Courses: {t.coursesCount}
                           </span>
                         </div>
@@ -544,16 +550,16 @@ export const PrincipalConsolePage: React.FC = () => {
 
                       <div className="flex items-center gap-6">
                         <div className="text-right">
-                          <span className="text-[11px] text-slate-500 uppercase font-bold block">
+                          <span className="text-[11px] text-muted-foreground uppercase font-bold block">
                             Active Learners
                           </span>
-                          <div className="text-lg font-extrabold text-slate-900">
+                          <div className="text-lg font-extrabold text-foreground">
                             {t.totalEnrolledStudents}
                           </div>
                         </div>
 
                         <div className="text-right">
-                          <span className="text-[11px] text-slate-500 uppercase font-bold block">
+                          <span className="text-[11px] text-muted-foreground uppercase font-bold block">
                             Student Rating
                           </span>
                           <div className="text-lg font-extrabold text-amber-500 flex items-center justify-end gap-1">
@@ -574,10 +580,10 @@ export const PrincipalConsolePage: React.FC = () => {
               <div>
                 <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
                   <div>
-                    <h3 className="text-lg font-bold text-slate-900 m-0">
+                    <h3 className="text-lg font-bold text-foreground m-0">
                       At-Risk Student Early-Warning System
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 mt-0.5 mb-0">
+                    <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 mb-0">
                       Automated telemetry flags students with low attendance or failing test marks for proactive intervention.
                     </p>
                   </div>
@@ -592,10 +598,10 @@ export const PrincipalConsolePage: React.FC = () => {
                 </div>
 
                 {/* At-Risk Table */}
-                <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto mb-6 shadow-xs">
+                <div className="bg-card rounded-2xl border border-border overflow-x-auto mb-6 shadow-xs">
                   <table className="w-full border-collapse">
                     <thead>
-                      <tr className="bg-slate-50 text-left text-xs text-slate-600 uppercase border-b border-slate-200">
+                      <tr className="bg-surface-subtle text-left text-xs text-muted-foreground uppercase border-b border-border">
                         <th className="py-3 px-4">Student Name</th>
                         <th className="py-3 px-4">Course</th>
                         <th className="py-3 px-4 text-center">Progress</th>
@@ -604,28 +610,28 @@ export const PrincipalConsolePage: React.FC = () => {
                         <th className="py-3 px-4 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-border">
                       {atRiskStudents.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="p-6 text-center text-slate-500 text-sm">
+                          <td colSpan={6} className="p-6 text-center text-muted-foreground text-sm">
                             No at-risk indicators detected. Academic performance across all cohorts is within passing tolerances.
                           </td>
                         </tr>
                       ) : (
                         atRiskStudents.map((ars, idx) => (
-                          <tr key={idx} className="text-sm hover:bg-slate-50/70 transition-colors">
-                            <td className="py-3.5 px-4 font-semibold text-slate-900">
+                          <tr key={idx} className="text-sm hover:bg-surface-subtle/60 transition-colors">
+                            <td className="py-3.5 px-4 font-semibold text-foreground">
                               {ars.studentName}
-                              <div className="text-xs text-slate-500 font-normal">{ars.studentEmail}</div>
+                              <div className="text-xs text-muted-foreground font-normal">{ars.studentEmail}</div>
                             </td>
-                            <td className="py-3.5 px-4 text-slate-600">{ars.courseId}</td>
+                            <td className="py-3.5 px-4 text-muted-foreground">{ars.courseId}</td>
                             <td className="py-3.5 px-4 text-center">{ars.progressPercentage}%</td>
                             <td className="py-3.5 px-4 text-center">
                               <Badge variant={ars.riskLevel === 'HIGH' ? 'danger' : 'pending'}>
                                 {ars.riskLevel}
                               </Badge>
                             </td>
-                            <td className="py-3.5 px-4 text-slate-700 text-xs sm:text-sm">
+                            <td className="py-3.5 px-4 text-foreground text-xs sm:text-sm">
                               {ars.primaryReason}
                             </td>
                             <td className="py-3.5 px-4 text-right">
@@ -649,7 +655,7 @@ export const PrincipalConsolePage: React.FC = () => {
                 </div>
 
                 {/* Existing Interventions Case List */}
-                <h4 className="text-base font-bold text-slate-900 mb-3">
+                <h4 className="text-base font-bold text-foreground mb-3">
                   Active Academic Intervention Cases ({interventions.length})
                 </h4>
 
@@ -657,22 +663,22 @@ export const PrincipalConsolePage: React.FC = () => {
                   {interventions.map((item) => (
                     <div
                       key={item.id}
-                      className="bg-white rounded-2xl border border-slate-200 px-5 py-4 flex items-center justify-between flex-wrap gap-3 shadow-xs"
+                      className="bg-card rounded-2xl border border-border px-5 py-4 flex items-center justify-between flex-wrap gap-3 shadow-xs"
                     >
                       <div>
                         <div className="flex items-center gap-2 mb-1">
                           <Badge variant={item.status === 'RESOLVED' ? 'verified' : 'pending'}>
                             {item.status}
                           </Badge>
-                          <span className="text-xs text-slate-500">
+                          <span className="text-xs text-muted-foreground">
                             Type: <strong>{item.interventionType.replace('_', ' ')}</strong> • Logged {new Date(item.createdAt).toLocaleDateString()}
                           </span>
                         </div>
-                        <div className="text-sm font-bold text-slate-900">
+                        <div className="text-sm font-bold text-foreground">
                           Student: {item.studentName} — Reason: {item.reason}
                         </div>
                         {item.notes && (
-                          <div className="text-xs text-slate-600 mt-0.5">
+                          <div className="text-xs text-muted-foreground mt-0.5">
                             Counselor Notes: {item.notes}
                           </div>
                         )}
@@ -696,11 +702,11 @@ export const PrincipalConsolePage: React.FC = () => {
 
             {/* TAB 4: Broadcast Announcement */}
             {activeTab === 'broadcast' && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 max-w-2xl shadow-xs">
-                <h3 className="text-xl font-extrabold text-slate-900 mb-2">
+              <div className="bg-card rounded-2xl border border-border p-6 sm:p-7 max-w-2xl shadow-xs">
+                <h3 className="text-xl font-extrabold text-foreground mb-2">
                   Publish Official Institutional Bulletin
                 </h3>
-                <p className="text-slate-600 text-sm mb-6">
+                <p className="text-muted-foreground text-sm mb-6">
                   Broadcasting as Principal. This bulletin will be pushed directly to the dashboards and notifications of the selected audience.
                 </p>
 
@@ -714,7 +720,7 @@ export const PrincipalConsolePage: React.FC = () => {
                   />
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
                       Target Audience *
                     </label>
                     <select
@@ -729,7 +735,7 @@ export const PrincipalConsolePage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
                       Priority Level *
                     </label>
                     <select
@@ -743,11 +749,11 @@ export const PrincipalConsolePage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
                       Bulletin Content *
                     </label>
                     <textarea
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 resize-y"
+                      className="w-full px-3 py-2 rounded-xl border border-input bg-surface text-sm text-foreground outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 resize-y"
                       rows={5}
                       placeholder="Write the institutional communication details here…"
                       value={annContent}
@@ -787,7 +793,7 @@ export const PrincipalConsolePage: React.FC = () => {
                     return (
                       <div
                         key={exam.id}
-                        className="bg-white rounded-2xl border border-slate-200 px-5 py-5 sm:px-6 flex items-center justify-between flex-wrap gap-4 shadow-xs"
+                        className="bg-card rounded-2xl border border-border px-5 py-5 sm:px-6 flex items-center justify-between flex-wrap gap-4 shadow-xs card-hover-lift"
                       >
                         <div className="min-w-[260px]">
                           <div className="flex items-center gap-2 mb-1">
@@ -797,8 +803,8 @@ export const PrincipalConsolePage: React.FC = () => {
                             </Badge>
                             <Badge variant="neutral" size="sm">Total Marks: {totalMarks}</Badge>
                           </div>
-                          <h3 className="text-base font-bold text-slate-900 mt-0 mb-1">{exam.title}</h3>
-                          <div className="text-xs sm:text-sm text-slate-500">
+                          <h3 className="text-base font-bold text-foreground mt-0 mb-1">{exam.title}</h3>
+                          <div className="text-xs sm:text-sm text-muted-foreground">
                             {exam.questions?.length || 0} Questions • {exam.durationMinutes} min • Pass: {exam.passingScorePct}%
                           </div>
                         </div>

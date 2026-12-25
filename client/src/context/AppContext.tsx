@@ -46,6 +46,8 @@ export type AppPage =
   | 'certificate-verify'
   | 'principal-console';
 
+export type ThemePreference = 'light' | 'dark' | 'system';
+
 interface AppContextType {
   currentPage: AppPage;
   setCurrentPage: (page: AppPage) => void;
@@ -85,6 +87,12 @@ interface AppContextType {
   setLanguage: (lang: LanguageCode) => void;
   t: TranslationDict;
   isRTL: boolean;
+
+  // Theme System (Light / Dark / System)
+  theme: ThemePreference;
+  resolvedTheme: 'light' | 'dark';
+  setTheme: (theme: ThemePreference) => void;
+  toggleTheme: () => void;
 
   // Multi-Tenant Portal Branding & Router helper
   activeTenant: ITenant | null;
@@ -217,6 +225,66 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Multi-Lingual State
   const [language, setLanguageState] = useState<LanguageCode>('en');
+
+  // Theme State (light | dark | system) persisted in localStorage
+  const [theme, setThemeState] = useState<ThemePreference>(() => {
+    try {
+      const saved = localStorage.getItem('edusphere_theme') as ThemePreference | null;
+      if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'light';
+  });
+
+  const getSystemDark = () => {
+    try {
+      return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)').matches
+        : false;
+    } catch {
+      return false;
+    }
+  };
+
+  const [systemDark, setSystemDark] = useState<boolean>(getSystemDark);
+  const resolvedTheme: 'light' | 'dark' = theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+    if (typeof media.addEventListener === 'function') {
+      media.addEventListener('change', onChange);
+      return () => media.removeEventListener('change', onChange);
+    }
+    return undefined;
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    if (resolvedTheme === 'dark') {
+      root.classList.add('dark');
+      root.style.colorScheme = 'dark';
+    } else {
+      root.classList.remove('dark');
+      root.style.colorScheme = 'light';
+    }
+  }, [resolvedTheme]);
+
+  const setTheme = useCallback((nextTheme: ThemePreference) => {
+    setThemeState(nextTheme);
+    try {
+      localStorage.setItem('edusphere_theme', nextTheme);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
+  }, [resolvedTheme, setTheme]);
 
   useEffect(() => {
     // Ensure standard normal typography and contrast settings
@@ -469,6 +537,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setLanguage,
         t,
         isRTL,
+        theme,
+        resolvedTheme,
+        setTheme,
+        toggleTheme,
         activeTenant,
         refreshTenantPortal,
         navigate,

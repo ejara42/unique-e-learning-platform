@@ -17,10 +17,29 @@ import {
   ChevronRight,
   Search
 } from 'lucide-react';
+import { ThemeToggle } from './ui';
 import { openCommandPalette } from './CommandPalette';
 
 export const Sidebar: React.FC = () => {
   const { currentPage, setCurrentPage, currentUser, logoutUser, sidebarOpen, setSidebarOpen, openVerification, activeTenant } = useApp();
+  const [collapsed, setCollapsed] = React.useState<boolean>(() => {
+    try {
+      return localStorage.getItem('edusphere_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('edusphere_sidebar_collapsed', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
   const role = currentUser?.activeRole || 'STUDENT';
 
   const isTeacher = role === 'INSTRUCTOR';
@@ -60,17 +79,18 @@ export const Sidebar: React.FC = () => {
 
       <aside
         className={cn(
-          'w-[268px] shrink-0 bg-[#0B1120] text-white border-r border-slate-800/90 flex flex-col justify-between p-5 z-50 fixed inset-y-0 left-0 md:sticky md:top-0 md:h-screen overflow-y-auto transition-transform duration-200 ease-out',
+          'shrink-0 bg-[#07152E] text-white border-r border-slate-800/90 flex flex-col justify-between p-4 z-50 fixed inset-y-0 left-0 md:sticky md:top-0 md:h-screen overflow-y-auto transition-all duration-200 ease-out',
+          collapsed ? 'md:w-[88px] w-[268px]' : 'w-[268px]',
           sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0'
         )}
       >
         <div>
-          {/* Brand Header & Mobile Close */}
-          <div className="flex items-center justify-between mb-5 px-1.5 py-1">
+          {/* Brand Header & Collapse / Mobile Close */}
+          <div className="flex items-center justify-between mb-5 px-1.5 py-1 gap-2">
             <button
               type="button"
               onClick={() => handleNav(() => setCurrentPage('landing'))}
-              className="flex items-center gap-3 cursor-pointer bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded-xl"
+              className="flex items-center gap-3 cursor-pointer bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded-xl min-w-0"
               title="Go to Homepage"
             >
               {activeTenant?.branding?.logoUrl ? (
@@ -82,7 +102,7 @@ export const Sidebar: React.FC = () => {
               ) : (
                 <Logo size={34} />
               )}
-              <div className="min-w-0">
+              <div className={cn('min-w-0', collapsed && 'md:hidden')}>
                 <div className="text-lg font-black tracking-tight leading-none text-white truncate">
                   {activeTenant ? (
                     <span style={{ color: activeTenant.branding?.primaryColor || '#FFFFFF' }}>
@@ -91,7 +111,7 @@ export const Sidebar: React.FC = () => {
                   ) : (
                     <>
                       <span>Edu</span>
-                      <span className="text-indigo-400">Sphere</span>
+                      <span className="text-sky-400">Sphere</span>
                     </>
                   )}
                 </div>
@@ -99,6 +119,16 @@ export const Sidebar: React.FC = () => {
                   {activeTenant?.branding?.portalTagline || 'Unified Enterprise LMS'}
                 </div>
               </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="hidden md:inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
+            >
+              <ChevronRight size={14} className={cn('transition-transform duration-200', !collapsed && 'rotate-180')} />
             </button>
 
             {/* Close button visible exclusively on mobile */}
@@ -375,16 +405,16 @@ export const Sidebar: React.FC = () => {
           </div>
         </div>
 
-        {/* Bottom Profile / Account Panel */}
+        {/* Bottom Profile / Theme / Account Panel */}
         <div className="pt-4 border-t border-white/10 mt-6">
           {currentUser ? (
             <div className="bg-white/[0.04] border border-white/10 rounded-2xl p-3 mb-2.5 backdrop-blur-md">
               <div className="flex items-center gap-2.5">
-                <div className="relative w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-sm font-extrabold shrink-0 ring-2 ring-blue-400/30">
+                <div className="relative w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 text-white flex items-center justify-center text-sm font-extrabold shrink-0 ring-2 ring-blue-400/30">
                   {currentUser.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
                   <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-slate-950" />
                 </div>
-                <div className="min-w-0 flex-1">
+                <div className={cn('min-w-0 flex-1', collapsed && 'md:hidden')}>
                   <div className="text-sm font-bold text-white truncate">
                     {currentUser.fullName}
                   </div>
@@ -398,7 +428,7 @@ export const Sidebar: React.FC = () => {
                             ? 'text-amber-300 bg-amber-500/15'
                             : isInstitutionAdmin
                               ? 'text-teal-300 bg-teal-500/15'
-                              : 'text-indigo-300 bg-indigo-500/15'
+                              : 'text-sky-300 bg-sky-500/15'
                       )}
                     >
                       {isTeacher
@@ -415,15 +445,20 @@ export const Sidebar: React.FC = () => {
             </div>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => handleNav(logoutUser)}
-            className="flex items-center gap-2.5 w-full px-3 py-2 rounded-xl text-sm font-semibold text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors cursor-pointer"
-            title="Sign out of EduSphere"
-          >
-            <LogOut size={16} />
-            <span>Sign Out</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleNav(logoutUser)}
+              className="flex-1 flex items-center justify-center md:justify-start gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors cursor-pointer"
+              title="Sign out of EduSphere"
+            >
+              <LogOut size={16} />
+              <span className={cn(collapsed && 'md:hidden')}>Sign Out</span>
+            </button>
+            <div className={cn(collapsed && 'md:hidden')}>
+              <ThemeToggle variant="compact" />
+            </div>
+          </div>
         </div>
       </aside>
     </>

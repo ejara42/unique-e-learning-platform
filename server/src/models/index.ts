@@ -494,6 +494,17 @@ SubmissionSchema.index(
 // ============================================================================
 // 7. CERTIFICATE SCHEMA (Cryptographic Seal)
 // ============================================================================
+export interface ICertificateBrandingSnapshotDocument {
+  institutionName?: string;
+  logoUrl?: string;
+  sealImageUrl?: string;
+  primaryColor?: string;
+  secondaryColor?: string;
+  portalTagline?: string;
+  signatoryName?: string;
+  signatoryTitle?: string;
+}
+
 export interface ICertificateDocument extends Document {
   id: string;
   issuanceKey?: string;
@@ -504,7 +515,10 @@ export interface ICertificateDocument extends Document {
   learnerName: string;
   courseId: string;
   courseTitle: string;
+  assessmentId?: string;
+  assessmentTitle?: string;
   institutionName?: string;
+  brandingSnapshot?: ICertificateBrandingSnapshotDocument;
   issueDate: string;
   gradePercentage: number;
   qrCodeData: string;
@@ -524,7 +538,23 @@ export const CertificateSchema = new Schema<ICertificateDocument>({
   learnerName: { type: String, required: true },
   courseId: { type: String, required: true, index: true },
   courseTitle: { type: String, required: true },
+  assessmentId: { type: String, default: undefined },
+  assessmentTitle: { type: String, default: undefined },
   institutionName: String,
+  brandingSnapshot: {
+    type: {
+      institutionName: String,
+      logoUrl: String,
+      sealImageUrl: String,
+      primaryColor: String,
+      secondaryColor: String,
+      portalTagline: String,
+      signatoryName: String,
+      signatoryTitle: String,
+    },
+    _id: false,
+    default: undefined,
+  },
   issueDate: { type: String, default: () => new Date().toISOString() },
   gradePercentage: { type: Number, required: true },
   qrCodeData: { type: String, required: true },

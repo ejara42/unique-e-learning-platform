@@ -78,26 +78,26 @@ export const Footer: React.FC = () => {
   return (
     <>
       <footer
-        className="relative bg-[#090E1A] text-slate-300 border-t border-slate-800/90 mt-auto overflow-hidden"
+        className="relative footer-navy-animated text-white border-t border-[#174A75]/60 mt-auto overflow-hidden"
         style={{ overflowAnchor: 'none' }}
         role="contentinfo"
       >
-        <div aria-hidden="true" className="h-[1px] w-full bg-gradient-to-r from-transparent via-blue-500/40 to-transparent" />
-        <div className="bg-white/[0.02] border-b border-slate-800/80 px-4 sm:px-6 lg:px-8 py-2.5 text-xs">
+        <div aria-hidden="true" className="h-[1px] w-full bg-gradient-to-r from-transparent via-[#167D9A]/70 to-transparent" />
+        <div className="bg-[#07152E]/45 backdrop-blur-sm border-b border-white/10 px-4 sm:px-6 lg:px-8 py-2.5 text-xs">
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2 text-slate-400">
+            <div className="flex flex-wrap items-center gap-2 text-slate-200/90">
               <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)] shrink-0" />
-              <span className="font-semibold text-slate-200">All Platform Systems Operational</span>
-              <span className="text-slate-600">•</span>
-              <span>Cloudflare Edge + LiveKit WebRTC Active</span>
+              <span className="font-semibold text-white">All Platform Systems Operational</span>
+              <span className="text-sky-200/50">•</span>
+              <span className="text-sky-100/80">Cloudflare Edge + LiveKit WebRTC Active</span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-slate-400">
-              <span className="inline-flex items-center gap-1.5 text-slate-300 font-medium">
-                <Lock size={12} className="text-emerald-400" />
+            <div className="flex flex-wrap items-center gap-2 text-sky-100/80">
+              <span className="inline-flex items-center gap-1.5 text-white font-medium">
+                <Lock size={12} className="text-cyan-300" />
                 <span>SHA-256 Tamper-Evident Ledger</span>
               </span>
-              <span className="text-slate-600">•</span>
+              <span className="text-sky-200/50">•</span>
               <span>WCAG 2.1 AA Compliant</span>
             </div>
           </div>
@@ -109,29 +109,29 @@ export const Footer: React.FC = () => {
               <div className="flex items-center gap-2.5">
                 <Logo size={26} />
                 <span className="text-xl font-extrabold tracking-tight text-white">
-                  Edu<span className="text-blue-400">Sphere</span>
+                  Edu<span className="text-cyan-300">Sphere</span>
                 </span>
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed m-0">
+              <p className="text-xs sm:text-sm text-sky-100/80 leading-relaxed m-0">
                 The unified national learning infrastructure bridging high schools, universities, vocational training colleges, and independent scholars with verified digital credentials and low-latency virtual classrooms.
               </p>
 
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs font-semibold text-sky-300">
-                <ShieldCheck size={14} className="text-sky-400 shrink-0" />
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs font-semibold text-sky-200 backdrop-blur-sm">
+                <ShieldCheck size={14} className="text-cyan-300 shrink-0" />
                 <span>National Accreditation Standard v2.4</span>
               </div>
             </div>
 
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200 mb-3.5">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-white mb-3.5">
                 Academic Ecosystem
               </h4>
               <ul className="space-y-2.5 text-sm list-none p-0 m-0">
                 <li>
                   <button
                     type="button"
-                    className="text-slate-400 hover:text-white transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="text-sky-100/80 hover:text-cyan-200 transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setCurrentPage('landing')}
                   >
                     Secondary & High School
@@ -140,7 +140,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="text-slate-400 hover:text-white transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="text-sky-100/80 hover:text-cyan-200 transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setCurrentPage('landing')}
                   >
                     TVET & Skills
@@ -149,7 +149,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="text-slate-400 hover:text-white transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="text-sky-100/80 hover:text-cyan-200 transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setCurrentPage('landing')}
                   >
                     University Programs
@@ -158,7 +158,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="text-slate-400 hover:text-white transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="text-sky-100/80 hover:text-cyan-200 transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setCurrentPage('institution-register')}
                   >
                     Institutional Accreditation
@@ -168,42 +168,42 @@ export const Footer: React.FC = () => {
             </div>
 
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200 mb-3.5">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-white mb-3.5">
                 Platform Standards
               </h4>
-              <ul className="space-y-2.5 text-sm text-slate-400 list-none p-0 m-0">
+              <ul className="space-y-2.5 text-sm text-sky-100/85 list-none p-0 m-0">
                 <li className="flex items-center gap-2">
-                  <Check size={14} className="text-emerald-400 shrink-0" />
+                  <Check size={14} className="text-cyan-300 shrink-0" />
                   <span>Tenant Isolation Architecture</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check size={14} className="text-emerald-400 shrink-0" />
+                  <Check size={14} className="text-cyan-300 shrink-0" />
                   <span>Cryptographic SHA-256 Ledger</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check size={14} className="text-emerald-400 shrink-0" />
+                  <Check size={14} className="text-cyan-300 shrink-0" />
                   <span>Proctored Integrity Telemetry</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check size={14} className="text-emerald-400 shrink-0" />
+                  <Check size={14} className="text-cyan-300 shrink-0" />
                   <span>Real-time LiveKit WebRTC</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check size={14} className="text-emerald-400 shrink-0" />
+                  <Check size={14} className="text-cyan-300 shrink-0" />
                   <span>Role-Based Access Control</span>
                 </li>
               </ul>
             </div>
 
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200 mb-3.5">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-white mb-3.5">
                 Trust & Assistance
               </h4>
               <ul className="space-y-2.5 text-sm list-none p-0 m-0">
                 <li>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 text-blue-400 hover:text-blue-300 font-semibold transition-colors bg-transparent border-0 p-0 cursor-pointer text-left"
+                    className="inline-flex items-center gap-2 text-cyan-200 hover:text-white font-semibold transition-colors bg-transparent border-0 p-0 cursor-pointer text-left"
                     onClick={() => openVerification('')}
                   >
                     <ShieldCheck size={14} />
@@ -213,7 +213,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="inline-flex items-center gap-2 text-sky-100/80 hover:text-cyan-200 transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setIsAboutOpen(true)}
                   >
                     <Info size={14} />
@@ -223,7 +223,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="inline-flex items-center gap-2 text-sky-100/80 hover:text-cyan-200 transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setIsHelpOpen(true)}
                   >
                     <HelpCircle size={14} />
@@ -233,7 +233,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="inline-flex items-center gap-2 text-sky-100/80 hover:text-cyan-200 transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setIsPrivacyOpen(true)}
                   >
                     <FileText size={14} />
@@ -243,7 +243,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="inline-flex items-center gap-2 text-sky-100/80 hover:text-cyan-200 transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setIsTermsOpen(true)}
                   >
                     <FileText size={14} />
@@ -254,7 +254,7 @@ export const Footer: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-10 pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+          <div className="mt-10 pt-6 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-sky-100/80">
             <div>
               © {currentYear} EduSphere Unified E-Learning Platform. Built for sovereign multi-tenant education.
             </div>
@@ -262,7 +262,7 @@ export const Footer: React.FC = () => {
             <button
               type="button"
               onClick={scrollToTop}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold transition-colors cursor-pointer backdrop-blur-sm"
               title="Return to the top of the page"
               aria-label="Scroll back to top"
             >

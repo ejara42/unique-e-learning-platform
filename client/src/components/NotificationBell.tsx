@@ -41,7 +41,7 @@ export const NotificationBell: React.FC = () => {
         onClick={() => setOpen(prev => !prev)}
         aria-label="Open notifications"
         aria-expanded={open}
-        className="relative p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+        className="relative p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
       >
         <Bell size={18} />
         {unreadCount > 0 && (
@@ -58,15 +58,17 @@ export const NotificationBell: React.FC = () => {
         <div
           role="dialog"
           aria-label="Notifications panel"
-          className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl border border-slate-200 shadow-xl z-50 overflow-hidden"
+          className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl z-50 overflow-hidden"
         >
-          <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-slate-900">Notifications</span>
+              <span className="text-sm font-bold text-slate-900 dark:text-white">Notifications</span>
               <span
                 className={cn(
                   'inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full',
-                  isConnected ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'
+                  isConnected
+                    ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                 )}
               >
                 <Circle size={6} className={isConnected ? 'fill-emerald-500 text-emerald-500' : 'fill-slate-400 text-slate-400'} />
@@ -77,16 +79,16 @@ export const NotificationBell: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void markAllRead()}
-                className="text-xs font-semibold text-blue-600 hover:text-blue-800 inline-flex items-center gap-1"
+                className="text-xs font-semibold text-blue-600 dark:text-sky-400 hover:text-blue-800 dark:hover:text-sky-300 inline-flex items-center gap-1 cursor-pointer"
               >
                 <CheckCheck size={14} /> Mark all read
               </button>
             )}
           </div>
 
-          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
             {notifications.length === 0 ? (
-              <div className="py-10 px-4 text-center text-xs text-slate-500">
+              <div className="py-10 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
                 No notifications yet. Live enrollment, grading, certificate, and announcement alerts appear here.
               </div>
             ) : (
@@ -102,18 +104,18 @@ export const NotificationBell: React.FC = () => {
                     }
                   }}
                   className={cn(
-                    'w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-slate-50 transition-colors',
-                    !item.read && 'bg-blue-50/40'
+                    'w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer',
+                    !item.read && 'bg-blue-50/40 dark:bg-blue-500/10'
                   )}
                 >
                   <div className="mt-0.5">{renderIcon(item.type)}</div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-bold text-slate-900 truncate">{item.title}</p>
-                      {!item.read && <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />}
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">{item.title}</p>
+                      {!item.read && <span className="w-2 h-2 rounded-full bg-blue-600 dark:bg-sky-400 shrink-0" />}
                     </div>
-                    <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">{item.message}</p>
-                    <p className="text-[10px] text-slate-400 mt-1">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 line-clamp-2">{item.message}</p>
+                    <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">
                       {new Date(item.createdAt).toLocaleString()}
                     </p>
                   </div>

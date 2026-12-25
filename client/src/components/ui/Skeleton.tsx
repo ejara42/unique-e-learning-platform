@@ -47,3 +47,55 @@ export const CourseCardSkeleton: React.FC = () => {
     </div>
   );
 };
+
+export const DashboardSkeleton: React.FC = () => (
+  <div className="space-y-6" aria-label="Loading workspace">
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-3">
+      <Skeleton className="h-5 w-40 rounded-full" />
+      <Skeleton className="h-8 w-72 max-w-full rounded-lg" />
+      <Skeleton className="h-4 w-96 max-w-full rounded-md" />
+    </div>
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {Array.from({ length: 4 }).map((_, idx) => (
+        <div
+          key={idx}
+          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex items-center gap-4"
+        >
+          <Skeleton className="w-11 h-11 rounded-xl shrink-0" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-3 w-24 rounded-full" />
+            <Skeleton className="h-6 w-16 rounded-md" />
+          </div>
+        </div>
+      ))}
+    </div>
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      {Array.from({ length: 3 }).map((_, idx) => (
+        <CourseCardSkeleton key={idx} />
+      ))}
+    </div>
+  </div>
+);
+
+export const TableSkeleton: React.FC<{ rows?: number }> = ({ rows = 5 }) => (
+  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+    <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
+      <Skeleton className="h-4 w-44 rounded-md" />
+      <Skeleton className="h-8 w-28 rounded-lg" />
+    </div>
+    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+      {Array.from({ length: rows }).map((_, idx) => (
+        <div key={idx} className="px-5 py-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <Skeleton className="w-9 h-9 rounded-xl shrink-0" />
+            <div className="space-y-1.5 flex-1 max-w-sm">
+              <Skeleton className="h-4 w-3/4 rounded-md" />
+              <Skeleton className="h-3 w-1/2 rounded-md" />
+            </div>
+          </div>
+          <Skeleton className="h-6 w-20 rounded-full shrink-0" />
+        </div>
+      ))}
+    </div>
+  </div>
+);

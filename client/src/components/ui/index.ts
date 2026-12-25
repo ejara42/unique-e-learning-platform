@@ -11,3 +11,7 @@ export * from './Input';
 export * from './Select';
 export * from './Card';
 export * from './Tabs';
+export * from './AuroraBackground';
+export * from './ScrollReveal';
+export * from './ThemeToggle';
+export * from './Breadcrumbs';

@@ -21,12 +21,12 @@ export const Card: React.FC<CardProps> = ({
   const isInteractive = variant === 'interactive' || !!onClick;
 
   const variantStyles = {
-    default: 'bg-white border border-slate-200/90 ring-1 ring-slate-900/[0.03] shadow-xs',
-    flat: 'bg-slate-50/90 border border-slate-200/80',
-    elevated: 'bg-white border border-slate-200/90 ring-1 ring-slate-900/[0.04] shadow-soft',
-    interactive: 'bg-white border border-slate-200/90 ring-1 ring-slate-900/[0.03] shadow-xs hover:border-blue-300/80 hover:shadow-elevated hover:-translate-y-0.5 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40',
-    bordered: 'bg-transparent border border-slate-300',
-    glass: 'bg-white/85 backdrop-blur-md border border-white/80 ring-1 ring-slate-900/[0.04] shadow-glass',
+    default: 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] shadow-xs',
+    flat: 'bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800/80',
+    elevated: 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 ring-1 ring-slate-900/[0.04] dark:ring-white/[0.05] shadow-soft',
+    interactive: 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] shadow-xs hover:border-blue-300/80 dark:hover:border-sky-500/50 card-hover-lift cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40',
+    bordered: 'bg-transparent border border-slate-300 dark:border-slate-700',
+    glass: 'bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border border-white/80 dark:border-slate-800 ring-1 ring-slate-900/[0.04] dark:ring-white/[0.06] shadow-glass',
   }[variant];
 
   const paddingStyles = {
@@ -64,7 +64,7 @@ export const CardHeader: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   className = '',
   ...props
 }) => (
-  <div className={cn('flex flex-col gap-1.5 pb-4 mb-4 border-b border-slate-100', className)} {...props}>
+  <div className={cn('flex flex-col gap-1.5 pb-4 mb-4 border-b border-slate-100 dark:border-slate-800', className)} {...props}>
     {children}
   </div>
 );
@@ -74,7 +74,7 @@ export const CardTitle: React.FC<React.HTMLAttributes<HTMLHeadingElement>> = ({
   className = '',
   ...props
 }) => (
-  <h3 className={cn('text-base font-bold text-slate-900 tracking-tight', className)} {...props}>
+  <h3 className={cn('text-base font-semibold text-slate-900 dark:text-slate-50 tracking-tight', className)} {...props}>
     {children}
   </h3>
 );
@@ -84,7 +84,7 @@ export const CardDescription: React.FC<React.HTMLAttributes<HTMLParagraphElement
   className = '',
   ...props
 }) => (
-  <p className={cn('text-xs text-slate-500 leading-relaxed', className)} {...props}>
+  <p className={cn('text-xs text-slate-500 dark:text-slate-400 leading-relaxed', className)} {...props}>
     {children}
   </p>
 );
@@ -94,7 +94,7 @@ export const CardContent: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   className = '',
   ...props
 }) => (
-  <div className={cn('text-sm text-slate-700', className)} {...props}>
+  <div className={cn('text-sm text-slate-700 dark:text-slate-300', className)} {...props}>
     {children}
   </div>
 );
@@ -104,7 +104,7 @@ export const CardFooter: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   className = '',
   ...props
 }) => (
-  <div className={cn('flex items-center justify-between pt-4 mt-4 border-t border-slate-100 gap-3', className)} {...props}>
+  <div className={cn('flex items-center justify-between pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 gap-3', className)} {...props}>
     {children}
   </div>
 );

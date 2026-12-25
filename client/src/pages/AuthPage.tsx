@@ -22,7 +22,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { UserRole } from '../types';
-import { Button, Input, Select } from '../components/ui';
+import { Button, Input, Select, ThemeToggle, AuroraBackground } from '../components/ui';
 
 interface AuthPageProps {
   initialMode?: 'signin' | 'signup';
@@ -189,12 +189,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-white">
-      {/* Left National Branded Storytelling Panel (below form on mobile so Sign In/Register is immediately visible) */}
+    <div className="min-h-screen flex flex-col lg:flex-row bg-background text-foreground transition-colors duration-200">
+      {/* Left National Branded Storytelling Panel with Animated Mesh & Aurora */}
       <aside
         className="order-2 lg:order-1 relative overflow-hidden w-full lg:w-[480px] xl:w-[530px] bg-mesh-dark text-white p-8 sm:p-12 lg:p-14 flex flex-col justify-between border-t lg:border-t-0 lg:border-r border-slate-800/80 flex-shrink-0"
         aria-label="Platform credentials and institutional identity"
       >
+        <div aria-hidden="true" className="pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full bg-blue-500/20 blur-3xl animate-aurora-drift motion-reduce:animate-none" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-cyan-400/20 blur-3xl animate-aurora-drift motion-reduce:animate-none" style={{ animationDelay: '-7s' }} />
         <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern-dark opacity-45 pointer-events-none" />
 
         {/* Top: Ministry & Brand Navigation */}
@@ -276,22 +278,26 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
       </aside>
 
       {/* Right Form Panel */}
-      <main
-        aria-label="Authentication form"
-        className="order-1 lg:order-2 relative flex-1 flex flex-col justify-center items-center p-5 sm:p-10 lg:p-12 bg-[#FAF9F6] lg:min-h-screen"
-        tabIndex={-1}
+      <AuroraBackground
+        variant="hero"
+        showGrid
+        className="order-1 lg:order-2 flex-1 flex flex-col justify-center items-center p-5 sm:p-10 lg:p-12 lg:min-h-screen"
       >
-        <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern opacity-35 pointer-events-none" />
-        <div
-          className="relative z-10 w-full max-w-[490px] bg-white border border-stone-200/95 ring-1 ring-slate-900/[0.04] rounded-2xl shadow-[0_24px_56px_-16px_rgba(15,23,42,0.12)] p-6 sm:p-9"
+        <div className="w-full max-w-[490px] flex justify-end mb-3">
+          <ThemeToggle variant="compact" />
+        </div>
+        <main
+          aria-label="Authentication form"
+          className="relative z-10 w-full max-w-[490px] bg-card/95 backdrop-blur-md border border-border ring-1 ring-slate-900/[0.04] dark:ring-white/[0.06] rounded-2xl shadow-[0_24px_56px_-16px_rgba(15,23,42,0.14)] p-6 sm:p-9 outline-none"
+          tabIndex={-1}
         >
           {/* Header Tagline */}
           <div className="mb-5">
-            <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-extrabold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-100">
+            <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-extrabold text-blue-700 dark:text-sky-300 bg-blue-50 dark:bg-blue-500/15 px-2.5 py-0.5 rounded-full border border-blue-100 dark:border-blue-500/30">
               <Lock size={11} />
               <span>Secure Access</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight mt-2">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight mt-2">
               {mode === 'signin'
                 ? 'Welcome back'
                 : mode === 'signup'
@@ -322,7 +328,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
             <div
               role="tablist"
               aria-label="Authentication mode"
-              className="grid grid-cols-2 p-1 bg-slate-100/90 rounded-xl border border-slate-200/80 mb-6 select-none"
+              className="grid grid-cols-2 p-1 bg-muted rounded-xl border border-border mb-6 select-none"
             >
               <button
                 type="button"
@@ -335,11 +341,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 }}
                 className={`relative flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-bold transition-colors duration-150 outline-none cursor-pointer ${
                   mode === 'signin'
-                    ? 'bg-white text-slate-950 shadow-xs border border-slate-200/70'
-                    : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                    ? 'bg-card text-foreground shadow-xs border border-border'
+                    : 'text-muted-foreground hover:text-foreground border border-transparent'
                 }`}
               >
-                <LogIn size={16} className={`relative z-10 ${mode === 'signin' ? 'text-blue-600' : 'text-slate-500'}`} />
+                <LogIn size={16} className={`relative z-10 ${mode === 'signin' ? 'text-blue-600 dark:text-sky-400' : 'text-muted-foreground'}`} />
                 <span className="relative z-10">{t.signIn}</span>
               </button>
 
@@ -354,11 +360,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 }}
                 className={`relative flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-bold transition-colors duration-150 outline-none cursor-pointer ${
                   mode === 'signup'
-                    ? 'bg-white text-slate-950 shadow-xs border border-slate-200/70'
-                    : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                    ? 'bg-card text-foreground shadow-xs border border-border'
+                    : 'text-muted-foreground hover:text-foreground border border-transparent'
                 }`}
               >
-                <UserPlus size={16} className={`relative z-10 ${mode === 'signup' ? 'text-blue-600' : 'text-slate-500'}`} />
+                <UserPlus size={16} className={`relative z-10 ${mode === 'signup' ? 'text-blue-600 dark:text-sky-400' : 'text-muted-foreground'}`} />
                 <span className="relative z-10">{t.signUp}</span>
               </button>
             </div>
@@ -366,7 +372,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
 
           {/* Title Subtitle */}
           <div className="mb-6">
-            <h3 className="text-lg font-bold text-slate-900 tracking-tight">
+            <h3 className="text-lg font-bold text-foreground tracking-tight">
               {mode === 'signin'
                 ? t.signInTitle
                 : mode === 'signup'
@@ -375,7 +381,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 ? 'Recover Password'
                 : 'Set New Password'}
             </h3>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1 leading-relaxed">
               {mode === 'signin'
                 ? t.signInSubtitle
                 : mode === 'signup'
@@ -583,7 +589,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
               />
 
               <div className="flex items-center justify-between text-xs pt-1">
-                <label className="flex items-center gap-2 cursor-pointer text-slate-600 font-medium select-none">
+                <label className="flex items-center gap-2 cursor-pointer text-muted-foreground font-medium select-none">
                   <input
                     type="checkbox"
                     checked={rememberMe}
@@ -600,7 +606,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                     setErrorMsg('');
                     setSuccessMsg('');
                   }}
-                  className="text-blue-600 hover:text-blue-700 font-bold focus:outline-none"
+                  className="text-blue-600 dark:text-sky-400 hover:text-blue-700 font-bold focus:outline-none cursor-pointer"
                 >
                   {t.forgotPassword}
                 </button>
@@ -617,7 +623,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
               </Button>
 
               {/* Switch to Sign Up */}
-              <div className="text-center mt-3 text-xs text-slate-500">
+              <div className="text-center mt-3 text-xs text-muted-foreground">
                 {t.dontHaveAccount}{' '}
                 <button
                   type="button"
@@ -625,7 +631,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                     setMode('signup');
                     setErrorMsg('');
                   }}
-                  className="text-blue-600 hover:text-blue-700 font-extrabold focus:outline-none ml-1"
+                  className="text-blue-600 dark:text-sky-400 hover:text-blue-700 font-extrabold focus:outline-none ml-1 cursor-pointer"
                 >
                   {t.signUp}
                 </button>
@@ -721,7 +727,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
               </Button>
 
               {/* Switch to Sign In */}
-              <div className="text-center mt-3 text-xs text-slate-500">
+              <div className="text-center mt-3 text-xs text-muted-foreground">
                 {t.alreadyHaveAccount}{' '}
                 <button
                   type="button"
@@ -729,15 +735,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                     setMode('signin');
                     setErrorMsg('');
                   }}
-                  className="text-blue-600 hover:text-blue-700 font-extrabold focus:outline-none ml-1"
+                  className="text-blue-600 dark:text-sky-400 hover:text-blue-700 font-extrabold focus:outline-none ml-1 cursor-pointer"
                 >
                   {t.signIn}
                 </button>
               </div>
             </form>
           )}
-        </div>
-      </main>
+        </main>
+      </AuroraBackground>
     </div>
   );
 };

@@ -271,8 +271,8 @@ export const CommandPalette: React.FC = () => {
       aria-modal="true"
       aria-label="Quick search and navigation palette"
     >
-      <div className="w-full max-w-xl bg-white rounded-2xl border border-slate-200 shadow-[0_24px_72px_-16px_rgba(15,23,42,0.35)] overflow-hidden">
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-200/90">
+      <div className="w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-[0_24px_72px_-16px_rgba(15,23,42,0.35)] overflow-hidden">
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-200/90 dark:border-slate-800">
           <Search size={18} className="text-slate-400 shrink-0" />
           <input
             ref={inputRef}
@@ -281,14 +281,14 @@ export const CommandPalette: React.FC = () => {
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
             placeholder="Search courses, institutions, certificates, or workspaces..."
-            className="flex-1 bg-transparent text-sm sm:text-base text-slate-950 placeholder:text-slate-400 outline-none"
+            className="flex-1 bg-transparent text-sm sm:text-base text-slate-950 dark:text-slate-100 placeholder:text-slate-400 outline-none"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
               aria-label="Clear quick search"
-              className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
               <X size={15} />
             </button>
@@ -297,7 +297,7 @@ export const CommandPalette: React.FC = () => {
             type="button"
             onClick={() => setIsOpen(false)}
             aria-label="Close command palette"
-            className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
           >
             Esc
           </button>
@@ -305,7 +305,7 @@ export const CommandPalette: React.FC = () => {
 
         <div className="max-h-[55vh] overflow-y-auto p-2">
           {items.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-500">
+            <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
               No matching courses, institutions, or actions for "{query}".
             </div>
           ) : (
@@ -320,28 +320,32 @@ export const CommandPalette: React.FC = () => {
                     onClick={item.onSelect}
                     className={cn(
                       'w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer border-0',
-                      isSelected ? 'bg-blue-50/90 text-slate-950' : 'bg-transparent text-slate-700 hover:bg-slate-50'
+                      isSelected
+                        ? 'bg-blue-50/90 dark:bg-blue-500/20 text-slate-950 dark:text-white'
+                        : 'bg-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70'
                     )}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className={cn(
                         'w-8 h-8 rounded-lg border flex items-center justify-center shrink-0',
-                        isSelected ? 'bg-white border-blue-200 shadow-xs' : 'bg-slate-50 border-slate-200'
+                        isSelected
+                          ? 'bg-white dark:bg-slate-900 border-blue-200 dark:border-blue-500/40 shadow-xs'
+                          : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
                       )}>
                         {item.icon}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-950 truncate">{item.title}</div>
-                        <div className="text-xs text-slate-500 truncate">{item.subtitle}</div>
+                        <div className="text-sm font-bold text-slate-950 dark:text-white truncate">{item.title}</div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{item.subtitle}</div>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       {item.badge && (
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80 text-[11px] font-semibold text-slate-600">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                           {item.badge}
                         </span>
                       )}
-                      {isSelected && <CornerDownLeft size={14} className="text-blue-600" />}
+                      {isSelected && <CornerDownLeft size={14} className="text-blue-600 dark:text-sky-400" />}
                     </div>
                   </button>
                 );
@@ -350,9 +354,9 @@ export const CommandPalette: React.FC = () => {
           )}
         </div>
 
-        <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500">
+        <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
           <span>Use ↑ ↓ arrows to navigate, Enter to select</span>
-          <span className="font-mono font-semibold text-slate-600">Ctrl / ⌘ + K</span>
+          <span className="font-mono font-semibold text-slate-600 dark:text-slate-300">Ctrl / ⌘ + K</span>
         </div>
       </div>
     </div>

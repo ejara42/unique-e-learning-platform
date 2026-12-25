@@ -8,7 +8,7 @@ import { Footer } from './components/Footer';
 import { RoleGuard } from './components/RoleGuard';
 import { ScrollToTop } from './components/ScrollToTop';
 import { CommandPalette } from './components/CommandPalette';
-import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { Button, AuroraBackground } from './components/ui';
 
 const LandingPage = React.lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const AuthPage = React.lazy(() => import('./pages/AuthPage').then(module => ({ default: module.AuthPage })));
@@ -31,25 +31,25 @@ const NotFoundPage: React.FC = () => {
   const { setCurrentPage } = useApp();
 
   return (
-    <div className="min-h-[70vh] flex flex-col items-center justify-center px-5 py-16 text-center bg-mesh-hero">
-      <div className="max-w-md w-full rounded-3xl border border-slate-200/85 bg-white/95 backdrop-blur-md p-8 sm:p-10 shadow-elevated">
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200/80 mb-5">
+    <AuroraBackground variant="hero" showGrid className="min-h-[70vh] flex flex-col items-center justify-center px-5 py-16 text-center">
+      <div className="max-w-md w-full rounded-3xl border border-slate-200/85 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-8 sm:p-10 shadow-elevated">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-sky-300 border border-blue-200/80 dark:border-blue-500/30 mb-5">
           404 • Route Unavailable
         </span>
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 mb-3 tracking-tight">Page not found</h2>
-        <p className="text-sm text-slate-500 mb-7 leading-relaxed">
+        <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 dark:text-white mb-3 tracking-tight">Page not found</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mb-7 leading-relaxed">
           The route you requested does not exist.
         </p>
-        <button
-          className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold shadow-sm shadow-blue-600/20 transition-all cursor-pointer"
-          type="button"
+        <Button
+          variant="primary"
+          size="lg"
           onClick={() => setCurrentPage('landing')}
+          leftIcon={<Compass size={16} />}
         >
-          <Compass size={16} />
-          <span>Return home</span>
-        </button>
+          Return home
+        </Button>
       </div>
-    </div>
+    </AuroraBackground>
   );
 };
 
@@ -64,7 +64,7 @@ export const App: React.FC = () => {
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F6F2] text-slate-900 antialiased">
+    <div className="min-h-screen flex flex-col bg-background text-foreground antialiased transition-colors duration-200">
       <ScrollToTop />
       <CommandPalette />
       <Toaster richColors position="top-right" closeButton toastOptions={{ className: 'font-sans' }} />

@@ -275,7 +275,7 @@ export const CourseDetailPage: React.FC = () => {
   return (
     <>
       <ToastViewport toast={toast} onDismiss={dismissToast} />
-      <div className="bg-[#F7F6F2] min-h-screen pb-20 text-slate-900">
+      <div className="bg-background min-h-screen pb-20 text-foreground transition-colors duration-200">
         {/* Elevated Obsidian-Navy Academic Course Hero */}
         <section className="relative overflow-hidden bg-mesh-dark text-white border-b border-slate-800/90 py-10 sm:py-14 px-4 sm:px-6">
           <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern-dark opacity-45 pointer-events-none" />
@@ -350,7 +350,7 @@ export const CourseDetailPage: React.FC = () => {
             {/* Left Column: Segmented Tabs & Content */}
             <div className="min-w-0">
               {/* Tabs Navigation with Animated Underline */}
-              <div className="flex gap-1 border-b border-slate-200 mb-7 overflow-x-auto">
+              <div className="flex gap-1 border-b border-border mb-7 overflow-x-auto">
                 {(['overview', 'curriculum', 'instructor', 'reviews'] as const).map((tab) => {
                   const isActive = activeTab === tab;
                   return (
@@ -361,8 +361,8 @@ export const CourseDetailPage: React.FC = () => {
                       className={cn(
                         'relative px-4 py-3 bg-transparent text-sm capitalize cursor-pointer whitespace-nowrap transition-colors',
                         isActive
-                          ? 'text-blue-700 font-bold'
-                          : 'text-slate-500 hover:text-slate-900 font-semibold'
+                          ? 'text-blue-700 dark:text-sky-400 font-bold'
+                          : 'text-muted-foreground hover:text-foreground font-semibold'
                       )}
                     >
                       {tab}
@@ -370,7 +370,7 @@ export const CourseDetailPage: React.FC = () => {
                         <motion.span
                           layoutId="course-detail-tab-underline"
                           transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                          className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
+                          className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
                         />
                       )}
                     </button>
@@ -387,61 +387,61 @@ export const CourseDetailPage: React.FC = () => {
                   className="flex flex-col gap-6"
                 >
                   {/* Description Card */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
-                    <h3 className="text-lg font-extrabold text-slate-950 mb-2.5">
+                  <div className="bg-card border border-border rounded-2xl p-6 shadow-xs">
+                    <h3 className="text-lg font-extrabold text-foreground mb-2.5">
                       Course Syllabus Overview
                     </h3>
-                    <p className="text-slate-700 leading-relaxed text-sm sm:text-base m-0">
+                    <p className="text-muted-foreground leading-relaxed text-sm sm:text-base m-0">
                       {course.description}
                     </p>
                   </div>
 
                   {/* Key Features Chips */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                    <div className="flex items-center gap-3 p-4 bg-white rounded-xl border border-slate-200 shadow-xs">
-                      <div className="p-2 rounded-lg bg-slate-100 text-blue-700 shrink-0">
+                    <div className="flex items-center gap-3 p-4 bg-card rounded-xl border border-border shadow-xs card-hover-lift">
+                      <div className="p-2 rounded-lg bg-surface-subtle text-blue-700 dark:text-sky-400 shrink-0">
                         <Clock size={18} />
                       </div>
                       <div>
-                        <div className="text-sm font-bold text-slate-950">Self-Paced Learning</div>
-                        <div className="text-xs text-slate-500">Learn on your schedule</div>
+                        <div className="text-sm font-bold text-foreground">Self-Paced Learning</div>
+                        <div className="text-xs text-muted-foreground">Learn on your schedule</div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 p-4 bg-white rounded-xl border border-slate-200 shadow-xs">
-                      <div className="p-2 rounded-lg bg-slate-100 text-emerald-600 shrink-0">
+                    <div className="flex items-center gap-3 p-4 bg-card rounded-xl border border-border shadow-xs card-hover-lift">
+                      <div className="p-2 rounded-lg bg-surface-subtle text-emerald-600 dark:text-emerald-400 shrink-0">
                         <Award size={18} />
                       </div>
                       <div>
-                        <div className="text-sm font-bold text-slate-950">Verifiable Credential</div>
-                        <div className="text-xs text-slate-500">Cryptographic SHA-256 seal</div>
+                        <div className="text-sm font-bold text-foreground">Verifiable Credential</div>
+                        <div className="text-xs text-muted-foreground">Cryptographic SHA-256 seal</div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 p-4 bg-white rounded-xl border border-slate-200 shadow-xs">
-                      <div className="p-2 rounded-lg bg-slate-100 text-slate-900 shrink-0">
+                    <div className="flex items-center gap-3 p-4 bg-card rounded-xl border border-border shadow-xs card-hover-lift">
+                      <div className="p-2 rounded-lg bg-surface-subtle text-foreground shrink-0">
                         <Laptop size={18} />
                       </div>
                       <div>
-                        <div className="text-sm font-bold text-slate-950">Multi-Device Access</div>
-                        <div className="text-xs text-slate-500">Mobile, desktop & tablet</div>
+                        <div className="text-sm font-bold text-foreground">Multi-Device Access</div>
+                        <div className="text-xs text-muted-foreground">Mobile, desktop & tablet</div>
                       </div>
                     </div>
                   </div>
 
                   {/* What You'll Learn Grid */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
-                    <h3 className="text-lg font-extrabold text-slate-950 mb-4">
+                  <div className="bg-card border border-border rounded-2xl p-6 shadow-xs">
+                    <h3 className="text-lg font-extrabold text-foreground mb-4">
                       Target Competencies & Learning Outcomes
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {course.learningOutcomes?.map((outcome, idx) => (
                         <div
                           key={idx}
-                          className="flex items-start gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200"
+                          className="flex items-start gap-2.5 p-3 bg-surface-subtle rounded-xl border border-border"
                         >
                           <CheckCircle size={16} className="text-emerald-500 shrink-0 mt-0.5" />
-                          <span className="text-slate-700 text-sm leading-relaxed font-medium">
+                          <span className="text-foreground text-sm leading-relaxed font-medium">
                             {outcome}
                           </span>
                         </div>
@@ -484,7 +484,7 @@ export const CourseDetailPage: React.FC = () => {
                       return (
                         <div
                           key={module.id}
-                          className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs"
+                          className="bg-card rounded-xl border border-border overflow-hidden shadow-xs"
                         >
                           {/* Module Header Bar */}
                           <div
@@ -496,21 +496,21 @@ export const CourseDetailPage: React.FC = () => {
                             }
                             className={cn(
                               'px-4 py-3.5 flex justify-between items-center cursor-pointer font-bold select-none transition-colors',
-                              isExpanded ? 'bg-slate-50' : 'bg-white hover:bg-slate-50/70'
+                              isExpanded ? 'bg-surface-subtle' : 'bg-card hover:bg-surface-subtle/70'
                             )}
                           >
                             <div className="flex items-center gap-2.5">
-                              <div className="w-6 h-6 rounded-md bg-slate-100 text-slate-900 flex items-center justify-center shrink-0">
+                              <div className="w-6 h-6 rounded-md bg-muted text-foreground flex items-center justify-center shrink-0">
                                 {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                               </div>
-                              <span className="text-sm sm:text-base text-slate-950">
+                              <span className="text-sm sm:text-base text-foreground">
                                 Module {mIdx + 1}: {module.title}
                               </span>
                             </div>
 
-                            <div className="flex items-center gap-2.5 text-xs text-slate-500 font-semibold">
+                            <div className="flex items-center gap-2.5 text-xs text-muted-foreground font-semibold">
                               {module.estimatedMinutes && (
-                                <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
+                                <span className="bg-muted text-foreground px-2 py-0.5 rounded-full">
                                   ~{module.estimatedMinutes} min
                                 </span>
                               )}
@@ -528,21 +528,21 @@ export const CourseDetailPage: React.FC = () => {
                                 animate={{ opacity: 1, height: 'auto' }}
                                 exit={{ opacity: 0, height: 0 }}
                                 transition={{ duration: 0.2 }}
-                                className="px-4 pb-3.5 pt-2 bg-white border-t border-slate-100 divide-y divide-slate-100 overflow-hidden"
+                                className="px-4 pb-3.5 pt-2 bg-card border-t border-border divide-y divide-border overflow-hidden"
                               >
                                 {(module.description || (module.learningObjectives && module.learningObjectives.length > 0)) && (
-                                  <div className="py-3 bg-indigo-50/40 border border-indigo-100 rounded-xl px-3.5 mb-2">
+                                  <div className="py-3 bg-indigo-50/40 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/25 rounded-xl px-3.5 mb-2">
                                     {module.description && (
-                                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed m-0 mb-2">
+                                      <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed m-0 mb-2">
                                         {module.description}
                                       </p>
                                     )}
                                     {module.learningObjectives && module.learningObjectives.length > 0 && (
                                       <div>
-                                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-800 mb-1">
+                                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-800 dark:text-indigo-300 mb-1">
                                           Chapter Learning Objectives
                                         </div>
-                                        <ul className="m-0 pl-4 list-disc text-xs text-slate-700 space-y-1">
+                                        <ul className="m-0 pl-4 list-disc text-xs text-muted-foreground space-y-1">
                                           {module.learningObjectives.map((obj, oIdx) => (
                                             <li key={oIdx}>{obj}</li>
                                           ))}
@@ -561,13 +561,13 @@ export const CourseDetailPage: React.FC = () => {
                                     >
                                       <div className="flex items-center gap-2.5">
                                         {!canOpenLesson ? (
-                                          <Lock size={15} className="text-slate-400 shrink-0" />
+                                          <Lock size={15} className="text-muted-foreground shrink-0" />
                                         ) : lesson.contentType === 'QUIZ' ? (
-                                          <ShieldCheck size={16} className="text-blue-700 shrink-0" />
+                                          <ShieldCheck size={16} className="text-blue-700 dark:text-sky-400 shrink-0" />
                                         ) : (
-                                          <PlayCircle size={16} className="text-blue-700 shrink-0" />
+                                          <PlayCircle size={16} className="text-blue-700 dark:text-sky-400 shrink-0" />
                                         )}
-                                        <span className={cn('font-semibold', canOpenLesson ? 'text-slate-950' : 'text-slate-600')}>
+                                        <span className={cn('font-semibold', canOpenLesson ? 'text-foreground' : 'text-muted-foreground')}>
                                           {lesson.title}
                                         </span>
                                         {lesson.isFreePreview && (
@@ -637,15 +637,15 @@ export const CourseDetailPage: React.FC = () => {
                                 {chapterAssessments.map((assess) => (
                                   <div
                                     key={assess.id}
-                                    className="flex justify-between items-center py-3 px-2 bg-blue-50/40 rounded-lg text-sm flex-wrap gap-3"
+                                    className="flex justify-between items-center py-3 px-2 bg-blue-50/40 dark:bg-blue-500/10 rounded-lg text-sm flex-wrap gap-3"
                                   >
                                     <div className="flex items-center gap-2">
-                                      <ShieldCheck size={16} className="text-indigo-700 shrink-0" />
+                                      <ShieldCheck size={16} className="text-indigo-700 dark:text-sky-400 shrink-0" />
                                       <div>
-                                        <div className="font-bold text-slate-900 text-xs sm:text-sm">
+                                        <div className="font-bold text-foreground text-xs sm:text-sm">
                                           Chapter Quiz: {assess.title}
                                         </div>
-                                        <div className="text-[11px] text-slate-500">
+                                        <div className="text-[11px] text-muted-foreground">
                                           {assess.quizMode || 'GRADED'} • {assess.durationMinutes} min • Pass: {assess.passingScorePct}%
                                         </div>
                                       </div>
@@ -685,21 +685,21 @@ export const CourseDetailPage: React.FC = () => {
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.2 }}
-                  className="bg-white border border-slate-200/90 rounded-2xl p-7 shadow-soft"
+                  className="bg-card border border-border rounded-2xl p-7 shadow-soft"
                 >
                   <div className="flex gap-5 items-center flex-wrap">
                     <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-slate-900 to-blue-900 text-white text-xl font-extrabold flex items-center justify-center shadow-sm shrink-0">
                       {(course.instructorName || 'F').charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <div className="text-xs font-bold uppercase tracking-wider text-blue-700 mb-1">
+                      <div className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-sky-400 mb-1">
                         Lead Faculty Instructor
                       </div>
-                      <h3 className="text-xl font-extrabold text-slate-950 m-0">
+                      <h3 className="text-xl font-extrabold text-foreground m-0">
                         {course.instructorName}
                       </h3>
                       {course.institutionName && (
-                        <p className="text-slate-500 text-sm mt-1 mb-0">
+                        <p className="text-muted-foreground text-sm mt-1 mb-0">
                           {course.institutionName}
                         </p>
                       )}
@@ -710,9 +710,9 @@ export const CourseDetailPage: React.FC = () => {
 
               {/* TAB 4: REVIEWS (WEB-10) */}
               {activeTab === 'reviews' && (
-                <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs">
+                <div className="bg-card border border-border rounded-2xl p-6 sm:p-7 shadow-xs">
                   <div className="flex items-center gap-5 mb-6 flex-wrap">
-                    <div className="text-4xl font-extrabold text-slate-950 leading-none">
+                    <div className="text-4xl font-extrabold text-foreground leading-none">
                       {course.rating || 5.0}
                     </div>
                     <div>
@@ -729,7 +729,7 @@ export const CourseDetailPage: React.FC = () => {
                           />
                         ))}
                       </div>
-                      <div className="text-xs sm:text-sm text-slate-500">
+                      <div className="text-xs sm:text-sm text-muted-foreground">
                         Overall Course Rating • Based on {course.ratingCount || reviews.length || 1} verified evaluations
                       </div>
                     </div>
@@ -737,11 +737,11 @@ export const CourseDetailPage: React.FC = () => {
 
                   {/* Submit Review Form (Enrolled Students Only) */}
                   {isEnrolled && (
-                    <div className="bg-slate-50 p-4 sm:p-5 rounded-xl border border-slate-200 mb-6">
-                      <h4 className="font-bold text-slate-950 text-sm mb-1">
+                    <div className="bg-surface-subtle p-4 sm:p-5 rounded-xl border border-border mb-6">
+                      <h4 className="font-bold text-foreground text-sm mb-1">
                         Submit Your Course Evaluation
                       </h4>
-                      <p className="text-xs sm:text-sm text-slate-500 mb-3">
+                      <p className="text-xs sm:text-sm text-muted-foreground mb-3">
                         Share your feedback to assist fellow scholars in evaluating syllabus quality.
                       </p>
                       <form
@@ -762,7 +762,7 @@ export const CourseDetailPage: React.FC = () => {
                         }}
                       >
                         <div className="flex items-center gap-2.5 mb-2.5">
-                          <span className="text-xs font-semibold text-slate-950">Your Rating:</span>
+                          <span className="text-xs font-semibold text-foreground">Your Rating:</span>
                           <div className="flex gap-1">
                             {[1, 2, 3, 4, 5].map((star) => (
                               <button
@@ -778,7 +778,7 @@ export const CourseDetailPage: React.FC = () => {
                               </button>
                             ))}
                           </div>
-                          <span className="text-xs font-bold text-amber-600">{newRating} / 5 Stars</span>
+                          <span className="text-xs font-bold text-amber-600 dark:text-amber-400">{newRating} / 5 Stars</span>
                         </div>
 
                         <textarea
@@ -787,7 +787,7 @@ export const CourseDetailPage: React.FC = () => {
                           value={newComment}
                           onChange={(e) => setNewComment(e.target.value)}
                           placeholder="Write feedback regarding lesson quality, interactive labs, and instruction clarity..."
-                          className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 mb-2.5 resize-y outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                          className="w-full px-3 py-2 rounded-lg border border-input bg-surface text-sm text-foreground mb-2.5 resize-y outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
                         />
 
                         <Button variant="primary" size="sm" type="submit" disabled={isSubmittingReview}>
@@ -798,22 +798,22 @@ export const CourseDetailPage: React.FC = () => {
                   )}
 
                   {/* Reviews List */}
-                  <div className="flex flex-col gap-4 border-t border-slate-200 pt-4">
+                  <div className="flex flex-col gap-4 border-t border-border pt-4">
                     {reviews.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center">
-                        <div className="font-bold text-sm text-slate-900 mb-1">
+                      <div className="rounded-xl border border-dashed border-border bg-surface-subtle/70 px-4 py-6 text-center">
+                        <div className="font-bold text-sm text-foreground mb-1">
                           No learner reviews published yet
                         </div>
-                        <p className="text-xs sm:text-sm text-slate-500 m-0 max-w-md mx-auto">
+                        <p className="text-xs sm:text-sm text-muted-foreground m-0 max-w-md mx-auto">
                           Verified evaluations appear here once enrolled scholars submit feedback on course depth and clarity.
                         </p>
                       </div>
                     ) : (
                       reviews.map((rev: any) => (
-                        <div key={rev.id || rev._id} className="border-b border-slate-100 pb-3.5 last:border-b-0 last:pb-0">
+                        <div key={rev.id || rev._id} className="border-b border-border pb-3.5 last:border-b-0 last:pb-0">
                           <div className="flex justify-between items-center mb-1">
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-sm text-slate-950">
+                              <span className="font-bold text-sm text-foreground">
                                 {rev.userName}
                               </span>
                               <div className="flex gap-0.5">
@@ -822,11 +822,11 @@ export const CourseDetailPage: React.FC = () => {
                                 ))}
                               </div>
                             </div>
-                            <span className="text-xs text-slate-500">
+                            <span className="text-xs text-muted-foreground">
                               {new Date(rev.createdAt).toLocaleDateString()}
                             </span>
                           </div>
-                          <p className="text-sm text-slate-700 leading-relaxed m-0">
+                          <p className="text-sm text-foreground/90 leading-relaxed m-0">
                             "{rev.comment}"
                           </p>
                         </div>
@@ -838,8 +838,8 @@ export const CourseDetailPage: React.FC = () => {
             </div>
 
             {/* Right Column: Sticky Hero-Overlap Enrollment Card */}
-            <div className="lg:sticky lg:top-24 lg:-mt-44 relative z-20 bg-white border border-slate-200/90 rounded-3xl p-5 sm:p-6 shadow-elevated">
-              <div className="rounded-2xl overflow-hidden mb-4 border border-slate-200/80 bg-slate-900">
+            <div className="lg:sticky lg:top-24 lg:-mt-44 relative z-20 bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-elevated">
+              <div className="rounded-2xl overflow-hidden mb-4 border border-border bg-slate-900">
                 <img
                   src={course.thumbnailUrl}
                   alt={course.title}
@@ -848,15 +848,15 @@ export const CourseDetailPage: React.FC = () => {
               </div>
 
               <div className="mb-3.5">
-                <div className="text-xs text-slate-500 font-bold uppercase tracking-wider">Offered by</div>
-                <div className="text-base font-bold text-slate-950 mt-0.5">
+                <div className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Offered by</div>
+                <div className="text-base font-bold text-foreground mt-0.5">
                   {course.institutionName || 'Institutional Partner'}
                 </div>
               </div>
 
-              <div className="flex justify-between items-baseline py-3 border-y border-slate-200 mb-3.5">
-                <span className="text-slate-600 text-sm font-semibold">Tuition</span>
-                <span className="font-extrabold text-slate-950 text-2xl tracking-tight">
+              <div className="flex justify-between items-baseline py-3 border-y border-border mb-3.5">
+                <span className="text-muted-foreground text-sm font-semibold">Tuition</span>
+                <span className="font-extrabold text-foreground text-2xl tracking-tight">
                   {course.price === 0 ? 'Free' : `$${course.price}`}
                 </span>
               </div>
@@ -869,7 +869,7 @@ export const CourseDetailPage: React.FC = () => {
                 ].map((item) => (
                   <div
                     key={item}
-                    className="flex items-center gap-2 text-xs text-slate-600 leading-snug"
+                    className="flex items-center gap-2 text-xs text-muted-foreground leading-snug"
                   >
                     <CheckCircle size={14} className="text-emerald-500 shrink-0" />
                     <span>{item}</span>
@@ -878,8 +878,8 @@ export const CourseDetailPage: React.FC = () => {
               </div>
 
               {enrollMsg && (
-                <div className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-2 rounded-lg text-xs font-semibold mb-3 flex items-center gap-1.5">
-                  <CheckCircle size={15} className="text-emerald-800 shrink-0" />
+                <div className="bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 px-3 py-2 rounded-lg text-xs font-semibold mb-3 flex items-center gap-1.5">
+                  <CheckCircle size={15} className="text-emerald-800 dark:text-emerald-300 shrink-0" />
                   <span>{enrollMsg}</span>
                 </div>
               )}
@@ -905,25 +905,25 @@ export const CourseDetailPage: React.FC = () => {
               </Button>
 
               {courseAssessments.length > 0 && (
-                <div className="mt-4 pt-3.5 border-t border-slate-200 flex flex-col gap-2">
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                <div className="mt-4 pt-3.5 border-t border-border flex flex-col gap-2">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
                     Course Exams &amp; Quizzes ({courseAssessments.length})
                   </div>
                   {courseAssessments.map((assess) => (
                     <div
                       key={assess.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50/75 p-2.5 flex items-center justify-between gap-2"
+                      className="rounded-xl border border-border bg-surface-subtle p-2.5 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-900 truncate">
+                        <div className="text-xs font-bold text-foreground truncate">
                           {assess.title}
                         </div>
-                        <div className="text-[11px] text-slate-500 flex items-center gap-1.5 flex-wrap">
+                        <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
                           <span>{assess.type.replace('_', ' ')}</span>
                           <span>•</span>
                           <span>{assess.durationMinutes}m</span>
                           {assess.issueCertificate !== false && (
-                            <span className="text-emerald-700 font-semibold">• Certificate</span>
+                            <span className="text-emerald-700 dark:text-emerald-400 font-semibold">• Certificate</span>
                           )}
                         </div>
                       </div>
@@ -940,8 +940,8 @@ export const CourseDetailPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex items-center justify-center gap-1.5 mt-3.5 text-xs text-slate-500">
-                <Lock size={12} className="text-slate-400" />
+              <div className="flex items-center justify-center gap-1.5 mt-3.5 text-xs text-muted-foreground">
+                <Lock size={12} className="text-muted-foreground" />
                 <span>Verified accredited learning portal</span>
               </div>
             </div>

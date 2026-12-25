@@ -116,7 +116,7 @@ const SUITES = [
     name: 'Multi-Tenant HTTP API Authorization',
     command: 'node',
     args: ['./server/node_modules/tsx/dist/cli.mjs', 'server/tests/api/multi_tenant_http.test.ts'],
-    expectedUnits: 58,
+    expectedUnits: 61,
   },
   {
     id: 'drm-playback',
@@ -152,7 +152,7 @@ const SUITES = [
     name: 'Client Vitest Components & State',
     command: 'npm',
     args: ['--prefix', 'client', 'test'],
-    expectedUnits: 81,
+    expectedUnits: 85,
   },
 ];
 

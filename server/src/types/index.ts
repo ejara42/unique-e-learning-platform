@@ -245,6 +245,17 @@ export interface ILiveSession {
   attendanceCount: number;
 }
 
+export interface ICertificateBrandingSnapshot {
+  institutionName?: string;
+  logoUrl?: string;
+  sealImageUrl?: string;
+  primaryColor?: string;
+  secondaryColor?: string;
+  portalTagline?: string;
+  signatoryName?: string;
+  signatoryTitle?: string;
+}
+
 export interface ICertificate {
   id: string;
   certificateNumber: string;
@@ -254,7 +265,10 @@ export interface ICertificate {
   learnerName: string;
   courseId: string;
   courseTitle: string;
+  assessmentId?: string;
+  assessmentTitle?: string;
   institutionName?: string;
+  brandingSnapshot?: ICertificateBrandingSnapshot;
   issueDate: string;
   gradePercentage: number;
   qrCodeData: string;

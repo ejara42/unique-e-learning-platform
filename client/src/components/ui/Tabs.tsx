@@ -74,7 +74,7 @@ export const Tabs: React.FC<TabsProps> = ({
         role="tablist"
         aria-label={ariaLabel}
         className={cn(
-          'inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200 select-none overflow-x-auto max-w-full',
+          'inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800/90 rounded-xl border border-slate-200 dark:border-slate-700 select-none overflow-x-auto max-w-full',
           className
         )}
       >
@@ -97,8 +97,8 @@ export const Tabs: React.FC<TabsProps> = ({
                 'relative inline-flex items-center justify-center font-semibold rounded-lg transition-colors duration-150 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
                 sizeStyles,
                 isActive
-                  ? 'text-slate-950'
-                  : 'text-slate-600 hover:text-slate-900',
+                  ? 'text-slate-950 dark:text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200',
                 tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
               )}
             >
@@ -106,7 +106,7 @@ export const Tabs: React.FC<TabsProps> = ({
                 <motion.span
                   layoutId={`segmented-pill-${tabGroupId}`}
                   transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 rounded-lg bg-white shadow-xs border border-slate-200/70 -z-0"
+                  className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs border border-slate-200/70 dark:border-slate-700 -z-0"
                   aria-hidden="true"
                 />
               )}
@@ -117,7 +117,7 @@ export const Tabs: React.FC<TabsProps> = ({
                   <span
                     className={cn(
                       'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
-                      isActive ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-600'
+                      isActive ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-sky-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                     )}
                   >
                     {tab.count}
@@ -160,7 +160,7 @@ export const Tabs: React.FC<TabsProps> = ({
                 sizeStyles,
                 isActive
                   ? 'bg-blue-700 text-white border-blue-700 shadow-xs'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50',
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800',
                 tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
               )}
             >
@@ -190,7 +190,7 @@ export const Tabs: React.FC<TabsProps> = ({
       ref={tabListRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={cn('flex items-center border-b border-slate-200 select-none overflow-x-auto max-w-full', className)}
+      className={cn('flex items-center border-b border-slate-200 dark:border-slate-800 select-none overflow-x-auto max-w-full', className)}
     >
       {tabs.map((tab, idx) => {
         const isActive = tab.id === activeTab;
@@ -211,8 +211,8 @@ export const Tabs: React.FC<TabsProps> = ({
               'relative inline-flex items-center justify-center font-semibold border-b-2 -mb-px transition-colors duration-150 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
               sizeStyles,
               isActive
-                ? 'border-transparent text-blue-700'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300',
+                ? 'border-transparent text-blue-700 dark:text-sky-400'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700',
               tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
             )}
           >
@@ -222,7 +222,7 @@ export const Tabs: React.FC<TabsProps> = ({
               <span
                 className={cn(
                   'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
-                  isActive ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'
+                  isActive ? 'bg-blue-100 dark:bg-sky-500/20 text-blue-700 dark:text-sky-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                 )}
               >
                 {tab.count}
@@ -233,7 +233,7 @@ export const Tabs: React.FC<TabsProps> = ({
               <motion.span
                 layoutId={`line-indicator-${tabGroupId}`}
                 transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                className="absolute bottom-0 inset-x-0 h-[2px] bg-blue-700 rounded-full"
+                className="absolute bottom-0 inset-x-0 h-[2px] bg-blue-700 dark:bg-sky-400 rounded-full"
                 aria-hidden="true"
               />
             )}

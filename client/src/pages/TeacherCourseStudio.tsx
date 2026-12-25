@@ -51,39 +51,6 @@ export const TeacherCourseStudio: React.FC = () => {
   const [courseToDelete, setCourseToDelete] = useState<ICourse | null>(null);
   const [isDeletingCourse, setIsDeletingCourse] = useState(false);
 
-  const loadStudioCourses = async () => {
-    try {
-      const res =
-        typeof api.getMyAuthoredCourses === 'function'
-          ? await api.getMyAuthoredCourses().catch(() => api.getCourses())
-          : await api.getCourses();
-      const list = (res.courses || []).filter((c) => !isDisallowedPrimaryCourse(c));
-      setExistingCourses(list);
-      if (list.length > 0 && !studioCourseId) {
-        setStudioCourseId(list[0].id);
-      }
-    } catch {
-      setExistingCourses([]);
-    }
-  };
-
-  useEffect(() => {
-    void loadStudioCourses();
-  }, []);
-
-  useEffect(() => {
-    if (!activeTenant?.settings) return;
-    if (!editingCourseId && !editingDraftId) {
-      if (typeof activeTenant.settings.defaultPassingPct === 'number') {
-        setPassingGrade(activeTenant.settings.defaultPassingPct);
-        setStandalonePassing(activeTenant.settings.defaultPassingPct);
-      }
-      if (typeof activeTenant.settings.maxExamAttempts === 'number') {
-        setStandaloneMaxAttempts(activeTenant.settings.maxExamAttempts);
-      }
-    }
-  }, [activeTenant?.id, activeTenant?.settings?.defaultPassingPct, activeTenant?.settings?.maxExamAttempts, editingCourseId, editingDraftId]);
-
   // Step 1: Basic Info
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -171,6 +138,39 @@ export const TeacherCourseStudio: React.FC = () => {
   // Success Feedback
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
+
+  const loadStudioCourses = async () => {
+    try {
+      const res =
+        typeof api.getMyAuthoredCourses === 'function'
+          ? await api.getMyAuthoredCourses().catch(() => api.getCourses())
+          : await api.getCourses();
+      const list = (res.courses || []).filter((c) => !isDisallowedPrimaryCourse(c));
+      setExistingCourses(list);
+      if (list.length > 0 && !studioCourseId) {
+        setStudioCourseId(list[0].id);
+      }
+    } catch {
+      setExistingCourses([]);
+    }
+  };
+
+  useEffect(() => {
+    void loadStudioCourses();
+  }, []);
+
+  useEffect(() => {
+    if (!activeTenant?.settings) return;
+    if (!editingCourseId && !editingDraftId) {
+      if (typeof activeTenant.settings.defaultPassingPct === 'number') {
+        setPassingGrade(activeTenant.settings.defaultPassingPct);
+        setStandalonePassing(activeTenant.settings.defaultPassingPct);
+      }
+      if (typeof activeTenant.settings.maxExamAttempts === 'number') {
+        setStandaloneMaxAttempts(activeTenant.settings.maxExamAttempts);
+      }
+    }
+  }, [activeTenant?.id, activeTenant?.settings?.defaultPassingPct, activeTenant?.settings?.maxExamAttempts, editingCourseId, editingDraftId]);
 
   const handleAddModule = () => {
     setModules([

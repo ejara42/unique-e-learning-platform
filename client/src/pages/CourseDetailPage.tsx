@@ -21,7 +21,7 @@ import {
   Lock,
   Loader2
 } from 'lucide-react';
-import { Button, Badge, ToastViewport, useToast, ErrorState } from '../components/ui';
+import { Button, Badge, ToastViewport, useToast, ErrorState, AuroraBackground } from '../components/ui';
 
 export const CourseDetailPage: React.FC = () => {
   const { courseId: routeCourseId } = useParams<{ courseId?: string }>();
@@ -276,9 +276,8 @@ export const CourseDetailPage: React.FC = () => {
     <>
       <ToastViewport toast={toast} onDismiss={dismissToast} />
       <div className="bg-background min-h-screen pb-20 text-foreground transition-colors duration-200">
-        {/* Elevated Obsidian-Navy Academic Course Hero */}
-        <section className="relative overflow-hidden bg-mesh-dark text-white border-b border-slate-800/90 py-10 sm:py-14 px-4 sm:px-6">
-          <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern-dark opacity-45 pointer-events-none" />
+        {/* Elevated Obsidian-Navy Academic Course Hero with Aurora Atmosphere */}
+        <AuroraBackground variant="auth" showGrid className="border-b border-slate-800/90 py-10 sm:py-14 px-4 sm:px-6">
           <div className="relative z-10 max-w-[1240px] mx-auto">
             {/* Back Navigation Breadcrumb */}
             <button
@@ -342,7 +341,7 @@ export const CourseDetailPage: React.FC = () => {
               </div>
             </div>
           </div>
-        </section>
+        </AuroraBackground>
 
         {/* Main Body Layout with Responsive Columns */}
         <div className="max-w-[1240px] mx-auto mt-8 px-4 sm:px-6">
@@ -583,7 +582,7 @@ export const CourseDetailPage: React.FC = () => {
                                       </div>
 
                                       <div className="flex items-center gap-3">
-                                        <span className="text-slate-500 text-xs font-medium">
+                                        <span className="text-muted-foreground text-xs font-medium tabular-nums">
                                           {lesson.durationMinutes} min
                                         </span>
 

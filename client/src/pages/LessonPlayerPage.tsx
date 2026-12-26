@@ -30,6 +30,7 @@ import { api, getApiBaseUrl, getSessionToken } from '../api';
 import { AiTutorPanel } from '../components/ai/AiTutorPanel';
 import { ICourse, ILesson } from '../types';
 import { Skeleton } from '../components/ui/Skeleton';
+import { ProgressBar } from '../components/ui';
 import { cn } from '../lib/utils';
 import { isDisallowedPrimaryCourse } from '../lib/courseScope';
 
@@ -814,20 +815,16 @@ export const LessonPlayerPage: React.FC = () => {
           {/* Sticky Syllabus Sidebar */}
           <aside className="space-y-6">
             {/* Progress Card */}
-            <div className="rounded-3xl bg-slate-900/60 border border-slate-800/80 p-6 backdrop-blur-md">
-              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                <span>Course Progress</span>
-                <span className="text-indigo-400">{Math.round(progressPercent)}%</span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden mb-3">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${progressPercent}%` }}
-                  transition={{ duration: 0.8, ease: 'easeOut' }}
-                  className="h-full bg-gradient-to-r from-indigo-500 to-blue-500"
-                />
-              </div>
-              <div className="text-xs text-slate-500">
+            <div className="rounded-3xl bg-slate-900/60 border border-slate-800/80 p-6 backdrop-blur-md space-y-2.5">
+              <ProgressBar
+                value={progressPercent}
+                label="Course Progress"
+                showValue
+                size="md"
+                tone="gradient"
+                className="[&_span]:text-slate-300"
+              />
+              <div className="text-xs text-slate-400">
                 {completedCount} of {lessons.length} lessons completed
               </div>
             </div>

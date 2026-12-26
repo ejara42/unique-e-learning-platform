@@ -21,7 +21,7 @@ import {
   Sparkles,
   Globe2,
 } from 'lucide-react';
-import { Button, AuroraBackground, ScrollReveal } from '../components/ui';
+import { Button, AuroraBackground, ScrollReveal, StaggerReveal, StaggerItem } from '../components/ui';
 import { CourseCatalog } from '../components/catalog/CourseCatalog';
 import { cn } from '../lib/utils';
 
@@ -86,7 +86,7 @@ export const LandingPage: React.FC = () => {
       label: 'High Schools & Secondary',
       subtext: 'Grades 9-12 standardized curriculum, live virtual classrooms, and accredited assessments',
       accent: 'from-blue-600 to-sky-500',
-      iconBg: 'bg-blue-50 text-blue-700 border-blue-200/70',
+      iconBg: 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-sky-300 border-blue-200/70 dark:border-blue-500/30',
       icon: <School size={20} />,
     },
     {
@@ -94,7 +94,7 @@ export const LandingPage: React.FC = () => {
       label: 'Universities & Colleges',
       subtext: 'Accredited undergraduate and graduate degree coursework with strict multi-tenant isolation',
       accent: 'from-indigo-600 to-violet-600',
-      iconBg: 'bg-indigo-50 text-indigo-700 border-indigo-200/70',
+      iconBg: 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200/70 dark:border-indigo-500/30',
       icon: <GraduationCap size={20} />,
     },
     {
@@ -102,7 +102,7 @@ export const LandingPage: React.FC = () => {
       label: 'TVET & Technical Institutes',
       subtext: 'Vocational certifications, hands-on lab modules, and industry career pathways',
       accent: 'from-emerald-600 to-teal-500',
-      iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
+      iconBg: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-500/30',
       icon: <Briefcase size={20} />,
     },
     {
@@ -110,7 +110,7 @@ export const LandingPage: React.FC = () => {
       label: 'Independent Scholars',
       subtext: 'Self-paced professional courses, open syllabus access, and verified credentials',
       accent: 'from-amber-500 to-orange-500',
-      iconBg: 'bg-amber-50 text-amber-700 border-amber-200/70',
+      iconBg: 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200/70 dark:border-amber-500/30',
       icon: <UserCheck size={20} />,
     },
   ];
@@ -125,7 +125,7 @@ export const LandingPage: React.FC = () => {
       ctaLabel: 'Onboard Your Institution',
       onAction: () => setCurrentPage('institution-register'),
       icon: <Building2 size={20} />,
-      color: 'text-blue-600 bg-blue-50 border-blue-200/80',
+      color: 'text-blue-600 dark:text-sky-300 bg-blue-50 dark:bg-blue-500/15 border-blue-200/80 dark:border-blue-500/30',
     },
     {
       step: '02',
@@ -136,7 +136,7 @@ export const LandingPage: React.FC = () => {
       ctaLabel: 'Explore Curricula',
       onAction: scrollToCatalog,
       icon: <Layers size={20} />,
-      color: 'text-indigo-600 bg-indigo-50 border-indigo-200/80',
+      color: 'text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 border-indigo-200/80 dark:border-indigo-500/30',
     },
     {
       step: '03',
@@ -147,7 +147,7 @@ export const LandingPage: React.FC = () => {
       ctaLabel: 'Browse Live-Ready Courses',
       onAction: scrollToCatalog,
       icon: <Video size={20} />,
-      color: 'text-emerald-600 bg-emerald-50 border-emerald-200/80',
+      color: 'text-emerald-600 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200/80 dark:border-emerald-500/30',
     },
     {
       step: '04',
@@ -158,7 +158,7 @@ export const LandingPage: React.FC = () => {
       ctaLabel: 'Verify a Certificate',
       onAction: () => openVerification(''),
       icon: <Award size={20} />,
-      color: 'text-amber-600 bg-amber-50 border-amber-200/80',
+      color: 'text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border-amber-200/80 dark:border-amber-500/30',
     },
   ];
 
@@ -410,60 +410,96 @@ export const LandingPage: React.FC = () => {
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            <StaggerReveal className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
               {audienceCategories.map((cat) => {
                 const isActive = activeAudience === cat.id;
                 return (
-                  <div
-                    key={cat.id}
-                    onClick={() => {
-                      const next = isActive ? 'All' : cat.id;
-                      setActiveAudience(next);
-                    }}
-                    tabIndex={0}
-                    role="button"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setActiveAudience(isActive ? 'All' : cat.id);
-                      }
-                    }}
-                    className={cn(
-                      'relative overflow-hidden bg-card rounded-2xl p-5 border ring-1 flex flex-col justify-between cursor-pointer card-hover-lift outline-none focus-visible:ring-2 focus-visible:ring-blue-600',
-                      isActive
-                        ? 'border-blue-600 ring-blue-600/20 shadow-elevated bg-blue-50/20 dark:bg-blue-500/10'
-                        : 'border-border ring-slate-900/[0.03] dark:ring-white/[0.04] shadow-xs hover:border-blue-300/80 dark:hover:border-sky-500/40'
-                    )}
-                  >
-                    <div>
-                      <div
-                        className={cn(
-                          'w-10 h-10 rounded-xl border flex items-center justify-center mb-4 transition-colors',
-                          isActive ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : cat.iconBg
-                        )}
-                      >
-                        {cat.icon}
-                      </div>
-                      <div className="font-bold text-sm sm:text-base text-foreground tracking-tight mb-1.5">
-                        {cat.label}
-                      </div>
-                      <div className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                        {cat.subtext}
-                      </div>
-                    </div>
-
+                  <StaggerItem key={cat.id} className="h-full">
                     <div
+                      onClick={() => {
+                        const next = isActive ? 'All' : cat.id;
+                        setActiveAudience(next);
+                      }}
+                      tabIndex={0}
+                      role="button"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setActiveAudience(isActive ? 'All' : cat.id);
+                        }
+                      }}
                       className={cn(
-                        'mt-5 pt-3.5 border-t border-border flex items-center justify-between text-xs font-semibold',
-                        isActive ? 'text-blue-700 dark:text-sky-400 font-bold' : 'text-muted-foreground'
+                        'relative overflow-hidden h-full bg-card rounded-2xl p-5 border ring-1 flex flex-col justify-between cursor-pointer card-hover-lift outline-none focus-visible:ring-2 focus-visible:ring-blue-600',
+                        isActive
+                          ? 'border-blue-600 ring-blue-600/20 shadow-elevated bg-blue-50/20 dark:bg-blue-500/10'
+                          : 'border-border ring-slate-900/[0.03] dark:ring-white/[0.04] shadow-xs hover:border-blue-300/80 dark:hover:border-sky-500/40'
                       )}
                     >
-                      <span>{isActive ? 'Filtered View Active' : 'Filter by this tier'}</span>
-                      <ChevronRight size={15} className={cn('transition-transform', isActive && 'translate-x-0.5')} />
+                      <div className={cn('absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r opacity-85', cat.accent)} />
+                      <div>
+                        <div
+                          className={cn(
+                            'w-10 h-10 rounded-xl border flex items-center justify-center mb-4 transition-colors',
+                            isActive ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : cat.iconBg
+                          )}
+                        >
+                          {cat.icon}
+                        </div>
+                        <div className="font-bold text-sm sm:text-base text-foreground tracking-tight mb-1.5">
+                          {cat.label}
+                        </div>
+                        <div className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                          {cat.subtext}
+                        </div>
+                      </div>
+
+                      <div
+                        className={cn(
+                          'mt-5 pt-3.5 border-t border-border flex items-center justify-between text-xs font-semibold',
+                          isActive ? 'text-blue-700 dark:text-sky-400 font-bold' : 'text-muted-foreground'
+                        )}
+                      >
+                        <span>{isActive ? 'Filtered View Active' : 'Filter by this tier'}</span>
+                        <ChevronRight size={15} className={cn('transition-transform', isActive && 'translate-x-0.5')} />
+                      </div>
                     </div>
-                  </div>
+                  </StaggerItem>
                 );
               })}
+            </StaggerReveal>
+
+            {/* Why Choose Us / Platform Assurance Strip */}
+            <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                {
+                  title: 'Multi-Tenant Campus Isolation',
+                  detail: 'Dedicated institution branding, custom subdomains, signatory seals, and scoped role governance.',
+                  icon: <Building2 size={18} className="text-blue-600 dark:text-sky-400" />,
+                },
+                {
+                  title: 'Proctored Assessment Integrity',
+                  detail: 'Anti-cheating telemetry, timed exams, manual essay rubrics, and mandatory chapter progression gates.',
+                  icon: <ShieldCheck size={18} className="text-indigo-600 dark:text-indigo-400" />,
+                },
+                {
+                  title: 'Public SHA-256 Credential Ledger',
+                  detail: 'Instant PDF diploma downloads and QR-verified certificates trusted by universities and employers.',
+                  icon: <Award size={18} className="text-teal-600 dark:text-teal-400" />,
+                },
+              ].map((pillar) => (
+                <div
+                  key={pillar.title}
+                  className="rounded-2xl bg-surface-subtle/80 dark:bg-slate-900/70 border border-border px-5 py-4 flex items-start gap-3.5"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center shrink-0 shadow-xs">
+                    {pillar.icon}
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-foreground">{pillar.title}</div>
+                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed m-0">{pillar.detail}</p>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -603,80 +639,81 @@ export const LandingPage: React.FC = () => {
             </div>
 
             {tenants.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <StaggerReveal className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {tenants.slice(0, 4).map((tenant) => (
-                  <div
-                    key={tenant.id}
-                    className="bg-card rounded-2xl border border-border p-5 flex flex-col justify-between shadow-soft card-hover-lift hover:border-blue-300/80 dark:hover:border-sky-500/40"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-3.5">
-                        {tenant.branding?.logoUrl ? (
-                          <img
-                            src={tenant.branding.logoUrl}
-                            alt={`${tenant.name} logo`}
-                            className="w-10 h-10 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shadow-xs"
-                          />
-                        ) : (
-                          <div
-                            className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-extrabold text-sm shadow-xs"
-                            style={{
-                              background: tenant.branding?.primaryColor
-                                ? `linear-gradient(135deg, ${tenant.branding.primaryColor}, ${tenant.branding.secondaryColor || '#0F172A'})`
-                                : 'linear-gradient(135deg, #0F172A, #1E3A8A)',
-                            }}
-                          >
-                            {tenant.name.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
-                        <span
-                          className={cn(
-                            'px-2.5 py-0.5 rounded-full text-[11px] font-bold border',
-                            tenant.status === 'VERIFIED'
-                              ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
-                              : 'bg-muted text-muted-foreground border-border'
+                  <StaggerItem key={tenant.id} className="h-full">
+                    <div
+                      className="h-full bg-card rounded-2xl border border-border p-5 flex flex-col justify-between shadow-soft card-hover-lift hover:border-blue-300/80 dark:hover:border-sky-500/40"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-3.5">
+                          {tenant.branding?.logoUrl ? (
+                            <img
+                              src={tenant.branding.logoUrl}
+                              alt={`${tenant.name} logo`}
+                              className="w-10 h-10 rounded-xl object-contain bg-white border border-border p-0.5 shadow-xs"
+                            />
+                          ) : (
+                            <div
+                              className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-extrabold text-sm shadow-xs"
+                              style={{
+                                background: tenant.branding?.primaryColor
+                                  ? `linear-gradient(135deg, ${tenant.branding.primaryColor}, ${tenant.branding.secondaryColor || '#0F172A'})`
+                                  : 'linear-gradient(135deg, #0F172A, #1E3A8A)',
+                              }}
+                            >
+                              {tenant.name.slice(0, 2).toUpperCase()}
+                            </div>
                           )}
+                          <span
+                            className={cn(
+                              'px-2.5 py-0.5 rounded-full text-[11px] font-bold border',
+                              tenant.status === 'VERIFIED'
+                                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                                : 'bg-muted text-muted-foreground border-border'
+                            )}
+                          >
+                            {tenant.status === 'VERIFIED' ? 'Ministry Accredited' : tenant.status}
+                          </span>
+                        </div>
+
+                        <h3 className="text-sm sm:text-base font-extrabold text-foreground mb-1 line-clamp-1">
+                          {tenant.name}
+                        </h3>
+                        <div className="text-xs text-muted-foreground font-medium mb-3.5">
+                          {tenant.type || 'Higher Education Institution'}
+                        </div>
+
+                        <div className="text-xs text-muted-foreground flex flex-col gap-1.5 bg-surface-subtle rounded-xl p-3 border border-border">
+                          <div className="truncate">
+                            <strong className="text-foreground">Domain:</strong>{' '}
+                            {tenant.domains?.[0] || `${tenant.slug}.edusphere.io`}
+                          </div>
+                          <div className="truncate">
+                            <strong className="text-foreground">Contact:</strong> {tenant.contactEmail}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
+                        <span className="font-medium">Dedicated Tenant</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (typeof refreshTenantPortal === 'function') {
+                              void refreshTenantPortal(tenant.slug || tenant.id);
+                            }
+                            scrollToCatalog();
+                          }}
+                          className="text-blue-700 dark:text-sky-400 hover:text-blue-800 dark:hover:text-sky-300 font-bold bg-transparent border-0 p-0 cursor-pointer"
                         >
-                          {tenant.status === 'VERIFIED' ? 'Ministry Accredited' : tenant.status}
-                        </span>
-                      </div>
-
-                      <h3 className="text-sm sm:text-base font-extrabold text-foreground mb-1 line-clamp-1">
-                        {tenant.name}
-                      </h3>
-                      <div className="text-xs text-muted-foreground font-medium mb-3.5">
-                        {tenant.type || 'Higher Education Institution'}
-                      </div>
-
-                      <div className="text-xs text-muted-foreground flex flex-col gap-1.5 bg-surface-subtle rounded-xl p-3 border border-border">
-                        <div className="truncate">
-                          <strong className="text-foreground">Domain:</strong>{' '}
-                          {tenant.domains?.[0] || `${tenant.slug}.edusphere.io`}
-                        </div>
-                        <div className="truncate">
-                          <strong className="text-foreground">Contact:</strong> {tenant.contactEmail}
-                        </div>
+                          Open Portal →
+                        </button>
                       </div>
                     </div>
-
-                    <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-                      <span className="font-medium">Dedicated Tenant</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (typeof refreshTenantPortal === 'function') {
-                            void refreshTenantPortal(tenant.slug || tenant.id);
-                          }
-                          scrollToCatalog();
-                        }}
-                        className="text-blue-700 dark:text-sky-400 hover:text-blue-800 dark:hover:text-sky-300 font-bold bg-transparent border-0 p-0 cursor-pointer"
-                      >
-                        Open Portal →
-                      </button>
-                    </div>
-                  </div>
+                  </StaggerItem>
                 ))}
-              </div>
+              </StaggerReveal>
             ) : (
               <div className="bg-card rounded-2xl border border-border p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-soft">
                 <div className="flex items-center gap-4">

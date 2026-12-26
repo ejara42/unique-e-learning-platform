@@ -22,7 +22,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { UserRole } from '../types';
-import { Button, Input, Select, ThemeToggle, AuroraBackground } from '../components/ui';
+import { Button, Input, Select, ThemeToggle, AuroraBackground, ProgressBar } from '../components/ui';
 
 interface AuthPageProps {
   initialMode?: 'signin' | 'signup';
@@ -396,9 +396,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
           {successMsg && (
             <div
               role="status"
-              className="mb-5 p-3.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2.5"
+              className="mb-5 p-3.5 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2.5"
             >
-              <CheckCircle size={18} className="text-emerald-600 flex-shrink-0" />
+              <CheckCircle size={18} className="text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
               <span>{successMsg}</span>
             </div>
           )}
@@ -407,7 +407,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
           {errorMsg && (
             <div
               role="alert"
-              className="mb-5 p-3.5 bg-red-50 text-red-800 border border-red-200 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2.5"
+              className="mb-5 p-3.5 bg-red-50 dark:bg-red-500/15 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-500/30 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2.5"
             >
               <span>{errorMsg}</span>
             </div>
@@ -445,7 +445,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                     setErrorMsg('');
                     setSuccessMsg('');
                   }}
-                  className="text-blue-600 hover:text-blue-700 font-bold focus:outline-none"
+                  className="text-blue-600 dark:text-sky-400 hover:text-blue-700 font-bold focus:outline-none cursor-pointer"
                 >
                   Have a recovery code? Enter token →
                 </button>
@@ -456,7 +456,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                     setErrorMsg('');
                     setSuccessMsg('');
                   }}
-                  className="text-slate-500 hover:text-slate-700 font-semibold focus:outline-none"
+                  className="text-muted-foreground hover:text-foreground font-semibold focus:outline-none cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -490,7 +490,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                     onClick={() => setShowNewPassword(!showNewPassword)}
                     aria-label={showNewPassword ? 'Hide password' : 'Show password'}
                     title={showNewPassword ? 'Hide password' : 'Show password'}
-                    className="text-slate-400 hover:text-slate-600 focus:outline-none p-1"
+                    className="text-muted-foreground hover:text-foreground focus:outline-none p-1 cursor-pointer"
                   >
                     {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -500,6 +500,42 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 inputSize="md"
                 required
               />
+
+              {newPassword.length > 0 && (() => {
+                const checks = [
+                  { ok: newPassword.length >= 8, label: '8+ chars' },
+                  { ok: /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword), label: 'Upper & lower' },
+                  { ok: /[0-9]/.test(newPassword), label: 'Number' },
+                  { ok: /[^A-Za-z0-9]/.test(newPassword), label: 'Symbol' },
+                ];
+                const score = checks.filter((c) => c.ok).length;
+                return (
+                  <div className="rounded-xl bg-surface-subtle border border-border p-3 space-y-2">
+                    <ProgressBar
+                      value={score}
+                      max={4}
+                      label="Password Strength"
+                      showValue
+                      size="sm"
+                      tone={score === 4 ? 'emerald' : score >= 2 ? 'amber' : 'primary'}
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {checks.map((c) => (
+                        <span
+                          key={c.label}
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${
+                            c.ok
+                              ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                              : 'bg-card text-muted-foreground border-border'
+                          }`}
+                        >
+                          {c.ok ? '✓ ' : ''}{c.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <Input
                 label="Confirm New Password *"
@@ -514,7 +550,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                     title={showConfirmPassword ? 'Hide password' : 'Show password'}
-                    className="text-slate-400 hover:text-slate-600 focus:outline-none p-1"
+                    className="text-muted-foreground hover:text-foreground focus:outline-none p-1 cursor-pointer"
                   >
                     {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -543,7 +579,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                     setErrorMsg('');
                     setSuccessMsg('');
                   }}
-                  className="text-xs font-bold text-blue-600 hover:text-blue-700 focus:outline-none"
+                  className="text-xs font-bold text-blue-600 dark:text-sky-400 hover:text-blue-700 focus:outline-none cursor-pointer"
                 >
                   Back to Sign In
                 </button>
@@ -578,7 +614,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                     onClick={() => setShowSignInPassword(!showSignInPassword)}
                     aria-label={showSignInPassword ? 'Hide password' : 'Show password'}
                     title={showSignInPassword ? 'Hide password' : 'Show password'}
-                    className="text-slate-400 hover:text-slate-600 focus:outline-none p-1"
+                    className="text-muted-foreground hover:text-foreground focus:outline-none p-1 cursor-pointer"
                   >
                     {showSignInPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -680,7 +716,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                     onClick={() => setShowSignUpPassword(!showSignUpPassword)}
                     aria-label={showSignUpPassword ? 'Hide password' : 'Show password'}
                     title={showSignUpPassword ? 'Hide password' : 'Show password'}
-                    className="text-slate-400 hover:text-slate-600 focus:outline-none p-1"
+                    className="text-muted-foreground hover:text-foreground focus:outline-none p-1 cursor-pointer"
                   >
                     {showSignUpPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -691,6 +727,42 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 inputSize="md"
                 required
               />
+
+              {signUpPassword.length > 0 && (() => {
+                const checks = [
+                  { ok: signUpPassword.length >= 8, label: '8+ chars' },
+                  { ok: /[a-z]/.test(signUpPassword) && /[A-Z]/.test(signUpPassword), label: 'Upper & lower' },
+                  { ok: /[0-9]/.test(signUpPassword), label: 'Number' },
+                  { ok: /[^A-Za-z0-9]/.test(signUpPassword), label: 'Symbol' },
+                ];
+                const score = checks.filter((c) => c.ok).length;
+                return (
+                  <div className="rounded-xl bg-surface-subtle border border-border p-3 space-y-2">
+                    <ProgressBar
+                      value={score}
+                      max={4}
+                      label="Password Strength"
+                      showValue
+                      size="sm"
+                      tone={score === 4 ? 'emerald' : score >= 2 ? 'amber' : 'primary'}
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {checks.map((c) => (
+                        <span
+                          key={c.label}
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${
+                            c.ok
+                              ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                              : 'bg-card text-muted-foreground border-border'
+                          }`}
+                        >
+                          {c.ok ? '✓ ' : ''}{c.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Select

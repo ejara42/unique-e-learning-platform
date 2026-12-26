@@ -39,7 +39,7 @@ import {
   ChevronDown,
   X,
 } from 'lucide-react';
-import { Button, Badge, StatCard, ToastViewport, useToast, Breadcrumbs } from '../components/ui';
+import { Button, Badge, StatCard, ToastViewport, useToast, Breadcrumbs, Tabs } from '../components/ui';
 
 export const TeacherCourseStudio: React.FC = () => {
   const { setCurrentPage, openCourse, activeTenant } = useApp();
@@ -782,47 +782,18 @@ export const TeacherCourseStudio: React.FC = () => {
         </div>
 
         {/* Workspace Mode Switcher Tabs */}
-        <div className="flex flex-wrap gap-2.5 mb-6 border-b border-border pb-3.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('creator')}
-            className={cn(
-              'px-4 py-2 rounded-xl text-sm flex items-center gap-2 cursor-pointer transition-all',
-              activeTab === 'creator'
-                ? 'bg-blue-600 text-white font-semibold shadow-xs border border-blue-600'
-                : 'bg-card text-foreground font-semibold border border-border hover:bg-muted shadow-xs'
-            )}
-          >
-            <Plus size={16} />
-            <span>Course Creator Studio</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('my-courses')}
-            className={cn(
-              'px-4 py-2 rounded-xl text-sm flex items-center gap-2 cursor-pointer transition-all tabular-nums',
-              activeTab === 'my-courses'
-                ? 'bg-blue-600 text-white font-semibold shadow-xs border border-blue-600'
-                : 'bg-card text-foreground font-semibold border border-border hover:bg-muted shadow-xs'
-            )}
-          >
-            <Layers size={16} />
-            <span>My Authored Courses ({existingCourses.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('exams')}
-            className={cn(
-              'px-4 py-2 rounded-xl text-sm flex items-center gap-2 cursor-pointer transition-all',
-              activeTab === 'exams'
-                ? 'bg-blue-600 text-white font-semibold shadow-xs border border-blue-600'
-                : 'bg-card text-foreground font-semibold border border-border hover:bg-muted shadow-xs'
-            )}
-          >
-            <ClipboardCheck size={16} />
-            <span>Exams, Quizzes &amp; Certificates</span>
-          </button>
-        </div>
+        <Tabs
+          className="mb-6"
+          variant="line"
+          activeTab={activeTab}
+          onChange={(id) => setActiveTab(id as 'creator' | 'my-courses' | 'exams')}
+          ariaLabel="Course Studio Modes"
+          tabs={[
+            { id: 'creator', label: 'Course Creator Studio', icon: <Plus size={16} /> },
+            { id: 'my-courses', label: 'My Authored Courses', icon: <Layers size={16} />, count: existingCourses.length },
+            { id: 'exams', label: 'Exams, Quizzes & Certificates', icon: <ClipboardCheck size={16} /> },
+          ]}
+        />
 
         {activeTab === 'my-courses' ? (
           <div className="flex flex-col gap-5">
@@ -1248,9 +1219,9 @@ export const TeacherCourseStudio: React.FC = () => {
                 </div>
 
                 {loadingSubmissions ? (
-                  <p className="text-sm text-slate-500 py-4">Loading learner submissions...</p>
+                  <p className="text-sm text-muted-foreground py-4">Loading learner submissions...</p>
                 ) : submissions.length === 0 ? (
-                  <div className="bg-slate-50 rounded-xl p-6 text-center text-sm text-slate-500">
+                  <div className="bg-surface-subtle rounded-xl p-6 text-center text-sm text-muted-foreground border border-dashed border-border">
                     No learners have submitted this exam or quiz yet.
                   </div>
                 ) : (
@@ -1260,11 +1231,11 @@ export const TeacherCourseStudio: React.FC = () => {
                       return (
                         <div
                           key={sub.id}
-                          className="border border-slate-200 rounded-xl p-4 bg-slate-50/70 flex flex-col gap-3"
+                          className="border border-border rounded-xl p-4 bg-surface-subtle/70 flex flex-col gap-3"
                         >
                           <div className="flex items-center justify-between flex-wrap gap-2">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-bold text-sm text-slate-950">
+                              <span className="font-bold text-sm text-foreground">
                                 Learner ID: {sub.learnerId}
                               </span>
                               <Badge variant={sub.passed ? 'verified' : 'pending'} size="sm">
@@ -1288,28 +1259,28 @@ export const TeacherCourseStudio: React.FC = () => {
                               return (
                                 <div
                                   key={q.id}
-                                  className="bg-white border border-slate-200 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                  className="bg-card border border-border rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                                 >
                                   <div className="flex-1 min-w-0">
-                                    <div className="text-xs font-bold text-slate-900 mb-0.5">
+                                    <div className="text-xs font-bold text-foreground mb-0.5">
                                       Q{qIdx + 1} ({q.type}): {q.prompt}
                                     </div>
-                                    <div className="text-xs text-slate-600">
-                                      <span className="font-semibold text-slate-500">Response: </span>
+                                    <div className="text-xs text-muted-foreground">
+                                      <span className="font-semibold">Response: </span>
                                       {q.type === 'ESSAY' ? (
-                                        <span className="text-slate-900">{written || 'No written answer submitted'}</span>
+                                        <span className="text-foreground">{written || 'No written answer submitted'}</span>
                                       ) : chosenIdx !== undefined ? (
-                                        <span className="text-slate-900">
+                                        <span className="text-foreground">
                                           {String.fromCharCode(65 + chosenIdx)}. {q.options?.[chosenIdx] || ''}
                                         </span>
                                       ) : (
-                                        <span className="italic text-slate-400">Skipped</span>
+                                        <span className="italic text-muted-foreground">Skipped</span>
                                       )}
                                     </div>
                                   </div>
 
                                   <div className="flex items-center gap-1.5 shrink-0">
-                                    <label className="text-[11px] font-bold text-slate-600">
+                                    <label className="text-[11px] font-bold text-muted-foreground">
                                       Points (max {q.points}):
                                     </label>
                                     <input
@@ -1327,7 +1298,7 @@ export const TeacherCourseStudio: React.FC = () => {
                                           },
                                         }));
                                       }}
-                                      className="w-16 h-8 px-2 rounded-lg border border-slate-300 text-xs font-bold text-center bg-white"
+                                      className="w-16 h-8 px-2 rounded-lg border border-input text-xs font-bold text-center bg-surface text-foreground"
                                     />
                                   </div>
                                 </div>
@@ -1337,7 +1308,7 @@ export const TeacherCourseStudio: React.FC = () => {
 
                           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2">
                             <div className="flex-1 flex items-center gap-2">
-                              <MessageSquare size={15} className="text-slate-400 shrink-0" />
+                              <MessageSquare size={15} className="text-muted-foreground shrink-0" />
                               <input
                                 type="text"
                                 value={gradeFeedback[sub.id] || ''}
@@ -1345,7 +1316,7 @@ export const TeacherCourseStudio: React.FC = () => {
                                   setGradeFeedback((prev) => ({ ...prev, [sub.id]: e.target.value }))
                                 }
                                 placeholder="Overall instructor feedback (optional)..."
-                                className="flex-1 h-9 px-3 rounded-xl border border-slate-300 bg-white text-xs text-slate-900"
+                                className="flex-1 h-9 px-3 rounded-xl border border-input bg-surface text-xs text-foreground placeholder:text-muted-foreground"
                               />
                             </div>
                             <Button
@@ -1368,13 +1339,13 @@ export const TeacherCourseStudio: React.FC = () => {
             )}
 
             {/* Prepare / Import Standalone Exam or Quiz */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-xs">
+            <div className="bg-card border border-border rounded-2xl p-6 sm:p-7 shadow-xs">
               <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
                 <div>
-                  <h3 className="text-lg font-extrabold text-slate-950 m-0">
+                  <h3 className="text-lg font-extrabold text-foreground m-0">
                     Prepare New Exam, Quiz or Certificate Assessment
                   </h3>
-                  <p className="text-xs text-slate-500 mt-1 mb-0">
+                  <p className="text-xs text-muted-foreground mt-1 mb-0">
                     Author from scratch or import an exam from JSON, CSV, plain text, public URL, or another course.
                   </p>
                 </div>
@@ -1423,7 +1394,7 @@ export const TeacherCourseStudio: React.FC = () => {
                 onNotify={(t, d, tone) => showToast({ title: t, description: d, tone })}
               />
 
-              <div className="flex flex-wrap justify-end gap-2.5 pt-5 mt-5 border-t border-slate-100">
+              <div className="flex flex-wrap justify-end gap-2.5 pt-5 mt-5 border-t border-border">
                 <Button
                   type="button"
                   variant="secondary"
@@ -1691,9 +1662,9 @@ export const TeacherCourseStudio: React.FC = () => {
                           <img
                             src={thumbnailUrl}
                             alt="Course cover preview"
-                            className="w-12 h-9 rounded-lg object-cover border border-slate-200 shrink-0"
+                            className="w-12 h-9 rounded-lg object-cover border border-border shrink-0"
                           />
-                          <span className="text-xs text-slate-500 truncate max-w-[260px]">
+                          <span className="text-xs text-muted-foreground truncate max-w-[260px]">
                             {thumbnailUrl}
                           </span>
                         </div>
@@ -1701,7 +1672,7 @@ export const TeacherCourseStudio: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex justify-end gap-3 mt-3 pt-4 border-t border-slate-100">
+                  <div className="flex justify-end gap-3 mt-3 pt-4 border-t border-border">
                     <Button
                       type="button"
                       variant="secondary"
@@ -1759,7 +1730,7 @@ export const TeacherCourseStudio: React.FC = () => {
                       {/* Module Title Bar */}
                       <div className="flex justify-between items-center mb-3.5 flex-wrap gap-3">
                         <div className="flex items-center gap-2.5 flex-1 min-w-[200px]">
-                          <span className="font-bold text-xs text-slate-900 bg-white border border-slate-200 px-2 py-1 rounded-md shrink-0">
+                          <span className="font-bold text-xs text-foreground bg-card border border-border px-2 py-1 rounded-md shrink-0">
                             M{mIdx + 1}
                           </span>
                           <input
@@ -1771,7 +1742,7 @@ export const TeacherCourseStudio: React.FC = () => {
                               updated[mIdx].title = e.target.value;
                               setModules(updated);
                             }}
-                            className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                            className="w-full h-9 px-3 rounded-lg border border-input bg-card text-sm font-semibold text-foreground outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-muted-foreground"
                           />
                         </div>
 
@@ -1796,7 +1767,7 @@ export const TeacherCourseStudio: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handleRemoveModule(mIdx)}
-                              className="bg-transparent border-0 text-red-600 hover:bg-red-50 rounded-lg p-1.5 cursor-pointer transition-colors"
+                              className="bg-transparent border-0 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-lg p-1.5 cursor-pointer transition-colors"
                               title="Delete module"
                             >
                               <Trash2 size={16} />
@@ -1806,9 +1777,9 @@ export const TeacherCourseStudio: React.FC = () => {
                       </div>
 
                       {/* Chapter Description, Objectives & Estimated Time (Feature 7) */}
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-3.5 bg-white border border-slate-200 rounded-xl p-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-3.5 bg-card border border-border rounded-xl p-3">
                         <div className="sm:col-span-3">
-                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                          <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                             Chapter Description
                           </label>
                           <textarea
@@ -1820,15 +1791,15 @@ export const TeacherCourseStudio: React.FC = () => {
                               updated[mIdx].description = e.target.value;
                               setModules(updated);
                             }}
-                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 outline-none focus:border-blue-600 resize-y"
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-input bg-surface text-xs sm:text-sm text-foreground outline-none focus:border-blue-600 resize-y placeholder:text-muted-foreground"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                          <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                             Estimated Time (min)
                           </label>
                           <div className="flex items-center gap-1.5">
-                            <Clock size={14} className="text-slate-400 shrink-0" />
+                            <Clock size={14} className="text-muted-foreground shrink-0" />
                             <input
                               type="number"
                               min={5}
@@ -1839,15 +1810,15 @@ export const TeacherCourseStudio: React.FC = () => {
                                 updated[mIdx].estimatedMinutes = Math.max(1, parseInt(e.target.value, 10) || 15);
                                 setModules(updated);
                               }}
-                              className="w-full h-9 px-2.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-900 outline-none focus:border-blue-600"
+                              className="w-full h-9 px-2.5 rounded-lg border border-input bg-surface text-xs font-semibold text-foreground outline-none focus:border-blue-600"
                             />
                           </div>
                         </div>
 
-                        <div className="sm:col-span-4 border-t border-slate-100 pt-2.5">
+                        <div className="sm:col-span-4 border-t border-border pt-2.5">
                           <div className="flex items-center justify-between gap-2 mb-2">
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                              <Target size={12} className="text-indigo-600" />
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                              <Target size={12} className="text-indigo-600 dark:text-indigo-400" />
                               Learning Objectives (Measurable Outcomes)
                             </span>
                             <button
@@ -1857,7 +1828,7 @@ export const TeacherCourseStudio: React.FC = () => {
                                 updated[mIdx].learningObjectives = [...(updated[mIdx].learningObjectives || []), ''];
                                 setModules(updated);
                               }}
-                              className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 dark:text-sky-300 hover:text-blue-800 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 border border-blue-200 dark:border-blue-500/30 px-2.5 py-1 rounded-lg cursor-pointer transition-colors"
                             >
                               <Plus size={12} /> Add Objective
                             </button>
@@ -1865,7 +1836,7 @@ export const TeacherCourseStudio: React.FC = () => {
                           <div className="flex flex-col gap-1.5">
                             {(mod.learningObjectives || []).map((obj, oIdx) => (
                               <div key={oIdx} className="flex items-center gap-1.5">
-                                <span className="text-[11px] font-bold text-slate-400 w-5 text-center">{oIdx + 1}.</span>
+                                <span className="text-[11px] font-bold text-muted-foreground w-5 text-center">{oIdx + 1}.</span>
                                 <input
                                   type="text"
                                   value={obj}
@@ -1877,7 +1848,7 @@ export const TeacherCourseStudio: React.FC = () => {
                                     updated[mIdx].learningObjectives = list;
                                     setModules(updated);
                                   }}
-                                  className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 outline-none focus:border-blue-600"
+                                  className="flex-1 h-8 px-2.5 rounded-lg border border-input bg-surface text-xs text-foreground outline-none focus:border-blue-600 placeholder:text-muted-foreground"
                                 />
                                 <button
                                   type="button"
@@ -1889,7 +1860,7 @@ export const TeacherCourseStudio: React.FC = () => {
                                     updated[mIdx].learningObjectives = list;
                                     setModules(updated);
                                   }}
-                                  className="p-1 rounded border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-35 cursor-pointer bg-white"
+                                  className="p-1 rounded border border-border text-muted-foreground hover:bg-muted disabled:opacity-35 cursor-pointer bg-surface"
                                   title="Move up"
                                 >
                                   <ChevronUp size={13} />
@@ -1904,7 +1875,7 @@ export const TeacherCourseStudio: React.FC = () => {
                                     updated[mIdx].learningObjectives = list;
                                     setModules(updated);
                                   }}
-                                  className="p-1 rounded border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-35 cursor-pointer bg-white"
+                                  className="p-1 rounded border border-border text-muted-foreground hover:bg-muted disabled:opacity-35 cursor-pointer bg-surface"
                                   title="Move down"
                                 >
                                   <ChevronDown size={13} />
@@ -1916,7 +1887,7 @@ export const TeacherCourseStudio: React.FC = () => {
                                     updated[mIdx].learningObjectives = (updated[mIdx].learningObjectives || []).filter((_, i) => i !== oIdx);
                                     setModules(updated);
                                   }}
-                                  className="p-1 rounded border border-slate-200 text-red-500 hover:bg-red-50 cursor-pointer bg-white"
+                                  className="p-1 rounded border border-border text-red-500 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer bg-surface"
                                   title="Delete objective"
                                 >
                                   <X size={13} />
@@ -1928,20 +1899,20 @@ export const TeacherCourseStudio: React.FC = () => {
                       </div>
 
                       {previewingModuleIdx === mIdx && (
-                        <div className="mb-3.5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5 text-xs">
+                        <div className="mb-3.5 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-500/15 p-3.5 text-xs">
                           <div className="flex items-center justify-between gap-2 mb-1.5">
-                            <span className="font-extrabold text-indigo-950">
+                            <span className="font-extrabold text-indigo-950 dark:text-indigo-200">
                               Student Chapter Preview: {mod.title || `Module ${mIdx + 1}`}
                             </span>
                             <Badge variant="primary" size="sm">
                               ~{mod.estimatedMinutes ?? 30} min
                             </Badge>
                           </div>
-                          <p className="text-slate-700 mb-2 leading-relaxed">
+                          <p className="text-foreground/85 mb-2 leading-relaxed">
                             {mod.description?.trim() || 'No chapter description provided yet.'}
                           </p>
                           {(mod.learningObjectives || []).filter((o) => o.trim()).length > 0 && (
-                            <ul className="m-0 pl-4 list-disc text-slate-800 space-y-1">
+                            <ul className="m-0 pl-4 list-disc text-foreground/90 space-y-1">
                               {(mod.learningObjectives || [])
                                 .filter((o) => o.trim())
                                 .map((o, i) => (
@@ -1957,9 +1928,9 @@ export const TeacherCourseStudio: React.FC = () => {
                         {mod.lessons.map((lesson, lIdx) => (
                           <div
                             key={lIdx}
-                            className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 bg-white px-3 py-2 rounded-lg border border-slate-200"
+                            className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 bg-card px-3 py-2 rounded-lg border border-border"
                           >
-                            <Video size={15} className="text-blue-700 shrink-0" />
+                            <Video size={15} className="text-blue-700 dark:text-sky-400 shrink-0" />
                             <input
                               type="text"
                               value={lesson.title}
@@ -1969,7 +1940,7 @@ export const TeacherCourseStudio: React.FC = () => {
                                 updated[mIdx].lessons[lIdx].title = e.target.value;
                                 setModules(updated);
                               }}
-                              className="flex-1 min-w-[160px] h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 outline-none focus:border-blue-600"
+                              className="flex-1 min-w-[160px] h-8 px-2.5 rounded-lg border border-input bg-surface text-xs sm:text-sm text-foreground outline-none focus:border-blue-600 placeholder:text-muted-foreground"
                             />
                             <div className="flex items-center gap-1">
                               <input
@@ -1981,9 +1952,9 @@ export const TeacherCourseStudio: React.FC = () => {
                                   updated[mIdx].lessons[lIdx].duration = parseInt(e.target.value, 10) || 15;
                                   setModules(updated);
                                 }}
-                                className="w-14 h-8 px-1.5 rounded-lg border border-slate-200 text-xs text-center font-semibold outline-none focus:border-blue-600"
+                                className="w-14 h-8 px-1.5 rounded-lg border border-input bg-surface text-xs text-center font-semibold text-foreground outline-none focus:border-blue-600"
                               />
-                              <span className="text-xs text-slate-500">min</span>
+                              <span className="text-xs text-muted-foreground">min</span>
                             </div>
 
                             {/* Video / Document / Image Upload Button */}
@@ -1992,8 +1963,8 @@ export const TeacherCourseStudio: React.FC = () => {
                                 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors',
                                 lesson.uploading ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
                                 lesson.videoUrl
-                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                                  : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-900'
+                                  ? 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+                                  : 'border-border bg-surface-subtle hover:bg-muted text-foreground'
                               )}
                             >
                               <UploadCloud size={13} />
@@ -2066,7 +2037,7 @@ export const TeacherCourseStudio: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="flex justify-between pt-4 border-t border-slate-100">
+                <div className="flex justify-between pt-4 border-t border-border">
                   <Button
                     type="button"
                     variant="secondary"
@@ -2131,7 +2102,7 @@ export const TeacherCourseStudio: React.FC = () => {
                   onNotify={(t, d, tone) => showToast({ title: t, description: d, tone })}
                 />
 
-                <div className="flex justify-between pt-6 mt-6 border-t border-slate-100">
+                <div className="flex justify-between pt-6 mt-6 border-t border-border">
                   <Button
                     type="button"
                     variant="secondary"
@@ -2225,7 +2196,7 @@ export const TeacherCourseStudio: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex justify-between items-center flex-wrap gap-2.5 pt-4 border-t border-slate-100">
+                <div className="flex justify-between items-center flex-wrap gap-2.5 pt-4 border-t border-border">
                   <Button
                     type="button"
                     variant="secondary"

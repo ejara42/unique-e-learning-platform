@@ -25,7 +25,27 @@ import {
   ClipboardCheck,
   Eye,
 } from 'lucide-react';
-import { Button, StatCard, Badge, Modal, Input, EmptyState, DashboardSkeleton, ErrorState, ToastViewport, useToast, Breadcrumbs } from '../components/ui';
+import {
+  Button,
+  StatCard,
+  Badge,
+  Modal,
+  Input,
+  EmptyState,
+  DashboardSkeleton,
+  ErrorState,
+  ToastViewport,
+  useToast,
+  Breadcrumbs,
+  Tabs,
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+  ProgressBar,
+} from '../components/ui';
 
 export const PrincipalConsolePage: React.FC = () => {
   const { currentUser } = useApp();
@@ -305,141 +325,22 @@ export const PrincipalConsolePage: React.FC = () => {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex gap-1 border-b border-border mb-6 overflow-x-auto whitespace-nowrap">
-              <button
-                type="button"
-                onClick={() => setActiveTab('curriculum')}
-                className={cn(
-                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
-                  activeTab === 'curriculum'
-                    ? 'text-blue-700 dark:text-sky-400 font-bold'
-                    : 'text-muted-foreground hover:text-foreground font-semibold'
-                )}
-              >
-                <FileCheck size={16} /> Curriculum Approval ({coursesQueue.length})
-                {activeTab === 'curriculum' && (
-                  <motion.span
-                    layoutId="principal-console-tab"
-                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 rounded-full"
-                  />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('exams')}
-                className={cn(
-                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
-                  activeTab === 'exams'
-                    ? 'text-blue-700 dark:text-sky-400 font-bold'
-                    : 'text-muted-foreground hover:text-foreground font-semibold'
-                )}
-              >
-                <ClipboardCheck size={16} /> Exam Approval Queue ({examQueue.length})
-                {activeTab === 'exams' && (
-                  <motion.span
-                    layoutId="principal-console-tab"
-                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
-                  />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('users')}
-                className={cn(
-                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
-                  activeTab === 'users'
-                    ? 'text-blue-700 dark:text-sky-400 font-bold'
-                    : 'text-muted-foreground hover:text-foreground font-semibold'
-                )}
-              >
-                <Users size={16} /> Users &amp; Enrollments
-                {activeTab === 'users' && (
-                  <motion.span
-                    layoutId="principal-console-tab"
-                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
-                  />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('faculty')}
-                className={cn(
-                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
-                  activeTab === 'faculty'
-                    ? 'text-blue-700 dark:text-sky-400 font-bold'
-                    : 'text-muted-foreground hover:text-foreground font-semibold'
-                )}
-              >
-                <Users size={16} /> Faculty Supervision ({teachers.length})
-                {activeTab === 'faculty' && (
-                  <motion.span
-                    layoutId="principal-console-tab"
-                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
-                  />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('interventions')}
-                className={cn(
-                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
-                  activeTab === 'interventions'
-                    ? 'text-blue-700 dark:text-sky-400 font-bold'
-                    : 'text-muted-foreground hover:text-foreground font-semibold'
-                )}
-              >
-                <AlertTriangle size={16} /> At-Risk Early Warning ({atRiskStudents.length})
-                {activeTab === 'interventions' && (
-                  <motion.span
-                    layoutId="principal-console-tab"
-                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
-                  />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('broadcast')}
-                className={cn(
-                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
-                  activeTab === 'broadcast'
-                    ? 'text-blue-700 dark:text-sky-400 font-bold'
-                    : 'text-muted-foreground hover:text-foreground font-semibold'
-                )}
-              >
-                <Megaphone size={16} /> School Announcements
-                {activeTab === 'broadcast' && (
-                  <motion.span
-                    layoutId="principal-console-tab"
-                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
-                  />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('branding')}
-                className={cn(
-                  'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors',
-                  activeTab === 'branding'
-                    ? 'text-blue-700 dark:text-sky-400 font-bold'
-                    : 'text-muted-foreground hover:text-foreground font-semibold'
-                )}
-              >
-                <Palette size={16} /> Branding & Portal
-                {activeTab === 'branding' && (
-                  <motion.span
-                    layoutId="principal-console-tab"
-                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    className="absolute bottom-0 inset-x-0 h-[2.5px] bg-blue-700 dark:bg-sky-400 rounded-full"
-                  />
-                )}
-              </button>
-            </div>
+            <Tabs
+              className="mb-6"
+              variant="line"
+              activeTab={activeTab}
+              onChange={(id) => setActiveTab(id as any)}
+              ariaLabel="Principal Governance Sections"
+              tabs={[
+                { id: 'curriculum', label: 'Curriculum Approval', icon: <FileCheck size={16} />, count: coursesQueue.length },
+                { id: 'exams', label: 'Exam Approval Queue', icon: <ClipboardCheck size={16} />, count: examQueue.length },
+                { id: 'users', label: 'Users & Enrollments', icon: <Users size={16} /> },
+                { id: 'faculty', label: 'Faculty Supervision', icon: <Users size={16} />, count: teachers.length },
+                { id: 'interventions', label: 'At-Risk Early Warning', icon: <AlertTriangle size={16} />, count: atRiskStudents.length },
+                { id: 'broadcast', label: 'School Announcements', icon: <Megaphone size={16} /> },
+                { id: 'branding', label: 'Branding & Portal', icon: <Palette size={16} /> },
+              ]}
+            />
 
             {/* TAB 1: Curriculum Approval Gate */}
             {activeTab === 'curriculum' && (
@@ -598,61 +499,66 @@ export const PrincipalConsolePage: React.FC = () => {
                 </div>
 
                 {/* At-Risk Table */}
-                <div className="bg-card rounded-2xl border border-border overflow-x-auto mb-6 shadow-xs">
-                  <table className="w-full border-collapse">
-                    <thead>
-                      <tr className="bg-surface-subtle text-left text-xs text-muted-foreground uppercase border-b border-border">
-                        <th className="py-3 px-4">Student Name</th>
-                        <th className="py-3 px-4">Course</th>
-                        <th className="py-3 px-4 text-center">Progress</th>
-                        <th className="py-3 px-4 text-center">Risk Level</th>
-                        <th className="py-3 px-4">Primary Concern</th>
-                        <th className="py-3 px-4 text-right">Action</th>
+                <Table wrapperClassName="mb-6">
+                  <TableHeader>
+                    <tr>
+                      <TableHead>Student Name</TableHead>
+                      <TableHead>Course</TableHead>
+                      <TableHead>Progress</TableHead>
+                      <TableHead className="text-center">Risk Level</TableHead>
+                      <TableHead>Primary Concern</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </tr>
+                  </TableHeader>
+                  <TableBody>
+                    {atRiskStudents.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="p-6 text-center text-muted-foreground text-sm">
+                          No at-risk indicators detected. Academic performance across all cohorts is within passing tolerances.
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {atRiskStudents.length === 0 ? (
-                        <tr>
-                          <td colSpan={6} className="p-6 text-center text-muted-foreground text-sm">
-                            No at-risk indicators detected. Academic performance across all cohorts is within passing tolerances.
-                          </td>
-                        </tr>
-                      ) : (
-                        atRiskStudents.map((ars, idx) => (
-                          <tr key={idx} className="text-sm hover:bg-surface-subtle/60 transition-colors">
-                            <td className="py-3.5 px-4 font-semibold text-foreground">
-                              {ars.studentName}
-                              <div className="text-xs text-muted-foreground font-normal">{ars.studentEmail}</div>
-                            </td>
-                            <td className="py-3.5 px-4 text-muted-foreground">{ars.courseId}</td>
-                            <td className="py-3.5 px-4 text-center">{ars.progressPercentage}%</td>
-                            <td className="py-3.5 px-4 text-center">
-                              <Badge variant={ars.riskLevel === 'HIGH' ? 'danger' : 'pending'}>
-                                {ars.riskLevel}
-                              </Badge>
-                            </td>
-                            <td className="py-3.5 px-4 text-foreground text-xs sm:text-sm">
-                              {ars.primaryReason}
-                            </td>
-                            <td className="py-3.5 px-4 text-right">
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => {
-                                  setSelectedStudentId(ars.studentId);
-                                  setInterventionReason(ars.primaryReason);
-                                  setIsInterventionModalOpen(true);
-                                }}
-                              >
-                                Initiate Intervention
-                              </Button>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                    ) : (
+                      atRiskStudents.map((ars, idx) => (
+                        <TableRow key={idx} className="text-sm">
+                          <TableCell className="font-semibold">
+                            {ars.studentName}
+                            <div className="text-xs text-muted-foreground font-normal">{ars.studentEmail}</div>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">{ars.courseId}</TableCell>
+                          <TableCell className="w-32">
+                            <ProgressBar
+                              value={ars.progressPercentage || 0}
+                              showValue
+                              size="sm"
+                              tone={ars.riskLevel === 'HIGH' ? 'amber' : 'primary'}
+                            />
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant={ars.riskLevel === 'HIGH' ? 'danger' : 'pending'}>
+                              {ars.riskLevel}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-xs sm:text-sm">
+                            {ars.primaryReason}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedStudentId(ars.studentId);
+                                setInterventionReason(ars.primaryReason);
+                                setIsInterventionModalOpen(true);
+                              }}
+                            >
+                              Initiate Intervention
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
 
                 {/* Existing Interventions Case List */}
                 <h4 className="text-base font-bold text-foreground mb-3">
@@ -883,7 +789,7 @@ export const PrincipalConsolePage: React.FC = () => {
         >
           <form onSubmit={handleReviewSubmit} className="flex flex-col gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
                 Principal Decision
               </label>
               <select
@@ -936,7 +842,7 @@ export const PrincipalConsolePage: React.FC = () => {
             />
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
                 Intervention Strategy *
               </label>
               <select

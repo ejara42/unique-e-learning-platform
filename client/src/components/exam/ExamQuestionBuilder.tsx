@@ -243,19 +243,19 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
   return (
     <div className="space-y-6">
       {/* Exam Parameters & Certificate Settings Card */}
-      <div className="bg-slate-50/90 border border-slate-200 rounded-2xl p-5 flex flex-col gap-4">
+      <div className="bg-surface-subtle border border-border rounded-2xl p-5 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="font-bold text-sm sm:text-base text-slate-950 flex items-center gap-2">
-            <Award size={18} className="text-blue-700" />
+          <div className="font-bold text-sm sm:text-base text-foreground flex items-center gap-2">
+            <Award size={18} className="text-blue-700 dark:text-sky-400" />
             <span>Examination, Quiz &amp; Certificate Settings</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Button
               type="button"
               variant="secondary"
               size="sm"
               onClick={() => setShowAiGeneratorModal(true)}
-              icon={<Sparkles size={14} className="text-indigo-600" />}
+              icon={<Sparkles size={14} className="text-indigo-600 dark:text-indigo-400" />}
             >
               AI Quiz Generator
             </Button>
@@ -305,7 +305,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-bold text-slate-950 mb-1.5">
+            <label className="block text-xs font-bold text-foreground mb-1.5">
               Examination / Quiz Title
             </label>
             <input
@@ -318,7 +318,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-950 mb-1.5">
+            <label className="block text-xs font-bold text-foreground mb-1.5">
               Assessment Classification
             </label>
             <select
@@ -341,51 +341,51 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-bold text-slate-950 mb-1.5">
+            <label className="block text-xs font-bold text-foreground mb-1.5">
               Time Limit (Minutes)
             </label>
             <div className="flex items-center gap-2">
-              <Clock size={16} className="text-slate-400" />
+              <Clock size={16} className="text-muted-foreground" />
               <input
                 type="number"
                 value={examDuration}
                 onChange={(e) => setExamDuration(Math.max(1, Math.min(360, parseInt(e.target.value, 10) || 30)))}
                 min={1}
                 max={360}
-                className="h-10 w-24 px-3 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 outline-none focus:border-blue-600"
+                className="h-10 w-24 px-3 rounded-xl border border-input bg-surface text-sm font-bold text-foreground outline-none focus:border-blue-600"
               />
-              <span className="text-xs text-slate-500">minutes</span>
+              <span className="text-xs text-muted-foreground">minutes</span>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-950 mb-1.5">
+            <label className="block text-xs font-bold text-foreground mb-1.5">
               Minimum Passing Grade (%)
             </label>
             <div className="flex items-center gap-2">
-              <ShieldCheck size={16} className="text-slate-400" />
+              <ShieldCheck size={16} className="text-muted-foreground" />
               <input
                 type="number"
                 value={passingGrade}
                 onChange={(e) => setPassingGrade(Math.max(40, Math.min(100, parseInt(e.target.value, 10) || 75)))}
                 min={40}
                 max={100}
-                className="h-10 w-24 px-3 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 outline-none focus:border-blue-600"
+                className="h-10 w-24 px-3 rounded-xl border border-input bg-surface text-sm font-bold text-foreground outline-none focus:border-blue-600"
               />
-              <span className="text-xs text-slate-500">% required to pass</span>
+              <span className="text-xs text-muted-foreground">% required to pass</span>
             </div>
           </div>
         </div>
 
         {/* Exam Certificate Award Configuration */}
-        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+        <div className="bg-card border border-border rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="font-bold text-sm text-slate-950 flex items-center gap-1.5">
-                <Award size={16} className="text-emerald-600" />
+              <div className="font-bold text-sm text-foreground flex items-center gap-1.5">
+                <Award size={16} className="text-emerald-600 dark:text-emerald-400" />
                 <span>Issue Verifiable Exam Certificate Upon Passing</span>
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">
+              <div className="text-xs text-muted-foreground mt-0.5">
                 Automatically generates a SHA-256 certificate when a learner scores {passingGrade}% or above.
               </div>
             </div>
@@ -400,7 +400,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
 
           {issueCertificate && (
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label className="block text-xs font-bold text-muted-foreground mb-1">
                 Custom Certificate Title (Optional)
               </label>
               <input
@@ -416,10 +416,10 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
 
         {/* Optional Chapter Quiz Mode, Attempts & Release Governance */}
         {(setQuizMode || setMaxAttempts || setReleaseResultsImmediately) && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 bg-white border border-slate-200 rounded-xl p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 bg-card border border-border rounded-xl p-4">
             {setQuizMode && (
               <div>
-                <label className="block text-xs font-bold text-slate-950 mb-1.5">
+                <label className="block text-xs font-bold text-foreground mb-1.5">
                   Assessment Mode
                 </label>
                 <select
@@ -436,7 +436,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
             )}
             {setMaxAttempts && (
               <div>
-                <label className="block text-xs font-bold text-slate-950 mb-1.5">
+                <label className="block text-xs font-bold text-foreground mb-1.5">
                   Max Allowed Attempts (0 = Unlimited)
                 </label>
                 <input
@@ -450,10 +450,10 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
               </div>
             )}
             {setReleaseResultsImmediately && (
-              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-surface-subtle border border-border">
                 <div>
-                  <div className="text-xs font-bold text-slate-900">Immediate Result Release</div>
-                  <div className="text-[11px] text-slate-500">Show score &amp; answer key after submit</div>
+                  <div className="text-xs font-bold text-foreground">Immediate Result Release</div>
+                  <div className="text-[11px] text-muted-foreground">Show score &amp; answer key after submit</div>
                 </div>
                 <input
                   type="checkbox"
@@ -468,26 +468,26 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
         )}
 
         <div>
-          <label className="block text-xs font-bold text-slate-950 mb-1.5">
+          <label className="block text-xs font-bold text-foreground mb-1.5">
             Candidate Instructions
           </label>
           <textarea
             value={examInstructions}
             onChange={(e) => setExamInstructions(e.target.value)}
             rows={2}
-            className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 resize-y"
+            className="w-full px-3 py-2 rounded-xl border border-input bg-surface text-sm text-foreground outline-none focus:border-blue-600 resize-y"
           />
         </div>
 
         {/* Anti-Cheating & Optional Media Toggles */}
         <div className={cn('grid gap-3 mt-1', showBandwidthOption ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1')}>
-          <div className="flex items-center justify-between px-3.5 py-3 bg-white rounded-xl border border-slate-200">
+          <div className="flex items-center justify-between px-3.5 py-3 bg-card rounded-xl border border-border">
             <div>
-              <div className="font-bold text-sm text-slate-950 flex items-center gap-1.5">
-                <ShieldCheck size={15} className="text-blue-700" />
+              <div className="font-bold text-sm text-foreground flex items-center gap-1.5">
+                <ShieldCheck size={15} className="text-blue-700 dark:text-sky-400" />
                 <span>Anti-Cheating Telemetry</span>
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">
+              <div className="text-xs text-muted-foreground mt-0.5">
                 Enforces tab focus &amp; detects window blur
               </div>
             </div>
@@ -500,13 +500,13 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
           </div>
 
           {showBandwidthOption && setHlsTranscoding && (
-            <div className="flex items-center justify-between px-3.5 py-3 bg-white rounded-xl border border-slate-200">
+            <div className="flex items-center justify-between px-3.5 py-3 bg-card rounded-xl border border-border">
               <div>
-                <div className="font-bold text-sm text-slate-950 flex items-center gap-1.5">
-                  <Sparkles size={15} className="text-blue-700" />
+                <div className="font-bold text-sm text-foreground flex items-center gap-1.5">
+                  <Sparkles size={15} className="text-blue-700 dark:text-sky-400" />
                   <span>Adaptive Multi-Bitrate</span>
                 </div>
-                <div className="text-xs text-slate-500 mt-0.5">
+                <div className="text-xs text-muted-foreground mt-0.5">
                   Optimizes video streaming quality dynamically
                 </div>
               </div>
@@ -525,14 +525,14 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
       <div className="flex items-center justify-between flex-wrap gap-2.5">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="text-base sm:text-lg font-extrabold text-slate-950 m-0">
+            <h3 className="text-base sm:text-lg font-extrabold text-foreground m-0">
               Curated Questions ({questions.length})
             </h3>
             <Badge variant="primary" size="sm">
               Total Exam Marks: {questions.reduce((sum, item) => sum + (Number(item.points) || 0), 0)}
             </Badge>
           </div>
-          <p className="text-slate-500 text-xs mt-0.5 mb-0">
+          <p className="text-muted-foreground text-xs mt-0.5 mb-0">
             Assign individual marks per question, choose types, or import external question banks.
           </p>
         </div>
@@ -556,13 +556,13 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
       {/* Question Cards List */}
       <div className="flex flex-col gap-4">
         {questions.length === 0 ? (
-          <div className="bg-white border-2 border-dashed border-slate-300 rounded-2xl py-9 px-5 text-center">
-            <FileText size={38} className="text-slate-400 mx-auto mb-3" />
-            <h4 className="m-0 mb-1.5 text-base font-bold text-slate-900">
+          <div className="bg-card border-2 border-dashed border-border rounded-2xl py-9 px-5 text-center">
+            <FileText size={38} className="text-muted-foreground mx-auto mb-3" />
+            <h4 className="m-0 mb-1.5 text-base font-bold text-foreground">
               No Questions Added Yet
             </h4>
-            <p className="mt-0 mx-auto mb-5 text-sm text-slate-500 max-w-md">
-              Build questions manually or click <strong>Import Exam / Quiz</strong> to import from CSV, JSON, plain text, URL, or another course.
+            <p className="mt-0 mx-auto mb-5 text-sm text-muted-foreground max-w-md">
+              Build questions manually or click <strong className="text-foreground">Import Exam / Quiz</strong> to import from CSV, JSON, plain text, URL, or another course.
             </p>
             <div className="flex gap-2.5 justify-center flex-wrap">
               <Button
@@ -587,11 +587,11 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
           </div>
         ) : (
           questions.map((q, qIdx) => (
-            <div key={q.id || qIdx} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs transition-colors">
+            <div key={q.id || qIdx} className="bg-card border border-border rounded-2xl p-5 shadow-xs transition-colors">
               {/* Question Header Bar */}
-              <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100 flex-wrap gap-2">
+              <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-border flex-wrap gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="bg-slate-900 text-white font-extrabold text-xs px-2.5 py-0.5 rounded-md">
+                  <span className="bg-slate-900 dark:bg-blue-600 text-white font-extrabold text-xs px-2.5 py-0.5 rounded-md">
                     Question {qIdx + 1}
                   </span>
                   <Badge
@@ -604,7 +604,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
 
                 <div className="flex items-center gap-2">
                   <div className="flex items-center gap-1.5 mr-1">
-                    <span className="text-xs font-semibold text-slate-600">Mark:</span>
+                    <span className="text-xs font-semibold text-muted-foreground">Mark:</span>
                     <input
                       type="number"
                       aria-label={`Question ${qIdx + 1} mark`}
@@ -612,7 +612,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                       onChange={(e) => handleUpdateQuestion(qIdx, 'points', Math.max(1, parseInt(e.target.value, 10) || 1))}
                       min={1}
                       max={1000}
-                      className="w-16 h-8 rounded-lg border border-slate-300 text-xs font-bold text-center px-1 outline-none focus:border-blue-600"
+                      className="w-16 h-8 rounded-lg border border-input bg-surface text-foreground text-xs font-bold text-center px-1 outline-none focus:border-blue-600"
                     />
                   </div>
 
@@ -621,7 +621,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                     disabled={qIdx === 0}
                     onClick={() => handleMoveQuestion(qIdx, -1)}
                     title="Move question up"
-                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
+                    className="p-1.5 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30 cursor-pointer"
                   >
                     <ChevronUp size={15} />
                   </button>
@@ -630,7 +630,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                     disabled={qIdx === questions.length - 1}
                     onClick={() => handleMoveQuestion(qIdx, 1)}
                     title="Move question down"
-                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
+                    className="p-1.5 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30 cursor-pointer"
                   >
                     <ChevronDown size={15} />
                   </button>
@@ -638,7 +638,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                     type="button"
                     onClick={() => handleDuplicateQuestion(qIdx)}
                     title="Duplicate question"
-                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-blue-700 cursor-pointer"
+                    className="p-1.5 rounded-lg text-muted-foreground hover:bg-muted hover:text-blue-700 dark:hover:text-sky-400 cursor-pointer"
                   >
                     <Copy size={14} />
                   </button>
@@ -646,7 +646,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                     type="button"
                     onClick={() => handleRemoveQuestion(qIdx)}
                     title="Remove question"
-                    className="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer transition-colors"
+                    className="p-1.5 rounded-lg text-muted-foreground hover:bg-red-50 dark:hover:bg-red-500/15 hover:text-red-600 dark:hover:text-red-400 cursor-pointer transition-colors"
                   >
                     <Trash2 size={15} />
                   </button>
@@ -655,7 +655,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
 
               {/* Question Prompt Field */}
               <div className="mb-3.5">
-                <label className="block text-xs font-bold text-slate-950 mb-1">
+                <label className="block text-xs font-bold text-foreground mb-1">
                   Question Text &amp; Prompt *
                 </label>
                 <textarea
@@ -663,7 +663,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                   onChange={(e) => handleUpdateQuestion(qIdx, 'prompt', e.target.value)}
                   placeholder="Type the exact question prompt here..."
                   rows={2}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 resize-y"
+                  className="w-full px-3 py-2 rounded-xl border border-input bg-surface text-sm text-foreground outline-none focus:border-blue-600 resize-y placeholder:text-muted-foreground"
                   required
                 />
               </div>
@@ -671,13 +671,13 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
               {/* MCQ Options Configuration */}
               {q.type === 'MCQ' && (
                 <div>
-                  <div className="text-xs font-bold text-slate-950 mb-2 flex items-center justify-between">
+                  <div className="text-xs font-bold text-foreground mb-2 flex items-center justify-between">
                     <span>Answer Choices (Select radio button for the correct answer):</span>
                     {q.options.length < 6 && (
                       <button
                         type="button"
                         onClick={() => handleAddOption(qIdx)}
-                        className="bg-transparent border-0 text-blue-700 hover:text-blue-800 font-bold text-xs cursor-pointer inline-flex items-center gap-1"
+                        className="bg-transparent border-0 text-blue-700 dark:text-sky-400 hover:text-blue-800 font-bold text-xs cursor-pointer inline-flex items-center gap-1"
                       >
                         <Plus size={13} /> Add Choice
                       </button>
@@ -692,7 +692,9 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                           key={optIdx}
                           className={cn(
                             'flex items-center gap-2.5 border rounded-xl px-3 py-2 transition-all',
-                            isCorrect ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'
+                            isCorrect
+                              ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-300 dark:border-emerald-500/40'
+                              : 'bg-surface-subtle border-border'
                           )}
                         >
                           <label className="flex items-center gap-1.5 cursor-pointer m-0">
@@ -703,7 +705,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                               onChange={() => handleUpdateQuestion(qIdx, 'correctAnswerIndex', optIdx)}
                               className="w-4 h-4 accent-emerald-600 cursor-pointer"
                             />
-                            <span className={cn('text-xs font-extrabold w-5', isCorrect ? 'text-emerald-800' : 'text-slate-600')}>
+                            <span className={cn('text-xs font-extrabold w-5', isCorrect ? 'text-emerald-800 dark:text-emerald-300' : 'text-muted-foreground')}>
                               {String.fromCharCode(65 + optIdx)}.
                             </span>
                           </label>
@@ -713,12 +715,12 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                             value={opt}
                             onChange={(e) => handleUpdateOption(qIdx, optIdx, e.target.value)}
                             placeholder={`Option ${String.fromCharCode(65 + optIdx)} description...`}
-                            className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-blue-600"
+                            className="flex-1 h-8 px-2.5 rounded-lg border border-input bg-card text-sm text-foreground outline-none focus:border-blue-600 placeholder:text-muted-foreground"
                             required
                           />
 
                           {isCorrect && (
-                            <span className="text-xs font-extrabold text-emerald-700 whitespace-nowrap">
+                            <span className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
                               Correct Key ✓
                             </span>
                           )}
@@ -728,7 +730,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                               type="button"
                               onClick={() => handleRemoveOption(qIdx, optIdx)}
                               title="Remove option"
-                              className="bg-transparent border-0 text-slate-400 hover:text-red-500 cursor-pointer p-0.5"
+                              className="bg-transparent border-0 text-muted-foreground hover:text-red-500 cursor-pointer p-0.5"
                             >
                               <Trash2 size={14} />
                             </button>
@@ -743,7 +745,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
               {/* True / False Configuration */}
               {q.type === 'TRUE_FALSE' && (
                 <div>
-                  <div className="text-xs font-bold text-slate-950 mb-2">Correct Answer Key:</div>
+                  <div className="text-xs font-bold text-foreground mb-2">Correct Answer Key:</div>
                   <div className="flex flex-col sm:flex-row gap-3.5">
                     {['True', 'False'].map((label, optIdx) => {
                       const isCorrect = q.correctAnswerIndex === optIdx;
@@ -752,7 +754,9 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                           key={label}
                           className={cn(
                             'flex-1 flex items-center gap-2.5 px-4 py-2.5 rounded-xl border cursor-pointer transition-colors',
-                            isCorrect ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-slate-50'
+                            isCorrect
+                              ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15'
+                              : 'border-border bg-surface-subtle'
                           )}
                         >
                           <input
@@ -762,7 +766,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                             onChange={() => handleUpdateQuestion(qIdx, 'correctAnswerIndex', optIdx)}
                             className="w-4 h-4 accent-emerald-600 cursor-pointer"
                           />
-                          <span className={cn('text-sm font-bold', isCorrect ? 'text-emerald-800' : 'text-slate-950')}>
+                          <span className={cn('text-sm font-bold', isCorrect ? 'text-emerald-800 dark:text-emerald-300' : 'text-foreground')}>
                             {label} {isCorrect ? '(Correct Key ✓)' : ''}
                           </span>
                         </label>
@@ -774,8 +778,8 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
 
               {/* Short Answer Auto-Match Configuration */}
               {q.type === 'SHORT_ANSWER' && (
-                <div className="bg-blue-50/70 border border-blue-200 px-3.5 py-3 rounded-xl space-y-2">
-                  <div className="text-xs font-bold text-slate-900">
+                <div className="bg-blue-50/70 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 px-3.5 py-3 rounded-xl space-y-2">
+                  <div className="text-xs font-bold text-foreground">
                     Accepted Short Answers (Optional — separate synonyms with "|", or leave empty for manual grading)
                   </div>
                   <input
@@ -792,14 +796,14 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                       )
                     }
                     placeholder="e.g., Paxos | Raft consensus"
-                    className="w-full h-9 px-3 rounded-lg border border-blue-200 bg-white text-xs text-slate-900"
+                    className="w-full h-9 px-3 rounded-lg border border-blue-200 dark:border-blue-500/30 bg-card text-xs text-foreground placeholder:text-muted-foreground"
                   />
                 </div>
               )}
 
               {/* Essay Configuration Note */}
               {q.type === 'ESSAY' && (
-                <div className="bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl text-xs text-amber-800 flex items-center gap-2">
+                <div className="bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 px-3.5 py-2.5 rounded-xl text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
                   <HelpCircle size={16} className="shrink-0" />
                   <span>
                     Essay and open-ended written responses are graded manually before certificate issuance.
@@ -808,8 +812,8 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
               )}
 
               {/* Optional Explanation / Study Rationale */}
-              <div className="mt-3 pt-3 border-t border-slate-100">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              <div className="mt-3 pt-3 border-t border-border">
+                <label className="block text-[11px] font-bold text-muted-foreground mb-1">
                   Optional Explanation / Grading Rationale
                 </label>
                 <input
@@ -817,7 +821,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                   value={q.explanation || ''}
                   onChange={(e) => handleUpdateQuestion(qIdx, 'explanation', e.target.value)}
                   placeholder="Optional answer explanation or grading rubric note..."
-                  className="w-full h-8 px-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 outline-none focus:border-blue-600 focus:bg-white"
+                  className="w-full h-8 px-3 rounded-lg border border-input bg-surface-subtle text-xs text-foreground outline-none focus:border-blue-600 focus:bg-card placeholder:text-muted-foreground"
                 />
               </div>
             </div>
@@ -849,7 +853,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
           <div className="space-y-5">
             {previewMode === 'taking' ? (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {validPreviewQuestions.map((pq, i) => (
                       <button
@@ -861,10 +865,10 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                           i === previewIdx
                             ? 'bg-blue-600 text-white border-blue-600'
                             : previewFlags[pq.id]
-                              ? 'bg-amber-50 text-amber-700 border-amber-300'
+                              ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-500/40'
                               : previewAnswers[pq.id] !== undefined
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                                : 'bg-slate-50 text-slate-600 border-slate-200'
+                                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40'
+                                : 'bg-surface-subtle text-muted-foreground border-border'
                         )}
                       >
                         {i + 1}
@@ -874,7 +878,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                   <button
                     type="button"
                     onClick={() => setPreviewMode('review')}
-                    className="text-xs font-bold text-blue-700 hover:text-blue-800 cursor-pointer"
+                    className="text-xs font-bold text-blue-700 dark:text-sky-400 hover:text-blue-800 cursor-pointer"
                   >
                     Preview Review Screen →
                   </button>
@@ -882,7 +886,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
 
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-slate-500">
+                    <span className="text-xs font-bold text-muted-foreground">
                       Question {previewIdx + 1} of {validPreviewQuestions.length}
                     </span>
                     <button
@@ -893,15 +897,15 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                       className={cn(
                         'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer',
                         previewFlags[currentPreviewQ.id]
-                          ? 'bg-amber-50 border-amber-300 text-amber-700'
-                          : 'bg-white border-slate-200 text-slate-600'
+                          ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/40 text-amber-700 dark:text-amber-300'
+                          : 'bg-card border-border text-muted-foreground'
                       )}
                     >
                       <Bookmark size={12} />
                       <span>{previewFlags[currentPreviewQ.id] ? 'Flagged' : 'Flag'}</span>
                     </button>
                   </div>
-                  <h4 className="text-base font-extrabold text-slate-950 mb-4">
+                  <h4 className="text-base font-extrabold text-foreground mb-4">
                     {currentPreviewQ.prompt}
                   </h4>
 
@@ -913,7 +917,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                         setPreviewAnswers((a) => ({ ...a, [currentPreviewQ.id]: e.target.value }))
                       }
                       placeholder="Student essay response input..."
-                      className="w-full p-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-600"
+                      className="w-full p-3 rounded-xl border border-input bg-surface text-foreground text-sm outline-none focus:border-blue-600 placeholder:text-muted-foreground"
                     />
                   ) : (
                     <div className="space-y-2">
@@ -925,10 +929,10 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                             type="button"
                             onClick={() => setPreviewAnswers((a) => ({ ...a, [currentPreviewQ.id]: idx }))}
                             className={cn(
-                              'w-full text-left flex items-center gap-3 px-4 py-2.5 rounded-xl border text-sm cursor-pointer',
+                              'w-full text-left flex items-center gap-3 px-4 py-2.5 rounded-xl border text-sm cursor-pointer transition-colors',
                               selected
-                                ? 'border-blue-600 bg-blue-50 font-semibold text-slate-950'
-                                : 'border-slate-200 bg-white text-slate-700'
+                                ? 'border-blue-600 dark:border-sky-400 bg-blue-50 dark:bg-blue-500/15 font-semibold text-foreground'
+                                : 'border-border bg-card text-foreground/90 hover:bg-surface-subtle'
                             )}
                           >
                             <span className="font-extrabold text-xs">{String.fromCharCode(65 + idx)}.</span>
@@ -940,7 +944,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                   )}
                 </div>
 
-                <div className="flex justify-between items-center pt-3 border-t border-slate-100">
+                <div className="flex justify-between items-center pt-3 border-t border-border">
                   <Button
                     type="button"
                     variant="secondary"
@@ -976,7 +980,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
               </>
             ) : (
               <div className="space-y-4">
-                <div className="text-sm font-extrabold text-slate-950">
+                <div className="text-sm font-extrabold text-foreground">
                   Student Pre-Submission Review Screen
                 </div>
                 <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
@@ -987,13 +991,13 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                     return (
                       <div
                         key={pq.id || idx}
-                        className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3 text-xs"
+                        className="p-3 rounded-xl border border-border bg-surface-subtle flex items-center justify-between gap-3 text-xs"
                       >
                         <div className="min-w-0">
-                          <div className="font-bold text-slate-900 truncate">
+                          <div className="font-bold text-foreground truncate">
                             Q{idx + 1}. {pq.prompt}
                           </div>
-                          <div className="text-slate-600 mt-0.5 truncate">
+                          <div className="text-muted-foreground mt-0.5 truncate">
                             {answered
                               ? pq.type === 'ESSAY'
                                 ? `Written: ${String(ans)}`
@@ -1016,7 +1020,7 @@ export const ExamQuestionBuilder: React.FC<ExamQuestionBuilderProps> = ({
                     );
                   })}
                 </div>
-                <div className="flex justify-between pt-2 border-t border-slate-100">
+                <div className="flex justify-between pt-2 border-t border-border">
                   <Button type="button" variant="secondary" size="sm" onClick={() => setPreviewMode('taking')}>
                     Back to Questions
                   </Button>

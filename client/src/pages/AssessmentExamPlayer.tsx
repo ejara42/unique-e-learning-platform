@@ -23,7 +23,7 @@ import {
   Filter,
   HelpCircle,
 } from 'lucide-react';
-import { Button, Badge, ToastViewport, useToast } from '../components/ui';
+import { Button, Badge, ToastViewport, useToast, ThemeToggle, ProgressBar } from '../components/ui';
 
 type PaletteFilter = 'all' | 'unanswered' | 'flagged';
 type ViewMode = 'taking' | 'review';
@@ -485,22 +485,22 @@ export const AssessmentExamPlayer: React.FC = () => {
     return (
       <>
         <ToastViewport toast={toast} onDismiss={dismissToast} />
-        <div className="bg-slate-50 min-h-screen px-4 sm:px-6 py-12">
+        <div className="bg-background min-h-screen px-4 sm:px-6 py-12 text-foreground transition-colors duration-200">
           <div className="max-w-2xl mx-auto">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.25 }}
-              className="bg-white border border-slate-200 rounded-2xl px-6 sm:px-8 py-10 text-center shadow-sm"
+              className="bg-card border border-border rounded-3xl px-6 sm:px-8 py-10 text-center shadow-elevated"
             >
               <div
                 className={cn(
                   'w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5 border',
                   result.passed
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
                     : result.pendingManualGrading
-                      ? 'bg-amber-50 text-amber-700 border-amber-200'
-                      : 'bg-red-50 text-red-800 border-red-200'
+                      ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
+                      : 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 border-red-200 dark:border-red-500/30'
                 )}
               >
                 {result.passed ? (
@@ -538,25 +538,25 @@ export const AssessmentExamPlayer: React.FC = () => {
 
               {result.resultsReleased === false ? (
                 <>
-                  <h1 className="text-3xl font-extrabold text-slate-950 m-0 mb-2.5 tracking-tight">
+                  <h1 className="text-3xl font-extrabold text-foreground m-0 mb-2.5 tracking-tight">
                     Answers Locked &amp; Submitted
                   </h1>
-                  <p className="text-slate-600 text-sm max-w-md mx-auto mb-7 leading-relaxed">
+                  <p className="text-muted-foreground text-sm max-w-md mx-auto mb-7 leading-relaxed">
                     Your responses have been securely saved. Scores and answer feedback will be released once instructor review is complete.
                   </p>
                 </>
               ) : (
                 <>
-                  <h1 className="text-4xl font-extrabold text-slate-950 m-0 mb-1.5 tracking-tight">
+                  <h1 className="text-4xl font-extrabold text-foreground m-0 mb-1.5 tracking-tight tabular-nums">
                     Score: {result.score}%
                   </h1>
                   {typeof result.totalScoreEarned === 'number' && typeof result.totalScoreMax === 'number' && (
-                    <div className="text-sm font-bold text-indigo-700 mb-2.5">
+                    <div className="text-sm font-bold text-blue-700 dark:text-sky-400 mb-2.5">
                       Total Marks Awarded: {result.totalScoreEarned} / {result.totalScoreMax} Marks
                     </div>
                   )}
 
-                  <p className="text-slate-600 text-sm max-w-md mx-auto mb-7 leading-relaxed">
+                  <p className="text-muted-foreground text-sm max-w-md mx-auto mb-7 leading-relaxed">
                     {result.passed
                       ? certEnabled
                         ? 'Congratulations! You have demonstrated core mastery of this syllabus. Your verifiable digital certificate has been generated.'
@@ -567,8 +567,8 @@ export const AssessmentExamPlayer: React.FC = () => {
                   </p>
 
                   {Array.isArray(result.questionFeedback) && result.questionFeedback.length > 0 && (
-                    <div className="text-left border-t border-slate-200 pt-5 mb-6 space-y-2.5">
-                      <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                    <div className="text-left border-t border-border pt-5 mb-6 space-y-2.5">
+                      <div className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
                         Question Breakdown &amp; Feedback
                       </div>
                       {assessment.questions.map((q, qIdx) => {
@@ -576,19 +576,19 @@ export const AssessmentExamPlayer: React.FC = () => {
                         return (
                           <div
                             key={q.id || qIdx}
-                            className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs sm:text-sm"
+                            className="rounded-xl border border-border bg-surface-subtle px-4 py-3 text-xs sm:text-sm"
                           >
                             <div className="flex items-center justify-between gap-2 mb-1">
-                              <span className="font-bold text-slate-900">
+                              <span className="font-bold text-foreground">
                                 Q{qIdx + 1}: {q.prompt}
                               </span>
-                              <span className="font-bold text-slate-700 shrink-0">
+                              <span className="font-bold text-foreground shrink-0 tabular-nums">
                                 {fb?.scoreAwarded ?? 0} / {fb?.maxMarks ?? q.points} Marks
                               </span>
                             </div>
                             {fb?.explanation && (
-                              <div className="text-xs text-slate-600 mt-1">
-                                <strong>Explanation:</strong> {fb.explanation}
+                              <div className="text-xs text-muted-foreground mt-1">
+                                <strong className="text-foreground">Explanation:</strong> {fb.explanation}
                               </div>
                             )}
                           </div>
@@ -601,18 +601,18 @@ export const AssessmentExamPlayer: React.FC = () => {
 
               {/* Verifiable Certificate Preview if passed */}
               {result.passed && result.certificate && (
-                <div className="bg-gradient-to-br from-emerald-50/80 via-white to-blue-50/70 border border-emerald-200 rounded-xl p-5 mb-7 text-left flex items-center justify-between flex-wrap gap-4 shadow-xs">
+                <div className="bg-gradient-to-br from-emerald-50/80 via-card to-blue-50/70 dark:from-emerald-500/15 dark:via-card dark:to-blue-500/15 border border-emerald-200 dark:border-emerald-500/30 rounded-2xl p-5 mb-7 text-left flex items-center justify-between flex-wrap gap-4 shadow-xs">
                   <div>
-                    <div className="text-xs text-emerald-700 font-bold uppercase tracking-wider">
+                    <div className="text-xs text-emerald-700 dark:text-emerald-300 font-bold uppercase tracking-wider">
                       Cryptographic Exam Certificate Issued
                     </div>
-                    <div className="text-base font-extrabold text-slate-950 mt-0.5">
+                    <div className="text-base font-extrabold text-foreground mt-0.5">
                       {result.certificate.achievementTitle || assessment.certificateTitle || assessment.title}
                     </div>
-                    <div className="text-xs font-bold text-slate-800 mt-1 font-mono">
+                    <div className="text-xs font-bold text-foreground mt-1 font-mono">
                       ID: {result.certificate.certificateNumber}
                     </div>
-                    <div className="text-xs text-slate-500 mt-0.5">
+                    <div className="text-xs text-muted-foreground mt-0.5">
                       Accredited by {result.certificate.institutionName || 'Institutional Partner'}
                     </div>
                   </div>
@@ -666,7 +666,7 @@ export const AssessmentExamPlayer: React.FC = () => {
   return (
     <>
       <ToastViewport toast={toast} onDismiss={dismissToast} />
-      <div className="bg-slate-50 min-h-screen flex flex-col text-slate-900">
+      <div className="bg-background min-h-screen flex flex-col text-foreground transition-colors duration-200">
         {/* Proctoring Warning Toast */}
         <AnimatePresence>
           {showWarningToast && (
@@ -684,14 +684,14 @@ export const AssessmentExamPlayer: React.FC = () => {
         </AnimatePresence>
 
         {/* Top Proctoring, Progress & Timer Header */}
-        <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/85 sticky top-0 z-10 shadow-xs">
+        <header className="bg-card/95 backdrop-blur-md border-b border-border sticky top-0 z-10 shadow-xs">
           <div className="px-4 sm:px-6 py-3 flex flex-wrap justify-between items-center gap-3">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 bg-blue-50 text-blue-800 px-3 py-1 rounded-full text-xs font-bold border border-blue-200/80">
-                <ShieldCheck size={14} className="text-blue-600" />
+              <span className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-500/15 text-blue-800 dark:text-sky-300 px-3 py-1 rounded-full text-xs font-bold border border-blue-200/80 dark:border-blue-500/30">
+                <ShieldCheck size={14} className="text-blue-600 dark:text-sky-400" />
                 <span>{assessment.type === 'QUIZ' ? 'Smart Quiz' : 'Proctored Assessment'}</span>
               </span>
-              <span className="font-extrabold text-slate-950 text-sm sm:text-base tracking-tight">
+              <span className="font-extrabold text-foreground text-sm sm:text-base tracking-tight">
                 {assessment.title}
               </span>
               {assessment.issueCertificate !== false && (
@@ -702,19 +702,20 @@ export const AssessmentExamPlayer: React.FC = () => {
               )}
             </div>
 
-            <div className="flex items-center gap-2.5 sm:gap-3.5">
+            <div className="flex items-center gap-2.5 sm:gap-3">
               {lastAutosavedAt && (
-                <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1 rounded-full">
                   Autosaved {lastAutosavedAt}
                 </span>
               )}
+              <ThemeToggle variant="compact" />
               {/* Time Remaining Pill */}
               <div
                 className={cn(
                   'flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border tabular-nums shadow-xs',
                   isTimeCritical
-                    ? 'bg-red-50 text-red-600 border-red-200 animate-pulse'
-                    : 'bg-slate-100/90 text-slate-950 border-slate-200'
+                    ? 'bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-300 border-red-200 dark:border-red-500/30 animate-pulse'
+                    : 'bg-surface-subtle text-foreground border-border'
                 )}
               >
                 <Clock size={14} />
@@ -744,12 +745,7 @@ export const AssessmentExamPlayer: React.FC = () => {
           </div>
 
           {/* Slim Smart Progress Bar */}
-          <div className="h-1 w-full bg-slate-100 overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 transition-all duration-300"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
+          <ProgressBar value={progressPct} size="sm" tone="gradient" className="rounded-none" />
         </header>
 
         {/* Main Workspace */}
@@ -762,16 +758,16 @@ export const AssessmentExamPlayer: React.FC = () => {
               transition={{ duration: 0.2 }}
               className="flex flex-col gap-5"
             >
-              <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-7 shadow-elevated">
+              <div className="bg-card border border-border rounded-3xl p-6 sm:p-7 shadow-elevated">
                 <div className="flex items-start justify-between flex-wrap gap-3 mb-5">
                   <div>
                     <Badge variant="primary" size="sm" className="mb-2">
                       Pre-Submission Inspection
                     </Badge>
-                    <h1 className="text-2xl font-extrabold text-slate-950 m-0 tracking-tight">
+                    <h1 className="text-2xl font-extrabold text-foreground m-0 tracking-tight">
                       Review Your Answers Before Submitting
                     </h1>
-                    <p className="text-sm text-slate-600 mt-1 mb-0">
+                    <p className="text-sm text-muted-foreground mt-1 mb-0">
                       Check every response, revisit flagged items, or click Edit Answer on any question before finalizing your score.
                     </p>
                   </div>
@@ -779,38 +775,40 @@ export const AssessmentExamPlayer: React.FC = () => {
 
                 {/* Summary Stat Tiles */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
-                    <div className="text-[11px] font-bold uppercase text-slate-500">Total Items</div>
-                    <div className="text-xl font-extrabold text-slate-950 mt-0.5">{totalQuestions}</div>
+                  <div className="bg-surface-subtle border border-border rounded-2xl p-3.5">
+                    <div className="text-[11px] font-bold uppercase text-muted-foreground">Total Items</div>
+                    <div className="text-xl font-extrabold text-foreground mt-0.5 tabular-nums">{totalQuestions}</div>
                   </div>
-                  <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3.5">
-                    <div className="text-[11px] font-bold uppercase text-emerald-700">Answered</div>
-                    <div className="text-xl font-extrabold text-emerald-800 mt-0.5">{answeredCount}</div>
+                  <div className="bg-emerald-50/70 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 rounded-2xl p-3.5">
+                    <div className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Answered</div>
+                    <div className="text-xl font-extrabold text-emerald-800 dark:text-emerald-200 mt-0.5 tabular-nums">{answeredCount}</div>
                   </div>
                   <div
                     className={cn(
                       'border rounded-2xl p-3.5',
-                      unansweredCount > 0 ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200'
+                      unansweredCount > 0
+                        ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30'
+                        : 'bg-surface-subtle border-border'
                     )}
                   >
-                    <div className={cn('text-[11px] font-bold uppercase', unansweredCount > 0 ? 'text-amber-700' : 'text-slate-500')}>
+                    <div className={cn('text-[11px] font-bold uppercase', unansweredCount > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground')}>
                       Unanswered
                     </div>
-                    <div className={cn('text-xl font-extrabold mt-0.5', unansweredCount > 0 ? 'text-amber-800' : 'text-slate-950')}>
+                    <div className={cn('text-xl font-extrabold mt-0.5 tabular-nums', unansweredCount > 0 ? 'text-amber-800 dark:text-amber-200' : 'text-foreground')}>
                       {unansweredCount}
                     </div>
                   </div>
-                  <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3.5">
-                    <div className="text-[11px] font-bold uppercase text-indigo-700">Flagged</div>
-                    <div className="text-xl font-extrabold text-indigo-900 mt-0.5">{flaggedCount}</div>
+                  <div className="bg-indigo-50/70 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 rounded-2xl p-3.5">
+                    <div className="text-[11px] font-bold uppercase text-indigo-700 dark:text-indigo-300">Flagged</div>
+                    <div className="text-xl font-extrabold text-indigo-900 dark:text-indigo-200 mt-0.5 tabular-nums">{flaggedCount}</div>
                   </div>
                 </div>
 
                 {/* Alert for Unanswered / Flagged Questions */}
                 {(unansweredCount > 0 || flaggedCount > 0) && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 mb-5 flex items-center justify-between flex-wrap gap-2 text-xs sm:text-sm text-amber-900">
+                  <div className="bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 rounded-2xl px-4 py-3 mb-5 flex items-center justify-between flex-wrap gap-2 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
                     <div className="flex items-center gap-2 font-medium">
-                      <AlertTriangle size={16} className="text-amber-600 shrink-0" />
+                      <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 shrink-0" />
                       <span>
                         You currently have <strong>{unansweredCount}</strong> unanswered and{' '}
                         <strong>{flaggedCount}</strong> flagged question{flaggedCount === 1 ? '' : 's'}.
@@ -826,7 +824,7 @@ export const AssessmentExamPlayer: React.FC = () => {
                             setViewMode('taking');
                           }
                         }}
-                        className="text-xs font-extrabold text-amber-800 underline bg-transparent border-0 cursor-pointer"
+                        className="text-xs font-extrabold text-amber-800 dark:text-amber-300 underline bg-transparent border-0 cursor-pointer"
                       >
                         Jump to First Unanswered
                       </button>
@@ -845,49 +843,49 @@ export const AssessmentExamPlayer: React.FC = () => {
                         className={cn(
                           'rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors',
                           !ansPreview
-                            ? 'border-amber-200 bg-amber-50/30'
+                            ? 'border-amber-200 dark:border-amber-500/30 bg-amber-50/30 dark:bg-amber-500/10'
                             : isFlagged
-                              ? 'border-indigo-200 bg-indigo-50/25'
-                              : 'border-slate-200 bg-white'
+                              ? 'border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/25 dark:bg-indigo-500/10'
+                              : 'border-border bg-card'
                         )}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                            <span className="bg-slate-900 text-white text-xs font-extrabold px-2 py-0.5 rounded-md">
+                            <span className="bg-slate-900 dark:bg-blue-600 text-white text-xs font-extrabold px-2 py-0.5 rounded-md">
                               Q{idx + 1}
                             </span>
                             <Badge variant="neutral" size="sm">
                               {q.type === 'TRUE_FALSE' ? 'True/False' : q.type}
                             </Badge>
-                            <span className="text-xs font-bold text-slate-500">{q.points} pts</span>
+                            <span className="text-xs font-bold text-muted-foreground">{q.points} pts</span>
                             {isFlagged && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-500/20 px-2 py-0.5 rounded-full">
                                 <Bookmark size={11} /> Flagged
                               </span>
                             )}
                             {ansPreview ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full">
                                 <CheckCircle2 size={11} /> Answered
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 px-2 py-0.5 rounded-full">
                                 Not Answered
                               </span>
                             )}
                           </div>
 
-                          <div className="font-bold text-sm text-slate-950 mb-1 line-clamp-2">
+                          <div className="font-bold text-sm text-foreground mb-1 line-clamp-2">
                             {q.prompt}
                           </div>
 
-                          <div className="text-xs text-slate-600">
+                          <div className="text-xs text-muted-foreground">
                             {ansPreview ? (
                               <>
-                                <span className="font-semibold text-slate-500 mr-1">Your response:</span>
-                                <span className="font-semibold text-slate-900">{ansPreview}</span>
+                                <span className="font-semibold text-muted-foreground mr-1">Your response:</span>
+                                <span className="font-semibold text-foreground">{ansPreview}</span>
                               </>
                             ) : (
-                              <span className="italic text-amber-700">
+                              <span className="italic text-amber-700 dark:text-amber-300">
                                 No answer recorded yet.
                               </span>
                             )}
@@ -911,7 +909,7 @@ export const AssessmentExamPlayer: React.FC = () => {
                 </div>
 
                 {/* Final Confirm Bar */}
-                <div className="mt-6 pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div className="mt-6 pt-5 border-t border-border flex flex-wrap items-center justify-between gap-3">
                   <Button
                     variant="secondary"
                     size="md"
@@ -937,17 +935,17 @@ export const AssessmentExamPlayer: React.FC = () => {
             <>
               {/* Instructions Banner on First Question */}
               {assessment.instructions && currentQIndex === 0 && (
-                <div className="bg-blue-50/70 border border-blue-200/80 rounded-2xl px-4 py-3 mb-4 text-xs sm:text-sm text-blue-900 flex items-start gap-2.5">
-                  <ShieldCheck size={16} className="text-blue-700 shrink-0 mt-0.5" />
+                <div className="bg-blue-50/70 dark:bg-blue-500/15 border border-blue-200/80 dark:border-blue-500/30 rounded-2xl px-4 py-3 mb-4 text-xs sm:text-sm text-blue-900 dark:text-sky-200 flex items-start gap-2.5">
+                  <ShieldCheck size={16} className="text-blue-700 dark:text-sky-400 shrink-0 mt-0.5" />
                   <span>{assessment.instructions}</span>
                 </div>
               )}
 
               {/* Question Palette Navigator & Filter */}
-              <div className="bg-white border border-slate-200/85 rounded-2xl p-3.5 sm:p-4 mb-5 shadow-xs flex flex-col gap-3">
+              <div className="bg-card border border-border rounded-2xl p-3.5 sm:p-4 mb-5 shadow-xs flex flex-col gap-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-xs font-bold text-slate-500 flex items-center gap-1 mr-1">
+                    <span className="text-xs font-bold text-muted-foreground flex items-center gap-1 mr-1">
                       <Filter size={12} /> View:
                     </span>
                     {(
@@ -964,8 +962,8 @@ export const AssessmentExamPlayer: React.FC = () => {
                         className={cn(
                           'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer border',
                           paletteFilter === f.id
-                            ? 'bg-slate-900 text-white border-slate-900'
-                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                            ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600'
+                            : 'bg-surface-subtle text-muted-foreground border-border hover:bg-muted hover:text-foreground'
                         )}
                       >
                         {f.label}
@@ -973,14 +971,14 @@ export const AssessmentExamPlayer: React.FC = () => {
                     ))}
                   </div>
 
-                  <div className="text-xs font-semibold text-slate-500 tabular-nums">
+                  <div className="text-xs font-semibold text-muted-foreground tabular-nums">
                     {answeredCount} / {totalQuestions} answered • {flaggedCount} flagged
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {visibleQuestionIndices.length === 0 ? (
-                    <span className="text-xs text-slate-500 italic py-1">
+                    <span className="text-xs text-muted-foreground italic py-1">
                       No questions match this filter.
                     </span>
                   ) : (
@@ -999,8 +997,8 @@ export const AssessmentExamPlayer: React.FC = () => {
                             isCurrent
                               ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-transparent shadow-sm scale-105'
                               : isAnswered
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100',
+                                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-500/25'
+                                : 'bg-surface-subtle text-muted-foreground border-border hover:bg-muted hover:text-foreground',
                             isFlagged && !isCurrent && 'ring-2 ring-amber-400/70'
                           )}
                         >
@@ -1008,7 +1006,7 @@ export const AssessmentExamPlayer: React.FC = () => {
                           {isFlagged && (
                             <span
                               title="Flagged for review"
-                              className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white"
+                              className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border border-card"
                             />
                           )}
                         </button>
@@ -1021,7 +1019,7 @@ export const AssessmentExamPlayer: React.FC = () => {
               {/* Question Counter & Quick Action Bar */}
               <div className="flex justify-between items-center mb-3.5 flex-wrap gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs sm:text-sm text-slate-700 font-extrabold">
+                  <span className="text-xs sm:text-sm text-foreground font-extrabold">
                     Question {currentQIndex + 1} of {totalQuestions}
                   </span>
                   <Badge variant="neutral" size="sm">
@@ -1043,11 +1041,11 @@ export const AssessmentExamPlayer: React.FC = () => {
                     className={cn(
                       'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer',
                       currentIsFlagged
-                        ? 'bg-amber-50 text-amber-800 border-amber-300'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40'
+                        : 'bg-card text-muted-foreground border-border hover:bg-muted hover:text-foreground'
                     )}
                   >
-                    <Bookmark size={13} className={currentIsFlagged ? 'fill-amber-500 text-amber-600' : ''} />
+                    <Bookmark size={13} className={currentIsFlagged ? 'fill-amber-500 text-amber-600 dark:text-amber-400' : ''} />
                     <span>{currentIsFlagged ? 'Flagged for Review' : 'Flag for Review'}</span>
                   </button>
 
@@ -1055,14 +1053,14 @@ export const AssessmentExamPlayer: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleClearResponse(currentQ.id, currentQ.type)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-500 hover:text-red-600 hover:border-red-200 cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border border-border bg-card text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:border-red-300 cursor-pointer transition-colors"
                     >
                       <Eraser size={12} />
                       <span>Clear</span>
                     </button>
                   )}
 
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-xs text-blue-700 font-extrabold">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-xs text-blue-700 dark:text-sky-300 font-extrabold">
                     {currentQ.points} Marks
                   </span>
                 </div>
@@ -1074,16 +1072,16 @@ export const AssessmentExamPlayer: React.FC = () => {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.18 }}
-                className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-elevated mb-6"
+                className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-elevated mb-6"
               >
-                <h2 className="text-lg sm:text-xl font-extrabold text-slate-950 mb-5 leading-snug">
+                <h2 className="text-lg sm:text-xl font-extrabold text-foreground mb-5 leading-snug">
                   {currentQ.prompt}
                 </h2>
 
                 {/* ESSAY / SHORT_ANSWER Input vs MCQ / TRUE_FALSE Radio Cards */}
                 {currentQ.type === 'SHORT_ANSWER' ? (
                   <div className="flex flex-col gap-2">
-                    <label className="text-xs font-bold text-slate-600">
+                    <label className="text-xs font-bold text-muted-foreground">
                       Your Short Answer Response
                     </label>
                     <input
@@ -1091,9 +1089,9 @@ export const AssessmentExamPlayer: React.FC = () => {
                       value={textAnswers[currentQ.id] || ''}
                       onChange={(e) => handleChangeTextAnswer(currentQ.id, e.target.value)}
                       placeholder="Type your concise answer..."
-                      className="w-full h-11 px-4 rounded-xl border border-slate-300 bg-white text-sm sm:text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                      className="w-full h-11 px-4 rounded-xl border border-input bg-surface text-sm sm:text-base text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-600/20 placeholder:text-muted-foreground"
                     />
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-muted-foreground">
                       Responses are normalized cleanly during automated grading.
                     </span>
                   </div>
@@ -1104,9 +1102,9 @@ export const AssessmentExamPlayer: React.FC = () => {
                       onChange={(e) => handleChangeTextAnswer(currentQ.id, e.target.value)}
                       rows={6}
                       placeholder="Write your detailed response here..."
-                      className="w-full px-4 py-3 rounded-2xl border border-slate-300 bg-white text-sm sm:text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 resize-y leading-relaxed"
+                      className="w-full px-4 py-3 rounded-2xl border border-input bg-surface text-sm sm:text-base text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-600/20 resize-y leading-relaxed placeholder:text-muted-foreground"
                     />
-                    <div className="flex justify-between items-center text-xs text-slate-500 px-1">
+                    <div className="flex justify-between items-center text-xs text-muted-foreground px-1">
                       <span>Draft auto-saved locally. Essay answers are graded by faculty.</span>
                       <span className="font-semibold tabular-nums">
                         {(textAnswers[currentQ.id] || '').trim()
@@ -1135,8 +1133,8 @@ export const AssessmentExamPlayer: React.FC = () => {
                           className={cn(
                             'flex items-center gap-3.5 px-4 py-3.5 rounded-2xl border cursor-pointer transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
                             isSelected
-                              ? 'border-blue-600 bg-blue-50/50 shadow-xs ring-2 ring-blue-600/15'
-                              : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80'
+                              ? 'border-blue-600 dark:border-sky-400 bg-blue-50/50 dark:bg-blue-500/15 shadow-xs ring-2 ring-blue-600/15'
+                              : 'border-border bg-card hover:border-slate-300 dark:hover:border-slate-600 hover:bg-surface-subtle'
                           )}
                         >
                           <div
@@ -1144,7 +1142,7 @@ export const AssessmentExamPlayer: React.FC = () => {
                               'w-7 h-7 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 transition-colors border',
                               isSelected
                                 ? 'bg-blue-600 text-white border-blue-600'
-                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                                : 'bg-surface-subtle text-muted-foreground border-border'
                             )}
                           >
                             {letter}
@@ -1152,7 +1150,7 @@ export const AssessmentExamPlayer: React.FC = () => {
                           <span
                             className={cn(
                               'text-sm sm:text-base flex-1',
-                              isSelected ? 'text-slate-950 font-semibold' : 'text-slate-700 font-normal'
+                              isSelected ? 'text-foreground font-semibold' : 'text-foreground/90 font-normal'
                             )}
                           >
                             {opt}
@@ -1217,18 +1215,18 @@ export const AssessmentExamPlayer: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-label="Confirm Final Exam Submission"
-            className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
           >
-            <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="bg-card rounded-3xl border border-border max-w-md w-full p-6 shadow-2xl space-y-4">
               <div className="flex items-center gap-2.5">
-                <AlertTriangle size={22} className="text-amber-600 shrink-0" />
-                <h3 className="text-lg font-extrabold text-slate-950 m-0">
+                <AlertTriangle size={22} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                <h3 className="text-lg font-extrabold text-foreground m-0">
                   Submit Final Examination?
                 </h3>
               </div>
-              <p className="text-sm text-slate-600 leading-relaxed m-0">
-                You have answered <strong>{answeredCount}</strong> of{' '}
-                <strong>{totalQuestions}</strong> questions ({unansweredCount} unanswered). Answers
+              <p className="text-sm text-muted-foreground leading-relaxed m-0">
+                You have answered <strong className="text-foreground">{answeredCount}</strong> of{' '}
+                <strong className="text-foreground">{totalQuestions}</strong> questions ({unansweredCount} unanswered). Answers
                 are locked immediately after submission.
               </p>
               <div className="flex justify-end gap-2.5 pt-2">

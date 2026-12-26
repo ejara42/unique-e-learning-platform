@@ -280,31 +280,31 @@ export const Footer: React.FC = () => {
         title="Data Privacy & Confidentiality Policy"
         maxWidth={580}
       >
-        <div className="flex flex-col gap-4 text-sm text-slate-700 leading-relaxed">
-          <p className="m-0">
+        <div className="flex flex-col gap-4 text-sm text-muted-foreground leading-relaxed">
+          <p className="m-0 text-foreground">
             EduSphere is dedicated to upholding the highest standards of data security, student record confidentiality, and multi-tenant organizational privacy.
           </p>
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <h4 className="font-extrabold text-slate-950 mb-1.5 text-sm">
+          <div className="bg-surface-subtle p-4 rounded-xl border border-border">
+            <h4 className="font-extrabold text-foreground mb-1.5 text-sm">
               1. Institutional Tenant Isolation
             </h4>
-            <p className="text-xs sm:text-sm text-slate-600 m-0">
+            <p className="text-xs sm:text-sm text-muted-foreground m-0">
               All courseware, scholar submissions, and academic grades are strictly isolated at the database level using scoped multi-tenant barriers. Institutions maintain full administrative ownership of their records.
             </p>
           </div>
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <h4 className="font-extrabold text-slate-950 mb-1.5 text-sm">
+          <div className="bg-surface-subtle p-4 rounded-xl border border-border">
+            <h4 className="font-extrabold text-foreground mb-1.5 text-sm">
               2. Assessment Telemetry & Anti-Cheating
             </h4>
-            <p className="text-xs sm:text-sm text-slate-600 m-0">
+            <p className="text-xs sm:text-sm text-muted-foreground m-0">
               Proctoring flags and window-focus events recorded during examinations are securely encrypted and accessible solely by verified institution faculty directors for academic integrity evaluations.
             </p>
           </div>
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <h4 className="font-extrabold text-slate-950 mb-1.5 text-sm">
+          <div className="bg-surface-subtle p-4 rounded-xl border border-border">
+            <h4 className="font-extrabold text-foreground mb-1.5 text-sm">
               3. Verifiable Digital Credentials
             </h4>
-            <p className="text-xs sm:text-sm text-slate-600 m-0">
+            <p className="text-xs sm:text-sm text-muted-foreground m-0">
               Issued digital certificates incorporate cryptographic SHA-256 hashes for authenticity verification. Public verification lookups confirm credential validity without exposing private scholar profile records.
             </p>
           </div>
@@ -323,31 +323,31 @@ export const Footer: React.FC = () => {
         title="Terms of Academic Service"
         maxWidth={580}
       >
-        <div className="flex flex-col gap-4 text-sm text-slate-700 leading-relaxed">
-          <p className="m-0">
+        <div className="flex flex-col gap-4 text-sm text-muted-foreground leading-relaxed">
+          <p className="m-0 text-foreground">
             By accessing the EduSphere e-learning platform, participating learners, instructors, and partner institutions agree to the following operational terms:
           </p>
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <h4 className="font-extrabold text-slate-950 mb-1.5 text-sm">
+          <div className="bg-surface-subtle p-4 rounded-xl border border-border">
+            <h4 className="font-extrabold text-foreground mb-1.5 text-sm">
               1. Academic Honesty & Code of Conduct
             </h4>
-            <p className="text-xs sm:text-sm text-slate-600 m-0">
+            <p className="text-xs sm:text-sm text-muted-foreground m-0">
               Scholars agree to complete proctored exams independently. Unauthorized collaboration, window switching during anti-cheating sessions, or plagiarism may result in grade revocation.
             </p>
           </div>
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <h4 className="font-extrabold text-slate-950 mb-1.5 text-sm">
+          <div className="bg-surface-subtle p-4 rounded-xl border border-border">
+            <h4 className="font-extrabold text-foreground mb-1.5 text-sm">
               2. Course Access & Certification
             </h4>
-            <p className="text-xs sm:text-sm text-slate-600 m-0">
+            <p className="text-xs sm:text-sm text-muted-foreground m-0">
               Official verifiable certificates are granted exclusively upon meeting or exceeding the minimum passing percentage specified in the accredited syllabus.
             </p>
           </div>
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <h4 className="font-extrabold text-slate-950 mb-1.5 text-sm">
+          <div className="bg-surface-subtle p-4 rounded-xl border border-border">
+            <h4 className="font-extrabold text-foreground mb-1.5 text-sm">
               3. Platform Governance
             </h4>
-            <p className="text-xs sm:text-sm text-slate-600 m-0">
+            <p className="text-xs sm:text-sm text-muted-foreground m-0">
               Platform Superadministrators and accredited institution directors reserve the right to review accreditation dossiers and audit activity trails to protect platform integrity.
             </p>
           </div>
@@ -366,32 +366,32 @@ export const Footer: React.FC = () => {
         title="About EduSphere Unified E-Learning Platform"
         maxWidth={640}
       >
-        <div className="flex flex-col gap-4 text-sm text-slate-700 leading-relaxed">
-          <p className="m-0">
+        <div className="flex flex-col gap-4 text-sm text-muted-foreground leading-relaxed">
+          <p className="m-0 text-foreground">
             <strong>EduSphere</strong> is a unified, national-grade web-based learning management ecosystem engineered to bridge secondary schools, private academies, universities, vocational training centers, and independent learners across Ethiopia and beyond.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-              <h5 className="font-extrabold text-slate-950 mb-1 text-sm">Multi-Tenant Architecture</h5>
-              <p className="text-xs text-slate-600 m-0">
+            <div className="bg-surface-subtle p-3.5 rounded-xl border border-border">
+              <h5 className="font-extrabold text-foreground mb-1 text-sm">Multi-Tenant Architecture</h5>
+              <p className="text-xs text-muted-foreground m-0">
                 Strict database-level isolation guarantees institutional autonomy, brand customization, and localized student management.
               </p>
             </div>
-            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-              <h5 className="font-extrabold text-slate-950 mb-1 text-sm">Cryptographic Credentials</h5>
-              <p className="text-xs text-slate-600 m-0">
+            <div className="bg-surface-subtle p-3.5 rounded-xl border border-border">
+              <h5 className="font-extrabold text-foreground mb-1 text-sm">Cryptographic Credentials</h5>
+              <p className="text-xs text-muted-foreground m-0">
                 Course completion and achievement certificates are stamped with unique SHA-256 verification codes accessible publicly without authentication.
               </p>
             </div>
-            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-              <h5 className="font-extrabold text-slate-950 mb-1 text-sm">WebRTC Live Classrooms</h5>
-              <p className="text-xs text-slate-600 m-0">
+            <div className="bg-surface-subtle p-3.5 rounded-xl border border-border">
+              <h5 className="font-extrabold text-foreground mb-1 text-sm">WebRTC Live Classrooms</h5>
+              <p className="text-xs text-muted-foreground m-0">
                 High-definition, low-latency live interactive lecture stages powered by modern WebRTC cloud infrastructure.
               </p>
             </div>
-            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-              <h5 className="font-extrabold text-slate-950 mb-1 text-sm">Tri-Lingual Accessibility</h5>
-              <p className="text-xs text-slate-600 m-0">
+            <div className="bg-surface-subtle p-3.5 rounded-xl border border-border">
+              <h5 className="font-extrabold text-foreground mb-1 text-sm">Tri-Lingual Accessibility</h5>
+              <p className="text-xs text-muted-foreground m-0">
                 Fully localized in English, Amharic, and Afaan Oromoo with responsive typography and WCAG AA compliance.
               </p>
             </div>
@@ -414,39 +414,39 @@ export const Footer: React.FC = () => {
         <div className="flex flex-col gap-5 max-h-[72vh] overflow-y-auto pr-1">
           {/* FAQ Accordion */}
           <div>
-            <h4 className="font-extrabold text-slate-950 mb-3 text-base">
+            <h4 className="font-extrabold text-foreground mb-3 text-base">
               Frequently Asked Questions (FAQ)
             </h4>
             <div className="flex flex-col gap-2.5">
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-                <div className="font-bold text-slate-950 text-sm">
+              <div className="bg-surface-subtle border border-border rounded-xl p-3.5">
+                <div className="font-bold text-foreground text-sm">
                   How do I enroll in public or institutional courses?
                 </div>
-                <div className="text-xs sm:text-sm text-slate-600 mt-1">
+                <div className="text-xs sm:text-sm text-muted-foreground mt-1">
                   Browse our course catalog. Free courses enroll instantly. Paid courses require credit or debit processing via Stripe. Institutional restricted courses verify your student affiliation.
                 </div>
               </div>
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-                <div className="font-bold text-slate-950 text-sm">
+              <div className="bg-surface-subtle border border-border rounded-xl p-3.5">
+                <div className="font-bold text-foreground text-sm">
                   How do employers verify my certificate?
                 </div>
-                <div className="text-xs sm:text-sm text-slate-600 mt-1">
+                <div className="text-xs sm:text-sm text-muted-foreground mt-1">
                   Each certificate issued displays a unique credential code (e.g., EDU-XXXX-XXXX-XXXX). Anyone can enter this code at the public Verification Portal to verify issuer, date, and passing grade without needing an account.
                 </div>
               </div>
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-                <div className="font-bold text-slate-950 text-sm">
+              <div className="bg-surface-subtle border border-border rounded-xl p-3.5">
+                <div className="font-bold text-foreground text-sm">
                   How does anti-cheating proctoring work during exams?
                 </div>
-                <div className="text-xs sm:text-sm text-slate-600 mt-1">
+                <div className="text-xs sm:text-sm text-muted-foreground mt-1">
                   During timed assessments, the platform monitors window focus and tab switching. Any unauthorized tab changes or window blurs generate proctoring telemetry logged directly in the instructor grading dossier.
                 </div>
               </div>
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-                <div className="font-bold text-slate-950 text-sm">
+              <div className="bg-surface-subtle border border-border rounded-xl p-3.5">
+                <div className="font-bold text-foreground text-sm">
                   How can my educational institution apply for onboarding?
                 </div>
-                <div className="text-xs sm:text-sm text-slate-600 mt-1">
+                <div className="text-xs sm:text-sm text-muted-foreground mt-1">
                   Authorized school and university deans can visit the "Institutions" portal, upload official Ministry accreditation permits, and submit their dossier for Platform Administrator approval.
                 </div>
               </div>
@@ -454,16 +454,16 @@ export const Footer: React.FC = () => {
           </div>
 
           {/* Contact Support Form (ADM-04) */}
-          <div className="border-t border-slate-200 pt-4">
-            <h4 className="font-extrabold text-slate-950 mb-1.5 text-base">
+          <div className="border-t border-border pt-4">
+            <h4 className="font-extrabold text-foreground mb-1.5 text-base">
               Submit an Inquiry to the Academic Help Desk
             </h4>
-            <p className="text-slate-500 text-xs sm:text-sm mb-3.5">
+            <p className="text-muted-foreground text-xs sm:text-sm mb-3.5">
               Need technical assistance, billing help, or course support? Our regional operations team responds within 24 business hours.
             </p>
 
             {ticketSuccess && (
-              <div className="bg-emerald-50 text-emerald-800 border border-emerald-200 p-3 rounded-xl mb-3.5 flex items-center gap-2 text-xs sm:text-sm font-medium">
+              <div className="bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 p-3 rounded-xl mb-3.5 flex items-center gap-2 text-xs sm:text-sm font-medium">
                 <CheckCircle2 size={16} className="shrink-0" />
                 <span>{ticketSuccess}</span>
               </div>
@@ -472,36 +472,36 @@ export const Footer: React.FC = () => {
             <form onSubmit={handleSupportSubmit} className="flex flex-col gap-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Full Name</label>
+                  <label className="block text-xs font-bold text-foreground mb-1">Full Name</label>
                   <input
                     type="text"
                     required
                     value={ticketName}
                     onChange={(e) => setTicketName(e.target.value)}
                     placeholder="Your full name"
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                    className="w-full h-9 px-3 rounded-lg border border-input bg-surface text-sm text-foreground outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-muted-foreground"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Email Address</label>
+                  <label className="block text-xs font-bold text-foreground mb-1">Email Address</label>
                   <input
                     type="email"
                     required
                     value={ticketEmail}
                     onChange={(e) => setTicketEmail(e.target.value)}
                     placeholder="you@institution.edu"
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                    className="w-full h-9 px-3 rounded-lg border border-input bg-surface text-sm text-foreground outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-muted-foreground"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Category</label>
+                  <label className="block text-xs font-bold text-foreground mb-1">Category</label>
                   <select
                     value={ticketCategory}
                     onChange={(e) => setTicketCategory(e.target.value as any)}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                    className="w-full h-9 px-3 rounded-lg border border-input bg-surface text-sm text-foreground outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
                   >
                     <option value="GENERAL">General Inquiries</option>
                     <option value="TECHNICAL">Technical / Live Classroom</option>
@@ -511,27 +511,27 @@ export const Footer: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Subject</label>
+                  <label className="block text-xs font-bold text-foreground mb-1">Subject</label>
                   <input
                     type="text"
                     required
                     value={ticketSubject}
                     onChange={(e) => setTicketSubject(e.target.value)}
                     placeholder="e.g. Issue connecting webcam in live session"
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                    className="w-full h-9 px-3 rounded-lg border border-input bg-surface text-sm text-foreground outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-muted-foreground"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Message Details</label>
+                <label className="block text-xs font-bold text-foreground mb-1">Message Details</label>
                 <textarea
                   required
                   rows={3}
                   value={ticketMessage}
                   onChange={(e) => setTicketMessage(e.target.value)}
                   placeholder="Describe your question or issue in detail..."
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 resize-y"
+                  className="w-full px-3 py-2 rounded-lg border border-input bg-surface text-sm text-foreground outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 resize-y placeholder:text-muted-foreground"
                 />
               </div>
 

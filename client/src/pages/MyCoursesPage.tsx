@@ -5,14 +5,15 @@ import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
 import { IEnrollment } from '../types';
 import { cn } from '../lib/utils';
-import { EmptyState, Button, Badge, LoadingState, ErrorState, Breadcrumbs } from '../components/ui';
-import { BookOpen, Play, Award, Compass, Search } from 'lucide-react';
+import { EmptyState, Button, Badge, LoadingState, ErrorState, Breadcrumbs, ProgressBar, Tabs, StaggerReveal, StaggerItem } from '../components/ui';
+import { BookOpen, Play, Award, Compass, Search, LayoutGrid, List } from 'lucide-react';
 import { isDisallowedPrimaryCourse } from '../lib/courseScope';
 
 export const MyCoursesPage: React.FC = () => {
   const { currentUser, openCourse, openVerification, setCurrentPage } = useApp();
   const [enrollments, setEnrollments] = useState<IEnrollment[]>([]);
   const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'in-progress'>('all');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -106,63 +107,65 @@ export const MyCoursesPage: React.FC = () => {
           </Button>
         </motion.div>
 
-        {/* Tab & Search Filter Bar */}
+        {/* Tab, View Toggle & Search Filter Bar */}
         <div className="glass-panel rounded-2xl p-3.5 sm:p-4 flex flex-wrap justify-between items-center gap-3.5 mb-6 shadow-xs">
-          {/* Segmented Filter Tabs */}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('all')}
-              className={cn(
-                'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer tabular-nums',
-                activeTab === 'all'
-                  ? 'border-blue-600 bg-blue-600 text-white font-semibold shadow-xs'
-                  : 'border-border bg-card text-foreground hover:bg-muted font-semibold'
-              )}
-            >
-              All Enrolled ({enrollments.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('in-progress')}
-              className={cn(
-                'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer tabular-nums',
-                activeTab === 'in-progress'
-                  ? 'border-blue-600 bg-blue-600 text-white font-semibold shadow-xs'
-                  : 'border-border bg-card text-foreground hover:bg-muted font-semibold'
-              )}
-            >
-              In Progress ({inProgressList.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('completed')}
-              className={cn(
-                'px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition-all cursor-pointer tabular-nums',
-                activeTab === 'completed'
-                  ? 'border-blue-600 bg-blue-600 text-white font-semibold shadow-xs'
-                  : 'border-border bg-card text-foreground hover:bg-muted font-semibold'
-              )}
-            >
-              Completed ({completedList.length})
-            </button>
-          </div>
+          <Tabs
+            variant="segmented"
+            size="sm"
+            activeTab={activeTab}
+            onChange={(id) => setActiveTab(id as 'all' | 'in-progress' | 'completed')}
+            ariaLabel="Filter enrolled courses"
+            tabs={[
+              { id: 'all', label: 'All Enrolled', count: enrollments.length },
+              { id: 'in-progress', label: 'In Progress', count: inProgressList.length },
+              { id: 'completed', label: 'Completed', count: completedList.length },
+            ]}
+          />
 
-          {/* Search Box */}
-          <div className="relative w-full sm:w-72">
-            <Search size={15} className="text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by course title..."
-              className="w-full h-10 pl-10 pr-3 rounded-xl border border-input bg-card text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-4 focus:ring-blue-500/10 placeholder:text-muted-foreground"
-            />
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            {/* Search Box */}
+            <div className="relative flex-1 sm:w-64">
+              <Search size={15} className="text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by course title..."
+                className="w-full h-10 pl-10 pr-3 rounded-xl border border-input bg-card text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-4 focus:ring-blue-500/10 placeholder:text-muted-foreground"
+              />
+            </div>
+
+            <div className="inline-flex items-center p-1 rounded-xl bg-muted border border-border">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                aria-label="Grid view"
+                aria-pressed={viewMode === 'grid'}
+                className={cn(
+                  'p-1.5 rounded-lg transition-colors cursor-pointer',
+                  viewMode === 'grid' ? 'bg-card text-blue-700 dark:text-sky-300 shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <LayoutGrid size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                aria-label="List view"
+                aria-pressed={viewMode === 'list'}
+                className={cn(
+                  'p-1.5 rounded-lg transition-colors cursor-pointer',
+                  viewMode === 'list' ? 'bg-card text-blue-700 dark:text-sky-300 shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <List size={15} />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Course Cards List */}
-        <div className="flex flex-col gap-3.5">
+        {/* Course Cards Grid / List */}
+        <div>
           {isLoading ? (
             <LoadingState message="Loading your learning path…" rows={2} />
           ) : loadError ? (
@@ -174,7 +177,7 @@ export const MyCoursesPage: React.FC = () => {
             />
           ) : filteredList.length === 0 ? (
             <EmptyState
-              icon={<BookOpen size={32} className="text-blue-700" />}
+              icon={<BookOpen size={32} className="text-blue-700 dark:text-sky-400" />}
               title={searchQuery ? 'No matching courses found' : 'No courses in this view'}
               description={
                 searchQuery
@@ -185,95 +188,173 @@ export const MyCoursesPage: React.FC = () => {
               onAction={() => setCurrentPage('landing')}
               actionIcon={<Compass size={15} />}
             />
-          ) : (
-            filteredList.map((enr) => {
-              const course = enr.course;
-              if (!course) return null;
-              const isCompleted = enr.status === 'COMPLETED' || enr.progressPercentage === 100;
-              const pct = Math.min(100, Math.max(0, enr.progressPercentage || 0));
+          ) : viewMode === 'grid' ? (
+            <StaggerReveal className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              {filteredList.map((enr) => {
+                const course = enr.course;
+                if (!course) return null;
+                const isCompleted = enr.status === 'COMPLETED' || enr.progressPercentage === 100;
+                const pct = Math.min(100, Math.max(0, enr.progressPercentage || 0));
 
-              return (
-                <div
-                  key={enr.id}
-                  className="bg-card border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 card-hover-lift rounded-2xl px-5 py-4 flex flex-wrap items-center gap-4 shadow-soft"
-                >
-                  {/* Course Thumbnail */}
-                  {course.thumbnailUrl && (
-                    <img
-                      src={course.thumbnailUrl}
-                      alt=""
-                      className="w-28 h-[72px] rounded-xl object-cover shrink-0 border border-border"
-                    />
-                  )}
-
-                  {/* Course Details & Progress */}
-                  <div className="flex-1 min-w-[240px]">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-bold text-blue-700 dark:text-sky-400 uppercase tracking-wider">
-                        {course.category}
-                      </span>
-                      {isCompleted && (
-                        <Badge variant="verified" size="sm">
-                          Completed
-                        </Badge>
-                      )}
-                    </div>
-
-                    <h3 className="text-base font-bold text-foreground m-0 mb-2 leading-snug">
-                      {course.title}
-                    </h3>
-
-                    <div className="max-w-sm">
-                      <div className="flex justify-between text-xs font-semibold text-muted-foreground mb-1">
-                        <span>Progress</span>
-                        <span>{pct}%</span>
-                      </div>
-                      <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
-                        <div
-                          style={{ width: `${pct}%` }}
-                          className={cn(
-                            'h-full rounded-full transition-all duration-300',
-                            isCompleted ? 'bg-emerald-500' : 'bg-blue-600'
+                return (
+                  <StaggerItem key={enr.id} className="h-full">
+                    <div className="h-full bg-card border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 card-hover-lift rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between">
+                      <div>
+                        <div className="relative h-40 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 border-b border-border overflow-hidden">
+                          {course.thumbnailUrl ? (
+                            <img src={course.thumbnailUrl} alt={course.title} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-sky-300/80">
+                              <BookOpen size={36} />
+                            </div>
                           )}
+                          <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                            <Badge variant={isCompleted ? 'verified' : 'primary'} size="sm">
+                              {isCompleted ? 'Completed' : `${pct}% Complete`}
+                            </Badge>
+                          </div>
+                        </div>
+
+                        <div className="p-5 space-y-3">
+                          <div className="text-[11px] font-extrabold text-blue-700 dark:text-sky-400 uppercase tracking-wider">
+                            {course.category}
+                          </div>
+                          <h3 className="text-base font-bold text-foreground m-0 leading-snug line-clamp-2">
+                            {course.title}
+                          </h3>
+                          {course.institutionName && (
+                            <div className="text-xs text-muted-foreground truncate">
+                              {course.institutionName}
+                            </div>
+                          )}
+                          <ProgressBar
+                            value={pct}
+                            label="Curriculum Progress"
+                            showValue
+                            size="sm"
+                            tone={isCompleted ? 'emerald' : 'gradient'}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="px-5 py-3.5 bg-surface-subtle/60 border-t border-border flex items-center justify-end gap-2">
+                        {isCompleted ? (
+                          <>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => openVerification(enr.certificateId || '')}
+                              icon={<Award size={14} />}
+                            >
+                              Certificate
+                            </Button>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => openCourse(course.id)}
+                            >
+                              Review Syllabus
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => openCourse(course.id)}
+                            icon={<Play size={14} />}
+                            className="w-full"
+                          >
+                            Continue Course
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </StaggerItem>
+                );
+              })}
+            </StaggerReveal>
+          ) : (
+            <div className="flex flex-col gap-3.5">
+              {filteredList.map((enr) => {
+                const course = enr.course;
+                if (!course) return null;
+                const isCompleted = enr.status === 'COMPLETED' || enr.progressPercentage === 100;
+                const pct = Math.min(100, Math.max(0, enr.progressPercentage || 0));
+
+                return (
+                  <div
+                    key={enr.id}
+                    className="bg-card border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 card-hover-lift rounded-2xl px-5 py-4 flex flex-wrap items-center gap-4 shadow-soft"
+                  >
+                    {course.thumbnailUrl && (
+                      <img
+                        src={course.thumbnailUrl}
+                        alt=""
+                        className="w-28 h-[72px] rounded-xl object-cover shrink-0 border border-border"
+                      />
+                    )}
+
+                    <div className="flex-1 min-w-[240px]">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-xs font-bold text-blue-700 dark:text-sky-400 uppercase tracking-wider">
+                          {course.category}
+                        </span>
+                        {isCompleted && (
+                          <Badge variant="verified" size="sm">
+                            Completed
+                          </Badge>
+                        )}
+                      </div>
+
+                      <h3 className="text-base font-bold text-foreground m-0 mb-2 leading-snug">
+                        {course.title}
+                      </h3>
+
+                      <div className="max-w-sm">
+                        <ProgressBar
+                          value={pct}
+                          label="Progress"
+                          showValue
+                          size="sm"
+                          tone={isCompleted ? 'emerald' : 'primary'}
                         />
                       </div>
                     </div>
-                  </div>
 
-                  {/* Actions Area */}
-                  <div className="flex items-center gap-2 ml-auto">
-                    {isCompleted ? (
-                      <>
+                    <div className="flex items-center gap-2 ml-auto">
+                      {isCompleted ? (
+                        <>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => openVerification(enr.certificateId || '')}
+                            icon={<Award size={14} />}
+                          >
+                            Certificate
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => openCourse(course.id)}
+                          >
+                            Review Syllabus
+                          </Button>
+                        </>
+                      ) : (
                         <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => openVerification(enr.certificateId || '')}
-                          icon={<Award size={14} />}
-                        >
-                          Certificate
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
+                          variant="primary"
+                          size="md"
                           onClick={() => openCourse(course.id)}
+                          icon={<Play size={14} />}
                         >
-                          Review Syllabus
+                          Continue Course
                         </Button>
-                      </>
-                    ) : (
-                      <Button
-                        variant="primary"
-                        size="md"
-                        onClick={() => openCourse(course.id)}
-                        icon={<Play size={14} />}
-                      >
-                        Continue Course
-                      </Button>
-                    )}
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })
+                );
+              })}
+            </div>
           )}
         </div>
       </main>

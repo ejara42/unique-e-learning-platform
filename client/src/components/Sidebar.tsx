@@ -144,7 +144,10 @@ export const Sidebar: React.FC = () => {
 
           {/* Institution Tenant Pill if user belongs to an institution */}
           {(activeTenant?.name || currentUser?.institutionalTitle || currentUser?.institutionId) && (
-            <div className="flex items-center gap-2 bg-white/[0.05] border border-white/10 rounded-xl px-2.5 py-2 mb-4 text-xs text-slate-200 font-semibold">
+            <div
+              title={activeTenant?.name || currentUser?.institutionalTitle || currentUser?.institutionId}
+              className="flex items-center gap-2 bg-white/[0.05] border border-white/10 rounded-xl px-2.5 py-2 mb-4 text-xs text-slate-200 font-semibold"
+            >
               {activeTenant?.branding?.logoUrl ? (
                 <img
                   src={activeTenant.branding.logoUrl}
@@ -154,7 +157,7 @@ export const Sidebar: React.FC = () => {
               ) : (
                 <Building2 size={13} className="text-teal-400 shrink-0" />
               )}
-              <span className="truncate">
+              <span className={cn('truncate', collapsed && 'md:hidden')}>
                 {activeTenant?.name || currentUser?.institutionalTitle || currentUser?.institutionId}
               </span>
             </div>
@@ -165,40 +168,46 @@ export const Sidebar: React.FC = () => {
             <button
               type="button"
               onClick={() => handleNav(openCommandPalette)}
-              className="flex items-center justify-between w-full px-3 py-2 mb-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs text-slate-300 hover:text-white transition-colors cursor-pointer"
+              title="Quick Jump (Ctrl/Cmd + K)"
+              className={cn(
+                'flex items-center w-full px-3 py-2 mb-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs text-slate-300 hover:text-white transition-colors cursor-pointer',
+                collapsed ? 'md:justify-center justify-between' : 'justify-between'
+              )}
             >
               <span className="inline-flex items-center gap-2 font-medium">
-                <Search size={13} className="text-slate-400" />
-                <span>Quick Jump</span>
+                <Search size={13} className="text-slate-400 shrink-0" />
+                <span className={cn(collapsed && 'md:hidden')}>Quick Jump</span>
               </span>
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-900 border border-white/10 font-mono text-[10px] text-slate-400">
+              <kbd className={cn('px-1.5 py-0.5 rounded bg-slate-900 border border-white/10 font-mono text-[10px] text-slate-400', collapsed && 'md:hidden')}>
                 ⌘K
               </kbd>
             </button>
-            <div className={sectionLabelClass}>Main Workspace</div>
+            <div className={cn(sectionLabelClass, collapsed && 'md:hidden')}>Main Workspace</div>
 
             {isSuperAdmin ? (
               <>
                 <button
                   type="button"
+                  title="Super Admin Console"
                   onClick={() => handleNav(() => setCurrentPage('admin-dashboard'))}
                   className={navItemClass(currentPage === 'admin-dashboard')}
                 >
-                  <div className="flex items-center gap-3">
-                    <LayoutDashboard size={18} />
-                    <span>Super Admin Console</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <LayoutDashboard size={18} className="shrink-0" />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>Super Admin Console</span>
                   </div>
-                  {currentPage === 'admin-dashboard' && <ChevronRight size={14} className="text-blue-200" />}
+                  {currentPage === 'admin-dashboard' && <ChevronRight size={14} className={cn('text-blue-200 shrink-0', collapsed && 'md:hidden')} />}
                 </button>
 
                 <button
                   type="button"
+                  title="Onboard Institution"
                   onClick={() => handleNav(() => setCurrentPage('institution-register'))}
                   className={navItemClass(currentPage === 'institution-register')}
                 >
-                  <div className="flex items-center gap-3">
-                    <Building2 size={18} />
-                    <span>Onboard Institution</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Building2 size={18} className="shrink-0" />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>Onboard Institution</span>
                   </div>
                 </button>
               </>
@@ -206,53 +215,57 @@ export const Sidebar: React.FC = () => {
               <>
                 <button
                   type="button"
+                  title="Institution Admin"
                   onClick={() => handleNav(() => setCurrentPage('institution-admin'))}
                   className={navItemClass(currentPage === 'institution-admin')}
                 >
-                  <div className="flex items-center gap-3">
-                    <Building2 size={18} />
-                    <span>Institution Admin</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Building2 size={18} className="shrink-0" />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>Institution Admin</span>
                   </div>
                   {currentPage === 'institution-admin' && (
-                    <ChevronRight size={14} className="text-blue-200" />
+                    <ChevronRight size={14} className={cn('text-blue-200 shrink-0', collapsed && 'md:hidden')} />
                   )}
                 </button>
 
                 <button
                   type="button"
+                  title="Principal Oversight"
                   onClick={() => handleNav(() => setCurrentPage('principal-console'))}
                   className={navItemClass(currentPage === 'principal-console')}
                 >
-                  <div className="flex items-center gap-3">
-                    <GraduationCap size={18} />
-                    <span>Principal Oversight</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <GraduationCap size={18} className="shrink-0" />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>Principal Oversight</span>
                   </div>
                   {currentPage === 'principal-console' && (
-                    <ChevronRight size={14} className="text-blue-200" />
+                    <ChevronRight size={14} className={cn('text-blue-200 shrink-0', collapsed && 'md:hidden')} />
                   )}
                 </button>
 
                 <button
                   type="button"
+                  title="Course Studio"
                   onClick={() => handleNav(() => setCurrentPage('teacher-studio'))}
                   className={navItemClass(currentPage === 'teacher-studio')}
                 >
-                  <div className="flex items-center gap-3">
-                    <BookOpen size={18} />
-                    <span>Course Studio</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <BookOpen size={18} className="shrink-0" />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>Course Studio</span>
                   </div>
                 </button>
 
                 <button
                   type="button"
+                  title="Live Classrooms"
                   onClick={() => handleNav(() => setCurrentPage('live-classroom'))}
                   className={navItemClass(currentPage === 'live-classroom')}
                 >
-                  <div className="flex items-center gap-3">
-                    <Video size={18} className={currentPage === 'live-classroom' ? 'text-white' : 'text-sky-400'} />
-                    <span>Live Classrooms</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Video size={18} className={cn('shrink-0', currentPage === 'live-classroom' ? 'text-white' : 'text-sky-400')} />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>Live Classrooms</span>
                   </div>
-                  <span className="inline-flex items-center gap-1 bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold">
+                  <span className={cn('inline-flex items-center gap-1 bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0', collapsed && 'md:hidden')}>
                     <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
                     LIVE
                   </span>
@@ -262,48 +275,52 @@ export const Sidebar: React.FC = () => {
               <>
                 <button
                   type="button"
+                  title="Teacher Studio"
                   onClick={() => handleNav(() => setCurrentPage('teacher-studio'))}
                   className={navItemClass(currentPage === 'teacher-studio')}
                 >
-                  <div className="flex items-center gap-3">
-                    <BookOpen size={18} />
-                    <span>Teacher Studio</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <BookOpen size={18} className="shrink-0" />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>Teacher Studio</span>
                   </div>
-                  {currentPage === 'teacher-studio' && <ChevronRight size={14} className="text-blue-200" />}
+                  {currentPage === 'teacher-studio' && <ChevronRight size={14} className={cn('text-blue-200 shrink-0', collapsed && 'md:hidden')} />}
                 </button>
 
                 <button
                   type="button"
+                  title="Create Course"
                   onClick={() => handleNav(() => setCurrentPage('teacher-studio'))}
                   className={navItemClass(false)}
                 >
-                  <div className="flex items-center gap-3">
-                    <PlusCircle size={18} />
-                    <span>Create Course</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <PlusCircle size={18} className="shrink-0" />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>Create Course</span>
                   </div>
                 </button>
 
                 <button
                   type="button"
+                  title="Course Catalog"
                   onClick={() => handleNav(() => setCurrentPage('landing'))}
                   className={navItemClass(false)}
                 >
-                  <div className="flex items-center gap-3">
-                    <Compass size={18} />
-                    <span>Course Catalog</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Compass size={18} className="shrink-0" />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>Course Catalog</span>
                   </div>
                 </button>
 
                 <button
                   type="button"
+                  title="Live Classroom"
                   onClick={() => handleNav(() => setCurrentPage('live-classroom'))}
                   className={navItemClass(currentPage === 'live-classroom')}
                 >
-                  <div className="flex items-center gap-3">
-                    <Video size={18} className={currentPage === 'live-classroom' ? 'text-white' : 'text-sky-400'} />
-                    <span>Live Classroom</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Video size={18} className={cn('shrink-0', currentPage === 'live-classroom' ? 'text-white' : 'text-sky-400')} />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>Live Classroom</span>
                   </div>
-                  <span className="inline-flex items-center gap-1 bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold">
+                  <span className={cn('inline-flex items-center gap-1 bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0', collapsed && 'md:hidden')}>
                     <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
                     LIVE
                   </span>
@@ -313,49 +330,53 @@ export const Sidebar: React.FC = () => {
               <>
                 <button
                   type="button"
+                  title="Learner Dashboard"
                   onClick={() => handleNav(() => setCurrentPage('learner-dashboard'))}
                   className={navItemClass(currentPage === 'learner-dashboard')}
                 >
-                  <div className="flex items-center gap-3">
-                    <LayoutDashboard size={18} />
-                    <span>Learner Dashboard</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <LayoutDashboard size={18} className="shrink-0" />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>Learner Dashboard</span>
                   </div>
-                  {currentPage === 'learner-dashboard' && <ChevronRight size={14} className="text-blue-200" />}
+                  {currentPage === 'learner-dashboard' && <ChevronRight size={14} className={cn('text-blue-200 shrink-0', collapsed && 'md:hidden')} />}
                 </button>
 
                 <button
                   type="button"
+                  title="My Courses"
                   onClick={() => handleNav(() => setCurrentPage('my-courses'))}
                   className={navItemClass(currentPage === 'my-courses')}
                 >
-                  <div className="flex items-center gap-3">
-                    <BookOpen size={18} />
-                    <span>My Courses</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <BookOpen size={18} className="shrink-0" />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>My Courses</span>
                   </div>
-                  {currentPage === 'my-courses' && <ChevronRight size={14} className="text-blue-200" />}
+                  {currentPage === 'my-courses' && <ChevronRight size={14} className={cn('text-blue-200 shrink-0', collapsed && 'md:hidden')} />}
                 </button>
 
                 <button
                   type="button"
+                  title="Course Catalog"
                   onClick={() => handleNav(() => setCurrentPage('landing'))}
                   className={navItemClass(false)}
                 >
-                  <div className="flex items-center gap-3">
-                    <Compass size={18} />
-                    <span>Course Catalog</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Compass size={18} className="shrink-0" />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>Course Catalog</span>
                   </div>
                 </button>
 
                 <button
                   type="button"
+                  title="Live Class"
                   onClick={() => handleNav(() => setCurrentPage('live-classroom'))}
                   className={navItemClass(currentPage === 'live-classroom')}
                 >
-                  <div className="flex items-center gap-3">
-                    <Video size={18} className={currentPage === 'live-classroom' ? 'text-white' : 'text-sky-400'} />
-                    <span>Live Class</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Video size={18} className={cn('shrink-0', currentPage === 'live-classroom' ? 'text-white' : 'text-sky-400')} />
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>Live Class</span>
                   </div>
-                  <span className="inline-flex items-center gap-1 bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold">
+                  <span className={cn('inline-flex items-center gap-1 bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0', collapsed && 'md:hidden')}>
                     <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
                     LIVE
                   </span>
@@ -364,25 +385,28 @@ export const Sidebar: React.FC = () => {
             )}
 
             {/* Credentials & Certificate Section */}
-            <div className={sectionLabelClass}>Credentials & Verification</div>
+            <div className={cn(sectionLabelClass, collapsed && 'md:hidden')}>Credentials & Verification</div>
 
             <button
               type="button"
+              title="Get Certificate"
               onClick={() => handleNav(() => openVerification(''))}
               className={cn(
-                'flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 mb-1 text-left cursor-pointer border',
+                'flex items-center w-full px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 mb-1 text-left cursor-pointer border',
+                collapsed ? 'md:justify-center justify-between' : 'justify-between',
                 currentPage === 'certificate-verify'
                   ? 'bg-blue-600 text-white border-blue-500 shadow-md shadow-blue-600/30'
                   : 'bg-teal-500/10 border-teal-500/25 text-teal-300 hover:bg-teal-500/20 hover:text-teal-200'
               )}
             >
               <div className="flex items-center gap-3">
-                <Award size={18} className={currentPage === 'certificate-verify' ? 'text-white' : 'text-teal-400'} />
-                <span className="font-bold">Get Certificate</span>
+                <Award size={18} className={currentPage === 'certificate-verify' ? 'text-white shrink-0' : 'text-teal-400 shrink-0'} />
+                <span className={cn('font-bold', collapsed && 'md:hidden')}>Get Certificate</span>
               </div>
               <span
                 className={cn(
                   'text-[10px] font-extrabold px-1.5 py-0.5 rounded uppercase',
+                  collapsed && 'md:hidden',
                   currentPage === 'certificate-verify'
                     ? 'bg-white/20 text-white'
                     : 'bg-teal-500/20 text-teal-200'
@@ -394,12 +418,13 @@ export const Sidebar: React.FC = () => {
 
             <button
               type="button"
+              title="Verify Certificates"
               onClick={() => handleNav(() => setCurrentPage('certificate-verify'))}
               className={navItemClass(false)}
             >
               <div className="flex items-center gap-3">
-                <ShieldCheck size={18} className="text-slate-400" />
-                <span>Verify Certificates</span>
+                <ShieldCheck size={18} className="text-slate-400 shrink-0" />
+                <span className={cn(collapsed && 'md:hidden')}>Verify Certificates</span>
               </div>
             </button>
           </div>

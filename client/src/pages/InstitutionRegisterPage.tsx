@@ -15,7 +15,7 @@ import {
   MapPin,
   Phone
 } from 'lucide-react';
-import { Button, ToastViewport, useToast } from '../components/ui';
+import { Button, Input, Select, ToastViewport, useToast, Breadcrumbs, AuroraBackground } from '../components/ui';
 
 export const InstitutionRegisterPage: React.FC = () => {
   const { currentUser, setCurrentPage } = useApp();
@@ -106,23 +106,24 @@ export const InstitutionRegisterPage: React.FC = () => {
     }
   };
 
-  const inputCls =
-    'w-full h-11 px-3.5 rounded-xl border border-input bg-card text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-600/20 placeholder:text-muted-foreground';
-
-  const iconInputCls =
-    'w-full h-11 pl-10 pr-3.5 rounded-xl border border-input bg-card text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-600/20 placeholder:text-muted-foreground';
-
   return (
     <div className="flex flex-col md:flex-row min-h-screen bg-background text-foreground transition-colors duration-200">
       <Sidebar />
       <ToastViewport toast={toast} onDismiss={dismissToast} />
 
-      <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 max-w-[1440px]">
+        <Breadcrumbs
+          items={[
+            { label: 'Platform', onClick: () => setCurrentPage('landing') },
+            { label: 'Institution Onboarding' },
+          ]}
+        />
+
         <motion.div
           initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className="max-w-3xl mx-auto"
+          className="max-w-6xl mx-auto"
         >
           {/* Header */}
           <div className="mb-7 p-6 sm:p-7 rounded-2xl border border-border border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] bg-card shadow-xs">
@@ -137,13 +138,13 @@ export const InstitutionRegisterPage: React.FC = () => {
             <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0 mb-1.5">
               Register Institutional Tenant
             </h1>
-            <p className="text-muted-foreground text-sm leading-relaxed m-0">
+            <p className="text-muted-foreground text-sm leading-relaxed m-0 max-w-3xl">
               Onboard a university, college, high school, or TVET academy. Applications are submitted to the platform governance queue for official verification.
             </p>
           </div>
 
           {successMsg ? (
-            <div className="bg-card border border-border rounded-2xl px-6 py-10 sm:px-8 text-center shadow-xs">
+            <div className="bg-card border border-border rounded-2xl px-6 py-10 sm:px-8 text-center shadow-xs max-w-2xl mx-auto">
               <div className="w-14 h-14 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 flex items-center justify-center mx-auto mb-4 border border-emerald-200 dark:border-emerald-500/30">
                 <CheckCircle2 size={32} />
               </div>
@@ -189,175 +190,207 @@ export const InstitutionRegisterPage: React.FC = () => {
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-elevated">
-              <h2 className="text-lg font-extrabold text-foreground mb-5 mt-0">
-                Institution Profile & Accreditation Dossier
-              </h2>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left Rail: Onboarding Steps & Checklist */}
+              <aside className="lg:col-span-4 space-y-4">
+                <AuroraBackground variant="subtle" showGrid className="rounded-3xl border border-border p-6 shadow-xs">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-blue-700 dark:text-sky-400 mb-2">
+                    Accreditation Workflow
+                  </div>
+                  <h2 className="text-lg font-extrabold text-foreground mb-4">
+                    3 Steps to Dedicated Campus Portal
+                  </h2>
+                  <div className="space-y-4">
+                    {[
+                      {
+                        step: '01',
+                        title: 'Submit Official Profile',
+                        desc: 'Provide institutional contact channels and operating license PDFs.',
+                      },
+                      {
+                        step: '02',
+                        title: 'Platform Governance Review',
+                        desc: 'Superadministrators audit documents and verify educational standing.',
+                      },
+                      {
+                        step: '03',
+                        title: 'Custom Branded Tenant',
+                        desc: 'Unlock isolated faculty, student admissions, seals, and subdomain routing.',
+                      },
+                    ].map((s) => (
+                      <div key={s.step} className="flex items-start gap-3">
+                        <span className="w-7 h-7 rounded-lg bg-blue-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                          {s.step}
+                        </span>
+                        <div>
+                          <div className="text-sm font-bold text-foreground">{s.title}</div>
+                          <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed m-0">{s.desc}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </AuroraBackground>
 
-              <div className="flex flex-col gap-5">
-                <div>
-                  <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
-                    Institution Official Name *
-                  </label>
-                  <div className="relative">
-                    <Building2 size={16} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={institutionName}
-                      onChange={(e) => setInstitutionName(e.target.value)}
-                      placeholder="e.g. National Institute of Technology or Regional University"
-                      className={iconInputCls}
+                <div className="bg-card border border-border rounded-2xl p-5 shadow-xs">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground mb-2.5">
+                    Accepted Verification Files
+                  </div>
+                  <ul className="space-y-2 text-xs text-muted-foreground list-none p-0 m-0">
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>Ministry Charter or Academic License (PDF/Image)</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>Registrar Authorization Letter</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>Official Institutional Email Domain</span>
+                    </li>
+                  </ul>
+                </div>
+              </aside>
+
+              {/* Right Column: Accreditation Form */}
+              <form onSubmit={handleSubmit} className="lg:col-span-8 bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-elevated">
+                <h2 className="text-lg font-extrabold text-foreground mb-5 mt-0">
+                  Institution Profile &amp; Accreditation Dossier
+                </h2>
+
+                <div className="flex flex-col gap-5">
+                  <Input
+                    label="Institution Official Name"
+                    type="text"
+                    value={institutionName}
+                    onChange={(e) => setInstitutionName(e.target.value)}
+                    placeholder="e.g. National Institute of Technology or Regional University"
+                    leftIcon={<Building2 size={16} />}
+                    required
+                  />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Select
+                      label="Institution Type"
+                      value={institutionType}
+                      onChange={(e) => setInstitutionType(e.target.value)}
+                      options={[
+                        { value: 'UNIVERSITY', label: 'University / Higher Education' },
+                        { value: 'COLLEGE', label: 'College / Polytechnic' },
+                        { value: 'HIGH_SCHOOL', label: 'Secondary & High School' },
+                        { value: 'TRAINING_CENTER', label: 'TVET / Technical Vocational' },
+                        { value: 'INDEPENDENT_PROVIDER', label: 'Independent Academy' },
+                      ]}
+                    />
+
+                    <Input
+                      label="Official Contact Email"
+                      type="email"
+                      value={contactEmail}
+                      onChange={(e) => setContactEmail(e.target.value)}
+                      placeholder="admissions@university.edu"
+                      leftIcon={<Mail size={16} />}
                       required
                     />
                   </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
-                      Institution Type
-                    </label>
-                    <select
-                      value={institutionType}
-                      onChange={(e) => setInstitutionType(e.target.value)}
-                      className={inputCls}
-                    >
-                      <option value="UNIVERSITY">University / Higher Education</option>
-                      <option value="COLLEGE">College / Polytechnic</option>
-                      <option value="HIGH_SCHOOL">Secondary & High School</option>
-                      <option value="TRAINING_CENTER">TVET / Technical Vocational</option>
-                      <option value="INDEPENDENT_PROVIDER">Independent Academy</option>
-                    </select>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Input
+                      label="Campus Physical Address"
+                      type="text"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="e.g. Central University Avenue, Campus A"
+                      leftIcon={<MapPin size={16} />}
+                    />
+
+                    <Input
+                      label="Telephone / Contact Line"
+                      type="text"
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                      placeholder="+251 11 123 4567"
+                      leftIcon={<Phone size={16} />}
+                    />
                   </div>
 
-                  <div>
-                    <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
-                      Official Contact Email *
-                    </label>
-                    <div className="relative">
-                      <Mail size={16} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="email"
-                        value={contactEmail}
-                        onChange={(e) => setContactEmail(e.target.value)}
-                        placeholder="admissions@university.edu"
-                        className={iconInputCls}
-                        required
-                      />
+                  {/* Document Attachments Section */}
+                  <div className="bg-surface-subtle rounded-2xl p-4 sm:p-5 border border-border">
+                    <div className="font-bold text-sm text-foreground mb-1">
+                      Accreditation &amp; Operating License Documents
                     </div>
-                  </div>
-                </div>
+                    <p className="text-muted-foreground text-xs sm:text-sm mb-3.5 mt-0">
+                      Attach official PDF or image copies of institutional operating permits and accreditation letters.
+                    </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
-                      Campus Physical Address
-                    </label>
-                    <div className="relative">
-                      <MapPin size={16} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={address}
-                        onChange={(e) => setAddress(e.target.value)}
-                        placeholder="e.g. Central University Avenue, Campus A"
-                        className={iconInputCls}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs sm:text-sm font-bold text-slate-950 mb-1.5">
-                      Telephone / Contact Line
-                    </label>
-                    <div className="relative">
-                      <Phone size={16} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={contactPhone}
-                        onChange={(e) => setContactPhone(e.target.value)}
-                        placeholder="+251 11 123 4567"
-                        className={iconInputCls}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Document Attachments Section */}
-                <div className="bg-slate-50 rounded-xl p-4 sm:p-5 border border-slate-200">
-                  <div className="font-bold text-sm text-slate-950 mb-1">
-                    Accreditation & Operating License Documents
-                  </div>
-                  <p className="text-slate-500 text-xs sm:text-sm mb-3.5 mt-0">
-                    Attach official PDF copies of institutional operating permits and accreditation letters.
-                  </p>
-
-                  <div className="flex flex-col gap-2 mb-3.5">
-                    {uploadedFiles.length === 0 ? (
-                      <div className="p-3.5 text-center text-slate-500 text-xs sm:text-sm border border-dashed border-slate-300 rounded-lg">
-                        No accreditation documents attached yet. Click below to select PDF files from your device.
-                      </div>
-                    ) : (
-                      uploadedFiles.map((doc, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center justify-between px-3 py-2 bg-white rounded-lg border border-slate-200 text-sm"
-                        >
-                          <div className="flex items-center gap-2 text-slate-900 font-semibold">
-                            <FileText size={15} className="text-blue-700 shrink-0" />
-                            <span>{doc.title}</span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveDocument(idx)}
-                            className="bg-transparent border-0 text-slate-400 hover:text-red-500 cursor-pointer p-1 transition-colors"
-                            title="Remove document"
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                    <div className="flex flex-col gap-2 mb-3.5">
+                      {uploadedFiles.length === 0 ? (
+                        <div className="p-4 text-center text-muted-foreground text-xs sm:text-sm border border-dashed border-border rounded-xl bg-card/50">
+                          No accreditation documents attached yet. Click below to select files from your device.
                         </div>
-                      ))
-                    )}
+                      ) : (
+                        uploadedFiles.map((doc, idx) => (
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between px-3.5 py-2.5 bg-card rounded-xl border border-border text-sm"
+                          >
+                            <div className="flex items-center gap-2 text-foreground font-semibold min-w-0">
+                              <FileText size={15} className="text-blue-700 dark:text-sky-400 shrink-0" />
+                              <span className="truncate">{doc.title}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveDocument(idx)}
+                              className="bg-transparent border-0 text-muted-foreground hover:text-red-500 cursor-pointer p-1 transition-colors shrink-0"
+                              title="Remove document"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    <div>
+                      <label
+                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold transition-colors shadow-xs ${
+                          uploadingDoc ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                        }`}
+                      >
+                        <UploadCloud size={15} />
+                        <span>{uploadingDoc ? 'Uploading...' : 'Upload Accreditation PDF / Doc'}</span>
+                        <input
+                          type="file"
+                          accept="application/pdf,image/*,.doc,.docx"
+                          className="hidden"
+                          disabled={uploadingDoc}
+                          onChange={handleFileUpload}
+                        />
+                      </label>
+                    </div>
                   </div>
 
-                  <div>
-                    <label
-                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold transition-colors ${
-                        uploadingDoc ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
-                      }`}
+                  <div className="flex justify-end gap-2.5 mt-1.5 pt-4 border-t border-border">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="md"
+                      onClick={() => setCurrentPage('admin-dashboard')}
                     >
-                      <UploadCloud size={15} />
-                      <span>{uploadingDoc ? 'Uploading...' : 'Upload Accreditation PDF / Doc'}</span>
-                      <input
-                        type="file"
-                        accept="application/pdf,image/*,.doc,.docx"
-                        className="hidden"
-                        disabled={uploadingDoc}
-                        onChange={handleFileUpload}
-                      />
-                    </label>
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="md"
+                      isLoading={isSubmitting}
+                    >
+                      {isSubmitting ? 'Submitting Dossier...' : 'Submit Application Dossier'}
+                    </Button>
                   </div>
                 </div>
-
-                <div className="flex justify-end gap-2.5 mt-1.5 pt-4 border-t border-slate-100">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="md"
-                    onClick={() => setCurrentPage('admin-dashboard')}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="md"
-                    isLoading={isSubmitting}
-                  >
-                    {isSubmitting ? 'Submitting Dossier...' : 'Submit Application Dossier'}
-                  </Button>
-                </div>
-              </div>
-            </form>
+              </form>
+            </div>
           )}
         </motion.div>
       </main>

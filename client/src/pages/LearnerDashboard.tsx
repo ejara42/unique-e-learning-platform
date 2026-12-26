@@ -18,7 +18,7 @@ import {
   Lock,
   Compass
 } from 'lucide-react';
-import { Button, StatCard, Badge, Breadcrumbs } from '../components/ui';
+import { Button, StatCard, Badge, Breadcrumbs, ProgressBar, StaggerReveal, StaggerItem } from '../components/ui';
 
 export const LearnerDashboard: React.FC = () => {
   const { currentUser, openCourse, setCurrentPage, openVerification, openLiveClass, activeTenant } = useApp();
@@ -53,6 +53,13 @@ export const LearnerDashboard: React.FC = () => {
   const enrolledCount = enrollments.length;
   const completedCount = enrollments.filter((e) => e.status === 'COMPLETED' || (e.progressPercentage || 0) >= 100).length;
   const inProgressCount = enrolledCount - completedCount;
+  const avgProgressPct =
+    enrolledCount > 0
+      ? Math.round(
+          enrollments.reduce((sum, e) => sum + Math.min(100, Math.max(0, e.progressPercentage || 0)), 0) /
+            enrolledCount
+        )
+      : 0;
   const resumeEnrollment =
     enrollments.find((e) => e.course && e.status !== 'COMPLETED' && (e.progressPercentage || 0) < 100) ||
     enrollments.find((e) => Boolean(e.course));
@@ -145,24 +152,25 @@ export const LearnerDashboard: React.FC = () => {
         </div>
 
         {/* Personalized Up-Next Focus Banner when Learner Has Multiple Courses */}
-        {!isLoading && enrollments.length > 1 && resumeEnrollment?.course && (
-          <div className="mb-8 rounded-2xl bg-gradient-to-r from-[#0B1120] via-[#101C36] to-[#132A4A] text-white p-5 sm:p-6 border border-slate-800 shadow-elevated flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-            <div className="min-w-0 flex-1">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-200 text-[10px] font-extrabold uppercase tracking-wider mb-2">
+        {!isLoading && enrollments.length > 0 && resumeEnrollment?.course && (
+          <div className="mb-8 rounded-2xl bg-gradient-to-r from-[#07152E] via-[#102B50] to-[#174A75] text-white p-5 sm:p-6 border border-slate-700/60 shadow-elevated flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-200 text-[10px] font-extrabold uppercase tracking-wider">
                 <Play size={11} />
                 <span>Up Next in Your Curriculum</span>
               </div>
               <h2 className="text-lg sm:text-xl font-extrabold text-white tracking-tight truncate m-0">
                 {resumeEnrollment.course.title}
               </h2>
-              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-300">
-                <span className="font-semibold text-sky-300">{resumeEnrollment.course.category}</span>
+              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-200">
+                <span className="font-semibold text-cyan-300">{resumeEnrollment.course.category}</span>
                 {resumeEnrollment.course.institutionName && (
                   <span>• {resumeEnrollment.course.institutionName}</span>
                 )}
                 <span className="tabular-nums font-bold text-white">
                   {Math.min(100, Math.max(0, resumeEnrollment.progressPercentage || 0))}% Complete
                 </span>
+                <span className="text-sky-200/80">• Portfolio Avg: {avgProgressPct}%</span>
               </div>
             </div>
             <Button
@@ -240,7 +248,7 @@ export const LearnerDashboard: React.FC = () => {
                   </Button>
                 </div>
               ) : (
-                <div className="flex flex-col gap-4">
+                <StaggerReveal className="flex flex-col gap-4">
                   {enrollments.map((enr) => {
                     const course = enr.course;
                     if (!course) return null;
@@ -248,68 +256,71 @@ export const LearnerDashboard: React.FC = () => {
                     const pct = Math.min(100, Math.max(0, enr.progressPercentage || 0));
 
                     return (
-                      <div
-                        key={enr.id}
-                        className="border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 card-hover-lift rounded-2xl p-4 flex items-center justify-between gap-4 flex-wrap bg-card"
-                      >
-                        <div className="flex items-center gap-3.5 min-w-[220px] flex-1">
-                          {course.thumbnailUrl && (
-                            <img
-                              src={course.thumbnailUrl}
-                              alt=""
-                              className="w-16 h-16 rounded-xl object-cover shrink-0 border border-border shadow-xs"
-                            />
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[11px] font-extrabold text-blue-700 dark:text-sky-400 uppercase tracking-wider">
-                              {course.category}
-                            </div>
-                            <h3 className="text-sm sm:text-base font-bold text-foreground mt-0.5 mb-1.5 truncate">
-                              {course.title}
-                            </h3>
-                            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                              <Clock size={12} />
-                              <span>{isCompleted ? 'Curriculum Completed' : `${pct}% completed`}</span>
-                              {course.institutionName && (
-                                <>
-                                  <span>•</span>
-                                  <span>{course.institutionName}</span>
-                                </>
-                              )}
+                      <StaggerItem key={enr.id}>
+                        <div className="border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 card-hover-lift rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap bg-card shadow-xs">
+                          <div className="flex items-center gap-3.5 min-w-[220px] flex-1">
+                            {course.thumbnailUrl ? (
+                              <img
+                                src={course.thumbnailUrl}
+                                alt=""
+                                className="w-16 h-16 rounded-xl object-cover shrink-0 border border-border shadow-xs"
+                              />
+                            ) : (
+                              <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-blue-600/15 to-cyan-500/15 border border-border flex items-center justify-center text-blue-700 dark:text-sky-300 shrink-0">
+                                <BookOpen size={22} />
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-[11px] font-extrabold text-blue-700 dark:text-sky-400 uppercase tracking-wider">
+                                  {course.category}
+                                </span>
+                                {isCompleted && (
+                                  <Badge variant="verified" size="sm">Completed</Badge>
+                                )}
+                              </div>
+                              <h3 className="text-sm sm:text-base font-bold text-foreground mt-0.5 mb-1.5 truncate">
+                                {course.title}
+                              </h3>
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                <Clock size={12} />
+                                <span>{isCompleted ? 'Curriculum Completed' : `${pct}% completed`}</span>
+                                {course.institutionName && (
+                                  <>
+                                    <span>•</span>
+                                    <span>{course.institutionName}</span>
+                                  </>
+                                )}
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        {/* Progress Meter & Action */}
-                        <div className="flex items-center gap-4 min-w-[200px] justify-end ml-auto">
-                          <div className="w-28">
-                            <div className="flex justify-between text-xs font-semibold text-muted-foreground mb-1">
-                              <span>Progress</span>
-                              <span className="tabular-nums font-bold text-foreground">{pct}%</span>
-                            </div>
-                            <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
-                              <div
-                                style={{ width: `${pct}%` }}
-                                className={`h-full rounded-full transition-all duration-300 ${
-                                  isCompleted ? 'bg-emerald-600' : 'bg-blue-600'
-                                }`}
+                          {/* Progress Meter & Action */}
+                          <div className="flex items-center gap-4 min-w-[220px] justify-end ml-auto">
+                            <div className="w-32">
+                              <ProgressBar
+                                value={pct}
+                                label="Progress"
+                                showValue
+                                size="sm"
+                                tone={isCompleted ? 'emerald' : 'gradient'}
                               />
                             </div>
-                          </div>
 
-                          <Button
-                            variant={isCompleted ? 'secondary' : 'primary'}
-                            size="md"
-                            onClick={() => openCourse(course.id)}
-                            icon={<Play size={14} />}
-                          >
-                            {isCompleted ? 'Review' : 'Continue'}
-                          </Button>
+                            <Button
+                              variant={isCompleted ? 'secondary' : 'primary'}
+                              size="md"
+                              onClick={() => openCourse(course.id)}
+                              icon={<Play size={14} />}
+                            >
+                              {isCompleted ? 'Review' : 'Continue'}
+                            </Button>
+                          </div>
                         </div>
-                      </div>
+                      </StaggerItem>
                     );
                   })}
-                </div>
+                </StaggerReveal>
               )}
             </section>
 

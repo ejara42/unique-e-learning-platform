@@ -411,13 +411,13 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
         </div>
       ) : isError ? (
         <div className="glass-panel rounded-3xl p-10 text-center max-w-lg mx-auto shadow-elevated">
-          <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 border border-red-200/80 ring-8 ring-red-50/50 flex items-center justify-center mx-auto mb-4">
+          <div className="w-14 h-14 rounded-2xl bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400 border border-red-200/80 dark:border-red-500/30 ring-8 ring-red-50/50 dark:ring-red-500/10 flex items-center justify-center mx-auto mb-4">
             <X className="w-6 h-6" />
           </div>
-          <h3 className="text-lg font-extrabold text-slate-950 mb-2">
+          <h3 className="text-lg font-extrabold text-foreground mb-2">
             Failed to Load Catalog
           </h3>
-          <p className="text-sm text-slate-500 mb-6 leading-relaxed">
+          <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
             {(error as any)?.message || 'An error occurred while connecting to the course catalog.'}
           </p>
           <button
@@ -429,14 +429,14 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
           </button>
         </div>
       ) : filteredCourses.length === 0 ? (
-        <div className="glass-panel rounded-3xl p-12 text-center max-w-xl mx-auto border border-slate-200/90 shadow-soft">
-          <div className="w-14 h-14 rounded-2xl bg-slate-50 text-blue-600 border border-slate-200 flex items-center justify-center mx-auto mb-4 shadow-xs">
+        <div className="glass-panel rounded-3xl p-12 text-center max-w-xl mx-auto border border-border shadow-soft">
+          <div className="w-14 h-14 rounded-2xl bg-surface-subtle text-blue-600 dark:text-sky-400 border border-border flex items-center justify-center mx-auto mb-4 shadow-xs">
             <BookOpen className="w-6 h-6" />
           </div>
-          <h3 className="text-xl font-bold text-slate-950 mb-2 tracking-tight">
+          <h3 className="text-xl font-bold text-foreground mb-2 tracking-tight">
             No matching courses found
           </h3>
-          <p className="text-sm text-slate-500 mb-6 leading-relaxed">
+          <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
             We couldn't find any courses matching your specific search and filter criteria. Try adjusting your query or resetting your active filters.
           </p>
           <button
@@ -617,34 +617,34 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
         maxWidth={640}
       >
         {previewCourse && (
-          <div className="space-y-5 text-sm text-slate-700">
-            <p className="text-slate-600 leading-relaxed m-0">
+          <div className="space-y-5 text-sm text-foreground">
+            <p className="text-muted-foreground leading-relaxed m-0">
               {previewCourse.description || previewCourse.tagline}
             </p>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold border border-slate-200">
-                <Clock className="w-3.5 h-3.5 text-slate-500" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-subtle text-foreground font-semibold border border-border">
+                <Clock className="w-3.5 h-3.5 text-muted-foreground" />
                 {previewCourse.durationHours || 12} hours
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-semibold border border-blue-200">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-sky-300 font-semibold border border-blue-200 dark:border-blue-500/30">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 {previewCourse.instructorName}
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-500/30">
                 {previewCourse.price === 0 ? 'Free Access' : `$${previewCourse.price}`}
               </span>
             </div>
 
             {Array.isArray(previewCourse.learningOutcomes) && previewCourse.learningOutcomes.length > 0 && (
-              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2.5">
+              <div className="rounded-xl bg-surface-subtle border border-border p-4">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground mb-2.5">
                   Learning Outcomes
                 </div>
-                <ul className="space-y-1.5 list-none p-0 m-0 text-xs sm:text-sm text-slate-700">
+                <ul className="space-y-1.5 list-none p-0 m-0 text-xs sm:text-sm text-foreground">
                   {previewCourse.learningOutcomes.slice(0, 4).map((outcome, idx) => (
                     <li key={idx} className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                       <span>{outcome}</span>
                     </li>
                   ))}
@@ -654,20 +654,20 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
 
             {Array.isArray(previewCourse.modules) && previewCourse.modules.length > 0 && (
               <div>
-                <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2.5">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground mb-2.5">
                   Curriculum Structure ({previewCourse.modules.length} Modules)
                 </div>
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                   {previewCourse.modules.map((mod, idx) => (
                     <div
                       key={mod.id || idx}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm"
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-card border border-border text-xs sm:text-sm"
                     >
-                      <div className="min-w-0 font-semibold text-slate-900 truncate">
-                        <span className="text-blue-700 font-bold mr-2">{String(idx + 1).padStart(2, '0')}</span>
+                      <div className="min-w-0 font-semibold text-foreground truncate">
+                        <span className="text-blue-700 dark:text-sky-400 font-bold mr-2">{String(idx + 1).padStart(2, '0')}</span>
                         {mod.title}
                       </div>
-                      <span className="text-xs text-slate-500 shrink-0 tabular-nums">
+                      <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
                         {(mod.lessons || []).length} lessons
                       </span>
                     </div>
@@ -676,7 +676,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
               </div>
             )}
 
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+            <div className="pt-3 border-t border-border flex items-center justify-end gap-2.5">
               <Button variant="secondary" size="md" onClick={() => setPreviewCourse(null)}>
                 Close
               </Button>

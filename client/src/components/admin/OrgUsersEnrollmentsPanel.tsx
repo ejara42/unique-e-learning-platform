@@ -1,8 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../api';
 import { ICourse, IEnrollment, ITenant, IUser } from '../../types';
-import { Badge, Button, EmptyState } from '../ui';
-import { UserPlus, BookOpen, RefreshCw, Users, ShieldCheck } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+  Pagination,
+  ProgressBar,
+} from '../ui';
+import { UserPlus, BookOpen, RefreshCw, Users, ShieldCheck, Search } from 'lucide-react';
 
 interface OrgUsersEnrollmentsPanelProps {
   tenants?: ITenant[];
@@ -31,6 +43,10 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
   >([]);
   const [courses, setCourses] = useState<ICourse[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [directorySearch, setDirectorySearch] = useState('');
+  const [enrollmentsPage, setEnrollmentsPage] = useState(1);
+  const [usersPage, setUsersPage] = useState(1);
+  const PAGE_SIZE = 8;
 
   // Create user state
   const [newName, setNewName] = useState('');
@@ -323,128 +339,202 @@ export const OrgUsersEnrollmentsPanel: React.FC<OrgUsersEnrollmentsPanelProps> =
         </form>
       </div>
 
-      {/* Enrollments Table */}
-      <div className="bg-card border border-border rounded-2xl p-5 shadow-xs">
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <h4 className="text-sm font-extrabold text-foreground m-0">
-            Course Enrollments ({enrollments.length})
-          </h4>
-        </div>
-        {enrollments.length === 0 ? (
-          <EmptyState
-            icon={<BookOpen size={28} />}
-            title="No Enrollments Found"
-            description="Enroll students manually above or approve pending enrollment requests."
+      {/* Directory Search & Tables */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="relative w-full sm:w-80">
+          <Search size={14} className="text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={directorySearch}
+            onChange={(e) => {
+              setDirectorySearch(e.target.value);
+              setEnrollmentsPage(1);
+              setUsersPage(1);
+            }}
+            placeholder="Filter users or enrollments by name, email, course..."
+            className={inputCls.replace('px-3', 'pl-9 pr-3')}
           />
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full border-collapse text-xs sm:text-sm">
-              <thead>
-                <tr className="border-b border-border bg-surface-subtle text-left text-[11px] font-bold uppercase text-muted-foreground">
-                  <th className="py-2.5 px-3">Student</th>
-                  <th className="py-2.5 px-3">Course</th>
-                  <th className="py-2.5 px-3">Progress</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3 text-right">Update Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {enrollments.map((enr) => {
-                  const sId = enr.student?.id || (enr as any).studentId || '';
-                  const progressVal = (enr as any).progressPct ?? enr.progressPercentage ?? 0;
-                  return (
-                    <tr key={enr.id} className="hover:bg-surface-subtle/50 transition-colors">
-                      <td className="py-2.5 px-3">
-                        <div className="font-bold text-foreground">{enr.student?.name || sId}</div>
-                        <div className="text-[11px] text-muted-foreground">{enr.student?.email || ''}</div>
-                      </td>
-                      <td className="py-2.5 px-3 font-semibold text-foreground">
-                        {enr.course?.title || enr.courseId}
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-foreground">{progressVal}%</td>
-                      <td className="py-2.5 px-3">
-                        <Badge
-                          variant={
-                            enr.status === 'ACTIVE' || enr.status === 'ENROLLED' || enr.status === 'COMPLETED'
-                              ? 'verified'
-                              : enr.status === 'CANCELLED' || enr.status === 'EXPIRED' || enr.status === 'REJECTED'
-                                ? 'danger'
-                                : 'pending'
-                          }
-                          size="sm"
-                        >
-                          {enr.status}
-                        </Badge>
-                      </td>
-                      <td className="py-2.5 px-3 text-right">
-                        <select
-                          aria-label={`Enrollment status for ${enr.student?.email || sId}`}
-                          value={enr.status}
-                          onChange={(e) => handleStatusChange(enr.id, e.target.value as IEnrollment['status'])}
-                          className="h-8 px-2 rounded-lg border border-input bg-surface text-xs font-semibold text-foreground"
-                        >
-                          <option value="ACTIVE">ACTIVE</option>
-                          <option value="ENROLLED">ENROLLED</option>
-                          <option value="PENDING_APPROVAL">PENDING_APPROVAL</option>
-                          <option value="COMPLETED">COMPLETED</option>
-                          <option value="CANCELLED">CANCELLED</option>
-                          <option value="EXPIRED">EXPIRED</option>
-                        </select>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+        </div>
       </div>
 
-      {/* Users Table */}
-      <div className="bg-card border border-border rounded-2xl p-5 shadow-xs">
-        <div className="flex items-center gap-2 mb-3">
-          <Users size={16} className="text-muted-foreground" />
-          <h4 className="text-sm font-extrabold text-foreground m-0">
-            Directory Users ({users.length})
-          </h4>
-        </div>
-        {users.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No organization users returned for this scope.</p>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full border-collapse text-xs sm:text-sm">
-              <thead>
-                <tr className="border-b border-border bg-surface-subtle text-left text-[11px] font-bold uppercase text-muted-foreground">
-                  <th className="py-2.5 px-3">Name</th>
-                  <th className="py-2.5 px-3">Email</th>
-                  <th className="py-2.5 px-3">Role</th>
-                  <th className="py-2.5 px-3">Organization ID</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {users.map((u) => {
-                  const displayName = u.fullName || (u as any).name || u.email;
-                  const roleVal = u.activeRole || (u as any).role || 'STUDENT';
-                  return (
-                    <tr key={u.id} className="hover:bg-surface-subtle/50 transition-colors">
-                      <td className="py-2.5 px-3 font-bold text-foreground">{displayName}</td>
-                      <td className="py-2.5 px-3 text-muted-foreground">{u.email}</td>
-                      <td className="py-2.5 px-3">
-                        <Badge variant="primary" size="sm">
-                          {roleVal.replace('_', ' ')}
-                        </Badge>
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-muted-foreground">
-                        {u.institutionId || 'global'}
-                      </td>
+      {/* Enrollments Table */}
+      {(() => {
+        const q = directorySearch.trim().toLowerCase();
+        const filteredEnrollments = q
+          ? enrollments.filter(
+              (enr) =>
+                enr.student?.name?.toLowerCase().includes(q) ||
+                enr.student?.email?.toLowerCase().includes(q) ||
+                enr.course?.title?.toLowerCase().includes(q) ||
+                enr.status?.toLowerCase().includes(q)
+            )
+          : enrollments;
+        const pagedEnrollments = filteredEnrollments.slice(
+          (enrollmentsPage - 1) * PAGE_SIZE,
+          enrollmentsPage * PAGE_SIZE
+        );
+
+        return (
+          <div className="bg-card border border-border rounded-2xl p-5 shadow-xs">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h4 className="text-sm font-extrabold text-foreground m-0">
+                Course Enrollments ({filteredEnrollments.length})
+              </h4>
+            </div>
+            {filteredEnrollments.length === 0 ? (
+              <EmptyState
+                icon={<BookOpen size={28} />}
+                title="No Enrollments Found"
+                description="Enroll students manually above or adjust your search filter."
+              />
+            ) : (
+              <>
+                <Table>
+                  <TableHeader>
+                    <tr>
+                      <TableHead>Student</TableHead>
+                      <TableHead>Course</TableHead>
+                      <TableHead>Progress</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Update Status</TableHead>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  </TableHeader>
+                  <TableBody>
+                    {pagedEnrollments.map((enr) => {
+                      const sId = enr.student?.id || (enr as any).studentId || '';
+                      const progressVal = (enr as any).progressPct ?? enr.progressPercentage ?? 0;
+                      return (
+                        <TableRow key={enr.id}>
+                          <TableCell>
+                            <div className="font-bold text-foreground">{enr.student?.name || sId}</div>
+                            <div className="text-[11px] text-muted-foreground">{enr.student?.email || ''}</div>
+                          </TableCell>
+                          <TableCell className="font-semibold">
+                            {enr.course?.title || enr.courseId}
+                          </TableCell>
+                          <TableCell className="w-36">
+                            <ProgressBar
+                              value={progressVal}
+                              showValue
+                              size="sm"
+                              tone={progressVal >= 100 ? 'emerald' : 'primary'}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={
+                                enr.status === 'ACTIVE' || enr.status === 'ENROLLED' || enr.status === 'COMPLETED'
+                                  ? 'verified'
+                                  : enr.status === 'CANCELLED' || enr.status === 'EXPIRED' || enr.status === 'REJECTED'
+                                    ? 'danger'
+                                    : 'pending'
+                              }
+                              size="sm"
+                            >
+                              {enr.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <select
+                              aria-label={`Enrollment status for ${enr.student?.email || sId}`}
+                              value={enr.status}
+                              onChange={(e) => handleStatusChange(enr.id, e.target.value as IEnrollment['status'])}
+                              className="h-8 px-2 rounded-lg border border-input bg-surface text-xs font-semibold text-foreground"
+                            >
+                              <option value="ACTIVE">ACTIVE</option>
+                              <option value="ENROLLED">ENROLLED</option>
+                              <option value="PENDING_APPROVAL">PENDING_APPROVAL</option>
+                              <option value="COMPLETED">COMPLETED</option>
+                              <option value="CANCELLED">CANCELLED</option>
+                              <option value="EXPIRED">EXPIRED</option>
+                            </select>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+                <Pagination
+                  currentPage={enrollmentsPage}
+                  totalItems={filteredEnrollments.length}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setEnrollmentsPage}
+                />
+              </>
+            )}
           </div>
-        )}
-      </div>
+        );
+      })()}
+
+      {/* Users Table */}
+      {(() => {
+        const q = directorySearch.trim().toLowerCase();
+        const filteredUsers = q
+          ? users.filter((u) => {
+              const displayName = (u.fullName || (u as any).name || '').toLowerCase();
+              const roleVal = (u.activeRole || (u as any).role || '').toLowerCase();
+              return (
+                displayName.includes(q) ||
+                u.email.toLowerCase().includes(q) ||
+                roleVal.includes(q)
+              );
+            })
+          : users;
+        const pagedUsers = filteredUsers.slice((usersPage - 1) * PAGE_SIZE, usersPage * PAGE_SIZE);
+
+        return (
+          <div className="bg-card border border-border rounded-2xl p-5 shadow-xs">
+            <div className="flex items-center gap-2 mb-3">
+              <Users size={16} className="text-muted-foreground" />
+              <h4 className="text-sm font-extrabold text-foreground m-0">
+                Directory Users ({filteredUsers.length})
+              </h4>
+            </div>
+            {filteredUsers.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No organization users match this scope or filter.</p>
+            ) : (
+              <>
+                <Table>
+                  <TableHeader>
+                    <tr>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Organization ID</TableHead>
+                    </tr>
+                  </TableHeader>
+                  <TableBody>
+                    {pagedUsers.map((u) => {
+                      const displayName = u.fullName || (u as any).name || u.email;
+                      const roleVal = u.activeRole || (u as any).role || 'STUDENT';
+                      return (
+                        <TableRow key={u.id}>
+                          <TableCell className="font-bold">{displayName}</TableCell>
+                          <TableCell className="text-muted-foreground">{u.email}</TableCell>
+                          <TableCell>
+                            <Badge variant="primary" size="sm">
+                              {roleVal.replace('_', ' ')}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono text-[11px] text-muted-foreground">
+                            {u.institutionId || 'global'}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+                <Pagination
+                  currentPage={usersPage}
+                  totalItems={filteredUsers.length}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setUsersPage}
+                />
+              </>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 };

@@ -26,11 +26,11 @@ import { Button, Badge, ToastViewport, useToast } from '../components/ui';
 const SkeletonLine: React.FC<{ widthClass?: string; heightClass?: string }> = ({
   widthClass = 'w-full',
   heightClass = 'h-3.5',
-}) => <div className={cn('rounded-md bg-slate-200 animate-pulse', widthClass, heightClass)} />;
+}) => <div className={cn('rounded-md bg-muted animate-pulse', widthClass, heightClass)} />;
 
 const CertificateSkeleton: React.FC = () => (
-  <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-md">
-    <div className="h-12 bg-emerald-50 border-b border-emerald-200" />
+  <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-md">
+    <div className="h-12 bg-emerald-50 dark:bg-emerald-500/15 border-b border-emerald-200 dark:border-emerald-500/30" />
     <div className="px-8 py-9">
       <div className="flex justify-between mb-7">
         <SkeletonLine widthClass="w-36" heightClass="h-4" />
@@ -48,7 +48,7 @@ const CertificateSkeleton: React.FC = () => (
         </div>
       </div>
     </div>
-    <div className="h-14 bg-slate-50 border-t border-slate-200" />
+    <div className="h-14 bg-surface-subtle border-t border-border" />
   </div>
 );
 
@@ -286,7 +286,7 @@ export const CertificateVerifyPage: React.FC = () => {
                   {myCertificates.map((c) => (
                     <div
                       key={c.id}
-                      className="bg-surface-subtle border border-border rounded-xl p-3.5 flex flex-col justify-between gap-2.5"
+                      className="bg-surface-subtle border border-border rounded-xl p-3.5 flex flex-col justify-between gap-2.5 card-hover-lift hover:border-blue-300/80 dark:hover:border-sky-500/40"
                     >
                       <div>
                         <div className="font-bold text-sm text-foreground">
@@ -297,7 +297,7 @@ export const CertificateVerifyPage: React.FC = () => {
                         </div>
                       </div>
                       <div className="flex justify-between items-center">
-                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded">
                           Grade: {c.gradePercentage}%
                         </span>
                         <Button
@@ -821,9 +821,9 @@ export const CertificateVerifyPage: React.FC = () => {
               ].map((item) => (
                 <div
                   key={item.text}
-                  className="flex items-center gap-1.5 text-xs text-slate-400 font-semibold"
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground font-semibold"
                 >
-                  <span className="text-slate-300">{item.icon}</span>
+                  <span className="text-blue-600 dark:text-sky-400">{item.icon}</span>
                   {item.text}
                 </div>
               ))}

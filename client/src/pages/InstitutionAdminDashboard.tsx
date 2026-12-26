@@ -24,7 +24,26 @@ import {
   X,
   GraduationCap,
 } from 'lucide-react';
-import { Button, StatCard, Badge, Modal, Input, EmptyState, DashboardSkeleton, ToastViewport, useToast, Breadcrumbs } from '../components/ui';
+import {
+  Button,
+  StatCard,
+  Badge,
+  Modal,
+  Input,
+  EmptyState,
+  DashboardSkeleton,
+  ToastViewport,
+  useToast,
+  Breadcrumbs,
+  Tabs,
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+  Pagination,
+} from '../components/ui';
 
 type InstTab = 'users' | 'branding' | 'courses' | 'exams' | 'admissions' | 'announcements';
 
@@ -33,6 +52,8 @@ export const InstitutionAdminDashboard: React.FC = () => {
   const { toast, showToast, dismissToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<InstTab>('users');
+  const [admissionsPage, setAdmissionsPage] = useState(1);
+  const ADMISSIONS_PAGE_SIZE = 10;
   const [overview, setOverview] = useState<any | null>(null);
   const [coursesQueue, setCoursesQueue] = useState<ICourse[]>([]);
   const [examQueue, setExamQueue] = useState<IAssessment[]>([]);
@@ -155,12 +176,6 @@ export const InstitutionAdminDashboard: React.FC = () => {
     }
   };
 
-  const tabClass = (key: InstTab) =>
-    cn(
-      'relative px-4 py-3 bg-transparent text-sm cursor-pointer inline-flex items-center gap-2 transition-colors whitespace-nowrap',
-      activeTab === key ? 'text-teal-700 dark:text-teal-300 font-bold border-b-2 border-teal-600 dark:border-teal-400' : 'text-muted-foreground hover:text-foreground font-semibold'
-    );
-
   const pendingCoursesCount = coursesQueue.filter((c) => c.approvalStatus !== 'APPROVED').length;
   const pendingExamsCount = examQueue.filter((e) => e.status === 'PENDING_REVIEW').length;
 
@@ -279,26 +294,21 @@ export const InstitutionAdminDashboard: React.FC = () => {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex gap-1 border-b border-border mb-6 overflow-x-auto whitespace-nowrap">
-          <button type="button" onClick={() => setActiveTab('users')} className={tabClass('users')}>
-            <Users size={16} /> Instructors, Students &amp; Enrollments
-          </button>
-          <button type="button" onClick={() => setActiveTab('branding')} className={tabClass('branding')}>
-            <Palette size={16} /> Organization Customization
-          </button>
-          <button type="button" onClick={() => setActiveTab('courses')} className={tabClass('courses')}>
-            <BookOpen size={16} /> Course Approvals ({coursesQueue.length})
-          </button>
-          <button type="button" onClick={() => setActiveTab('exams')} className={tabClass('exams')}>
-            <ClipboardCheck size={16} /> Exam Approval Queue ({examQueue.length})
-          </button>
-          <button type="button" onClick={() => setActiveTab('admissions')} className={tabClass('admissions')}>
-            <UserCheck size={16} /> Student Admissions ({admissions.length})
-          </button>
-          <button type="button" onClick={() => setActiveTab('announcements')} className={tabClass('announcements')}>
-            <Megaphone size={16} /> Announcements
-          </button>
-        </div>
+        <Tabs
+          className="mb-6"
+          variant="line"
+          activeTab={activeTab}
+          onChange={(id) => setActiveTab(id as InstTab)}
+          ariaLabel="Institution Admin Sections"
+          tabs={[
+            { id: 'users', label: 'Instructors, Students & Enrollments', icon: <Users size={16} /> },
+            { id: 'branding', label: 'Organization Customization', icon: <Palette size={16} /> },
+            { id: 'courses', label: 'Course Approvals', icon: <BookOpen size={16} />, count: coursesQueue.length },
+            { id: 'exams', label: 'Exam Approval Queue', icon: <ClipboardCheck size={16} />, count: examQueue.length },
+            { id: 'admissions', label: 'Student Admissions', icon: <UserCheck size={16} />, count: admissions.length },
+            { id: 'announcements', label: 'Announcements', icon: <Megaphone size={16} /> },
+          ]}
+        />
 
         {isLoading ? (
           <DashboardSkeleton />
@@ -470,63 +480,71 @@ export const InstitutionAdminDashboard: React.FC = () => {
                     description={`No student admission applications are currently queued for ${orgName}.`}
                   />
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-border">
-                    <table className="w-full border-collapse text-sm">
-                      <thead>
-                        <tr className="border-b border-border bg-surface-subtle text-left text-xs font-bold uppercase text-muted-foreground">
-                          <th className="py-3 px-3.5">Applicant</th>
-                          <th className="py-3 px-3.5">Program / Course</th>
-                          <th className="py-3 px-3.5">Status</th>
-                          <th className="py-3 px-3.5 text-right">Action</th>
+                  <>
+                    <Table>
+                      <TableHeader>
+                        <tr>
+                          <TableHead>Applicant</TableHead>
+                          <TableHead>Program / Course</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead className="text-right">Action</TableHead>
                         </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {admissions.map((adm) => (
-                          <tr key={adm.id} className="hover:bg-surface-subtle/50 transition-colors">
-                            <td className="py-3 px-3.5">
-                              <div className="font-bold text-foreground">{adm.studentName}</div>
-                              <div className="text-xs text-muted-foreground">{adm.studentEmail}</div>
-                            </td>
-                            <td className="py-3 px-3.5 font-semibold text-foreground">{adm.programOrCourse}</td>
-                            <td className="py-3 px-3.5">
-                              <Badge
-                                variant={
-                                  adm.status === 'ACCEPTED' ? 'verified' : adm.status === 'REJECTED' ? 'danger' : 'pending'
-                                }
-                                size="sm"
-                              >
-                                {adm.status}
-                              </Badge>
-                            </td>
-                            <td className="py-3 px-3.5 text-right">
-                              {adm.status === 'PENDING' ? (
-                                <div className="inline-flex gap-1.5">
-                                  <Button
-                                    size="sm"
-                                    variant="primary"
-                                    onClick={() => handleAdmissionDecision(adm.id, 'ACCEPTED', adm.studentName)}
-                                    icon={<Check size={13} />}
-                                  >
-                                    Accept
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="danger"
-                                    onClick={() => handleAdmissionDecision(adm.id, 'REJECTED', adm.studentName)}
-                                    icon={<X size={13} />}
-                                  >
-                                    Decline
-                                  </Button>
-                                </div>
-                              ) : (
-                                <span className="text-xs font-semibold text-slate-500">{adm.status}</span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                      </TableHeader>
+                      <TableBody>
+                        {admissions
+                          .slice((admissionsPage - 1) * ADMISSIONS_PAGE_SIZE, admissionsPage * ADMISSIONS_PAGE_SIZE)
+                          .map((adm) => (
+                            <TableRow key={adm.id}>
+                              <TableCell>
+                                <div className="font-bold text-foreground">{adm.studentName}</div>
+                                <div className="text-xs text-muted-foreground">{adm.studentEmail}</div>
+                              </TableCell>
+                              <TableCell className="font-semibold">{adm.programOrCourse}</TableCell>
+                              <TableCell>
+                                <Badge
+                                  variant={
+                                    adm.status === 'ACCEPTED' ? 'verified' : adm.status === 'REJECTED' ? 'danger' : 'pending'
+                                  }
+                                  size="sm"
+                                >
+                                  {adm.status}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {adm.status === 'PENDING' ? (
+                                  <div className="inline-flex gap-1.5">
+                                    <Button
+                                      size="sm"
+                                      variant="primary"
+                                      onClick={() => handleAdmissionDecision(adm.id, 'ACCEPTED', adm.studentName)}
+                                      icon={<Check size={13} />}
+                                    >
+                                      Accept
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="danger"
+                                      onClick={() => handleAdmissionDecision(adm.id, 'REJECTED', adm.studentName)}
+                                      icon={<X size={13} />}
+                                    >
+                                      Decline
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <span className="text-xs font-semibold text-muted-foreground">{adm.status}</span>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                      </TableBody>
+                    </Table>
+                    <Pagination
+                      currentPage={admissionsPage}
+                      totalItems={admissions.length}
+                      pageSize={ADMISSIONS_PAGE_SIZE}
+                      onPageChange={setAdmissionsPage}
+                    />
+                  </>
                 )}
               </div>
             )}

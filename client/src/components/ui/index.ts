@@ -15,3 +15,7 @@ export * from './AuroraBackground';
 export * from './ScrollReveal';
 export * from './ThemeToggle';
 export * from './Breadcrumbs';
+export * from './Table';
+export * from './Pagination';
+export * from './Tooltip';
+export * from './ProgressBar';

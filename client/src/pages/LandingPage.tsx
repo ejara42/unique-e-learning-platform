@@ -261,50 +261,50 @@ export const LandingPage: React.FC = () => {
               </motion.div>
 
               <motion.h1
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 22 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: shouldReduceMotion ? 0 : 1.15, delay: shouldReduceMotion ? 0 : 0.16, ease: heroEase }}
+                transition={{ duration: shouldReduceMotion ? 0 : 0.5, delay: shouldReduceMotion ? 0 : 0.08, ease: heroEase }}
                 className="text-3xl sm:text-4xl md:text-5xl lg:text-[3.35rem] font-extrabold text-white leading-[1.09] tracking-[-0.025em] drop-shadow-sm"
               >
                 Unified Learning Infrastructure for{' '}
                 <motion.span
-                  initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: shouldReduceMotion ? 0 : 1.05, delay: shouldReduceMotion ? 0 : 0.38, ease: heroEase }}
+                  transition={{ duration: shouldReduceMotion ? 0 : 0.48, delay: shouldReduceMotion ? 0 : 0.2, ease: heroEase }}
                   className="relative inline-block"
                 >
-                  <span className="font-serif italic font-bold bg-gradient-to-r from-sky-200 via-cyan-200 to-amber-200 bg-clip-text text-transparent pr-1">
+                  <span className="font-serif italic font-bold bg-gradient-to-r from-sky-200 via-cyan-200 to-blue-200 bg-clip-text text-transparent pr-1">
                     National Scale
                   </span>
                   <motion.span
                     aria-hidden="true"
                     initial={shouldReduceMotion ? false : { scaleX: 0 }}
                     animate={{ scaleX: 1 }}
-                    transition={{ duration: shouldReduceMotion ? 0 : 0.95, delay: shouldReduceMotion ? 0 : 0.58, ease: heroEase }}
-                    className="block h-[3px] w-full origin-left rounded-full bg-gradient-to-r from-sky-300 via-cyan-300 to-amber-300/80 mt-1"
+                    transition={{ duration: shouldReduceMotion ? 0 : 0.45, delay: shouldReduceMotion ? 0 : 0.32, ease: heroEase }}
+                    className="block h-[3px] w-full origin-left rounded-full bg-gradient-to-r from-sky-300 via-cyan-300 to-blue-400/80 mt-1"
                   />
                 </motion.span>
               </motion.h1>
 
               <motion.p
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: shouldReduceMotion ? 0 : 1.05, delay: shouldReduceMotion ? 0 : 0.42, ease: heroEase }}
+                transition={{ duration: shouldReduceMotion ? 0 : 0.48, delay: shouldReduceMotion ? 0 : 0.24, ease: heroEase }}
                 className="mt-4 mb-7 text-sm sm:text-base md:text-[17px] text-sky-50/90 max-w-xl leading-relaxed"
               >
                 One connected academic workspace for high schools, TVET institutes, colleges, and national universities—complete with live classrooms, proctored assessments, and verifiable diplomas.
               </motion.p>
 
               <motion.div
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: shouldReduceMotion ? 0 : 1.0, delay: shouldReduceMotion ? 0 : 0.58, ease: heroEase }}
+                transition={{ duration: shouldReduceMotion ? 0 : 0.46, delay: shouldReduceMotion ? 0 : 0.32, ease: heroEase }}
                 className="flex flex-wrap items-center gap-3.5"
               >
                 <button
                   type="button"
                   onClick={scrollToCatalog}
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#167D9A] to-sky-500 hover:from-orange-600 hover:to-orange-500 text-white font-bold text-sm sm:text-base px-6 py-3.5 shadow-xl shadow-[#07152E]/50 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300 cursor-pointer border border-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#07152E]"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#2563EB] to-[#06B6D4] hover:from-blue-700 hover:to-cyan-600 text-white font-bold text-sm sm:text-base px-6 py-3.5 shadow-xl shadow-[#07152E]/50 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.985] transition-all duration-200 cursor-pointer border border-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#07152E]"
                 >
                   <span>Explore Courses</span>
                   <ArrowRight size={16} />
@@ -313,7 +313,7 @@ export const LandingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleGetStarted}
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-white/10 hover:bg-orange-500/20 backdrop-blur-md text-white hover:text-orange-200 font-semibold text-sm sm:text-base px-6 py-3.5 border border-white/30 hover:border-orange-400/70 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#07152E]"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md text-white font-semibold text-sm sm:text-base px-6 py-3.5 border border-white/30 hover:border-cyan-300/70 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.985] transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#07152E]"
                 >
                   <span>Get Started</span>
                 </button>
@@ -322,9 +322,9 @@ export const LandingPage: React.FC = () => {
 
             {/* Right Column: Editorial Photographic Stage + Live Campus Telemetry */}
             <motion.div
-              initial={shouldReduceMotion ? false : { opacity: 0, y: 24 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 1.2, delay: shouldReduceMotion ? 0 : 0.28, ease: heroEase }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.54, delay: shouldReduceMotion ? 0 : 0.16, ease: heroEase }}
               className="lg:col-span-5"
             >
               <FloatSlot duration="6.0s" delay="0.2s">
@@ -491,7 +491,7 @@ export const LandingPage: React.FC = () => {
                     key={topic}
                     type="button"
                     onClick={() => handleQuickTopic(topic)}
-                    className="px-3 py-1 rounded-full bg-white dark:bg-card hover:bg-orange-50/80 dark:hover:bg-orange-500/15 hover:text-orange-600 dark:hover:text-orange-300 text-[#102B50] dark:text-foreground border border-[#DCE8F8] dark:border-border hover:border-orange-400 font-semibold transition-all cursor-pointer shadow-xs"
+                    className="px-3 py-1 rounded-full bg-white dark:bg-card hover:bg-blue-50/80 dark:hover:bg-blue-500/15 hover:text-blue-700 dark:hover:text-sky-300 text-[#102B50] dark:text-foreground border border-[#DCE8F8] dark:border-border hover:border-blue-400 font-semibold transition-all cursor-pointer shadow-xs"
                   >
                     {topic}
                   </button>
@@ -580,10 +580,10 @@ export const LandingPage: React.FC = () => {
                         }
                       }}
                       className={cn(
-                        'relative overflow-hidden h-full bg-white dark:bg-card rounded-2xl p-5 border flex flex-col justify-between cursor-pointer card-hover-lift outline-none focus-visible:ring-2 focus-visible:ring-orange-500',
+                        'relative overflow-hidden h-full bg-white dark:bg-card rounded-2xl p-5 border flex flex-col justify-between cursor-pointer card-hover-lift outline-none focus-visible:ring-2 focus-visible:ring-blue-600',
                         isActive
-                          ? 'border-orange-500 ring-2 ring-orange-500/20 shadow-[0_12px_28px_-12px_rgba(234,88,12,0.28)]'
-                          : 'border-[#DCE8F8] dark:border-border shadow-[0_6px_22px_-12px_rgba(16,43,80,0.08)] hover:border-orange-500/70 dark:hover:border-orange-400/70'
+                          ? 'border-blue-600 ring-2 ring-blue-500/20 shadow-[0_12px_28px_-12px_rgba(37,99,235,0.26)]'
+                          : 'border-[#DCE8F8] dark:border-border shadow-[0_6px_22px_-12px_rgba(16,43,80,0.08)] hover:border-blue-500/70 dark:hover:border-sky-400/70'
                       )}
                     >
                       <div className={cn('absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r opacity-90', cat.accent)} />
@@ -607,7 +607,7 @@ export const LandingPage: React.FC = () => {
                       <div
                         className={cn(
                           'mt-5 pt-3.5 border-t border-[#DCE8F8]/70 dark:border-border flex items-center justify-between text-xs font-semibold',
-                          isActive ? 'text-orange-600 dark:text-orange-300 font-bold' : 'text-[#475569] dark:text-slate-400'
+                          isActive ? 'text-blue-700 dark:text-sky-300 font-bold' : 'text-[#475569] dark:text-slate-400'
                         )}
                       >
                         <span>{isActive ? 'Filtered View Active' : 'Filter by this tier'}</span>
@@ -788,12 +788,12 @@ export const LandingPage: React.FC = () => {
               ].map((feature, idx) => (
                 <StaggerItem key={feature.title} index={idx} className="h-full">
                   <FloatSlot duration={`${5.1 + (idx % 4) * 0.45}s`} delay={`${(idx % 4) * 0.3}s`} className="h-full">
-                  <div className="h-full rounded-2xl bg-white dark:bg-card border border-[#DCE8F8] dark:border-border hover:border-orange-500/70 p-5 sm:p-6 shadow-[0_6px_22px_-12px_rgba(16,43,80,0.08)] card-hover-lift flex flex-col justify-between group">
+                  <div className="h-full rounded-2xl bg-white dark:bg-card border border-[#DCE8F8] dark:border-border hover:border-blue-500/70 p-5 sm:p-6 shadow-[0_6px_22px_-12px_rgba(16,43,80,0.08)] card-hover-lift flex flex-col justify-between group">
                     <div>
-                      <div className="w-11 h-11 rounded-xl bg-[#F0F7FF] dark:bg-slate-800 border border-[#DCE8F8] dark:border-slate-700 flex items-center justify-center mb-4">
+                      <div className="w-11 h-11 rounded-xl bg-[#F0F7FF] dark:bg-slate-800 border border-[#DCE8F8] dark:border-slate-700 flex items-center justify-center mb-4 transition-transform duration-200 group-hover:scale-105">
                         {feature.icon}
                       </div>
-                      <h3 className="text-base font-bold text-[#102B50] dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-300 transition-colors tracking-tight mb-2">
+                      <h3 className="text-base font-bold text-[#102B50] dark:text-white group-hover:text-blue-700 dark:group-hover:text-sky-300 transition-colors tracking-tight mb-2">
                         {feature.title}
                       </h3>
                       <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-300 leading-relaxed m-0">
@@ -857,7 +857,7 @@ export const LandingPage: React.FC = () => {
                 {tenants.slice(0, 8).map((tenant, idx) => (
                   <StaggerItem key={tenant.id} index={idx} className="h-full">
                     <FloatSlot duration={`${5.3 + (idx % 4) * 0.5}s`} delay={`${(idx % 4) * 0.3}s`} className="h-full">
-                    <div className="h-full bg-white dark:bg-card rounded-2xl border border-[#DCE8F8] dark:border-border p-5 flex flex-col justify-between shadow-[0_6px_22px_-12px_rgba(16,43,80,0.08)] card-hover-lift hover:border-orange-500/70 dark:hover:border-orange-400/70 group">
+                    <div className="h-full bg-white dark:bg-card rounded-2xl border border-[#DCE8F8] dark:border-border p-5 flex flex-col justify-between shadow-[0_6px_22px_-12px_rgba(16,43,80,0.08)] card-hover-lift hover:border-blue-500/70 dark:hover:border-sky-400/70 group">
                       <div>
                         <div className="flex items-center justify-between mb-3.5">
                           {tenant.branding?.logoUrl ? (
@@ -918,7 +918,7 @@ export const LandingPage: React.FC = () => {
                             }
                             scrollToCatalog();
                           }}
-                          className="text-[#174A75] dark:text-sky-400 hover:text-orange-600 dark:hover:text-orange-300 font-bold bg-transparent border-0 p-0 cursor-pointer transition-colors"
+                          className="text-[#174A75] dark:text-sky-400 hover:text-blue-700 dark:hover:text-cyan-300 font-bold bg-transparent border-0 p-0 cursor-pointer transition-colors"
                         >
                           Open Portal →
                         </button>

@@ -58,8 +58,8 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'icon', clas
               className={cn(
                 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer',
                 isActive
-                  ? 'bg-white dark:bg-slate-900 text-orange-700 dark:text-orange-300 shadow-xs'
-                  : 'text-slate-700 dark:text-slate-300 hover:text-orange-600 dark:hover:text-orange-300'
+                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-sky-300 shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-sky-300'
               )}
             >
               {opt.icon}
@@ -79,7 +79,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'icon', clas
         aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
         title={`Theme: ${resolvedTheme === 'dark' ? 'Dark' : 'Light'} (click to toggle)`}
         className={cn(
-          'inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-orange-50/80 dark:hover:bg-orange-500/15 hover:border-orange-500 dark:hover:border-orange-400 hover:text-orange-600 dark:hover:text-orange-300 transition-colors duration-200 cursor-pointer shadow-xs',
+          'inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:bg-blue-50/80 dark:hover:bg-blue-500/15 hover:border-blue-500 dark:hover:border-sky-400 hover:text-blue-700 dark:hover:text-sky-300 transition-colors duration-200 cursor-pointer shadow-xs',
           className
         )}
       >
@@ -97,7 +97,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'icon', clas
         aria-expanded={menuOpen}
         aria-label={`Theme menu (current: ${theme})`}
         title={`Theme: ${theme}`}
-        className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 hover:bg-orange-50/80 dark:hover:bg-orange-500/15 hover:border-orange-500 dark:hover:border-orange-400 text-slate-700 dark:text-slate-200 hover:text-orange-600 dark:hover:text-orange-300 text-xs font-semibold shadow-xs transition-colors duration-200 cursor-pointer"
+        className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 hover:bg-blue-50/80 dark:hover:bg-blue-500/15 hover:border-blue-500 dark:hover:border-sky-400 text-slate-700 dark:text-slate-200 hover:text-blue-700 dark:hover:text-sky-300 text-xs font-semibold shadow-xs transition-colors duration-200 cursor-pointer"
       >
         {resolvedTheme === 'dark' ? (
           <Moon size={15} className="text-sky-400" />
@@ -128,8 +128,8 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'icon', clas
                 className={cn(
                   'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors duration-200 cursor-pointer',
                   isActive
-                    ? 'bg-orange-50 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300'
-                    : 'text-slate-700 dark:text-slate-200 hover:bg-orange-50/70 dark:hover:bg-orange-500/15 hover:text-orange-600 dark:hover:text-orange-300'
+                    ? 'bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-sky-300'
+                    : 'text-slate-700 dark:text-slate-200 hover:bg-blue-50/70 dark:hover:bg-blue-500/15 hover:text-blue-700 dark:hover:text-sky-300'
                 )}
               >
                 <span className="inline-flex items-center gap-2">

@@ -368,8 +368,8 @@ export const PrincipalConsolePage: React.FC = () => {
                     className={cn(
                       'relative inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold border-b-2 -mb-px transition-colors duration-200 whitespace-nowrap cursor-pointer',
                       isActive
-                        ? 'border-orange-600 dark:border-orange-400 text-orange-700 dark:text-orange-300'
-                        : 'border-transparent text-muted-foreground hover:text-orange-600 dark:hover:text-orange-300 hover:border-orange-400/60'
+                        ? 'border-[#2563EB] dark:border-sky-400 text-[#2563EB] dark:text-sky-300'
+                        : 'border-transparent text-muted-foreground hover:text-[#2563EB] dark:hover:text-sky-300 hover:border-[#06B6D4]/60'
                     )}
                   >
                     {tab.icon}
@@ -379,7 +379,7 @@ export const PrincipalConsolePage: React.FC = () => {
                         className={cn(
                           'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
                           isActive
-                            ? 'bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300'
+                            ? 'bg-blue-100 dark:bg-sky-500/20 text-[#2563EB] dark:text-sky-300'
                             : 'bg-surface-subtle text-muted-foreground'
                         )}
                       >

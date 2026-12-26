@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
+import { OnboardingGuide } from '../components/common/OnboardingGuide';
+import { AccountSettingsModal } from '../components/common/AccountSettingsModal';
 import { MinistryLogo } from '../components/MinistryLogo';
 import { ITenant, IAuditLog } from '../types';
 import { OrgUsersEnrollmentsPanel } from '../components/admin/OrgUsersEnrollmentsPanel';
@@ -25,6 +27,7 @@ import {
   Palette,
   PauseCircle,
   PlayCircle,
+  Settings,
 } from 'lucide-react';
 import {
   Button,
@@ -87,6 +90,7 @@ export const AdminDashboard: React.FC = () => {
   const [isUploadingInstDoc, setIsUploadingInstDoc] = useState(false);
   const [isSubmittingNew, setIsSubmittingNew] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const loadData = () => {
     setIsLoadingData(true);
@@ -291,6 +295,14 @@ export const AdminDashboard: React.FC = () => {
             <Button
               variant="secondary"
               size="md"
+              onClick={() => setSettingsOpen(true)}
+              icon={<Settings size={14} />}
+            >
+              Account Settings
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
               onClick={loadData}
               isLoading={isLoadingData}
               icon={<RefreshCw size={14} />}
@@ -300,6 +312,11 @@ export const AdminDashboard: React.FC = () => {
             </Button>
           </div>
         </motion.div>
+
+        <OnboardingGuide
+          institutionCount={tenants.length || metrics.totalInstitutions}
+          onOpenProfileSettings={() => setSettingsOpen(true)}
+        />
 
         {/* 4 Standardized Metric Cards (Alternating Left/Right Reveal) */}
         <StaggerReveal className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-7" staggerDelay={0.14}>
@@ -378,8 +395,8 @@ export const AdminDashboard: React.FC = () => {
                 className={cn(
                   'relative inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold border-b-2 -mb-px transition-colors duration-200 whitespace-nowrap cursor-pointer',
                   isActive
-                    ? 'border-orange-600 dark:border-orange-400 text-orange-700 dark:text-orange-300'
-                    : 'border-transparent text-muted-foreground hover:text-orange-600 dark:hover:text-orange-300 hover:border-orange-400/60'
+                    ? 'border-[#2563EB] dark:border-sky-400 text-[#2563EB] dark:text-sky-300'
+                    : 'border-transparent text-muted-foreground hover:text-[#2563EB] dark:hover:text-sky-300 hover:border-[#06B6D4]/60'
                 )}
               >
                 {tab.icon}
@@ -389,7 +406,7 @@ export const AdminDashboard: React.FC = () => {
                     className={cn(
                       'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
                       isActive
-                        ? 'bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300'
+                        ? 'bg-blue-100 dark:bg-sky-500/20 text-[#2563EB] dark:text-sky-300'
                         : 'bg-surface-subtle text-muted-foreground'
                     )}
                   >
@@ -436,8 +453,8 @@ export const AdminDashboard: React.FC = () => {
                         className={cn(
                           'px-3 py-1.5 text-xs rounded-lg border transition-all duration-200 cursor-pointer',
                           isSelected
-                            ? 'border-orange-600 bg-orange-600 text-white font-bold shadow-xs'
-                            : 'border-border bg-surface text-foreground hover:border-orange-500 hover:text-orange-600 dark:hover:text-orange-300 hover:bg-orange-50/70 dark:hover:bg-orange-500/15 font-medium'
+                            ? 'border-[#2563EB] bg-[#2563EB] text-white font-bold shadow-xs'
+                            : 'border-border bg-surface text-foreground hover:border-[#2563EB] hover:text-[#2563EB] dark:hover:text-sky-300 hover:bg-blue-50/70 dark:hover:bg-sky-500/15 font-medium'
                         )}
                       >
                         {st === 'ALL' && 'All Statuses'}
@@ -1033,6 +1050,7 @@ export const AdminDashboard: React.FC = () => {
           </form>
         </Modal>
       </main>
+      <AccountSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 };

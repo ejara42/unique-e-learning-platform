@@ -41,7 +41,7 @@ export const NotificationBell: React.FC = () => {
         onClick={() => setOpen(prev => !prev)}
         aria-label="Open notifications"
         aria-expanded={open}
-        className="relative p-2 rounded-xl text-slate-700 dark:text-slate-200 hover:text-orange-600 dark:hover:text-orange-300 hover:bg-orange-50/80 dark:hover:bg-orange-500/15 transition-colors duration-200 cursor-pointer"
+        className="relative p-2 rounded-xl text-slate-700 dark:text-slate-200 hover:text-blue-700 dark:hover:text-sky-300 hover:bg-blue-50/80 dark:hover:bg-blue-500/15 transition-colors duration-200 cursor-pointer"
       >
         <Bell size={18} />
         {unreadCount > 0 && (
@@ -79,7 +79,7 @@ export const NotificationBell: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void markAllRead()}
-                className="text-xs font-semibold text-blue-600 dark:text-sky-400 hover:text-orange-600 dark:hover:text-orange-300 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                className="text-xs font-semibold text-blue-600 dark:text-sky-400 hover:text-blue-800 dark:hover:text-sky-300 inline-flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <CheckCheck size={14} /> Mark all read
               </button>
@@ -104,7 +104,7 @@ export const NotificationBell: React.FC = () => {
                     }
                   }}
                   className={cn(
-                    'w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-orange-50/70 dark:hover:bg-orange-500/15 transition-colors duration-200 cursor-pointer',
+                    'w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-blue-50/70 dark:hover:bg-blue-500/15 transition-colors duration-200 cursor-pointer',
                     !item.read && 'bg-blue-50/40 dark:bg-blue-500/10'
                   )}
                 >

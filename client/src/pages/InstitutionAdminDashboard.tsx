@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { api } from '../api';
 import { useApp } from '../context/AppContext';
 import { Sidebar } from '../components/Sidebar';
+import { OnboardingGuide } from '../components/common/OnboardingGuide';
+import { AccountSettingsModal } from '../components/common/AccountSettingsModal';
 import { TenantCustomizationPanel } from '../components/admin/TenantCustomizationPanel';
 import { OrgUsersEnrollmentsPanel } from '../components/admin/OrgUsersEnrollmentsPanel';
 import { ExamReviewPreviewModal } from '../components/exam/ExamReviewPreviewModal';
@@ -23,6 +25,7 @@ import {
   Check,
   X,
   GraduationCap,
+  Settings,
 } from 'lucide-react';
 import {
   Button,
@@ -73,6 +76,7 @@ export const InstitutionAdminDashboard: React.FC = () => {
   // Exam inspection modal
   const [previewExam, setPreviewExam] = useState<IAssessment | null>(null);
   const [isExamBusy, setIsExamBusy] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Announcement form state
   const [annTitle, setAnnTitle] = useState('');
@@ -265,6 +269,14 @@ export const InstitutionAdminDashboard: React.FC = () => {
               Principal Oversight
             </Button>
             <Button
+              variant="secondary"
+              size="md"
+              onClick={() => setSettingsOpen(true)}
+              icon={<Settings size={15} />}
+            >
+              Account Settings
+            </Button>
+            <Button
               variant="primary"
               size="md"
               isLoading={isLoading}
@@ -275,6 +287,12 @@ export const InstitutionAdminDashboard: React.FC = () => {
             </Button>
           </div>
         </motion.div>
+
+        <OnboardingGuide
+          brandConfigured={Boolean(activeTenant?.branding?.logoUrl || activeTenant?.branding?.primaryColor)}
+          onOpenProfileSettings={() => setSettingsOpen(true)}
+          onJumpToBranding={() => setActiveTab('branding')}
+        />
 
         {/* Organization KPI Cards (Alternating Left/Right Reveal) */}
         <StaggerReveal className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6" staggerDelay={0.14}>
@@ -336,8 +354,8 @@ export const InstitutionAdminDashboard: React.FC = () => {
                 className={cn(
                   'relative inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold border-b-2 -mb-px transition-colors duration-200 whitespace-nowrap cursor-pointer',
                   isActive
-                    ? 'border-orange-600 dark:border-orange-400 text-orange-700 dark:text-orange-300'
-                    : 'border-transparent text-muted-foreground hover:text-orange-600 dark:hover:text-orange-300 hover:border-orange-400/60'
+                    ? 'border-[#2563EB] dark:border-sky-400 text-[#2563EB] dark:text-sky-300'
+                    : 'border-transparent text-muted-foreground hover:text-[#2563EB] dark:hover:text-sky-300 hover:border-[#06B6D4]/60'
                 )}
               >
                 {tab.icon}
@@ -347,7 +365,7 @@ export const InstitutionAdminDashboard: React.FC = () => {
                     className={cn(
                       'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
                       isActive
-                        ? 'bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300'
+                        ? 'bg-blue-100 dark:bg-sky-500/20 text-[#2563EB] dark:text-sky-300'
                         : 'bg-surface-subtle text-muted-foreground'
                     )}
                   >
@@ -716,6 +734,7 @@ export const InstitutionAdminDashboard: React.FC = () => {
           }}
         />
       </main>
+      <AccountSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 };

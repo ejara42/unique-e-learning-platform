@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Logo } from '../components/Logo';
 import { MinistryLogo } from '../components/MinistryLogo';
+import { LanguageCode } from '../i18n';
 import {
-  GraduationCap,
   Lock,
   Mail,
   User,
@@ -18,14 +19,14 @@ import {
   KeyRound,
   Eye,
   EyeOff,
-  Sparkles,
-  BookOpen,
+  Globe,
+  MailCheck,
 } from 'lucide-react';
 import { UserRole } from '../types';
 import { Button, Input, Select, ThemeToggle, AuroraBackground, ProgressBar, TextReveal } from '../components/ui';
 
 interface AuthPageProps {
-  initialMode?: 'signin' | 'signup';
+  initialMode?: 'signin' | 'signup' | 'forgot' | 'reset' | 'verify';
 }
 
 const isStrongPassword = (value: string) =>
@@ -37,26 +38,42 @@ const isStrongPassword = (value: string) =>
   /[^A-Za-z0-9]/.test(value);
 
 export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) => {
-  const { loginUser, registerUser, setCurrentPage, t, isRTL, activeTenant } = useApp();
-  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot' | 'reset'>(initialMode);
+  const location = useLocation();
+  const { loginUser, registerUser, setCurrentPage, t, activeTenant, language, setLanguage } = useApp();
+  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot' | 'reset' | 'verify'>(initialMode);
 
   // Dynamic Sign In State
-  const [signInEmail, setSignInEmail] = useState('');
+  const [signInEmail, setSignInEmail] = useState(() => {
+    try {
+      return localStorage.getItem('edusphere_remembered_email') || '';
+    } catch {
+      return '';
+    }
+  });
   const [signInPassword, setSignInPassword] = useState('');
   const [showSignInPassword, setShowSignInPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe, setRememberMe] = useState(() => {
+    try {
+      return localStorage.getItem('edusphere_remember_preference') !== 'false';
+    } catch {
+      return true;
+    }
+  });
 
   // Dynamic Sign Up State
   const [fullName, setFullName] = useState('');
   const [signUpEmail, setSignUpEmail] = useState('');
   const [signUpPassword, setSignUpPassword] = useState('');
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
+  const [confirmSignUpPassword, setConfirmSignUpPassword] = useState('');
+  const [showConfirmSignUpPassword, setShowConfirmSignUpPassword] = useState(false);
   const [selectedRole, setSelectedRole] = useState<UserRole>('STUDENT');
   const [institutionName, setInstitutionName] = useState('');
 
-  // Password Recovery State
+  // Password Recovery & Email Verification State
   const [forgotEmail, setForgotEmail] = useState('');
   const [resetToken, setResetToken] = useState('');
+  const [verifyToken, setVerifyToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -73,6 +90,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
     setSuccessMsg('');
     setFieldErrors({});
   }, [initialMode]);
+
+  useEffect(() => {
+    const queryToken = new URLSearchParams(location.search).get('token')?.trim();
+    if (!queryToken) return;
+    if (initialMode === 'reset') {
+      setResetToken(queryToken);
+    } else if (initialMode === 'verify') {
+      setVerifyToken(queryToken);
+    }
+  }, [location.search, initialMode]);
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,12 +151,46 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
     }
   };
 
+  const handleVerifyEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!verifyToken.trim()) {
+      setErrorMsg('Please enter the email verification token.');
+      return;
+    }
+    if (typeof api.verifyEmail !== 'function') {
+      setErrorMsg('Email verification service is unavailable right now.');
+      return;
+    }
+    setErrorMsg('');
+    setSuccessMsg('');
+    setIsLoading(true);
+    try {
+      const res = await api.verifyEmail(verifyToken.trim());
+      setSuccessMsg(res.message || 'Your email address has been verified. You can now sign in.');
+      window.setTimeout(() => setMode('signin'), 1800);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Verification failed. The link or token may be invalid or expired.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setFieldErrors({});
     setIsLoading(true);
     try {
+      try {
+        localStorage.setItem('edusphere_remember_preference', String(rememberMe));
+        if (rememberMe && signInEmail.trim()) {
+          localStorage.setItem('edusphere_remembered_email', signInEmail.trim());
+        } else {
+          localStorage.removeItem('edusphere_remembered_email');
+        }
+      } catch {
+        // ignore storage errors
+      }
       await loginUser(signInEmail, signInPassword);
     } catch (err: any) {
       if (err.details && Array.isArray(err.details)) {
@@ -167,6 +228,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
     if (!isStrongPassword(signUpPassword)) {
       setFieldErrors({ password: 'Use at least 8 characters with uppercase and lowercase letters, a number, and a special character.' });
       setErrorMsg('Please correct the highlighted fields.');
+      return;
+    }
+    if (confirmSignUpPassword && confirmSignUpPassword !== signUpPassword) {
+      setFieldErrors({ confirmPassword: 'Passwords do not match.' });
+      setErrorMsg('Please ensure both password fields match.');
       return;
     }
     setErrorMsg('');
@@ -283,8 +349,38 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
         showGrid
         className="order-1 lg:order-2 flex-1 flex flex-col justify-center items-center p-5 sm:p-10 lg:p-12 lg:min-h-screen"
       >
-        <div className="w-full max-w-[490px] flex justify-end mb-3">
-          <ThemeToggle variant="compact" />
+        <div className="relative z-10 w-full max-w-[490px] flex items-center justify-between gap-2 mb-3">
+          <button
+            type="button"
+            onClick={() => setCurrentPage('landing')}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#2563EB] dark:hover:text-sky-300 bg-card/85 backdrop-blur-sm border border-border rounded-xl px-3 py-1.5 transition-colors cursor-pointer"
+          >
+            <ArrowLeft size={13} />
+            <span>Back to Portal</span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="auth-language-select" className="sr-only">
+              Select language
+            </label>
+            <div className="inline-flex items-center gap-1 bg-card/85 backdrop-blur-sm border border-border rounded-xl px-2.5 py-1 text-xs font-semibold text-foreground">
+              <Globe size={13} className="text-[#2563EB] dark:text-sky-400 shrink-0" />
+              <select
+                id="auth-language-select"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                aria-label="Language selector"
+                className="bg-transparent border-0 text-xs font-semibold text-foreground focus:outline-none cursor-pointer"
+              >
+                <option value="en">English</option>
+                <option value="am">አማርኛ</option>
+                <option value="om">Afaan Oromoo</option>
+                <option value="ar">العربية</option>
+                <option value="fr">Français</option>
+              </select>
+            </div>
+            <ThemeToggle variant="compact" />
+          </div>
         </div>
         <main
           aria-label="Authentication form"
@@ -310,12 +406,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 ? 'Create account'
                 : mode === 'forgot'
                 ? 'Reset Password'
+                : mode === 'verify'
+                ? 'Verify Email Address'
                 : 'Set New Password'}
             </TextReveal>
           </div>
 
           {/* Toggle Mode Tabs (Sign In vs Register vs Back) */}
-          {mode === 'forgot' || mode === 'reset' ? (
+          {mode === 'forgot' || mode === 'reset' || mode === 'verify' ? (
             <Button
               type="button"
               variant="secondary"
@@ -385,6 +483,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 ? t.signUpTitle
                 : mode === 'forgot'
                 ? 'Recover Password'
+                : mode === 'verify'
+                ? 'Account Email Verification'
                 : 'Set New Password'}
             </h3>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1 leading-relaxed">
@@ -394,6 +494,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 ? t.signUpSubtitle
                 : mode === 'forgot'
                 ? 'Enter your registered email address and we will dispatch secure recovery instructions.'
+                : mode === 'verify'
+                ? 'Paste the single-use verification token sent to your institutional or personal email.'
                 : 'Enter your recovery code and choose a new secure password.'}
             </p>
           </div>
@@ -419,8 +521,32 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
             </div>
           )}
 
-          {/* FORGOT PASSWORD FORM */}
-          {mode === 'forgot' ? (
+          {/* FORGOT PASSWORD / VERIFY / RESET / SIGNIN / SIGNUP FORMS */}
+          {mode === 'verify' ? (
+            <form onSubmit={handleVerifyEmail} className="flex flex-col gap-4">
+              <Input
+                label="Email Verification Token *"
+                type="text"
+                value={verifyToken}
+                onChange={(e) => setVerifyToken(e.target.value)}
+                placeholder="Paste your verification token"
+                leftIcon={<MailCheck size={16} />}
+                inputSize="md"
+                className="font-mono"
+                required
+              />
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                isLoading={isLoading}
+                className="w-full mt-2"
+              >
+                {isLoading ? 'Verifying...' : 'Verify Email Address'}
+              </Button>
+            </form>
+          ) : mode === 'forgot' ? (
             <form onSubmit={handleForgotPassword} className="flex flex-col gap-4">
               <Input
                 label={`${t.emailLabel} *`}
@@ -664,19 +790,34 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 {isLoading ? 'Authenticating...' : t.signInBtn}
               </Button>
 
-              {/* Switch to Sign Up */}
-              <div className="text-center mt-3 text-xs text-muted-foreground">
-                {t.dontHaveAccount}{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('signup');
-                    setErrorMsg('');
-                  }}
-                  className="text-blue-600 dark:text-sky-400 hover:text-blue-700 font-extrabold focus:outline-none ml-1 cursor-pointer"
-                >
-                  {t.signUp}
-                </button>
+              {/* Switch to Sign Up & Verification */}
+              <div className="text-center mt-3 text-xs text-muted-foreground space-y-2">
+                <div>
+                  {t.dontHaveAccount}{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('signup');
+                      setErrorMsg('');
+                    }}
+                    className="text-blue-600 dark:text-sky-400 hover:text-blue-700 font-extrabold focus:outline-none ml-1 cursor-pointer"
+                  >
+                    {t.signUp}
+                  </button>
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('verify');
+                      setErrorMsg('');
+                      setSuccessMsg('');
+                    }}
+                    className="text-xs font-semibold text-muted-foreground hover:text-[#2563EB] dark:hover:text-sky-300 focus:outline-none cursor-pointer"
+                  >
+                    Have an email verification code?
+                  </button>
+                </div>
               </div>
             </form>
           ) : (
@@ -770,6 +911,28 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 );
               })()}
 
+              <Input
+                label="Confirm Password (recommended)"
+                type={showConfirmSignUpPassword ? 'text' : 'password'}
+                value={confirmSignUpPassword}
+                onChange={(e) => setConfirmSignUpPassword(e.target.value)}
+                placeholder="Re-enter your password to confirm"
+                leftIcon={<Lock size={16} />}
+                rightIcon={
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmSignUpPassword(!showConfirmSignUpPassword)}
+                    aria-label={showConfirmSignUpPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    title={showConfirmSignUpPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    className="text-muted-foreground hover:text-foreground focus:outline-none p-1 cursor-pointer"
+                  >
+                    {showConfirmSignUpPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                }
+                error={fieldErrors['confirmPassword']}
+                inputSize="md"
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Select
                   label={t.roleLabel}
@@ -793,6 +956,18 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                   inputSize="md"
                 />
               </div>
+
+              <p className="text-[11px] text-muted-foreground leading-relaxed m-0">
+                By creating an account, you agree to EduSphere&apos;s{' '}
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage('about')}
+                  className="text-[#2563EB] dark:text-sky-400 hover:underline font-semibold cursor-pointer bg-transparent border-0 p-0"
+                >
+                  Academic Terms &amp; Data Privacy Standards
+                </button>
+                .
+              </p>
 
               <Button
                 type="submit"

@@ -24,7 +24,7 @@ export const Card: React.FC<CardProps> = ({
     default: 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] shadow-xs',
     flat: 'bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800/80',
     elevated: 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 ring-1 ring-slate-900/[0.04] dark:ring-white/[0.05] shadow-soft',
-    interactive: 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] shadow-xs hover:border-orange-500/70 dark:hover:border-orange-400/70 card-hover-lift cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50',
+    interactive: 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] shadow-xs hover:border-blue-500/60 dark:hover:border-sky-400/60 card-hover-lift cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40',
     bordered: 'bg-transparent border border-slate-300 dark:border-slate-700',
     glass: 'bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border border-white/80 dark:border-slate-800 ring-1 ring-slate-900/[0.04] dark:ring-white/[0.06] shadow-glass',
   }[variant];

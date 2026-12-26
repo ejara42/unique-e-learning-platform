@@ -255,8 +255,8 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
               className={cn(
                 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer',
                 !isDenseGrid
-                  ? 'bg-[#F0F7FF] dark:bg-slate-900 text-orange-600 dark:text-orange-300 shadow-xs font-bold'
-                  : 'text-[#475569] dark:text-slate-300 hover:text-orange-600 dark:hover:text-orange-300'
+                  ? 'bg-[#F0F7FF] dark:bg-slate-900 text-blue-700 dark:text-sky-300 shadow-xs font-bold'
+                  : 'text-[#475569] dark:text-slate-300 hover:text-blue-700 dark:hover:text-sky-300'
               )}
               title="Standard Grid"
             >
@@ -269,8 +269,8 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
               className={cn(
                 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer',
                 isDenseGrid
-                  ? 'bg-[#F0F7FF] dark:bg-slate-900 text-orange-600 dark:text-orange-300 shadow-xs font-bold'
-                  : 'text-[#475569] dark:text-slate-300 hover:text-orange-600 dark:hover:text-orange-300'
+                  ? 'bg-[#F0F7FF] dark:bg-slate-900 text-blue-700 dark:text-sky-300 shadow-xs font-bold'
+                  : 'text-[#475569] dark:text-slate-300 hover:text-blue-700 dark:hover:text-sky-300'
               )}
               title="Dense Grid"
             >
@@ -364,14 +364,14 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                   'relative px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors duration-200 cursor-pointer border',
                   isSelected
                     ? 'text-white dark:text-slate-950 border-transparent'
-                    : 'bg-surface text-muted-foreground hover:bg-orange-50/70 dark:hover:bg-orange-500/15 hover:text-orange-600 dark:hover:text-orange-300 hover:border-orange-400/60 border-border'
+                    : 'bg-surface text-muted-foreground hover:bg-blue-50/75 dark:hover:bg-blue-500/15 hover:text-blue-700 dark:hover:text-sky-300 hover:border-blue-400/60 border-border'
                 )}
               >
                 {isSelected && (
                   <motion.span
                     layoutId={`catalog-category-${categoryLayoutGroupId}`}
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[#102B50] dark:bg-orange-400 shadow-xs"
+                    className="absolute inset-0 rounded-full bg-[#102B50] dark:bg-sky-400 shadow-xs"
                     aria-hidden="true"
                   />
                 )}
@@ -471,12 +471,12 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
           {filteredCourses.map((course, idx) => (
             <motion.article
               key={course.id}
-              initial={shouldReduceMotion ? false : { opacity: 0, x: idx % 2 === 0 ? -40 : 40, y: 8 }}
-              whileInView={{ opacity: 1, x: 0, y: 0 }}
-              viewport={{ once: false, amount: 0.08 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.08 }}
               transition={{
-                  duration: shouldReduceMotion ? 0 : 1.3,
-                  delay: shouldReduceMotion ? 0 : Math.min(idx, 5) * 0.14,
+                  duration: shouldReduceMotion ? 0 : 0.45,
+                  delay: shouldReduceMotion ? 0 : Math.min(idx % 3, 2) * 0.08,
                   ease: [0.22, 1, 0.36, 1],
                 }}
                 onClick={() => handleCardClick(course.id)}
@@ -485,7 +485,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                 <FloatSlot
                   duration={`${5.2 + (idx % 4) * 0.5}s`}
                   delay={`${(idx % 4) * 0.35}s`}
-                  className="group cursor-pointer bg-white dark:bg-card border border-[#DCE8F8] dark:border-border hover:border-orange-500/70 dark:hover:border-orange-400/70 shadow-[0_6px_22px_-10px_rgba(16,43,80,0.09)] card-hover-lift rounded-2xl overflow-hidden flex flex-col justify-between h-full"
+                  className="group cursor-pointer bg-white dark:bg-card border border-[#DCE8F8] dark:border-border hover:border-blue-500/70 dark:hover:border-sky-400/70 shadow-[0_6px_22px_-10px_rgba(16,43,80,0.09)] card-hover-lift rounded-2xl overflow-hidden flex flex-col justify-between h-full"
                 >
                 <div>
                   {/* Clean Image Stage */}
@@ -540,7 +540,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                       </div>
 
                       {/* Course Title */}
-                      <h3 className="font-semibold text-base sm:text-[1.06rem] text-[#102B50] dark:text-foreground tracking-tight leading-snug group-hover:text-orange-600 dark:group-hover:text-orange-300 transition-colors line-clamp-2 mb-2">
+                      <h3 className="font-semibold text-base sm:text-[1.06rem] text-[#102B50] dark:text-foreground tracking-tight leading-snug group-hover:text-blue-700 dark:group-hover:text-sky-300 transition-colors line-clamp-2 mb-2">
                         {course.title}
                       </h3>
 
@@ -602,7 +602,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                     )}
                   </div>
 
-                  <span className="inline-flex items-center gap-1 text-blue-700 dark:text-sky-400 group-hover:text-orange-600 dark:group-hover:text-orange-300 font-semibold group-hover:translate-x-1 transition-all duration-200">
+                  <span className="inline-flex items-center gap-1 text-blue-700 dark:text-sky-400 group-hover:text-cyan-600 dark:group-hover:text-cyan-300 font-semibold group-hover:translate-x-1 transition-all duration-200">
                     Explore
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>

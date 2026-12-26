@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
+import { OnboardingGuide } from '../components/common/OnboardingGuide';
+import { AccountSettingsModal } from '../components/common/AccountSettingsModal';
 import { ICourse, IAssessment, IAssessmentSubmission } from '../types';
 import { cn } from '../lib/utils';
 import { isDisallowedPrimaryCourse } from '../lib/courseScope';
@@ -38,6 +40,7 @@ import {
   ChevronUp,
   ChevronDown,
   X,
+  Settings,
 } from 'lucide-react';
 import { Button, Badge, StatCard, ToastViewport, useToast, Breadcrumbs, TextReveal, StaggerReveal, StaggerItem } from '../components/ui';
 
@@ -50,6 +53,7 @@ export const TeacherCourseStudio: React.FC = () => {
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
   const [courseToDelete, setCourseToDelete] = useState<ICourse | null>(null);
   const [isDeletingCourse, setIsDeletingCourse] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Step 1: Basic Info
   const [title, setTitle] = useState('');
@@ -741,32 +745,48 @@ export const TeacherCourseStudio: React.FC = () => {
         <motion.div
           initial={false}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-7 p-6 sm:p-7 rounded-2xl border border-border border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] bg-card shadow-xs"
+          className="mb-7 p-6 sm:p-7 rounded-2xl border border-border border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] bg-card shadow-xs flex flex-wrap items-start justify-between gap-4"
         >
-          <div className="flex items-center gap-2 mb-2">
-            <span className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-sky-300 border border-blue-200/80 dark:border-blue-500/30 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
-              Curriculum Authoring Studio
-            </span>
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="inline-flex items-center gap-1.5 bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-sky-300 border border-blue-200/80 dark:border-blue-500/30 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
+                Curriculum Authoring Studio
+              </span>
+            </div>
+            <TextReveal
+              as="h1"
+              inView={false}
+              delay={0.08}
+              duration={1.15}
+              className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0"
+            >
+              Course Creator
+            </TextReveal>
+            <TextReveal
+              as="p"
+              inView={false}
+              delay={0.22}
+              duration={1.05}
+              className="text-muted-foreground text-sm mt-1.5 mb-0"
+            >
+              Design accredited multi-tier courses, upload media lessons, and set proctored examination benchmarks.
+            </TextReveal>
           </div>
-          <TextReveal
-            as="h1"
-            inView={false}
-            delay={0.08}
-            duration={1.15}
-            className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0"
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => setSettingsOpen(true)}
+            icon={<Settings size={15} />}
           >
-            Course Creator
-          </TextReveal>
-          <TextReveal
-            as="p"
-            inView={false}
-            delay={0.22}
-            duration={1.05}
-            className="text-muted-foreground text-sm mt-1.5 mb-0"
-          >
-            Design accredited multi-tier courses, upload media lessons, and set proctored examination benchmarks.
-          </TextReveal>
+            Account Settings
+          </Button>
         </motion.div>
+
+        <OnboardingGuide
+          authoredCourseCount={existingCourses.length}
+          onOpenProfileSettings={() => setSettingsOpen(true)}
+          onJumpToCreateCourse={() => setActiveTab('creator')}
+        />
 
         {/* Metric Summary Strip */}
         <StaggerReveal className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6" staggerDelay={0.14}>
@@ -815,8 +835,8 @@ export const TeacherCourseStudio: React.FC = () => {
                 onClick={() => setActiveTab(tab.id)}
                 className={`relative inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold border-b-2 -mb-px transition-colors duration-200 whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'border-orange-600 dark:border-orange-400 text-orange-700 dark:text-orange-300'
-                    : 'border-transparent text-muted-foreground hover:text-orange-600 dark:hover:text-orange-300 hover:border-orange-400/60'
+                    ? 'border-[#2563EB] dark:border-sky-400 text-[#2563EB] dark:text-sky-300'
+                    : 'border-transparent text-muted-foreground hover:text-[#2563EB] dark:hover:text-sky-300 hover:border-[#06B6D4]/60'
                 }`}
               >
                 {tab.icon}
@@ -827,7 +847,7 @@ export const TeacherCourseStudio: React.FC = () => {
                     <span
                       className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
                         isActive
-                          ? 'bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300'
+                          ? 'bg-blue-100 dark:bg-sky-500/20 text-[#2563EB] dark:text-sky-300'
                           : 'bg-surface-subtle text-muted-foreground'
                       }`}
                     >
@@ -890,7 +910,7 @@ export const TeacherCourseStudio: React.FC = () => {
                 {existingCourses.map((course, idx) => (
                   <StaggerItem key={course.id} index={idx} className="h-full">
                   <div
-                    className="h-full bg-card rounded-2xl border border-border hover:border-orange-500/70 dark:hover:border-orange-400/70 shadow-xs card-hover-lift p-5 flex flex-col justify-between"
+                    className="h-full bg-card rounded-2xl border border-border hover:border-[#2563EB]/70 dark:hover:border-sky-400/70 shadow-xs card-hover-lift p-5 flex flex-col justify-between"
                   >
                     <div>
                       <div className="flex justify-between items-start gap-2 mb-2.5 flex-wrap">
@@ -2343,6 +2363,7 @@ export const TeacherCourseStudio: React.FC = () => {
           </div>
         )}
       </main>
+      <AccountSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 };

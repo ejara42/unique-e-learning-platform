@@ -292,7 +292,7 @@ export const CertificateVerifyPage: React.FC = () => {
                   </h3>
                 </div>
                 <p className="text-xs sm:text-sm text-muted-foreground mt-0 mb-4">
-                  Click "Get Certificate" below to open the official verifiable certificate with cryptographic SHA-256 seal and print or download in high resolution.
+                  Select an issued credential below to inspect the official institutional certificate, SHA-256 verification seal, or download its PDF.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {myCertificates.map((c) => (
@@ -321,7 +321,7 @@ export const CertificateVerifyPage: React.FC = () => {
                           }}
                         >
                           <Award size={13} />
-                          <span>Get Certificate</span>
+                          <span>View Certificate</span>
                         </Button>
                       </div>
                     </div>

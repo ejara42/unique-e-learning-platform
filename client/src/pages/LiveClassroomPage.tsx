@@ -421,9 +421,18 @@ export const LiveClassroomPage: React.FC = () => {
               userVideoRef.current.play().catch(() => {});
             }
           })
-          .catch(() => {
+          .catch((err) => {
             setVideoOn(false);
+            const msg = err?.name === 'NotAllowedError'
+              ? 'Camera permission was denied. Allow camera access in your browser settings.'
+              : err?.name === 'NotFoundError'
+                ? 'No camera device was detected on your computer.'
+                : 'Unable to start camera stream.';
+            toast.error(msg);
           });
+      } else {
+        setVideoOn(false);
+        toast.error('Camera streaming is unavailable in this browser.');
       }
     } else {
       if (userMediaStreamRef.current) {
@@ -538,8 +547,15 @@ export const LiveClassroomPage: React.FC = () => {
             screenStreamRef.current = null;
           };
         }
-      } catch {
+      } catch (err: any) {
         setScreenShare(false);
+        if (err?.name !== 'AbortError') {
+          toast.error(
+            err?.name === 'NotAllowedError'
+              ? 'Screen sharing permission was cancelled or denied.'
+              : 'Unable to start screen sharing right now.'
+          );
+        }
       }
     } else {
       toast.error('Screen sharing is not supported by your current browser.');

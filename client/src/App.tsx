@@ -1,8 +1,10 @@
 import React from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { Toaster } from 'sonner';
 import { Loader2, Compass } from 'lucide-react';
 import { useApp } from './context/AppContext';
+import { useSafeReducedMotion } from './lib/motion';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { RoleGuard } from './components/RoleGuard';
@@ -57,13 +59,19 @@ const NotFoundPage: React.FC = () => {
 
 export const App: React.FC = () => {
   const location = useLocation();
+  const shouldReduceMotion = useSafeReducedMotion();
 
   const isDistractionFree =
     location.pathname === '/live-classroom' ||
     location.pathname.startsWith('/exams/') ||
     location.pathname.startsWith('/lessons/');
 
-  const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
+  const isAuthPage =
+    location.pathname === '/login' ||
+    location.pathname === '/register' ||
+    location.pathname === '/forgot-password' ||
+    location.pathname === '/reset-password' ||
+    location.pathname === '/verify-email';
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground antialiased transition-colors duration-200">
@@ -82,12 +90,22 @@ export const App: React.FC = () => {
               </div>
             }
           >
+            <motion.div
+              key={location.pathname}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="flex-1 flex flex-col"
+            >
             <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/login" element={<AuthPage key="auth-signin" initialMode="signin" />} />
               <Route path="/register" element={<AuthPage key="auth-signup" initialMode="signup" />} />
+              <Route path="/forgot-password" element={<AuthPage key="auth-forgot" initialMode="forgot" />} />
+              <Route path="/reset-password" element={<AuthPage key="auth-reset" initialMode="reset" />} />
+              <Route path="/verify-email" element={<AuthPage key="auth-verify" initialMode="verify" />} />
 
               <Route
                 path="/dashboard"
@@ -210,6 +228,7 @@ export const App: React.FC = () => {
 
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
+            </motion.div>
           </React.Suspense>
         </ErrorBoundary>
       </div>

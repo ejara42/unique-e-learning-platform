@@ -45,12 +45,12 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
   children,
   className,
   delay = 0,
-  duration = 1.25,
-  yOffset = 18,
+  duration = 0.5,
+  yOffset = 14,
   direction = 'up',
   index = 0,
-  distance = 40,
-  once = false,
+  distance = 28,
+  once = true,
 }) => {
   const shouldReduceMotion = useSafeReducedMotion();
   const canAnimate = !shouldReduceMotion && supportsIntersectionObserver();
@@ -65,7 +65,7 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
     <motion.div
       initial={{ opacity: 0, x: offset.x, y: offset.y }}
       whileInView={{ opacity: 1, x: 0, y: 0 }}
-      viewport={{ once, amount: 0.03 }}
+      viewport={{ once, amount: 0.1 }}
       transition={{ duration, delay, ease: EDUSPHERE_EASE }}
       className={cn(className)}
     >
@@ -94,10 +94,10 @@ export const DirectionalReveal: React.FC<DirectionalRevealProps> = ({
   className,
   direction = 'alternate',
   index = 0,
-  distance = 40,
+  distance = 28,
   delay = 0,
-  duration = 1.35,
-  once = false,
+  duration = 0.54,
+  once = true,
 }) => {
   return (
     <ScrollReveal
@@ -137,12 +137,12 @@ export const TextReveal: React.FC<TextRevealProps> = ({
   as = 'div',
   className,
   delay = 0,
-  duration = 1.15,
-  yOffset = 14,
+  duration = 0.46,
+  yOffset = 10,
   mode = 'block',
-  wordStagger = 0.065,
+  wordStagger = 0.045,
   inView = true,
-  once = false,
+  once = true,
 }) => {
   const shouldReduceMotion = useSafeReducedMotion();
   const canAnimate = !shouldReduceMotion && (!inView || supportsIntersectionObserver());
@@ -239,12 +239,12 @@ export interface StaggerItemProps {
 export const StaggerItem: React.FC<StaggerItemProps> = ({
   children,
   className,
-  duration = 1.35,
+  duration = 0.48,
   direction,
   index,
-  distance = 40,
-  delayStep = 0.14,
-  once = false,
+  distance = 24,
+  delayStep = 0.08,
+  once = true,
 }) => {
   const shouldReduceMotion = useSafeReducedMotion();
   const canAnimate = !shouldReduceMotion && supportsIntersectionObserver();
@@ -256,14 +256,14 @@ export const StaggerItem: React.FC<StaggerItemProps> = ({
   const effectiveDirection: RevealDirection =
     direction ?? (typeof index === 'number' ? 'alternate' : 'up');
   const itemIdx = typeof index === 'number' ? index : 0;
-  const offset = getInitialOffset(effectiveDirection, itemIdx, distance, 18);
+  const offset = getInitialOffset(effectiveDirection, itemIdx, distance, 14);
   const staggerDelay = (itemIdx % 4) * delayStep;
 
   return (
     <motion.div
       initial={{ opacity: 0, x: offset.x, y: offset.y }}
       whileInView={{ opacity: 1, x: 0, y: 0 }}
-      viewport={{ once, amount: 0.05 }}
+      viewport={{ once, amount: 0.08 }}
       transition={{ duration, delay: staggerDelay, ease: EDUSPHERE_EASE }}
       className={cn(className)}
     >

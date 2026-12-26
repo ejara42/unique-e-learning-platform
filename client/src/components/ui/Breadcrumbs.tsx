@@ -27,7 +27,7 @@ export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({ items, className }) =>
               <button
                 type="button"
                 onClick={item.onClick}
-                className="inline-flex items-center gap-1 font-semibold text-slate-500 dark:text-slate-400 hover:text-orange-600 dark:hover:text-orange-300 transition-colors duration-200 cursor-pointer bg-transparent border-0 p-0"
+                className="inline-flex items-center gap-1 font-semibold text-slate-500 dark:text-slate-400 hover:text-blue-700 dark:hover:text-sky-300 transition-colors duration-200 cursor-pointer bg-transparent border-0 p-0"
               >
                 {idx === 0 && !item.icon && <Home size={12} aria-hidden="true" />}
                 {item.icon}

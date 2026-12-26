@@ -64,6 +64,8 @@ export const LessonPlayerPage: React.FC = () => {
   const [completedLessons, setCompletedLessons] = useState<Record<string, boolean>>({});
   const [isTheaterMode, setIsTheaterMode] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'notes' | 'resources'>('overview');
+  const [personalNote, setPersonalNote] = useState<string>('');
+  const [noteSavedAt, setNoteSavedAt] = useState<string | null>(null);
   const [accessDeniedMessage, setAccessDeniedMessage] = useState<string | null>(null);
   const [chapterQuizStatuses, setChapterQuizStatuses] = useState<
     Record<
@@ -193,6 +195,32 @@ export const LessonPlayerPage: React.FC = () => {
     });
     return map;
   }, [course]);
+
+  useEffect(() => {
+    if (!resolvedCourseId || !lesson?.id) {
+      setPersonalNote('');
+      setNoteSavedAt(null);
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(`edusphere_lesson_notes_${resolvedCourseId}_${lesson.id}`) || '';
+      setPersonalNote(saved);
+      setNoteSavedAt(null);
+    } catch {
+      setPersonalNote('');
+    }
+  }, [resolvedCourseId, lesson?.id]);
+
+  const handlePersonalNoteChange = (nextText: string) => {
+    setPersonalNote(nextText);
+    if (!resolvedCourseId || !lesson?.id) return;
+    try {
+      localStorage.setItem(`edusphere_lesson_notes_${resolvedCourseId}_${lesson.id}`, nextText);
+      setNoteSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    } catch {
+      // ignore storage quota restrictions
+    }
+  };
 
   // Auto-mark reading (DOCUMENT) lessons once viewed; VIDEO completes onEnded or explicit button, QUIZ on assessment completion
   useEffect(() => {
@@ -428,11 +456,23 @@ export const LessonPlayerPage: React.FC = () => {
         </div>
 
         {/* Action Controls & Progress Pill */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-xs">
             <span className="text-slate-400">Progress:</span>
             <span className="font-bold text-indigo-400">{Math.round(progressPercent)}%</span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              document.getElementById('lesson-syllabus-drawer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className="lg:hidden px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition-all text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            title="Jump to curriculum syllabus"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-sky-400" />
+            <span>Syllabus</span>
+          </button>
 
           <button
             onClick={() => setIsTheaterMode(!isTheaterMode)}
@@ -768,7 +808,7 @@ export const LessonPlayerPage: React.FC = () => {
                   </div>
                 </div>
               ) : activeTab === 'notes' ? (
-                <div className="text-sm text-slate-300 space-y-3 leading-relaxed">
+                <div className="text-sm text-slate-300 space-y-4 leading-relaxed">
                   {lesson.body ? (
                     <div className="whitespace-pre-line">{lesson.body}</div>
                   ) : activeModule?.description ? (
@@ -778,6 +818,28 @@ export const LessonPlayerPage: React.FC = () => {
                       No separate written faculty notes have been posted for this lesson yet.
                     </p>
                   )}
+
+                  <div className="p-4 rounded-2xl bg-slate-950/75 border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="lesson-personal-notes" className="text-xs font-bold uppercase tracking-wider text-sky-400">
+                        My Study Notes (Saved Locally on This Device)
+                      </label>
+                      {noteSavedAt && (
+                        <span className="text-[11px] font-semibold text-emerald-400">
+                          Saved at {noteSavedAt}
+                        </span>
+                      )}
+                    </div>
+                    <textarea
+                      id="lesson-personal-notes"
+                      value={personalNote}
+                      onChange={(e) => handlePersonalNoteChange(e.target.value)}
+                      rows={4}
+                      placeholder="Jot key definitions, formulas, or timestamps for review..."
+                      className="w-full rounded-xl bg-slate-900 border border-slate-700/80 px-3.5 py-2.5 text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                    />
+                  </div>
+
                   <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800/80 font-mono text-xs text-slate-400">
                     Unit ID: {lesson.id} • Format: {lesson.contentType} • Est. Duration: {lesson.durationMinutes} mins
                   </div>
@@ -830,7 +892,7 @@ export const LessonPlayerPage: React.FC = () => {
             </div>
 
             {/* Curriculum Drawer */}
-            <div className="rounded-3xl bg-slate-900/60 border border-slate-800/80 p-5 backdrop-blur-md space-y-4">
+            <div id="lesson-syllabus-drawer" className="rounded-3xl bg-slate-900/60 border border-slate-800/80 p-5 backdrop-blur-md space-y-4 scroll-mt-24">
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <span className="text-sm font-extrabold text-white flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-indigo-400" />

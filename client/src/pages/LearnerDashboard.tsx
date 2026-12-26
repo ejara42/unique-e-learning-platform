@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
+import { OnboardingGuide } from '../components/common/OnboardingGuide';
+import { AccountSettingsModal } from '../components/common/AccountSettingsModal';
 import { IEnrollment, ICourse, ILiveSession, ICertificate } from '../types';
 import { toast } from 'sonner';
 import {
@@ -18,7 +20,10 @@ import {
   Calendar,
   Lock,
   Compass,
-  Download
+  Download,
+  Settings,
+  Activity,
+  UserCheck,
 } from 'lucide-react';
 import { Button, StatCard, Badge, Breadcrumbs, ProgressBar, TextReveal, StaggerReveal, StaggerItem } from '../components/ui';
 
@@ -28,6 +33,8 @@ export const LearnerDashboard: React.FC = () => {
   const [liveSessions, setLiveSessions] = useState<ILiveSession[]>([]);
   const [certificates, setCertificates] = useState<ICertificate[]>([]);
   const [recommended, setRecommended] = useState<ICourse[]>([]);
+  const [courseFilter, setCourseFilter] = useState<'all' | 'in-progress' | 'completed'>('all');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [downloadingCertCode, setDownloadingCertCode] = useState<string | null>(null);
 
@@ -74,6 +81,10 @@ export const LearnerDashboard: React.FC = () => {
   const enrolledCount = enrollments.length;
   const completedCount = enrollments.filter((e) => e.status === 'COMPLETED' || (e.progressPercentage || 0) >= 100).length;
   const inProgressCount = enrolledCount - completedCount;
+  const totalLessonsCompleted = enrollments.reduce(
+    (sum, e) => sum + (Array.isArray(e.completedLessonIds) ? e.completedLessonIds.length : 0),
+    0
+  );
   const avgProgressPct =
     enrolledCount > 0
       ? Math.round(
@@ -81,6 +92,62 @@ export const LearnerDashboard: React.FC = () => {
             enrolledCount
         )
       : 0;
+  const filteredEnrollments = enrollments.filter((e) => {
+    const isCompleted = e.status === 'COMPLETED' || (e.progressPercentage || 0) >= 100;
+    if (courseFilter === 'completed') return isCompleted;
+    if (courseFilter === 'in-progress') return !isCompleted;
+    return true;
+  });
+  const recentActivity = React.useMemo(() => {
+    const items: Array<{
+      id: string;
+      title: string;
+      detail: string;
+      timestamp: string;
+      type: 'certificate' | 'completion' | 'enrollment';
+      courseId?: string;
+      certCode?: string;
+    }> = [];
+
+    certificates.forEach((cert) => {
+      items.push({
+        id: `act-cert-${cert.id}`,
+        title: `Credential Earned: ${cert.courseTitle}`,
+        detail: `${cert.gradePercentage}% score • ${cert.certificateNumber}`,
+        timestamp: cert.issueDate,
+        type: 'certificate',
+        certCode: cert.certificateNumber,
+      });
+    });
+
+    enrollments.forEach((enr) => {
+      const courseTitle = enr.course?.title || 'Enrolled Course';
+      if (enr.completedAt) {
+        items.push({
+          id: `act-done-${enr.id}`,
+          title: `Completed ${courseTitle}`,
+          detail: typeof enr.finalGrade === 'number' ? `Final grade: ${enr.finalGrade}%` : '100% curriculum completed',
+          timestamp: enr.completedAt,
+          type: 'completion',
+          courseId: enr.course?.id,
+        });
+      } else if (enr.enrolledAt) {
+        const lessonsDone = Array.isArray(enr.completedLessonIds) ? enr.completedLessonIds.length : 0;
+        items.push({
+          id: `act-enr-${enr.id}`,
+          title: `Enrolled in ${courseTitle}`,
+          detail: `${Math.min(100, Math.max(0, enr.progressPercentage || 0))}% progress • ${lessonsDone} lesson${lessonsDone === 1 ? '' : 's'} completed`,
+          timestamp: enr.enrolledAt,
+          type: 'enrollment',
+          courseId: enr.course?.id,
+        });
+      }
+    });
+
+    return items
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, 5);
+  }, [enrollments, certificates]);
   const resumeEnrollment =
     enrollments.find((e) => e.course && e.status !== 'COMPLETED' && (e.progressPercentage || 0) < 100) ||
     enrollments.find((e) => Boolean(e.course));
@@ -142,6 +209,14 @@ export const LearnerDashboard: React.FC = () => {
               My Enrollments
             </Button>
             <Button
+              variant="secondary"
+              size="md"
+              onClick={() => setSettingsOpen(true)}
+              icon={<Settings size={15} />}
+            >
+              Account Settings
+            </Button>
+            <Button
               variant="primary"
               size="md"
               onClick={() => {
@@ -153,6 +228,18 @@ export const LearnerDashboard: React.FC = () => {
             </Button>
           </div>
         </motion.div>
+
+        <OnboardingGuide
+          enrolledCount={enrolledCount}
+          completedCount={completedCount}
+          onOpenProfileSettings={() => setSettingsOpen(true)}
+          onJumpToCatalog={() => {
+            setCurrentPage('landing');
+            window.setTimeout(() => {
+              document.getElementById('course-catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 60);
+          }}
+        />
 
         {/* 4 Metric Summary Cards (Alternating Left/Right Smooth Reveal) */}
         <StaggerReveal className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8" staggerDelay={0.14}>
@@ -169,7 +256,7 @@ export const LearnerDashboard: React.FC = () => {
             <StatCard
               label="In Progress"
               value={inProgressCount}
-              subtext="Ongoing lessons"
+              subtext={`${totalLessonsCompleted} lessons completed`}
               icon={<Clock size={20} />}
               color="primary"
             />
@@ -244,14 +331,38 @@ export const LearnerDashboard: React.FC = () => {
                   </p>
                 </div>
                 {enrollments.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage('my-courses')}
-                    className="inline-flex items-center gap-1 text-blue-700 dark:text-sky-400 hover:text-blue-800 font-bold text-xs sm:text-sm bg-transparent border-0 cursor-pointer"
-                  >
-                    <span>View all enrollments</span>
-                    <ArrowRight size={13} />
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex items-center p-1 rounded-xl bg-muted border border-border">
+                      {(
+                        [
+                          { id: 'all', label: `All (${enrolledCount})` },
+                          { id: 'in-progress', label: `Active (${inProgressCount})` },
+                          { id: 'completed', label: `Completed (${completedCount})` },
+                        ] as const
+                      ).map((pill) => (
+                        <button
+                          key={pill.id}
+                          type="button"
+                          onClick={() => setCourseFilter(pill.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                            courseFilter === pill.id
+                              ? 'bg-card text-[#2563EB] dark:text-sky-300 shadow-xs'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          {pill.label}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage('my-courses')}
+                      className="inline-flex items-center gap-1 text-blue-700 dark:text-sky-400 hover:text-blue-800 font-bold text-xs sm:text-sm bg-transparent border-0 cursor-pointer"
+                    >
+                      <span>View all enrollments</span>
+                      <ArrowRight size={13} />
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -272,27 +383,39 @@ export const LearnerDashboard: React.FC = () => {
                     </div>
                   ))}
                 </div>
-              ) : enrollments.length === 0 ? (
+              ) : filteredEnrollments.length === 0 ? (
                 <div className="py-10 px-5 text-center bg-surface-subtle rounded-xl border border-dashed border-border">
                   <BookOpen size={36} className="text-muted-foreground mx-auto mb-3" />
                   <h3 className="text-base font-bold text-foreground mb-1">
-                    No active enrollments found
+                    {enrollments.length === 0 ? 'No active enrollments found' : 'No courses match this filter'}
                   </h3>
                   <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto mb-4">
-                    Browse our multi-tier course catalog to register for secondary high school, college, university, or vocational coursework.
+                    {enrollments.length === 0
+                      ? 'Browse our multi-tier course catalog to register for secondary high school, college, university, or vocational coursework.'
+                      : 'Try selecting All enrollments or enroll in another accredited course.'}
                   </p>
-                  <Button
-                    variant="primary"
-                    size="md"
-                    onClick={() => setCurrentPage('landing')}
-                    icon={<Compass size={15} />}
-                  >
-                    Browse Catalog
-                  </Button>
+                  {enrollments.length === 0 ? (
+                    <Button
+                      variant="primary"
+                      size="md"
+                      onClick={() => setCurrentPage('landing')}
+                      icon={<Compass size={15} />}
+                    >
+                      Browse Catalog
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setCourseFilter('all')}
+                    >
+                      Show All Enrollments
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <StaggerReveal className="flex flex-col gap-4" staggerDelay={0.14}>
-                  {enrollments.map((enr, idx) => {
+                  {filteredEnrollments.map((enr, idx) => {
                     const course = enr.course;
                     if (!course) return null;
                     const isCompleted = enr.status === 'COMPLETED' || (enr.progressPercentage || 0) >= 100;
@@ -328,6 +451,15 @@ export const LearnerDashboard: React.FC = () => {
                               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                                 <Clock size={12} />
                                 <span>{isCompleted ? 'Curriculum Completed' : `${pct}% completed`}</span>
+                                {course.instructorName && (
+                                  <>
+                                    <span>•</span>
+                                    <span className="inline-flex items-center gap-1">
+                                      <UserCheck size={12} />
+                                      <span>{course.instructorName}</span>
+                                    </span>
+                                  </>
+                                )}
                                 {course.institutionName && (
                                   <>
                                     <span>•</span>
@@ -450,7 +582,7 @@ export const LearnerDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setCurrentPage('landing')}
-                    className="inline-flex items-center gap-1 text-blue-700 dark:text-sky-400 hover:text-orange-600 dark:hover:text-orange-300 font-bold text-xs sm:text-sm bg-transparent border-0 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 text-blue-700 dark:text-sky-400 hover:text-[#2563EB] dark:hover:text-sky-300 font-bold text-xs sm:text-sm bg-transparent border-0 cursor-pointer transition-colors"
                   >
                     <span>Browse catalog</span>
                     <ArrowRight size={13} />
@@ -470,7 +602,7 @@ export const LearnerDashboard: React.FC = () => {
                           openCourse(course.id);
                         }
                       }}
-                      className="border border-border hover:border-orange-500/70 dark:hover:border-orange-400/70 card-hover-lift rounded-xl overflow-hidden cursor-pointer bg-surface group"
+                      className="border border-border hover:border-[#2563EB]/70 dark:hover:border-sky-400/70 card-hover-lift rounded-xl overflow-hidden cursor-pointer bg-surface group"
                     >
                       <img
                         src={course.thumbnailUrl}
@@ -581,6 +713,51 @@ export const LearnerDashboard: React.FC = () => {
               )}
             </div>
 
+            {/* Recent Learning Activity */}
+            <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-xs">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <Activity size={17} className="text-[#2563EB] dark:text-sky-400" />
+                  <h3 className="text-base font-extrabold text-foreground m-0">
+                    Recent Activity
+                  </h3>
+                </div>
+                {recentActivity.length > 0 && (
+                  <Badge variant="primary" size="sm">
+                    {recentActivity.length}
+                  </Badge>
+                )}
+              </div>
+
+              {recentActivity.length === 0 ? (
+                <div className="py-5 px-4 text-center bg-surface-subtle rounded-xl text-xs text-muted-foreground border border-dashed border-border">
+                  Enrollments, lesson completions, and issued certificates will appear here automatically.
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2.5">
+                  {recentActivity.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        if (item.certCode) openVerification(item.certCode);
+                        else if (item.courseId) openCourse(item.courseId);
+                      }}
+                      className="w-full text-left rounded-xl border border-border bg-surface-subtle hover:border-[#2563EB]/50 dark:hover:border-sky-400/50 px-3.5 py-2.5 transition-colors cursor-pointer"
+                    >
+                      <div className="text-xs font-bold text-foreground truncate">{item.title}</div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center justify-between gap-2">
+                        <span className="truncate">{item.detail}</span>
+                        <span className="shrink-0 tabular-nums">
+                          {new Date(item.timestamp).toLocaleDateString()}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Academic Integrity & Proctoring Telemetry Card */}
             <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-xs">
               <div className="flex items-center gap-2 mb-3">
@@ -598,6 +775,7 @@ export const LearnerDashboard: React.FC = () => {
           </div>
         </div>
       </main>
+      <AccountSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 };

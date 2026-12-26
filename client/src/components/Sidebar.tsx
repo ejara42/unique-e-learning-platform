@@ -14,12 +14,15 @@ import {
   ShieldCheck,
   GraduationCap,
   X,
-  ChevronRight
+  ChevronRight,
+  Settings,
 } from 'lucide-react';
 import { ThemeToggle } from './ui';
+import { AccountSettingsModal } from './common/AccountSettingsModal';
 
 export const Sidebar: React.FC = () => {
   const { currentPage, setCurrentPage, currentUser, logoutUser, sidebarOpen, setSidebarOpen, activeTenant } = useApp();
+  const [accountSettingsOpen, setAccountSettingsOpen] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState<boolean>(() => {
     try {
       return localStorage.getItem('edusphere_sidebar_collapsed') === 'true';
@@ -53,10 +56,10 @@ export const Sidebar: React.FC = () => {
 
   const navItemClass = (isActive: boolean) =>
     cn(
-      'flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm transition-all duration-200 mb-1 text-left outline-none border-l-[3px] cursor-pointer focus-visible:ring-2 focus-visible:ring-orange-400',
+      'flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm transition-all duration-200 mb-1 text-left outline-none border-l-[3px] cursor-pointer focus-visible:ring-2 focus-visible:ring-sky-400',
       isActive
-        ? 'bg-orange-500/20 text-white font-semibold border-orange-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-        : 'bg-transparent text-slate-300 font-medium border-transparent hover:bg-orange-500/10 hover:text-orange-300 hover:border-orange-400/50'
+        ? 'bg-blue-600/25 text-white font-semibold border-cyan-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+        : 'bg-transparent text-slate-300 font-medium border-transparent hover:bg-blue-500/15 hover:text-sky-300 hover:border-sky-400/60'
     );
 
   const sectionLabelClass =
@@ -392,7 +395,7 @@ export const Sidebar: React.FC = () => {
                 collapsed ? 'md:justify-center justify-between' : 'justify-between',
                 currentPage === 'learner-dashboard'
                   ? 'bg-teal-500/15 border-teal-500/35 text-teal-200'
-                  : 'bg-teal-500/10 border-teal-500/25 text-teal-300 hover:bg-orange-500/15 hover:border-orange-400/50 hover:text-orange-200'
+                  : 'bg-teal-500/10 border-teal-500/25 text-teal-300 hover:bg-blue-500/20 hover:border-sky-400/50 hover:text-sky-200'
               )}
             >
               <div className="flex items-center gap-3">
@@ -452,6 +455,18 @@ export const Sidebar: React.FC = () => {
                   </div>
                 </div>
               </div>
+              <button
+                type="button"
+                title="Account & Security Settings"
+                onClick={() => setAccountSettingsOpen(true)}
+                className={cn(
+                  'mt-2.5 w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-blue-500/20 border border-white/10 hover:border-sky-400/50 text-xs font-semibold text-slate-200 hover:text-sky-200 transition-colors cursor-pointer',
+                  collapsed && 'md:px-1.5'
+                )}
+              >
+                <Settings size={13} className="shrink-0" />
+                <span className={cn(collapsed && 'md:hidden')}>Profile &amp; Security</span>
+              </button>
             </div>
           ) : null}
 
@@ -471,6 +486,10 @@ export const Sidebar: React.FC = () => {
           </div>
         </div>
       </aside>
+      <AccountSettingsModal
+        isOpen={accountSettingsOpen}
+        onClose={() => setAccountSettingsOpen(false)}
+      />
     </>
   );
 };

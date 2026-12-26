@@ -131,7 +131,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="text-sky-100/80 hover:text-orange-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setCurrentPage('landing')}
                   >
                     Secondary & High School
@@ -140,7 +140,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="text-sky-100/80 hover:text-orange-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setCurrentPage('landing')}
                   >
                     TVET & Skills
@@ -149,7 +149,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="text-sky-100/80 hover:text-orange-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setCurrentPage('landing')}
                   >
                     University Programs
@@ -158,7 +158,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="text-sky-100/80 hover:text-orange-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setCurrentPage('institution-register')}
                   >
                     Institutional Accreditation
@@ -203,7 +203,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 text-cyan-200 hover:text-orange-300 font-semibold transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left"
+                    className="inline-flex items-center gap-2 text-cyan-200 hover:text-cyan-300 font-semibold transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left"
                     onClick={() => openVerification('')}
                   >
                     <ShieldCheck size={14} />
@@ -213,7 +213,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 text-sky-100/80 hover:text-orange-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="inline-flex items-center gap-2 text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setIsAboutOpen(true)}
                   >
                     <Info size={14} />
@@ -223,7 +223,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 text-sky-100/80 hover:text-orange-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="inline-flex items-center gap-2 text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setIsHelpOpen(true)}
                   >
                     <HelpCircle size={14} />
@@ -233,7 +233,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 text-sky-100/80 hover:text-orange-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="inline-flex items-center gap-2 text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setIsPrivacyOpen(true)}
                   >
                     <FileText size={14} />

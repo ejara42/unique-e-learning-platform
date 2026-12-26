@@ -31,7 +31,7 @@ import {
   QrCode,
   Compass,
 } from 'lucide-react';
-import { Button, ScrollReveal, TextReveal, StaggerReveal, StaggerItem, FloatSlot } from '../components/ui';
+import { Button, TextReveal, StaggerReveal, StaggerItem, FloatSlot } from '../components/ui';
 import { CourseCatalog } from '../components/catalog/CourseCatalog';
 import {
   AnimatedCounter,
@@ -438,7 +438,7 @@ export const LandingPage: React.FC = () => {
         />
         <div className="max-w-[1240px] mx-auto relative z-10 space-y-10">
           {/* Statistics Header + Live 4-Metric Row */}
-          <ScrollReveal duration={0.95}>
+          <div>
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
               <div>
                 <div className="inline-flex items-center gap-2 text-xs font-bold text-[#174A75] dark:text-sky-400 uppercase tracking-[0.1em] mb-1.5">
@@ -491,6 +491,7 @@ export const LandingPage: React.FC = () => {
                 },
               ].map((stat, idx) => (
                 <StaggerItem key={stat.label} index={idx}>
+                  <FloatSlot duration={`${5.3 + (idx % 4) * 0.45}s`} delay={`${idx * 0.35}s`} className="h-full">
                   <div className="h-full rounded-2xl bg-[#F5F9FF] dark:bg-card border border-[#DCE8F8] dark:border-border p-5 sm:p-6 shadow-[0_6px_22px_-12px_rgba(16,43,80,0.08)] card-hover-lift flex items-start justify-between gap-4">
                     <div>
                       <div className="text-xs font-bold uppercase tracking-wider text-[#475569] dark:text-slate-400">
@@ -513,10 +514,11 @@ export const LandingPage: React.FC = () => {
                       {stat.icon}
                     </div>
                   </div>
+                  </FloatSlot>
                 </StaggerItem>
               ))}
             </StaggerReveal>
-          </ScrollReveal>
+          </div>
 
           {/* Integrated Discovery Search & Campus Registration Strip */}
           <div className="pt-8 border-t border-[#DCE8F8] dark:border-border flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -606,8 +608,7 @@ export const LandingPage: React.FC = () => {
         />
 
         {/* Learning Sectors Filter Strip */}
-        <ScrollReveal duration={0.95}>
-          <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 mb-6 relative z-10">
+        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 mb-6 relative z-10">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
               <div>
                 <div className="inline-flex items-center gap-2 text-xs font-bold text-[#174A75] dark:text-sky-400 uppercase tracking-[0.1em] mb-2">
@@ -712,7 +713,6 @@ export const LandingPage: React.FC = () => {
               })}
             </StaggerReveal>
           </div>
-        </ScrollReveal>
 
         {/* Featured Courses Directory */}
         <div className="relative z-10">
@@ -731,8 +731,7 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* SECTION 3: How EduSphere Works (#FFFFFF pure white) */}
-      <ScrollReveal duration={0.95}>
-        <section className="relative bg-white dark:bg-background border-b border-[#DCE8F8] dark:border-border py-16 sm:py-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
+      <section className="relative bg-white dark:bg-background border-b border-[#DCE8F8] dark:border-border py-16 sm:py-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
           <div className="max-w-[1240px] mx-auto relative z-10">
             <div className="text-center max-w-2xl mx-auto mb-12">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F0F7FF] dark:bg-slate-800 border border-[#DCE8F8] dark:border-border text-[#174A75] dark:text-sky-300 text-xs font-bold uppercase tracking-[0.1em] mb-3 shadow-xs">
@@ -837,11 +836,9 @@ export const LandingPage: React.FC = () => {
             )}
           </div>
         </section>
-      </ScrollReveal>
 
       {/* SECTION 4: Platform Features (#F5F9FF soft blue-gray canvas with pure white cards) */}
-      <ScrollReveal duration={0.95}>
-        <section className="relative bg-[#F5F9FF] dark:bg-slate-900/50 py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border overflow-hidden">
+      <section className="relative bg-[#F5F9FF] dark:bg-slate-900/50 py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border overflow-hidden">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -bottom-20 left-10 w-80 h-80 rounded-full bg-sky-200/35 dark:bg-sky-500/10 blur-3xl"
@@ -942,7 +939,6 @@ export const LandingPage: React.FC = () => {
             </StaggerReveal>
           </div>
         </section>
-      </ScrollReveal>
 
       {/* SECTION 5: Interactive Platform Dashboard Showcase (#FFFFFF pure white) */}
       <PlatformDashboardShowcase
@@ -960,8 +956,7 @@ export const LandingPage: React.FC = () => {
       />
 
       {/* SECTION 7: Partner Institutions Showcase (Data-driven from api.getTenants — #FFFFFF pure white) */}
-      <ScrollReveal duration={0.95}>
-        <section className="bg-white dark:bg-background py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
+      <section className="bg-white dark:bg-background py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
           <div className="max-w-[1240px] mx-auto">
             <div className="flex justify-between items-end mb-8 flex-wrap gap-4">
               <div>
@@ -1100,7 +1095,6 @@ export const LandingPage: React.FC = () => {
             )}
           </div>
         </section>
-      </ScrollReveal>
 
       {/* SECTIONS 8, 9 & 10: Public Verification Trust, FAQ Accordion & Light Final CTA */}
       <HomepageFaqAndCta

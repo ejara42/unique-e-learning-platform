@@ -256,10 +256,10 @@ export const Header: React.FC = () => {
                           setLangMenuOpen(false);
                         }}
                         className={cn(
-                          'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer',
+                          'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-colors duration-200 cursor-pointer',
                           language === l.code
-                            ? 'bg-blue-600 text-white font-bold'
-                            : 'text-slate-100 hover:bg-slate-700/70 font-medium',
+                            ? 'bg-orange-600 text-white font-bold'
+                            : 'text-slate-100 hover:bg-orange-500/20 hover:text-orange-200 font-medium',
                           isRTL ? 'text-right' : 'text-left'
                         )}
                       >
@@ -297,7 +297,7 @@ export const Header: React.FC = () => {
           <div className="min-w-0">
             <div className="text-slate-950 dark:text-white font-extrabold text-lg sm:text-xl xl:text-2xl tracking-tight leading-none flex items-center gap-1.5 truncate">
               {activeTenant ? (
-                <span className="truncate max-w-[140px] sm:max-w-[180px] xl:max-w-[230px]" style={{ color: activeTenant.branding?.primaryColor || undefined }}>
+                <span className="truncate max-w-[140px] sm:max-w-[175px] xl:max-w-[190px] 2xl:max-w-[230px]" style={{ color: activeTenant.branding?.primaryColor || undefined }}>
                   {activeTenant.name}
                 </span>
               ) : (
@@ -307,7 +307,7 @@ export const Header: React.FC = () => {
                 </>
               )}
             </div>
-            <div className="hidden xl:block text-[10px] text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider mt-0.5 truncate max-w-[200px] 2xl:max-w-[250px]">
+            <div className="hidden 2xl:block text-[10px] text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider mt-0.5 truncate max-w-[250px]">
               {activeTenant?.branding?.portalTagline || 'Unified Multi-Tenant Platform'}
             </div>
           </div>
@@ -503,13 +503,13 @@ export const Header: React.FC = () => {
         </div>
 
         {/* Mobile Action Controls */}
-        <div className="flex md:hidden items-center gap-1.5">
+        <div className="flex md:hidden items-center gap-1 sm:gap-1.5 shrink-0">
           <ThemeToggle variant="compact" />
           <button
             type="button"
             onClick={openCommandPalette}
             aria-label="Open quick search"
-            className="p-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer inline-flex items-center justify-center"
+            className="p-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-orange-50/70 dark:hover:bg-orange-500/15 hover:text-orange-600 dark:hover:text-orange-300 transition-colors cursor-pointer inline-flex items-center justify-center"
           >
             <Search size={19} />
           </button>
@@ -518,10 +518,10 @@ export const Header: React.FC = () => {
               type="button"
               onClick={toggleSidebar}
               aria-label="Toggle workspace sidebar"
-              className="inline-flex items-center gap-1.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg px-3 py-2 shadow-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-blue-700 hover:bg-orange-600 text-white text-xs font-bold rounded-lg px-2.5 sm:px-3 py-2 shadow-xs transition-colors cursor-pointer"
             >
               <Menu size={16} />
-              <span>Workspace</span>
+              <span className="hidden min-[380px]:inline">Workspace</span>
             </button>
           )}
 

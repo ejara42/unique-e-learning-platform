@@ -65,7 +65,7 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
     <motion.div
       initial={{ opacity: 0, x: offset.x, y: offset.y }}
       whileInView={{ opacity: 1, x: 0, y: 0 }}
-      viewport={{ once, amount: 0.08 }}
+      viewport={{ once, amount: 0.03 }}
       transition={{ duration, delay, ease: EDUSPHERE_EASE }}
       className={cn(className)}
     >
@@ -221,36 +221,8 @@ export interface StaggerRevealProps {
 export const StaggerReveal: React.FC<StaggerRevealProps> = ({
   children,
   className,
-  staggerDelay = 0.16,
-  delayChildren = 0.06,
-  once = false,
 }) => {
-  const shouldReduceMotion = useSafeReducedMotion();
-  const canAnimate = !shouldReduceMotion && supportsIntersectionObserver();
-
-  if (!canAnimate) {
-    return <div className={className}>{children}</div>;
-  }
-
-  return (
-    <motion.div
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once, amount: 0.06 }}
-      variants={{
-        hidden: {},
-        visible: {
-          transition: {
-            delayChildren,
-            staggerChildren: staggerDelay,
-          },
-        },
-      }}
-      className={cn('overflow-x-clip', className)}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className={cn('overflow-x-clip', className)}>{children}</div>;
 };
 
 export interface StaggerItemProps {
@@ -260,6 +232,8 @@ export interface StaggerItemProps {
   direction?: RevealDirection;
   index?: number;
   distance?: number;
+  delayStep?: number;
+  once?: boolean;
 }
 
 export const StaggerItem: React.FC<StaggerItemProps> = ({
@@ -269,6 +243,8 @@ export const StaggerItem: React.FC<StaggerItemProps> = ({
   direction,
   index,
   distance = 40,
+  delayStep = 0.14,
+  once = false,
 }) => {
   const shouldReduceMotion = useSafeReducedMotion();
   const canAnimate = !shouldReduceMotion && supportsIntersectionObserver();
@@ -279,19 +255,16 @@ export const StaggerItem: React.FC<StaggerItemProps> = ({
 
   const effectiveDirection: RevealDirection =
     direction ?? (typeof index === 'number' ? 'alternate' : 'up');
-  const offset = getInitialOffset(effectiveDirection, index ?? 0, distance, 18);
+  const itemIdx = typeof index === 'number' ? index : 0;
+  const offset = getInitialOffset(effectiveDirection, itemIdx, distance, 18);
+  const staggerDelay = (itemIdx % 4) * delayStep;
 
   return (
     <motion.div
-      variants={{
-        hidden: { opacity: 0, x: offset.x, y: offset.y },
-        visible: {
-          opacity: 1,
-          x: 0,
-          y: 0,
-          transition: { duration, ease: EDUSPHERE_EASE },
-        },
-      }}
+      initial={{ opacity: 0, x: offset.x, y: offset.y }}
+      whileInView={{ opacity: 1, x: 0, y: 0 }}
+      viewport={{ once, amount: 0.05 }}
+      transition={{ duration, delay: staggerDelay, ease: EDUSPHERE_EASE }}
       className={cn(className)}
     >
       {children}

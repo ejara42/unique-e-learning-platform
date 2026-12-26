@@ -656,8 +656,7 @@ export const HomepageFaqAndCta: React.FC<{
   return (
     <>
       {/* Section 8: Public Credential Trust & Instant Verification (#F5F9FF soft blue-gray) */}
-      <ScrollReveal duration={0.95}>
-        <section className="bg-[#F5F9FF] dark:bg-slate-900/50 py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
+      <section className="bg-[#F5F9FF] dark:bg-slate-900/50 py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
           <div className="max-w-[1240px] mx-auto">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-6 space-y-4">
@@ -746,11 +745,9 @@ export const HomepageFaqAndCta: React.FC<{
             </div>
           </div>
         </section>
-      </ScrollReveal>
 
       {/* Section 9: Frequently Asked Questions (#FFFFFF pure white) */}
-      <ScrollReveal duration={0.95}>
-        <section className="bg-white dark:bg-background py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
+      <section className="bg-white dark:bg-background py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
           <div className="max-w-[920px] mx-auto">
             <div className="text-center mb-10">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F0F7FF] dark:bg-blue-500/15 border border-[#DCE8F8] dark:border-blue-500/30 text-[#174A75] dark:text-sky-300 text-xs font-bold uppercase tracking-[0.1em] mb-3">
@@ -775,7 +772,8 @@ export const HomepageFaqAndCta: React.FC<{
               </TextReveal>
             </div>
 
-            <div className="rounded-2xl border border-[#DCE8F8] dark:border-border bg-white dark:bg-card divide-y divide-[#DCE8F8] dark:divide-border shadow-[0_6px_24px_-12px_rgba(16,43,80,0.08)] overflow-hidden">
+            <ScrollReveal duration={1.1}>
+              <div className="rounded-2xl border border-[#DCE8F8] dark:border-border bg-white dark:bg-card divide-y divide-[#DCE8F8] dark:divide-border shadow-[0_6px_24px_-12px_rgba(16,43,80,0.08)] overflow-hidden">
               {HOMEPAGE_FAQS.map((faq) => {
                 const isOpen = openFaqId === faq.id;
                 const panelId = `${accordionIdPrefix}-${faq.id}`;
@@ -824,14 +822,13 @@ export const HomepageFaqAndCta: React.FC<{
                   </div>
                 );
               })}
-            </div>
+              </div>
+            </ScrollReveal>
           </div>
         </section>
-      </ScrollReveal>
 
       {/* Section 10: Final Call to Action (Bright Light-Blue Canvas transitioning cleanly into Dark Footer) */}
-      <ScrollReveal duration={0.95}>
-        <section className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#F5F9FF] to-[#E6F4FA] dark:from-slate-900/70 dark:to-slate-900 py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#F5F9FF] to-[#E6F4FA] dark:from-slate-900/70 dark:to-slate-900 py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -left-24 top-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-sky-300/25 dark:bg-sky-500/10 blur-3xl"
@@ -842,7 +839,8 @@ export const HomepageFaqAndCta: React.FC<{
           />
 
           <div className="max-w-[1240px] mx-auto relative z-10">
-            <div className="rounded-3xl bg-white dark:bg-card border border-[#DCE8F8] dark:border-border p-8 sm:p-12 shadow-[0_18px_50px_-24px_rgba(16,43,80,0.16)] flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            <ScrollReveal duration={1.1}>
+              <div className="rounded-3xl bg-white dark:bg-card border border-[#DCE8F8] dark:border-border p-8 sm:p-12 shadow-[0_18px_50px_-24px_rgba(16,43,80,0.16)] flex flex-col lg:flex-row lg:items-center justify-between gap-8">
               <div className="max-w-2xl">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F0F7FF] dark:bg-blue-500/15 border border-[#DCE8F8] dark:border-blue-500/30 text-[#174A75] dark:text-sky-300 text-xs font-bold uppercase tracking-wider mb-3">
                   <GraduationCap size={14} className="text-[#167D9A] dark:text-sky-400" />
@@ -893,10 +891,10 @@ export const HomepageFaqAndCta: React.FC<{
                   Register Institution
                 </Button>
               </div>
-            </div>
+              </div>
+            </ScrollReveal>
           </div>
         </section>
-      </ScrollReveal>
     </>
   );
 };

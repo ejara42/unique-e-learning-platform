@@ -131,7 +131,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="text-sky-100/80 hover:text-cyan-200 transition-colors bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="text-sky-100/80 hover:text-orange-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setCurrentPage('landing')}
                   >
                     Secondary & High School

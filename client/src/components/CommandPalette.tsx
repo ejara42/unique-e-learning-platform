@@ -319,17 +319,17 @@ export const CommandPalette: React.FC = () => {
                     onMouseEnter={() => setActiveIndex(idx)}
                     onClick={item.onSelect}
                     className={cn(
-                      'w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer border-0',
+                      'w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors duration-200 cursor-pointer border-0',
                       isSelected
-                        ? 'bg-blue-50/90 dark:bg-blue-500/20 text-slate-950 dark:text-white'
-                        : 'bg-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70'
+                        ? 'bg-orange-50/90 dark:bg-orange-500/20 text-slate-950 dark:text-white'
+                        : 'bg-transparent text-slate-700 dark:text-slate-300 hover:bg-orange-50/60 dark:hover:bg-orange-500/10'
                     )}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className={cn(
                         'w-8 h-8 rounded-lg border flex items-center justify-center shrink-0',
                         isSelected
-                          ? 'bg-white dark:bg-slate-900 border-blue-200 dark:border-blue-500/40 shadow-xs'
+                          ? 'bg-white dark:bg-slate-900 border-orange-300 dark:border-orange-500/40 shadow-xs'
                           : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
                       )}>
                         {item.icon}
@@ -345,7 +345,7 @@ export const CommandPalette: React.FC = () => {
                           {item.badge}
                         </span>
                       )}
-                      {isSelected && <CornerDownLeft size={14} className="text-blue-600 dark:text-sky-400" />}
+                      {isSelected && <CornerDownLeft size={14} className="text-orange-600 dark:text-orange-400" />}
                     </div>
                   </button>
                 );

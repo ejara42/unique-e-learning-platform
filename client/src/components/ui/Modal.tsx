@@ -84,7 +84,7 @@ export const Modal: React.FC<ModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors shrink-0 focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-orange-600 dark:hover:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-500/15 transition-colors duration-200 shrink-0 focus-visible:ring-2 focus-visible:ring-orange-500 cursor-pointer"
           >
             <X size={18} />
           </button>

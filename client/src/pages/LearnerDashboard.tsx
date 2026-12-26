@@ -18,7 +18,7 @@ import {
   Lock,
   Compass
 } from 'lucide-react';
-import { Button, StatCard, Badge, Breadcrumbs, ProgressBar, StaggerReveal, StaggerItem } from '../components/ui';
+import { Button, StatCard, Badge, Breadcrumbs, ProgressBar, TextReveal, StaggerReveal, StaggerItem } from '../components/ui';
 
 export const LearnerDashboard: React.FC = () => {
   const { currentUser, openCourse, setCurrentPage, openVerification, openLiveClass, activeTenant } = useApp();
@@ -90,13 +90,25 @@ export const LearnerDashboard: React.FC = () => {
               <ShieldCheck size={14} />
               <span>{activeTenant ? `${activeTenant.name} • Learner Workspace` : 'Learner Workspace'}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0">
+            <TextReveal
+              as="h1"
+              inView={false}
+              delay={0.08}
+              duration={1.15}
+              className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0"
+            >
               Welcome back, {currentUser?.fullName || 'Scholar'}
-            </h1>
-            <p className="text-muted-foreground text-sm mt-1.5 max-w-2xl leading-relaxed">
+            </TextReveal>
+            <TextReveal
+              as="p"
+              inView={false}
+              delay={0.22}
+              duration={1.05}
+              className="text-muted-foreground text-sm mt-1.5 max-w-2xl leading-relaxed"
+            >
               {activeTenant?.branding?.welcomeMessage ||
                 'Track courseware progress, join scheduled live lectures, and review your cryptographically verified certificates.'}
-            </p>
+            </TextReveal>
           </div>
 
           <div className="relative z-10 flex flex-wrap gap-2.5">
@@ -119,40 +131,48 @@ export const LearnerDashboard: React.FC = () => {
           </div>
         </motion.div>
 
-        {/* 4 Metric Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
-          <StatCard
-            label="Enrolled Courses"
-            value={enrolledCount}
-            subtext="Active in portfolio"
-            icon={<BookOpen size={20} />}
-            color="indigo"
-          />
-          <StatCard
-            label="In Progress"
-            value={inProgressCount}
-            subtext="Ongoing lessons"
-            icon={<Clock size={20} />}
-            color="primary"
-          />
-          <StatCard
-            label="Completed Curricula"
-            value={completedCount}
-            subtext="Graduated programs"
-            icon={<CheckCircle2 size={20} />}
-            color="teal"
-          />
-          <StatCard
-            label="Verified Credentials"
-            value={certificates.length || completedCount}
-            subtext="SHA-256 stamped certificates"
-            icon={<Award size={20} />}
-            color="purple"
-          />
-        </div>
+        {/* 4 Metric Summary Cards (Alternating Left/Right Smooth Reveal) */}
+        <StaggerReveal className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8" staggerDelay={0.14}>
+          <StaggerItem index={0}>
+            <StatCard
+              label="Enrolled Courses"
+              value={enrolledCount}
+              subtext="Active in portfolio"
+              icon={<BookOpen size={20} />}
+              color="indigo"
+            />
+          </StaggerItem>
+          <StaggerItem index={1}>
+            <StatCard
+              label="In Progress"
+              value={inProgressCount}
+              subtext="Ongoing lessons"
+              icon={<Clock size={20} />}
+              color="primary"
+            />
+          </StaggerItem>
+          <StaggerItem index={2}>
+            <StatCard
+              label="Completed Curricula"
+              value={completedCount}
+              subtext="Graduated programs"
+              icon={<CheckCircle2 size={20} />}
+              color="teal"
+            />
+          </StaggerItem>
+          <StaggerItem index={3}>
+            <StatCard
+              label="Verified Credentials"
+              value={certificates.length || completedCount}
+              subtext="SHA-256 stamped certificates"
+              icon={<Award size={20} />}
+              color="purple"
+            />
+          </StaggerItem>
+        </StaggerReveal>
 
         {/* Personalized Up-Next Focus Banner when Learner Has Multiple Courses */}
-        {!isLoading && enrollments.length > 0 && resumeEnrollment?.course && (
+        {!isLoading && enrollments.length > 1 && resumeEnrollment?.course && (
           <div className="mb-8 rounded-2xl bg-gradient-to-r from-[#07152E] via-[#102B50] to-[#174A75] text-white p-5 sm:p-6 border border-slate-700/60 shadow-elevated flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div className="min-w-0 flex-1 space-y-2.5">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-200 text-[10px] font-extrabold uppercase tracking-wider">
@@ -248,15 +268,15 @@ export const LearnerDashboard: React.FC = () => {
                   </Button>
                 </div>
               ) : (
-                <StaggerReveal className="flex flex-col gap-4">
-                  {enrollments.map((enr) => {
+                <StaggerReveal className="flex flex-col gap-4" staggerDelay={0.14}>
+                  {enrollments.map((enr, idx) => {
                     const course = enr.course;
                     if (!course) return null;
                     const isCompleted = enr.status === 'COMPLETED' || (enr.progressPercentage || 0) >= 100;
                     const pct = Math.min(100, Math.max(0, enr.progressPercentage || 0));
 
                     return (
-                      <StaggerItem key={enr.id}>
+                      <StaggerItem key={enr.id} index={idx}>
                         <div className="border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 card-hover-lift rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap bg-card shadow-xs">
                           <div className="flex items-center gap-3.5 min-w-[220px] flex-1">
                             {course.thumbnailUrl ? (
@@ -407,17 +427,17 @@ export const LearnerDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setCurrentPage('landing')}
-                    className="inline-flex items-center gap-1 text-blue-700 dark:text-sky-400 hover:text-blue-800 font-bold text-xs sm:text-sm bg-transparent border-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-blue-700 dark:text-sky-400 hover:text-orange-600 dark:hover:text-orange-300 font-bold text-xs sm:text-sm bg-transparent border-0 cursor-pointer transition-colors"
                   >
                     <span>Browse catalog</span>
                     <ArrowRight size={13} />
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {recommended.map((course) => (
+                <StaggerReveal key={`rec-${recommended.length}`} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" staggerDelay={0.14}>
+                  {recommended.map((course, idx) => (
+                    <StaggerItem key={course.id} index={idx}>
                     <div
-                      key={course.id}
                       onClick={() => openCourse(course.id)}
                       role="button"
                       tabIndex={0}
@@ -427,7 +447,7 @@ export const LearnerDashboard: React.FC = () => {
                           openCourse(course.id);
                         }
                       }}
-                      className="border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 card-hover-lift rounded-xl overflow-hidden cursor-pointer bg-surface group"
+                      className="border border-border hover:border-orange-500/70 dark:hover:border-orange-400/70 card-hover-lift rounded-xl overflow-hidden cursor-pointer bg-surface group"
                     >
                       <img
                         src={course.thumbnailUrl}
@@ -452,8 +472,9 @@ export const LearnerDashboard: React.FC = () => {
                         </div>
                       </div>
                     </div>
+                    </StaggerItem>
                   ))}
-                </div>
+                </StaggerReveal>
               </section>
             )}
           </div>

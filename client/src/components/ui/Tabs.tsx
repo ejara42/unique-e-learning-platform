@@ -94,11 +94,11 @@ export const Tabs: React.FC<TabsProps> = ({
               onClick={() => onChange(tab.id)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
               className={cn(
-                'relative inline-flex items-center justify-center font-semibold rounded-lg transition-colors duration-150 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+                'relative inline-flex items-center justify-center font-semibold rounded-lg transition-colors duration-200 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40',
                 sizeStyles,
                 isActive
-                  ? 'text-slate-950 dark:text-white'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200',
+                  ? 'text-orange-700 dark:text-orange-300'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-orange-600 dark:hover:text-orange-300',
                 tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
               )}
             >
@@ -106,7 +106,7 @@ export const Tabs: React.FC<TabsProps> = ({
                 <motion.span
                   layoutId={`segmented-pill-${tabGroupId}`}
                   transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs border border-slate-200/70 dark:border-slate-700 -z-0"
+                  className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs border border-orange-200/80 dark:border-orange-500/40 -z-0"
                   aria-hidden="true"
                 />
               )}
@@ -117,7 +117,7 @@ export const Tabs: React.FC<TabsProps> = ({
                   <span
                     className={cn(
                       'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
-                      isActive ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-sky-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                      isActive ? 'bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                     )}
                   >
                     {tab.count}
@@ -156,11 +156,11 @@ export const Tabs: React.FC<TabsProps> = ({
               onClick={() => onChange(tab.id)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
               className={cn(
-                'inline-flex items-center justify-center font-semibold rounded-full border transition-all duration-150 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+                'inline-flex items-center justify-center font-semibold rounded-full border transition-all duration-200 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40',
                 sizeStyles,
                 isActive
-                  ? 'bg-blue-700 text-white border-blue-700 shadow-xs'
-                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800',
+                  ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-orange-500 dark:hover:border-orange-400 hover:text-orange-600 dark:hover:text-orange-300 hover:bg-orange-50/70 dark:hover:bg-orange-500/15',
                 tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
               )}
             >
@@ -170,7 +170,7 @@ export const Tabs: React.FC<TabsProps> = ({
                 <span
                   className={cn(
                     'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
-                    isActive ? 'bg-blue-800 text-white' : 'bg-slate-100 text-slate-600'
+                    isActive ? 'bg-orange-700 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
                   )}
                 >
                   {tab.count}
@@ -208,11 +208,11 @@ export const Tabs: React.FC<TabsProps> = ({
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             className={cn(
-              'relative inline-flex items-center justify-center font-semibold border-b-2 -mb-px transition-colors duration-150 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30',
+              'relative inline-flex items-center justify-center font-semibold border-b-2 -mb-px transition-colors duration-200 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40',
               sizeStyles,
               isActive
-                ? 'border-transparent text-blue-700 dark:text-sky-400'
-                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700',
+                ? 'border-transparent text-orange-700 dark:text-orange-300'
+                : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-orange-600 dark:hover:text-orange-300 hover:border-orange-300 dark:hover:border-orange-500/60',
               tab.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
             )}
           >
@@ -222,7 +222,7 @@ export const Tabs: React.FC<TabsProps> = ({
               <span
                 className={cn(
                   'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
-                  isActive ? 'bg-blue-100 dark:bg-sky-500/20 text-blue-700 dark:text-sky-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  isActive ? 'bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                 )}
               >
                 {tab.count}
@@ -233,7 +233,7 @@ export const Tabs: React.FC<TabsProps> = ({
               <motion.span
                 layoutId={`line-indicator-${tabGroupId}`}
                 transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                className="absolute bottom-0 inset-x-0 h-[2px] bg-blue-700 dark:bg-sky-400 rounded-full"
+                className="absolute bottom-0 inset-x-0 h-[2px] bg-orange-600 dark:bg-orange-400 rounded-full"
                 aria-hidden="true"
               />
             )}

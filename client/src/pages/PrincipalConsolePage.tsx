@@ -45,6 +45,9 @@ import {
   TableHead,
   TableCell,
   ProgressBar,
+  TextReveal,
+  StaggerReveal,
+  StaggerItem,
 } from '../components/ui';
 
 export const PrincipalConsolePage: React.FC = () => {
@@ -259,12 +262,24 @@ export const PrincipalConsolePage: React.FC = () => {
                 {overview?.academicTerm || 'Academic Year 2026/2027'}
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0">
+            <TextReveal
+              as="h1"
+              inView={false}
+              delay={0.08}
+              duration={1.15}
+              className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0"
+            >
               Academic Governance &amp; Leadership Console
-            </h1>
-            <p className="text-muted-foreground text-xs sm:text-sm mt-1.5 mb-0">
+            </TextReveal>
+            <TextReveal
+              as="p"
+              inView={false}
+              delay={0.22}
+              duration={1.05}
+              className="text-muted-foreground text-xs sm:text-sm mt-1.5 mb-0"
+            >
               Dedicated Institution Admin dashboard for organization branding, user enrollments, course &amp; exam approvals, and academic interventions.
-            </p>
+            </TextReveal>
           </div>
 
           <div className="flex gap-2.5">
@@ -289,58 +304,92 @@ export const PrincipalConsolePage: React.FC = () => {
           <ErrorState title="Console Error" message={errorMsg} onRetry={loadData} />
         ) : (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-              <StatCard
-                label="Curriculum Approvals"
-                value={overview?.pendingApprovals ?? coursesQueue.filter((c) => c.approvalStatus !== 'APPROVED').length}
-                subtext="Pending Principal Review"
-                icon={<FileCheck size={20} />}
-                trendText="Quality Gate Active"
-                color="indigo"
-              />
-              <StatCard
-                label="Faculty Instructors"
-                value={overview?.totalTeachers ?? teachers.length}
-                subtext="Supervised Faculty Members"
-                icon={<UserCheck size={20} />}
-                trendText="100% Accredited"
-                color="teal"
-              />
-              <StatCard
-                label="At-Risk Alerts"
-                value={atRiskStudents.length}
-                subtext="Students Needing Guidance"
-                icon={<AlertTriangle size={20} />}
-                trendText="Early Warning Telemetry"
-                color="warning"
-              />
-              <StatCard
-                label="Active Interventions"
-                value={interventions.filter((i) => i.status !== 'RESOLVED').length}
-                subtext="Counseling Cases Open"
-                icon={<ShieldCheck size={20} />}
-                trendText="Academic Safety Net"
-                color="teal"
-              />
-            </div>
+            <StaggerReveal className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6" staggerDelay={0.14}>
+              <StaggerItem index={0}>
+                <StatCard
+                  label="Curriculum Approvals"
+                  value={overview?.pendingApprovals ?? coursesQueue.filter((c) => c.approvalStatus !== 'APPROVED').length}
+                  subtext="Pending Principal Review"
+                  icon={<FileCheck size={20} />}
+                  trendText="Quality Gate Active"
+                  color="indigo"
+                />
+              </StaggerItem>
+              <StaggerItem index={1}>
+                <StatCard
+                  label="Faculty Instructors"
+                  value={overview?.totalTeachers ?? teachers.length}
+                  subtext="Supervised Faculty Members"
+                  icon={<UserCheck size={20} />}
+                  trendText="100% Accredited"
+                  color="teal"
+                />
+              </StaggerItem>
+              <StaggerItem index={2}>
+                <StatCard
+                  label="At-Risk Alerts"
+                  value={atRiskStudents.length}
+                  subtext="Students Needing Guidance"
+                  icon={<AlertTriangle size={20} />}
+                  trendText="Early Warning Telemetry"
+                  color="warning"
+                />
+              </StaggerItem>
+              <StaggerItem index={3}>
+                <StatCard
+                  label="Active Interventions"
+                  value={interventions.filter((i) => i.status !== 'RESOLVED').length}
+                  subtext="Counseling Cases Open"
+                  icon={<ShieldCheck size={20} />}
+                  trendText="Academic Safety Net"
+                  color="teal"
+                />
+              </StaggerItem>
+            </StaggerReveal>
 
             {/* Navigation Tabs */}
-            <Tabs
-              className="mb-6"
-              variant="line"
-              activeTab={activeTab}
-              onChange={(id) => setActiveTab(id as any)}
-              ariaLabel="Principal Governance Sections"
-              tabs={[
-                { id: 'curriculum', label: 'Curriculum Approval', icon: <FileCheck size={16} />, count: coursesQueue.length },
-                { id: 'exams', label: 'Exam Approval Queue', icon: <ClipboardCheck size={16} />, count: examQueue.length },
-                { id: 'users', label: 'Users & Enrollments', icon: <Users size={16} /> },
-                { id: 'faculty', label: 'Faculty Supervision', icon: <Users size={16} />, count: teachers.length },
-                { id: 'interventions', label: 'At-Risk Early Warning', icon: <AlertTriangle size={16} />, count: atRiskStudents.length },
-                { id: 'broadcast', label: 'School Announcements', icon: <Megaphone size={16} /> },
-                { id: 'branding', label: 'Branding & Portal', icon: <Palette size={16} /> },
-              ]}
-            />
+            <div className="mb-6 flex items-center border-b border-border overflow-x-auto max-w-full">
+              {[
+                { id: 'curriculum' as const, label: 'Curriculum Approval', icon: <FileCheck size={16} />, count: coursesQueue.length },
+                { id: 'exams' as const, label: 'Exam Approval Queue', icon: <ClipboardCheck size={16} />, count: examQueue.length },
+                { id: 'users' as const, label: 'Users & Enrollments', icon: <Users size={16} /> },
+                { id: 'faculty' as const, label: 'Faculty Supervision', icon: <Users size={16} />, count: teachers.length },
+                { id: 'interventions' as const, label: 'At-Risk Early Warning', icon: <AlertTriangle size={16} />, count: atRiskStudents.length },
+                { id: 'broadcast' as const, label: 'School Announcements', icon: <Megaphone size={16} /> },
+                { id: 'branding' as const, label: 'Branding & Portal', icon: <Palette size={16} /> },
+              ].map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={cn(
+                      'relative inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold border-b-2 -mb-px transition-colors duration-200 whitespace-nowrap cursor-pointer',
+                      isActive
+                        ? 'border-orange-600 dark:border-orange-400 text-orange-700 dark:text-orange-300'
+                        : 'border-transparent text-muted-foreground hover:text-orange-600 dark:hover:text-orange-300 hover:border-orange-400/60'
+                    )}
+                  >
+                    {tab.icon}
+                    <span>{tab.label}</span>
+                    {typeof tab.count === 'number' && (
+                      <span
+                        className={cn(
+                          'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
+                          isActive
+                            ? 'bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300'
+                            : 'bg-surface-subtle text-muted-foreground'
+                        )}
+                      >
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
             {/* TAB 1: Curriculum Approval Gate */}
             {activeTab === 'curriculum' && (

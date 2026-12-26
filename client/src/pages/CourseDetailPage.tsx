@@ -21,7 +21,7 @@ import {
   Lock,
   Loader2
 } from 'lucide-react';
-import { Button, Badge, ToastViewport, useToast, ErrorState, AuroraBackground } from '../components/ui';
+import { Button, Badge, ToastViewport, useToast, ErrorState, AuroraBackground, TextReveal } from '../components/ui';
 
 export const CourseDetailPage: React.FC = () => {
   const { courseId: routeCourseId } = useParams<{ courseId?: string }>();
@@ -306,9 +306,15 @@ export const CourseDetailPage: React.FC = () => {
               </div>
 
               {/* Title & Tagline */}
-              <h1 className="text-2xl sm:text-4xl lg:text-[2.6rem] font-extrabold text-white leading-[1.12] tracking-tight mb-3.5">
+              <TextReveal
+                as="h1"
+                inView={false}
+                delay={0.08}
+                duration={1.15}
+                className="text-2xl sm:text-4xl lg:text-[2.6rem] font-extrabold text-white leading-[1.12] tracking-tight mb-3.5"
+              >
                 {course.title}
-              </h1>
+              </TextReveal>
 
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed mb-6 max-w-3xl">
                 {course.tagline}

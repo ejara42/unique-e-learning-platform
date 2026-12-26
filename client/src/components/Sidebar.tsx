@@ -55,12 +55,10 @@ export const Sidebar: React.FC = () => {
 
   const navItemClass = (isActive: boolean) =>
     cn(
-      'flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 mb-1 text-left outline-none border-l-[3px] cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-400',
+      'flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm transition-all duration-200 mb-1 text-left outline-none border-l-[3px] cursor-pointer focus-visible:ring-2 focus-visible:ring-orange-400',
       isActive
-        ? isInstitutionAdmin
-          ? 'bg-teal-500/15 text-white font-semibold border-teal-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-          : 'bg-blue-500/15 text-white font-semibold border-blue-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-        : 'bg-transparent text-slate-400 font-medium border-transparent hover:bg-white/[0.05] hover:text-slate-100'
+        ? 'bg-orange-500/20 text-white font-semibold border-orange-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+        : 'bg-transparent text-slate-300 font-medium border-transparent hover:bg-orange-500/10 hover:text-orange-300 hover:border-orange-400/50'
     );
 
   const sectionLabelClass =
@@ -170,7 +168,7 @@ export const Sidebar: React.FC = () => {
               onClick={() => handleNav(openCommandPalette)}
               title="Quick Jump (Ctrl/Cmd + K)"
               className={cn(
-                'flex items-center w-full px-3 py-2 mb-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs text-slate-300 hover:text-white transition-colors cursor-pointer',
+                'flex items-center w-full px-3 py-2 mb-3 rounded-xl bg-white/[0.05] hover:bg-orange-500/15 border border-white/15 hover:border-orange-400/50 text-xs text-slate-200 hover:text-orange-300 transition-colors duration-200 cursor-pointer',
                 collapsed ? 'md:justify-center justify-between' : 'justify-between'
               )}
             >

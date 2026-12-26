@@ -39,7 +39,7 @@ import {
   ChevronDown,
   X,
 } from 'lucide-react';
-import { Button, Badge, StatCard, ToastViewport, useToast, Breadcrumbs, Tabs } from '../components/ui';
+import { Button, Badge, StatCard, ToastViewport, useToast, Breadcrumbs, TextReveal, StaggerReveal, StaggerItem } from '../components/ui';
 
 export const TeacherCourseStudio: React.FC = () => {
   const { setCurrentPage, openCourse, activeTenant } = useApp();
@@ -748,52 +748,97 @@ export const TeacherCourseStudio: React.FC = () => {
               Curriculum Authoring Studio
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0">
+          <TextReveal
+            as="h1"
+            inView={false}
+            delay={0.08}
+            duration={1.15}
+            className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0"
+          >
             Course Creator
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1.5 mb-0">
+          </TextReveal>
+          <TextReveal
+            as="p"
+            inView={false}
+            delay={0.22}
+            duration={1.05}
+            className="text-muted-foreground text-sm mt-1.5 mb-0"
+          >
             Design accredited multi-tier courses, upload media lessons, and set proctored examination benchmarks.
-          </p>
+          </TextReveal>
         </motion.div>
 
         {/* Metric Summary Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <StatCard
-            label="Total Courses"
-            value={existingCourses.length}
-            subtext="Authored in platform catalog"
-            icon={<BookOpen size={20} />}
-            color="indigo"
-          />
-          <StatCard
-            label="Total Curriculum Modules"
-            value={existingCourses.reduce((sum, c) => sum + (c.modules?.length || 0), 0)}
-            subtext="Structured learning units"
-            icon={<Layers size={20} />}
-            color="primary"
-          />
-          <StatCard
-            label="Faculty Accreditation"
-            value="Verified Faculty"
-            subtext="Approved for course publishing"
-            icon={<ShieldCheck size={20} />}
-            color="teal"
-          />
-        </div>
+        <StaggerReveal className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6" staggerDelay={0.14}>
+          <StaggerItem index={0}>
+            <StatCard
+              label="Total Courses"
+              value={existingCourses.length}
+              subtext="Authored in platform catalog"
+              icon={<BookOpen size={20} />}
+              color="indigo"
+            />
+          </StaggerItem>
+          <StaggerItem index={1}>
+            <StatCard
+              label="Total Curriculum Modules"
+              value={existingCourses.reduce((sum, c) => sum + (c.modules?.length || 0), 0)}
+              subtext="Structured learning units"
+              icon={<Layers size={20} />}
+              color="primary"
+            />
+          </StaggerItem>
+          <StaggerItem index={2}>
+            <StatCard
+              label="Faculty Accreditation"
+              value="Verified Faculty"
+              subtext="Approved for course publishing"
+              icon={<ShieldCheck size={20} />}
+              color="teal"
+            />
+          </StaggerItem>
+        </StaggerReveal>
 
-        {/* Workspace Mode Switcher Tabs */}
-        <Tabs
-          className="mb-6"
-          variant="line"
-          activeTab={activeTab}
-          onChange={(id) => setActiveTab(id as 'creator' | 'my-courses' | 'exams')}
-          ariaLabel="Course Studio Modes"
-          tabs={[
-            { id: 'creator', label: 'Course Creator Studio', icon: <Plus size={16} /> },
-            { id: 'my-courses', label: 'My Authored Courses', icon: <Layers size={16} />, count: existingCourses.length },
-            { id: 'exams', label: 'Exams, Quizzes & Certificates', icon: <ClipboardCheck size={16} /> },
-          ]}
-        />
+        {/* Workspace Mode Switcher */}
+        <div className="mb-6 flex items-center border-b border-border overflow-x-auto max-w-full">
+          {[
+            { id: 'creator' as const, label: 'Course Creator Studio', icon: <Plus size={16} /> },
+            { id: 'my-courses' as const, label: 'My Authored Courses', icon: <Layers size={16} />, count: existingCourses.length },
+            { id: 'exams' as const, label: 'Exams, Quizzes & Certificates', icon: <ClipboardCheck size={16} /> },
+          ].map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold border-b-2 -mb-px transition-colors duration-200 whitespace-nowrap cursor-pointer ${
+                  isActive
+                    ? 'border-orange-600 dark:border-orange-400 text-orange-700 dark:text-orange-300'
+                    : 'border-transparent text-muted-foreground hover:text-orange-600 dark:hover:text-orange-300 hover:border-orange-400/60'
+                }`}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+                {typeof tab.count === 'number' && (
+                  <>
+                    {' '}
+                    <span
+                      className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
+                        isActive
+                          ? 'bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300'
+                          : 'bg-surface-subtle text-muted-foreground'
+                      }`}
+                    >
+                      ({tab.count})
+                    </span>
+                  </>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
         {activeTab === 'my-courses' ? (
           <div className="flex flex-col gap-5">
@@ -841,11 +886,11 @@ export const TeacherCourseStudio: React.FC = () => {
                 </Button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                {existingCourses.map((course) => (
+              <StaggerReveal key={`studio-courses-${existingCourses.length}`} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" staggerDelay={0.14}>
+                {existingCourses.map((course, idx) => (
+                  <StaggerItem key={course.id} index={idx} className="h-full">
                   <div
-                    key={course.id}
-                    className="bg-card rounded-2xl border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 shadow-xs card-hover-lift p-5 flex flex-col justify-between"
+                    className="h-full bg-card rounded-2xl border border-border hover:border-orange-500/70 dark:hover:border-orange-400/70 shadow-xs card-hover-lift p-5 flex flex-col justify-between"
                   >
                     <div>
                       <div className="flex justify-between items-start gap-2 mb-2.5 flex-wrap">
@@ -942,8 +987,9 @@ export const TeacherCourseStudio: React.FC = () => {
                       </Button>
                     </div>
                   </div>
+                  </StaggerItem>
                 ))}
-              </div>
+              </StaggerReveal>
             )}
           </div>
         ) : activeTab === 'exams' ? (

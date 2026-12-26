@@ -41,24 +41,24 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
-          className="relative z-10 max-w-[540px] w-full bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 shadow-elevated px-6 py-10 sm:px-9 sm:py-11 text-center"
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          className="relative z-10 max-w-[540px] w-full bg-card/95 backdrop-blur-md rounded-3xl border border-border shadow-elevated px-6 py-10 sm:px-9 sm:py-11 text-center"
         >
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-700 border border-blue-200/70 ring-8 ring-blue-50/50 flex items-center justify-center mx-auto mb-5 shadow-xs">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-500/20 dark:to-indigo-500/20 text-blue-700 dark:text-sky-300 border border-blue-200/70 dark:border-blue-500/30 ring-8 ring-blue-50/50 dark:ring-blue-500/10 flex items-center justify-center mx-auto mb-5 shadow-xs">
             <Lock size={26} />
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100/90 border border-slate-200/80 rounded-full text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-3">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-surface-subtle border border-border rounded-full text-[11px] font-bold text-foreground uppercase tracking-wider mb-3">
             Protected Workspace
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 mb-2.5 tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-foreground mb-2.5 tracking-tight">
             {workspaceName}
           </h2>
 
-          <p className="text-sm text-slate-600 leading-relaxed mb-7 max-w-[440px] mx-auto">
+          <p className="text-sm text-muted-foreground leading-relaxed mb-7 max-w-[440px] mx-auto">
             {description} Access is restricted to registered and verified{' '}
-            <strong className="text-slate-900">
+            <strong className="text-foreground">
               {allowedRoles.map((r) => roleLabels[r] || r).join(', ')}
             </strong>{' '}
             accounts. Please authenticate to continue.
@@ -99,29 +99,29 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
-        className="relative z-10 max-w-[560px] w-full bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 shadow-elevated px-6 py-9 sm:px-9 sm:py-10 text-center"
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        className="relative z-10 max-w-[560px] w-full bg-card/95 backdrop-blur-md rounded-3xl border border-border shadow-elevated px-6 py-9 sm:px-9 sm:py-10 text-center"
       >
-        <div className="w-16 h-16 rounded-2xl bg-red-50 text-red-600 border border-red-200/80 ring-8 ring-red-50/50 flex items-center justify-center mx-auto mb-5">
+        <div className="w-16 h-16 rounded-2xl bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400 border border-red-200/80 dark:border-red-500/30 ring-8 ring-red-50/50 dark:ring-red-500/10 flex items-center justify-center mx-auto mb-5">
           <ShieldAlert size={26} />
         </div>
 
-        <h2 className="text-2xl font-extrabold text-slate-950 mb-2 tracking-tight">
+        <h2 className="text-2xl font-extrabold text-foreground mb-2 tracking-tight">
           Access Denied: Insufficient Privileges
         </h2>
 
-        <p className="text-sm text-slate-600 leading-relaxed mb-6">
-          You are signed in as <strong className="text-slate-900">{currentUser.fullName}</strong> with role{' '}
-          <strong className="text-slate-900">{currentUser.activeRole.replace('_', ' ')}</strong>. This workspace requires{' '}
-          <strong className="text-slate-900">{allowedRoles.map((r) => roleLabels[r] || r).join(' or ')}</strong> credentials.
+        <p className="text-sm text-muted-foreground leading-relaxed mb-6">
+          You are signed in as <strong className="text-foreground">{currentUser.fullName}</strong> with role{' '}
+          <strong className="text-foreground">{currentUser.activeRole.replace('_', ' ')}</strong>. This workspace requires{' '}
+          <strong className="text-foreground">{allowedRoles.map((r) => roleLabels[r] || r).join(' or ')}</strong> credentials.
         </p>
 
         {hasAlternativeAuthorizedRole && availableRole ? (
-          <div className="bg-gradient-to-br from-blue-50 to-indigo-50/70 border border-blue-200/80 rounded-2xl p-4 sm:p-5 mb-6 text-left">
-            <div className="text-sm font-bold text-blue-800 mb-1">
+          <div className="bg-gradient-to-br from-blue-50 to-indigo-50/70 dark:from-blue-500/15 dark:to-indigo-500/15 border border-blue-200/80 dark:border-blue-500/30 rounded-2xl p-4 sm:p-5 mb-6 text-left">
+            <div className="text-sm font-bold text-blue-800 dark:text-sky-300 mb-1">
               Authorized Role Detected
             </div>
-            <p className="text-xs text-blue-900/90 mb-3.5 leading-relaxed">
+            <p className="text-xs text-blue-900/90 dark:text-sky-200/90 mb-3.5 leading-relaxed">
               Your account has registered permission to assume the{' '}
               <strong>{roleLabels[availableRole] || availableRole}</strong> role.
             </p>

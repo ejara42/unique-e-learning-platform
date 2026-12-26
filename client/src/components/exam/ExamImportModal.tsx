@@ -411,7 +411,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
     >
       <div className="flex flex-col gap-5">
         {/* Source Mode Switcher */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-1.5 rounded-2xl bg-slate-100 border border-slate-200/80">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-1.5 rounded-2xl bg-surface-subtle border border-border">
           {[
             { id: 'file' as const, label: 'Upload File', icon: <UploadCloud size={15} /> },
             { id: 'paste' as const, label: 'Paste Text', icon: <FileText size={15} /> },
@@ -431,8 +431,8 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                 className={cn(
                   'flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer',
                   active
-                    ? 'bg-white text-blue-700 shadow-xs border border-slate-200/80'
-                    : 'text-slate-600 hover:text-slate-950'
+                    ? 'bg-card text-blue-700 dark:text-sky-400 shadow-xs border border-border'
+                    : 'text-muted-foreground hover:text-foreground'
                 )}
               >
                 {tab.icon}
@@ -445,14 +445,14 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
         {/* TAB 1: FILE UPLOAD */}
         {sourceTab === 'file' && (
           <div className="space-y-3">
-            <label className="flex flex-col items-center justify-center p-7 rounded-2xl border-2 border-dashed border-slate-300 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/30 transition-all cursor-pointer text-center">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 border border-blue-200/80 flex items-center justify-center mb-3">
+            <label className="flex flex-col items-center justify-center p-7 rounded-2xl border-2 border-dashed border-border hover:border-blue-500/60 bg-surface-subtle/60 hover:bg-blue-50/30 dark:hover:bg-blue-500/10 transition-all cursor-pointer text-center">
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-sky-400 border border-blue-200/80 dark:border-blue-500/30 flex items-center justify-center mb-3">
                 <UploadCloud size={22} />
               </div>
-              <div className="text-sm font-extrabold text-slate-900">
+              <div className="text-sm font-extrabold text-foreground">
                 Select Exam File (.xlsx Excel or .csv CSV)
               </div>
-              <div className="text-xs text-slate-500 mt-1 max-w-lg">
+              <div className="text-xs text-muted-foreground mt-1 max-w-lg">
                 Standard columns: <strong>Question text</strong>, <strong>Question type</strong> (MCQ / TRUE_FALSE / ESSAY), <strong>Answer options</strong> (pipe-separated), <strong>Correct answer</strong>, <strong>Question mark</strong>, and <strong>Optional explanation</strong>. Max file size: 2 MB.
               </div>
               <input
@@ -463,8 +463,8 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
               />
             </label>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200">
-              <span className="font-semibold text-slate-600">Download standardized template:</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-surface-subtle px-4 py-2.5 rounded-xl border border-border">
+              <span className="font-semibold text-muted-foreground">Download standardized template:</span>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -476,14 +476,14 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                 <button
                   type="button"
                   onClick={() => downloadFile('edusphere-exam-template.csv', buildSampleCsvTemplate(), 'text/csv')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-card hover:bg-surface-subtle border border-border text-foreground font-bold cursor-pointer"
                 >
                   <Download size={12} /> CSV Template
                 </button>
                 <button
                   type="button"
                   onClick={() => downloadFile('edusphere-exam-template.json', buildSampleJsonTemplate(), 'application/json')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-card hover:bg-surface-subtle border border-border text-foreground font-bold cursor-pointer"
                 >
                   <Download size={12} /> JSON Template
                 </button>
@@ -497,12 +497,12 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-700">Format:</span>
+                <span className="text-xs font-bold text-foreground">Format:</span>
                 <select
                   aria-label="Import format"
                   value={formatHint}
                   onChange={(e) => setFormatHint(e.target.value as any)}
-                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-blue-600"
+                  className="h-8 px-2.5 rounded-lg border border-border bg-surface text-xs font-semibold text-foreground outline-none focus:border-blue-600"
                 >
                   <option value="auto">Auto-Detect (Smart)</option>
                   <option value="text">Numbered / Aiken Quiz Text</option>
@@ -519,7 +519,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                   setFormatHint('text');
                   handleParseText(sample, 'text');
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-3 py-1 rounded-lg border border-blue-200 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 dark:text-sky-300 hover:text-blue-800 dark:hover:text-sky-200 bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 px-3 py-1 rounded-lg border border-blue-200 dark:border-blue-500/30 cursor-pointer"
               >
                 <Sparkles size={13} /> Load Example Quiz
               </button>
@@ -530,7 +530,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
               value={rawInput}
               onChange={(e) => setRawInput(e.target.value)}
               placeholder={`Paste questions in numbered text, CSV, or JSON format...\n\nExample:\n1. What does HTTP stand for?\nA) HyperText Transfer Protocol\n*B) High Transmission Protocol (* marks correct)\nANSWER: A`}
-              className="w-full p-3.5 rounded-xl border border-slate-200 bg-white font-mono text-xs text-slate-900 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 resize-y"
+              className="w-full p-3.5 rounded-xl border border-border bg-surface font-mono text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 resize-y"
             />
 
             <div className="flex justify-end">
@@ -548,8 +548,8 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
 
         {/* TAB 3: PUBLIC QUESTION BANK URL */}
         {sourceTab === 'url' && (
-          <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-            <label className="block text-xs font-bold text-slate-800">
+          <div className="space-y-3 bg-surface-subtle p-4 rounded-2xl border border-border">
+            <label className="block text-xs font-bold text-foreground">
               Public Exam / Quiz Bank URL (.json, .csv, or .txt)
             </label>
             <div className="flex flex-col sm:flex-row gap-2.5">
@@ -558,7 +558,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                 value={importUrl}
                 onChange={(e) => setImportUrl(e.target.value)}
                 placeholder="https://example.edu/question-banks/cs101-midterm.json"
-                className="flex-1 h-10 px-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10"
+                className="flex-1 h-10 px-3.5 rounded-xl border border-border bg-surface text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10"
               />
               <Button
                 type="button"
@@ -570,7 +570,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                 Fetch &amp; Parse
               </Button>
             </div>
-            <p className="text-[11px] text-slate-500 m-0 leading-relaxed">
+            <p className="text-[11px] text-muted-foreground m-0 leading-relaxed">
               The remote endpoint must return CORS-accessible JSON, CSV, or plain-text quiz content.
             </p>
           </div>
@@ -578,15 +578,15 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
 
         {/* TAB 4: CLONE FROM EXISTING COURSE */}
         {sourceTab === 'course' && (
-          <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-            <label className="block text-xs font-bold text-slate-800">
+          <div className="space-y-3 bg-surface-subtle p-4 rounded-2xl border border-border">
+            <label className="block text-xs font-bold text-foreground">
               Select Existing Course to Import Quiz / Exam Questions From
             </label>
             <select
               value={selectedCourseId}
               onChange={(e) => handleLoadFromCourse(e.target.value)}
               disabled={isLoadingSource}
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-blue-600 cursor-pointer"
+              className="w-full h-11 px-3.5 rounded-xl border border-border bg-surface text-sm text-foreground outline-none focus:border-blue-600 cursor-pointer"
             >
               <option value="">-- Choose a course --</option>
               {existingCourses.map((course) => (
@@ -596,7 +596,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
               ))}
             </select>
             {isLoadingSource && (
-              <div className="text-xs font-semibold text-blue-700">Loading course assessments…</div>
+              <div className="text-xs font-semibold text-blue-700 dark:text-sky-400">Loading course assessments…</div>
             )}
           </div>
         )}
@@ -610,19 +610,19 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
         {parseError && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs sm:text-sm text-red-800 font-medium"
+            className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs sm:text-sm text-red-800 dark:text-red-300 font-medium"
           >
-            <AlertTriangle size={16} className="text-red-600 shrink-0 mt-0.5" />
+            <AlertTriangle size={16} className="text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
             <span>{parseError}</span>
           </div>
         )}
 
         {/* Live Parsed Preview */}
         {parsedPreview && (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
+          <div className="rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-500/10 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-emerald-800 font-extrabold text-sm">
-                <CheckCircle2 size={17} className="text-emerald-600" />
+              <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-extrabold text-sm">
+                <CheckCircle2 size={17} className="text-emerald-600 dark:text-emerald-400" />
                 <span>
                   Parsed {parsedPreview.questions.length}{' '}
                   {parsedPreview.questions.length === 1 ? 'Question' : 'Questions'}
@@ -639,15 +639,15 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
             </div>
 
             {(parsedPreview.issues?.length || parsedPreview.warnings.length > 0) && (
-              <div className="text-xs bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 space-y-1">
-                <div className="font-bold text-amber-900 flex items-center gap-1.5">
-                  <AlertTriangle size={14} className="text-amber-600" />
+              <div className="text-xs bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 rounded-xl px-3.5 py-2.5 space-y-1">
+                <div className="font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                  <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400" />
                   <span>
                     Validation Findings ({parsedPreview.issues?.length || parsedPreview.warnings.length})
                     {parsedPreview.duplicateCount ? ` • ${parsedPreview.duplicateCount} Duplicate(s)` : ''}
                   </span>
                 </div>
-                <ul className="list-disc pl-4 space-y-0.5 text-amber-800 max-h-24 overflow-y-auto m-0">
+                <ul className="list-disc pl-4 space-y-0.5 text-amber-800 dark:text-amber-200/90 max-h-24 overflow-y-auto m-0">
                   {(parsedPreview.issues && parsedPreview.issues.length > 0
                     ? parsedPreview.issues.map((iss) => iss.message)
                     : parsedPreview.warnings
@@ -665,16 +665,16 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                 return (
                   <div
                     key={q.id || idx}
-                    className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs space-y-2"
+                    className="bg-card border border-border rounded-xl px-3.5 py-2.5 text-xs space-y-2"
                   >
                     {isEditing ? (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-blue-700">Editing Question #{idx + 1}</span>
+                          <span className="font-bold text-blue-700 dark:text-sky-400">Editing Question #{idx + 1}</span>
                           <button
                             type="button"
                             onClick={() => setEditingPreviewIdx(null)}
-                            className="text-xs font-bold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                            className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 cursor-pointer"
                           >
                             Done Editing ✓
                           </button>
@@ -684,7 +684,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                           aria-label={`Edit question ${idx + 1} text`}
                           value={q.prompt}
                           onChange={(e) => handleUpdatePreviewQuestion(idx, { prompt: e.target.value })}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-900"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-foreground"
                         />
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                           <select
@@ -705,7 +705,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                                 correctAnswerIndex: 0,
                               });
                             }}
-                            className="px-2 py-1.5 rounded-lg border border-slate-300 text-xs"
+                            className="px-2 py-1.5 rounded-lg border border-border bg-surface text-foreground text-xs"
                           >
                             <option value="MCQ">MCQ</option>
                             <option value="TRUE_FALSE">TRUE_FALSE</option>
@@ -722,7 +722,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                                 points: Math.max(1, Math.min(100, Number(e.target.value) || 1)),
                               })
                             }
-                            className="px-2 py-1.5 rounded-lg border border-slate-300 text-xs"
+                            className="px-2 py-1.5 rounded-lg border border-border bg-surface text-foreground text-xs"
                           />
                           {q.type !== 'ESSAY' && (
                             <select
@@ -731,7 +731,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                               onChange={(e) =>
                                 handleUpdatePreviewQuestion(idx, { correctAnswerIndex: Number(e.target.value) })
                               }
-                              className="px-2 py-1.5 rounded-lg border border-slate-300 text-xs"
+                              className="px-2 py-1.5 rounded-lg border border-border bg-surface text-foreground text-xs"
                             >
                               {q.options.map((opt, oi) => (
                                 <option key={oi} value={oi}>
@@ -755,7 +755,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                               })
                             }
                             placeholder="Option A | Option B | Option C"
-                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs"
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-surface text-foreground text-xs"
                           />
                         )}
                         <input
@@ -766,35 +766,35 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                             handleUpdatePreviewQuestion(idx, { explanation: e.target.value || undefined })
                           }
                           placeholder="Optional explanation..."
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-surface text-foreground text-xs"
                         />
                       </div>
                     ) : (
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="font-bold text-slate-900">
+                          <div className="font-bold text-foreground">
                             {idx + 1}. {q.prompt}
                           </div>
                           {q.options.length > 0 && (
-                            <div className="text-slate-500 mt-1 truncate">
+                            <div className="text-muted-foreground mt-1 truncate">
                               Choices: {q.options.join(' • ')} (Key: {q.options[q.correctAnswerIndex] || 'A'})
                             </div>
                           )}
                           {q.explanation && (
-                            <div className="text-[11px] text-emerald-700 mt-0.5 truncate">
+                            <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 truncate">
                               Explanation: {q.explanation}
                             </div>
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <Badge variant="neutral" size="sm">{q.type}</Badge>
-                          <span className="font-bold text-blue-700">{q.points}p</span>
+                          <span className="font-bold text-blue-700 dark:text-sky-400">{q.points}p</span>
                           <button
                             type="button"
                             title="Edit imported question"
                             aria-label={`Edit imported question ${idx + 1}`}
                             onClick={() => setEditingPreviewIdx(idx)}
-                            className="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-blue-700 cursor-pointer"
+                            className="p-1 rounded hover:bg-surface-subtle text-muted-foreground hover:text-blue-700 dark:hover:text-sky-400 cursor-pointer"
                           >
                             <Edit3 size={13} />
                           </button>
@@ -803,7 +803,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                             title="Delete imported question"
                             aria-label={`Delete imported question ${idx + 1}`}
                             onClick={() => handleDeletePreviewQuestion(idx)}
-                            className="p-1 rounded hover:bg-red-50 text-slate-400 hover:text-red-600 cursor-pointer"
+                            className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-500/15 text-muted-foreground hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                           >
                             <Trash2 size={13} />
                           </button>
@@ -817,9 +817,9 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
 
             {/* Course & Chapter Association + Draft Title */}
             {existingCourses.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-emerald-200/70">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-emerald-200/70 dark:border-emerald-500/30">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-bold text-foreground mb-1">
                     Draft Exam Title
                   </label>
                   <input
@@ -827,11 +827,11 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                     value={draftTitle}
                     onChange={(e) => setDraftTitle(e.target.value)}
                     placeholder="Imported Examination Draft"
-                    className="w-full h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900"
+                    className="w-full h-8 px-2.5 rounded-lg border border-border bg-surface text-xs text-foreground"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-bold text-foreground mb-1">
                     Associate Course
                   </label>
                   <select
@@ -841,7 +841,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                       setAssocCourseId(e.target.value);
                       setAssocModuleId('');
                     }}
-                    className="w-full h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900"
+                    className="w-full h-8 px-2 rounded-lg border border-border bg-surface text-xs text-foreground"
                   >
                     {existingCourses.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -851,14 +851,14 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-bold text-foreground mb-1">
                     Course Chapter / Module
                   </label>
                   <select
                     aria-label="Course Chapter"
                     value={assocModuleId}
                     onChange={(e) => setAssocModuleId(e.target.value)}
-                    className="w-full h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900"
+                    className="w-full h-8 px-2 rounded-lg border border-border bg-surface text-xs text-foreground"
                   >
                     <option value="">Entire Course (General)</option>
                     {activeAssocModules.map((mod, mIdx) => (
@@ -872,16 +872,16 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
             )}
 
             {/* Append vs Replace Selector */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-emerald-200/70">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-emerald-200/70 dark:border-emerald-500/30">
               <div className="flex items-center gap-2 text-xs">
                 <button
                   type="button"
                   onClick={() => setImportMode('append')}
                   className={cn(
-                    'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-bold border cursor-pointer',
+                    'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-bold border cursor-pointer transition-colors',
                     importMode === 'append'
                       ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-slate-700 border-slate-200'
+                      : 'bg-card text-foreground border-border hover:bg-surface-subtle'
                   )}
                 >
                   <Plus size={13} /> Append to Existing
@@ -890,10 +890,10 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
                   type="button"
                   onClick={() => setImportMode('replace')}
                   className={cn(
-                    'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-bold border cursor-pointer',
+                    'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-bold border cursor-pointer transition-colors',
                     importMode === 'replace'
                       ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-slate-700 border-slate-200'
+                      : 'bg-card text-foreground border-border hover:bg-surface-subtle'
                   )}
                 >
                   <Replace size={13} /> Replace Questions
@@ -904,7 +904,7 @@ export const ExamImportModal: React.FC<ExamImportModalProps> = ({
         )}
 
         {/* Footer Actions */}
-        <div className="flex flex-wrap justify-end gap-2.5 pt-2 border-t border-slate-100">
+        <div className="flex flex-wrap justify-end gap-2.5 pt-2 border-t border-border">
           <Button type="button" variant="secondary" size="md" onClick={onClose}>
             Cancel
           </Button>

@@ -15,7 +15,7 @@ import {
   MapPin,
   Phone
 } from 'lucide-react';
-import { Button, Input, Select, ToastViewport, useToast, Breadcrumbs, AuroraBackground } from '../components/ui';
+import { Button, Input, Select, ToastViewport, useToast, Breadcrumbs, AuroraBackground, TextReveal, DirectionalReveal } from '../components/ui';
 
 export const InstitutionRegisterPage: React.FC = () => {
   const { currentUser, setCurrentPage } = useApp();
@@ -135,12 +135,24 @@ export const InstitutionRegisterPage: React.FC = () => {
               <span className="text-xs text-muted-foreground font-semibold">Multi-Tenant Architecture</span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0 mb-1.5">
+            <TextReveal
+              as="h1"
+              inView={false}
+              delay={0.08}
+              duration={1.15}
+              className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0 mb-1.5"
+            >
               Register Institutional Tenant
-            </h1>
-            <p className="text-muted-foreground text-sm leading-relaxed m-0 max-w-3xl">
+            </TextReveal>
+            <TextReveal
+              as="p"
+              inView={false}
+              delay={0.22}
+              duration={1.05}
+              className="text-muted-foreground text-sm leading-relaxed m-0 max-w-3xl"
+            >
               Onboard a university, college, high school, or TVET academy. Applications are submitted to the platform governance queue for official verification.
-            </p>
+            </TextReveal>
           </div>
 
           {successMsg ? (
@@ -190,9 +202,10 @@ export const InstitutionRegisterPage: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start overflow-x-clip">
               {/* Left Rail: Onboarding Steps & Checklist */}
-              <aside className="lg:col-span-4 space-y-4">
+              <DirectionalReveal direction="left" duration={1.3} className="lg:col-span-4 space-y-4">
+                <aside className="space-y-4">
                 <AuroraBackground variant="subtle" showGrid className="rounded-3xl border border-border p-6 shadow-xs">
                   <div className="text-xs font-extrabold uppercase tracking-wider text-blue-700 dark:text-sky-400 mb-2">
                     Accreditation Workflow
@@ -250,10 +263,12 @@ export const InstitutionRegisterPage: React.FC = () => {
                     </li>
                   </ul>
                 </div>
-              </aside>
+                </aside>
+              </DirectionalReveal>
 
               {/* Right Column: Accreditation Form */}
-              <form onSubmit={handleSubmit} className="lg:col-span-8 bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-elevated">
+              <DirectionalReveal direction="right" duration={1.35} delay={0.12} className="lg:col-span-8">
+                <form onSubmit={handleSubmit} className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-elevated">
                 <h2 className="text-lg font-extrabold text-foreground mb-5 mt-0">
                   Institution Profile &amp; Accreditation Dossier
                 </h2>
@@ -389,7 +404,8 @@ export const InstitutionRegisterPage: React.FC = () => {
                     </Button>
                   </div>
                 </div>
-              </form>
+                </form>
+              </DirectionalReveal>
             </div>
           )}
         </motion.div>

@@ -204,8 +204,8 @@ function extractHtmlErrorSummary(text: string, status: number): string {
 async function parseExamImportFileWithFallback(
   res: Response
 ): Promise<{ data: any; htmlErrorSummary: string | null }> {
-  const contentType = (res.headers.get('content-type') || '').toLowerCase();
-  if (contentType.includes('application/json')) {
+  const contentType = (typeof res.headers?.get === 'function' ? res.headers.get('content-type') || '' : '').toLowerCase();
+  if (contentType.includes('application/json') || (!contentType && typeof res.json === 'function')) {
     return {
       data: await res.json().catch(() => ({})),
       htmlErrorSummary: null,

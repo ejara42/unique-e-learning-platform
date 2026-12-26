@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --background: 220 27% 98%;
     --foreground: 222.2 47.4% 11.2%;
 
@@ -49,6 +50,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --background: 222 47% 6%;
     --foreground: 213 31% 94%;
 
@@ -181,6 +183,19 @@
   background: #94a3b8;
 }
 
+.dark ::-webkit-scrollbar-track {
+  background: #0b162c;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #1e3a5f;
+  border-radius: 9999px;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #2b5485;
+}
+
 @layer utilities {
   .glass-panel {
     background: rgba(255, 255, 255, 0.94);
@@ -208,30 +223,46 @@
   }
 
   .glass-card:hover {
-    border-color: rgba(59, 130, 246, 0.38);
+    border-color: rgba(234, 88, 12, 0.48);
     box-shadow:
       0 4px 12px -2px rgba(15, 23, 42, 0.07),
-      0 20px 36px -12px rgba(37, 99, 235, 0.14);
+      0 20px 36px -12px rgba(234, 88, 12, 0.14);
   }
 
   .card-hover-lift {
-    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease;
     will-change: transform;
   }
 
   @media (hover: hover) and (pointer: fine) {
     .card-hover-lift:hover {
-      transform: translateY(-3px) scale(1.015);
+      transform: translateY(-4px) scale(1.016);
+      border-color: rgba(234, 88, 12, 0.55) !important;
       box-shadow:
         0 10px 24px -6px rgba(15, 23, 42, 0.10),
-        0 22px 42px -14px rgba(37, 99, 235, 0.16);
+        0 20px 40px -14px rgba(234, 88, 12, 0.18);
     }
   }
 
   .dark .card-hover-lift:hover {
+    border-color: rgba(251, 146, 60, 0.58) !important;
     box-shadow:
       0 12px 28px -6px rgba(0, 0, 0, 0.45),
-      0 20px 44px -14px rgba(56, 189, 248, 0.18);
+      0 20px 42px -14px rgba(251, 146, 60, 0.20);
+  }
+
+  .animate-float-gentle {
+    animation: edusphere-float-gentle var(--float-duration, 5.6s) ease-in-out var(--float-delay, 0s) infinite;
+    will-change: transform;
+  }
+
+  @keyframes edusphere-float-gentle {
+    0%, 100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(-7px);
+    }
   }
 
   .surface-editorial {
@@ -304,6 +335,26 @@
     animation: edusphere-gradient-flow 15s ease infinite;
   }
 
+  /* Animated Mesh Gradient Hero Surface (#07152E -> #102B50 -> #174A75 -> #167D9A) */
+  .hero-navy-aurora {
+    background-color: #07152e;
+    background-image:
+      radial-gradient(at 15% 22%, rgba(22, 125, 154, 0.34) 0px, transparent 55%),
+      radial-gradient(at 85% 18%, rgba(23, 74, 117, 0.48) 0px, transparent 52%),
+      radial-gradient(at 72% 88%, rgba(22, 125, 154, 0.28) 0px, transparent 54%),
+      linear-gradient(
+        125deg,
+        #07152e 0%,
+        #102b50 28%,
+        #174a75 56%,
+        #167d9a 78%,
+        #102b50 92%,
+        #07152e 100%
+      );
+    background-size: 220% 220%;
+    animation: edusphere-footer-flow 22s ease-in-out infinite;
+  }
+
   /* Seamless Slow Horizontal Navy-Blue Gradient Footer */
   .footer-navy-animated {
     background-color: #07152e;
@@ -345,7 +396,9 @@
   @media (prefers-reduced-motion: reduce) {
     .aurora-mesh-surface,
     .animated-gradient-surface,
-    .footer-navy-animated {
+    .hero-navy-aurora,
+    .footer-navy-animated,
+    .animate-float-gentle {
       animation: none !important;
     }
 

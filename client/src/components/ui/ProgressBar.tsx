@@ -1,6 +1,7 @@
 import React from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { cn } from '../../lib/utils';
+import { useSafeReducedMotion } from '../../lib/motion';
 
 export interface ProgressBarProps {
   value: number;
@@ -29,7 +30,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   tone = 'primary',
   className,
 }) => {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useSafeReducedMotion();
   const safeMax = max > 0 ? max : 100;
   const pct = Math.min(100, Math.max(0, Math.round((value / safeMax) * 100)));
 

@@ -20,7 +20,7 @@ import {
   ExternalLink,
   Award,
 } from 'lucide-react';
-import { Button, Badge, ToastViewport, useToast } from '../components/ui';
+import { Button, Badge, ToastViewport, useToast, TextReveal } from '../components/ui';
 
 /* ─── Shimmer Skeleton ──────────────────────────────────────────────────── */
 const SkeletonLine: React.FC<{ widthClass?: string; heightClass?: string }> = ({
@@ -233,12 +233,24 @@ export const CertificateVerifyPage: React.FC = () => {
                 <span>Public Cryptographic Credential Ledger</span>
               </div>
 
-              <h1 className="text-2xl sm:text-4xl font-extrabold text-foreground tracking-tight m-0 mb-3 leading-tight">
+              <TextReveal
+                as="h1"
+                inView={false}
+                delay={0.08}
+                duration={1.15}
+                className="text-2xl sm:text-4xl font-extrabold text-foreground tracking-tight m-0 mb-3 leading-tight"
+              >
                 Get Certificate &amp; Credential Verification
-              </h1>
-              <p className="text-muted-foreground text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
+              </TextReveal>
+              <TextReveal
+                as="p"
+                inView={false}
+                delay={0.22}
+                duration={1.05}
+                className="text-muted-foreground text-sm sm:text-base max-w-xl mx-auto leading-relaxed"
+              >
                 Learners, employers, ministries, and universities can retrieve, download, and verify authentic completion and achievement certificates issued by accredited EduSphere institutions.
-              </p>
+              </TextReveal>
             </div>
 
             {/* ── Search form ── */}

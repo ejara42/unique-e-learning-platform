@@ -44,6 +44,10 @@ import {
   TableCell,
   Pagination,
   TableSkeleton,
+  ScrollReveal,
+  TextReveal,
+  StaggerReveal,
+  StaggerItem,
 } from '../components/ui';
 
 export const AdminDashboard: React.FC = () => {
@@ -255,12 +259,24 @@ export const AdminDashboard: React.FC = () => {
               </span>
               <span className="text-xs text-indigo-200 font-semibold">Global Multi-Tenant Root</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight m-0">
+            <TextReveal
+              as="h1"
+              inView={false}
+              delay={0.08}
+              duration={1.15}
+              className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight m-0"
+            >
               Institution &amp; Governance Console
-            </h1>
-            <p className="text-slate-300 text-sm mt-1 m-0">
+            </TextReveal>
+            <TextReveal
+              as="p"
+              inView={false}
+              delay={0.22}
+              duration={1.05}
+              className="text-slate-300 text-sm mt-1 m-0"
+            >
               Platform-wide Super Admin workspace to onboard, approve, suspend, customize organizations, and provision Organization Admins.
-            </p>
+            </TextReveal>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -285,119 +301,154 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </motion.div>
 
-        {/* 4 Standardized Metric Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-7">
-          <StatCard
-            label="Accredited Institutions"
-            value={tenants.length || metrics.totalInstitutions}
-            subtext={`${tenants.filter((t) => t.status === 'PENDING_VERIFICATION').length} awaiting acceptance`}
-            icon={<Building2 size={20} />}
-            color="indigo"
-          />
-          <StatCard
-            label="Admissions Queue"
-            value={admissions.length}
-            subtext={`${admissions.filter((a) => a.status === 'PENDING').length} pending intake`}
-            icon={<UserCheck size={20} />}
-            color="primary"
-          />
-          <StatCard
-            label="Platform Users"
-            value={metrics.totalUsers.toLocaleString()}
-            subtext="Multi-tenant isolated"
-            icon={<Users size={20} />}
-            color="purple"
-          />
-          <StatCard
-            label="Accredited Courses"
-            value={metrics.totalCourses}
-            subtext="Active syllabi"
-            icon={<BookOpen size={20} />}
-            color="teal"
-          />
-        </div>
+        {/* 4 Standardized Metric Cards (Alternating Left/Right Reveal) */}
+        <StaggerReveal className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-7" staggerDelay={0.14}>
+          <StaggerItem index={0}>
+            <StatCard
+              label="Accredited Institutions"
+              value={tenants.length || metrics.totalInstitutions}
+              subtext={`${tenants.filter((t) => t.status === 'PENDING_VERIFICATION').length} awaiting acceptance`}
+              icon={<Building2 size={20} />}
+              color="indigo"
+            />
+          </StaggerItem>
+          <StaggerItem index={1}>
+            <StatCard
+              label="Admissions Queue"
+              value={admissions.length}
+              subtext={`${admissions.filter((a) => a.status === 'PENDING').length} pending intake`}
+              icon={<UserCheck size={20} />}
+              color="primary"
+            />
+          </StaggerItem>
+          <StaggerItem index={2}>
+            <StatCard
+              label="Platform Users"
+              value={metrics.totalUsers.toLocaleString()}
+              subtext="Multi-tenant isolated"
+              icon={<Users size={20} />}
+              color="purple"
+            />
+          </StaggerItem>
+          <StaggerItem index={3}>
+            <StatCard
+              label="Accredited Courses"
+              value={metrics.totalCourses}
+              subtext="Active syllabi"
+              icon={<BookOpen size={20} />}
+              color="teal"
+            />
+          </StaggerItem>
+        </StaggerReveal>
 
         {/* Segmented Tab Navigation Bar */}
-        <Tabs
-          className="mb-6"
-          variant="line"
-          activeTab={activeTab}
-          onChange={(id) => setActiveTab(id as any)}
-          ariaLabel="Platform Governance Sections"
-          tabs={[
+        <div className="mb-6 flex items-center border-b border-border overflow-x-auto max-w-full">
+          {[
             {
-              id: 'institutions',
+              id: 'institutions' as const,
               label: 'Institution Accreditation & Onboarding',
               icon: <Building2 size={16} />,
               count: tenants.length,
             },
             {
-              id: 'admissions',
+              id: 'admissions' as const,
               label: 'Student Admissions Queue',
               icon: <UserCheck size={16} />,
               count: admissions.length,
             },
             {
-              id: 'org-users',
+              id: 'org-users' as const,
               label: 'Org Admins & Tenant Users',
               icon: <Users size={16} />,
             },
             {
-              id: 'audit',
+              id: 'audit' as const,
               label: 'System Audit & Compliance Log',
               icon: <Clock size={16} />,
               count: activities.length,
             },
-          ]}
-        />
+          ].map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  'relative inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold border-b-2 -mb-px transition-colors duration-200 whitespace-nowrap cursor-pointer',
+                  isActive
+                    ? 'border-orange-600 dark:border-orange-400 text-orange-700 dark:text-orange-300'
+                    : 'border-transparent text-muted-foreground hover:text-orange-600 dark:hover:text-orange-300 hover:border-orange-400/60'
+                )}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+                {typeof tab.count === 'number' && (
+                  <span
+                    className={cn(
+                      'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
+                      isActive
+                        ? 'bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300'
+                        : 'bg-surface-subtle text-muted-foreground'
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
         {/* TAB 1: INSTITUTION ACCREDITATION */}
         {activeTab === 'institutions' && (
-          <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-soft">
-            {/* Search and Filters */}
-            <div className="flex flex-wrap justify-between items-center gap-4 mb-5">
-              <div className="relative min-w-[240px] flex-1 max-w-sm">
-                <Search size={15} className="text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setInstitutionsPage(1);
-                  }}
-                  placeholder="Search institutions by name or email..."
-                  className={cn(inputCls, 'pl-9')}
-                />
-              </div>
+          <ScrollReveal key={`inst-tab-${filteredTenants.length}`} duration={1.15}>
+            <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-soft">
+              {/* Search and Filters */}
+              <div className="flex flex-wrap justify-between items-center gap-4 mb-5">
+                <div className="relative min-w-[240px] flex-1 max-w-sm">
+                  <Search size={15} className="text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setInstitutionsPage(1);
+                    }}
+                    placeholder="Search institutions by name or email..."
+                    className={cn(inputCls, 'pl-9')}
+                  />
+                </div>
 
-              {/* Status Filter Chips */}
-              <div className="flex gap-1.5 flex-wrap">
-                {(['ALL', 'PENDING_VERIFICATION', 'VERIFIED', 'REJECTED'] as const).map((st) => {
-                  const isSelected = statusFilter === st;
-                  return (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => {
-                        setStatusFilter(st);
-                        setInstitutionsPage(1);
-                      }}
-                      className={cn(
-                        'px-3 py-1.5 text-xs rounded-lg border transition-all cursor-pointer',
-                        isSelected
-                          ? 'border-blue-700 bg-blue-700 text-white font-bold shadow-xs'
-                          : 'border-border bg-surface text-foreground hover:bg-muted font-medium'
-                      )}
-                    >
-                      {st === 'ALL' && 'All Statuses'}
-                      {st === 'PENDING_VERIFICATION' && 'Pending Verification'}
-                      {st === 'VERIFIED' && 'Accepted / Verified'}
-                      {st === 'REJECTED' && 'Rejected'}
-                    </button>
-                  );
-                })}
+                {/* Status Filter Chips */}
+                <div className="flex gap-1.5 flex-wrap">
+                  {(['ALL', 'PENDING_VERIFICATION', 'VERIFIED', 'REJECTED'] as const).map((st) => {
+                    const isSelected = statusFilter === st;
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => {
+                          setStatusFilter(st);
+                          setInstitutionsPage(1);
+                        }}
+                        className={cn(
+                          'px-3 py-1.5 text-xs rounded-lg border transition-all duration-200 cursor-pointer',
+                          isSelected
+                            ? 'border-orange-600 bg-orange-600 text-white font-bold shadow-xs'
+                            : 'border-border bg-surface text-foreground hover:border-orange-500 hover:text-orange-600 dark:hover:text-orange-300 hover:bg-orange-50/70 dark:hover:bg-orange-500/15 font-medium'
+                        )}
+                      >
+                        {st === 'ALL' && 'All Statuses'}
+                        {st === 'PENDING_VERIFICATION' && 'Pending Verification'}
+                        {st === 'VERIFIED' && 'Accepted / Verified'}
+                        {st === 'REJECTED' && 'Rejected'}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
 
             {isLoadingData && tenants.length === 0 ? (
               <TableSkeleton rows={5} />
@@ -547,12 +598,14 @@ export const AdminDashboard: React.FC = () => {
                 />
               </>
             )}
-          </div>
+            </div>
+          </ScrollReveal>
         )}
 
         {/* TAB 2: STUDENT ADMISSIONS QUEUE */}
         {activeTab === 'admissions' && (
-          <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-soft">
+          <ScrollReveal key={`adm-tab-${admissions.length}`} duration={1.15}>
+            <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-soft">
             <div className="mb-4">
               <h3 className="text-lg font-extrabold text-foreground m-0">
                 Student Admissions &amp; Cohort Enrollment
@@ -651,7 +704,8 @@ export const AdminDashboard: React.FC = () => {
               pageSize={PAGE_SIZE}
               onPageChange={setAdmissionsPage}
             />
-          </div>
+            </div>
+          </ScrollReveal>
         )}
 
         {/* TAB 2B: ORGANIZATION ADMINS & TENANT USERS */}

@@ -5,7 +5,7 @@ import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
 import { IEnrollment } from '../types';
 import { cn } from '../lib/utils';
-import { EmptyState, Button, Badge, LoadingState, ErrorState, Breadcrumbs, ProgressBar, Tabs, StaggerReveal, StaggerItem } from '../components/ui';
+import { EmptyState, Button, Badge, LoadingState, ErrorState, Breadcrumbs, ProgressBar, Tabs, TextReveal, StaggerReveal, StaggerItem } from '../components/ui';
 import { BookOpen, Play, Award, Compass, Search, LayoutGrid, List } from 'lucide-react';
 import { isDisallowedPrimaryCourse } from '../lib/courseScope';
 
@@ -89,12 +89,24 @@ export const MyCoursesPage: React.FC = () => {
               <BookOpen size={13} />
               <span>Learning Portfolio</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0">
+            <TextReveal
+              as="h1"
+              inView={false}
+              delay={0.08}
+              duration={1.15}
+              className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0"
+            >
               My Enrollments &amp; Learning Path
-            </h1>
-            <p className="text-muted-foreground text-sm mt-1 m-0">
+            </TextReveal>
+            <TextReveal
+              as="p"
+              inView={false}
+              delay={0.22}
+              duration={1.05}
+              className="text-muted-foreground text-sm mt-1 m-0"
+            >
               Track courseware progress, resume active lessons, and view earned verifiable certificates.
-            </p>
+            </TextReveal>
           </div>
 
           <Button
@@ -189,15 +201,15 @@ export const MyCoursesPage: React.FC = () => {
               actionIcon={<Compass size={15} />}
             />
           ) : viewMode === 'grid' ? (
-            <StaggerReveal className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {filteredList.map((enr) => {
+            <StaggerReveal className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" staggerDelay={0.14}>
+              {filteredList.map((enr, idx) => {
                 const course = enr.course;
                 if (!course) return null;
                 const isCompleted = enr.status === 'COMPLETED' || enr.progressPercentage === 100;
                 const pct = Math.min(100, Math.max(0, enr.progressPercentage || 0));
 
                 return (
-                  <StaggerItem key={enr.id} className="h-full">
+                  <StaggerItem key={enr.id} index={idx} className="h-full">
                     <div className="h-full bg-card border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 card-hover-lift rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between">
                       <div>
                         <div className="relative h-40 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 border-b border-border overflow-hidden">
@@ -274,18 +286,18 @@ export const MyCoursesPage: React.FC = () => {
               })}
             </StaggerReveal>
           ) : (
-            <div className="flex flex-col gap-3.5">
-              {filteredList.map((enr) => {
+            <StaggerReveal className="flex flex-col gap-3.5" staggerDelay={0.14}>
+              {filteredList.map((enr, idx) => {
                 const course = enr.course;
                 if (!course) return null;
                 const isCompleted = enr.status === 'COMPLETED' || enr.progressPercentage === 100;
                 const pct = Math.min(100, Math.max(0, enr.progressPercentage || 0));
 
                 return (
-                  <div
-                    key={enr.id}
-                    className="bg-card border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 card-hover-lift rounded-2xl px-5 py-4 flex flex-wrap items-center gap-4 shadow-soft"
-                  >
+                  <StaggerItem key={enr.id} index={idx}>
+                    <div
+                      className="bg-card border border-border hover:border-blue-300/80 dark:hover:border-sky-500/40 card-hover-lift rounded-2xl px-5 py-4 flex flex-wrap items-center gap-4 shadow-soft"
+                    >
                     {course.thumbnailUrl && (
                       <img
                         src={course.thumbnailUrl}
@@ -351,10 +363,11 @@ export const MyCoursesPage: React.FC = () => {
                         </Button>
                       )}
                     </div>
-                  </div>
+                    </div>
+                  </StaggerItem>
                 );
               })}
-            </div>
+            </StaggerReveal>
           )}
         </div>
       </main>

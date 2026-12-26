@@ -58,7 +58,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           onClick={() => onPageChange(safePage - 1)}
           disabled={safePage <= 1}
           aria-label="Previous page"
-          className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-border bg-card text-foreground font-semibold hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-border bg-card text-foreground font-semibold hover:bg-orange-50/80 dark:hover:bg-orange-500/15 hover:border-orange-500 dark:hover:border-orange-400 hover:text-orange-700 dark:hover:text-orange-300 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors duration-200"
         >
           <ChevronLeft size={14} />
           <span className="hidden sm:inline">Prev</span>
@@ -76,10 +76,10 @@ export const Pagination: React.FC<PaginationProps> = ({
               onClick={() => onPageChange(entry)}
               aria-current={entry === safePage ? 'page' : undefined}
               className={cn(
-                'w-8 h-8 rounded-lg border text-xs font-bold tabular-nums transition-colors cursor-pointer',
+                'w-8 h-8 rounded-lg border text-xs font-bold tabular-nums transition-colors duration-200 cursor-pointer',
                 entry === safePage
-                  ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                  : 'bg-card text-foreground border-border hover:bg-muted'
+                  ? 'bg-orange-600 dark:bg-orange-500 text-white border-orange-600 dark:border-orange-400 shadow-xs'
+                  : 'bg-card text-foreground border-border hover:bg-orange-50/80 dark:hover:bg-orange-500/15 hover:border-orange-500 dark:hover:border-orange-400 hover:text-orange-700 dark:hover:text-orange-300'
               )}
             >
               {entry}
@@ -92,7 +92,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           onClick={() => onPageChange(safePage + 1)}
           disabled={safePage >= totalPages}
           aria-label="Next page"
-          className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-border bg-card text-foreground font-semibold hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-border bg-card text-foreground font-semibold hover:bg-orange-50/80 dark:hover:bg-orange-500/15 hover:border-orange-500 dark:hover:border-orange-400 hover:text-orange-700 dark:hover:text-orange-300 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors duration-200"
         >
           <span className="hidden sm:inline">Next</span>
           <ChevronRight size={14} />

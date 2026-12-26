@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useId } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { useSafeReducedMotion } from '../../lib/motion';
 import {
   Search,
   Star,
@@ -23,7 +24,7 @@ import { api } from '../../api';
 import { ICourse } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { CourseCardSkeleton } from '../ui/Skeleton';
-import { Button, Modal } from '../ui';
+import { Button, Modal, TextReveal, FloatSlot } from '../ui';
 import { cn } from '../../lib/utils';
 import { isDisallowedPrimaryCourse } from '../../lib/courseScope';
 
@@ -52,12 +53,12 @@ const CourseThumbnail: React.FC<{ src?: string; title: string; category: string 
 
   if (!src || failed) {
     return (
-      <div className="w-full h-full bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-900 flex flex-col items-center justify-center p-6 text-center text-white relative overflow-hidden">
-        <div className="absolute inset-0 bg-grid-pattern-dark opacity-40" />
-        <div className="relative z-10 w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mb-2.5">
-          <GraduationCap className="w-6 h-6 text-blue-300" />
+      <div className="w-full h-full bg-gradient-to-br from-[#102B50] via-[#174A75] to-[#167D9A] flex flex-col items-center justify-center p-6 text-center text-white relative overflow-hidden">
+        <div className="absolute inset-0 bg-grid-pattern-dark opacity-30" />
+        <div className="relative z-10 w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center mb-2.5 shadow-sm">
+          <GraduationCap className="w-6 h-6 text-cyan-200" />
         </div>
-        <span className="relative z-10 text-[11px] font-bold uppercase tracking-wider text-blue-200/90">
+        <span className="relative z-10 text-[11px] font-bold uppercase tracking-wider text-sky-100">
           {category}
         </span>
       </div>
@@ -86,6 +87,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
   subtitle = 'Explore university-standard courses, vocational certifications, and interactive masterclasses verified by leading academic faculties.',
 }) => {
   const { openCourse } = useApp();
+  const shouldReduceMotion = useSafeReducedMotion();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
   const [selectedLevel, setSelectedLevel] = useState<string>('All');
@@ -222,29 +224,39 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
       {/* Header with Editorial Brand Accent */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
         <div className="max-w-3xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/15 border border-blue-200/80 dark:border-blue-500/30 text-blue-700 dark:text-sky-300 text-xs font-bold uppercase tracking-wider mb-3 shadow-xs">
-            <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-blue-500/15 border border-[#DCE8F8] dark:border-blue-500/30 text-[#174A75] dark:text-sky-300 text-xs font-bold uppercase tracking-wider mb-3 shadow-xs">
+            <Sparkles className="w-3.5 h-3.5 text-[#167D9A] dark:text-sky-400" />
             Verified Academic Directory
           </div>
-          <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-foreground">
+          <TextReveal
+            as="h2"
+            delay={0.08}
+            duration={1.0}
+            className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#102B50] dark:text-white"
+          >
             {title}
-          </h2>
-          <p className="mt-2.5 text-sm sm:text-base text-muted-foreground leading-relaxed">
+          </TextReveal>
+          <TextReveal
+            as="p"
+            delay={0.22}
+            duration={0.95}
+            className="mt-2.5 text-sm sm:text-base text-[#475569] dark:text-slate-300 leading-relaxed"
+          >
             {subtitle}
-          </p>
+          </TextReveal>
         </div>
 
         {/* Dense / Relaxed View Toggle */}
         <div className="flex items-center gap-2 self-start md:self-auto">
-          <div className="bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-xl flex items-center border border-slate-200/80 dark:border-slate-700 shadow-xs">
+          <div className="bg-white dark:bg-slate-800/90 p-1 rounded-xl flex items-center border border-[#DCE8F8] dark:border-slate-700 shadow-xs">
             <button
               type="button"
               onClick={() => setIsDenseGrid(false)}
               className={cn(
                 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer',
                 !isDenseGrid
-                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-sky-300 shadow-xs font-bold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
+                  ? 'bg-[#F0F7FF] dark:bg-slate-900 text-orange-600 dark:text-orange-300 shadow-xs font-bold'
+                  : 'text-[#475569] dark:text-slate-300 hover:text-orange-600 dark:hover:text-orange-300'
               )}
               title="Standard Grid"
             >
@@ -257,8 +269,8 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
               className={cn(
                 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer',
                 isDenseGrid
-                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-sky-300 shadow-xs font-bold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
+                  ? 'bg-[#F0F7FF] dark:bg-slate-900 text-orange-600 dark:text-orange-300 shadow-xs font-bold'
+                  : 'text-[#475569] dark:text-slate-300 hover:text-orange-600 dark:hover:text-orange-300'
               )}
               title="Dense Grid"
             >
@@ -270,7 +282,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
       </div>
 
       {/* Control Bar: Search Input + Sorting + Filter Tray */}
-      <div className="bg-card border border-border ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] rounded-2xl p-4 sm:p-5 mb-7 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.06)]">
+      <div className="bg-white dark:bg-card border border-[#DCE8F8] dark:border-border rounded-2xl p-4 sm:p-5 mb-7 shadow-[0_6px_24px_-8px_rgba(16,43,80,0.08)]">
         <div className="flex flex-col lg:flex-row gap-3.5 items-stretch lg:items-center justify-between">
           {/* Search Box */}
           <div className="relative flex-1 group">
@@ -352,14 +364,14 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                   'relative px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors duration-200 cursor-pointer border',
                   isSelected
                     ? 'text-white dark:text-slate-950 border-transparent'
-                    : 'bg-surface text-muted-foreground hover:bg-muted hover:text-foreground border-border'
+                    : 'bg-surface text-muted-foreground hover:bg-orange-50/70 dark:hover:bg-orange-500/15 hover:text-orange-600 dark:hover:text-orange-300 hover:border-orange-400/60 border-border'
                 )}
               >
                 {isSelected && (
                   <motion.span
                     layoutId={`catalog-category-${categoryLayoutGroupId}`}
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-slate-950 dark:bg-sky-300 shadow-xs"
+                    className="absolute inset-0 rounded-full bg-[#102B50] dark:bg-orange-400 shadow-xs"
                     aria-hidden="true"
                   />
                 )}
@@ -448,37 +460,33 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
           </button>
         </div>
       ) : (
-        <motion.div
-          initial="hidden"
-          animate="visible"
-          variants={{
-            hidden: { opacity: 0 },
-            visible: {
-              opacity: 1,
-              transition: {
-                staggerChildren: 0.04,
-              },
-            },
-          }}
+        <div
           className={cn(
-            'grid gap-6',
+            'grid gap-6 overflow-x-clip',
             isDenseGrid
               ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'
               : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
           )}
         >
-          <AnimatePresence>
-            {filteredCourses.map(course => (
-              <motion.article
-                key={course.id}
-                layout
-                variants={{
-                  hidden: { opacity: 0, y: 12 },
-                  visible: { opacity: 1, y: 0, transition: { duration: 0.24 } },
+          {filteredCourses.map((course, idx) => (
+            <motion.article
+              key={course.id}
+              initial={shouldReduceMotion ? false : { opacity: 0, x: idx % 2 === 0 ? -40 : 40, y: 8 }}
+              whileInView={{ opacity: 1, x: 0, y: 0 }}
+              viewport={{ once: false, amount: 0.08 }}
+              transition={{
+                  duration: shouldReduceMotion ? 0 : 1.3,
+                  delay: shouldReduceMotion ? 0 : Math.min(idx, 5) * 0.14,
+                  ease: [0.22, 1, 0.36, 1],
                 }}
                 onClick={() => handleCardClick(course.id)}
-                className="group cursor-pointer bg-card border border-border ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] hover:border-blue-300/80 dark:hover:border-sky-500/45 shadow-xs card-hover-lift rounded-2xl overflow-hidden flex flex-col justify-between h-full"
+                className="h-full"
               >
+                <FloatSlot
+                  duration={`${5.2 + (idx % 4) * 0.5}s`}
+                  delay={`${(idx % 4) * 0.35}s`}
+                  className="group cursor-pointer bg-white dark:bg-card border border-[#DCE8F8] dark:border-border hover:border-orange-500/70 dark:hover:border-orange-400/70 shadow-[0_6px_22px_-10px_rgba(16,43,80,0.09)] card-hover-lift rounded-2xl overflow-hidden flex flex-col justify-between h-full"
+                >
                 <div>
                   {/* Clean Image Stage */}
                   <div className="relative aspect-[16/10] overflow-hidden bg-slate-100 dark:bg-slate-800 border-b border-border">
@@ -530,31 +538,31 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                       </div>
 
                       {/* Course Title */}
-                      <h3 className="font-semibold text-base sm:text-[1.06rem] text-foreground tracking-tight leading-snug group-hover:text-blue-700 dark:group-hover:text-sky-300 transition-colors line-clamp-2 mb-2">
+                      <h3 className="font-semibold text-base sm:text-[1.06rem] text-[#102B50] dark:text-foreground tracking-tight leading-snug group-hover:text-orange-600 dark:group-hover:text-orange-300 transition-colors line-clamp-2 mb-2">
                         {course.title}
                       </h3>
 
                       {/* Tagline / Abstract */}
-                      <p className="text-xs sm:text-sm text-muted-foreground line-clamp-2 leading-relaxed mb-4">
+                      <p className="text-xs sm:text-sm text-[#475569] dark:text-muted-foreground line-clamp-2 leading-relaxed mb-4">
                         {course.tagline}
                       </p>
                     </div>
 
                     {/* Instructor & Institution Row */}
-                    <div className="pt-3.5 border-t border-border flex items-center justify-between gap-2 text-xs">
+                    <div className="pt-3.5 border-t border-[#DCE8F8]/70 dark:border-border flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0 flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-full bg-slate-900 dark:bg-blue-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                        <div className="w-7 h-7 rounded-full bg-[#102B50] dark:bg-blue-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                           {(course.instructorName || 'F').charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-semibold text-foreground truncate">{course.instructorName}</div>
+                          <div className="font-semibold text-[#102B50] dark:text-foreground truncate">{course.instructorName}</div>
                           {course.institutionName ? (
-                            <div className="flex items-center gap-1 text-[11px] text-muted-foreground truncate">
-                              <Building2 className="w-3 h-3 text-blue-600 dark:text-sky-400 shrink-0" />
+                            <div className="flex items-center gap-1 text-[11px] text-[#475569] dark:text-muted-foreground truncate">
+                              <Building2 className="w-3 h-3 text-[#167D9A] dark:text-sky-400 shrink-0" />
                               <span className="truncate">{course.institutionName}</span>
                             </div>
                           ) : (
-                            <div className="text-[11px] text-muted-foreground truncate">Accredited Syllabus</div>
+                            <div className="text-[11px] text-[#475569] dark:text-muted-foreground truncate">Accredited Syllabus</div>
                           )}
                         </div>
                       </div>
@@ -564,7 +572,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                           Free
                         </span>
                       ) : (
-                        <span className="px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-slate-800 text-white font-bold text-xs shrink-0 tabular-nums border border-transparent dark:border-slate-700">
+                        <span className="px-2.5 py-1 rounded-lg bg-[#102B50] dark:bg-slate-800 text-white font-bold text-xs shrink-0 tabular-nums border border-transparent dark:border-slate-700">
                           ${course.price}
                         </span>
                       )}
@@ -573,7 +581,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                 </div>
 
                 {/* Footer Bar */}
-                <div className="px-5 py-3 bg-surface-subtle/60 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
+                <div className="px-5 py-3 bg-[#F5F9FF] dark:bg-surface-subtle/60 border-t border-[#DCE8F8]/70 dark:border-border flex items-center justify-between text-xs text-[#475569] dark:text-muted-foreground">
                   <div className="flex items-center gap-3.5 tabular-nums">
                     <span className="flex items-center gap-1.5 font-medium">
                       <Clock className="w-3.5 h-3.5 text-slate-400" />
@@ -592,15 +600,15 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                     )}
                   </div>
 
-                  <span className="inline-flex items-center gap-1 text-blue-700 dark:text-sky-400 font-semibold group-hover:translate-x-1 transition-transform">
+                  <span className="inline-flex items-center gap-1 text-blue-700 dark:text-sky-400 group-hover:text-orange-600 dark:group-hover:text-orange-300 font-semibold group-hover:translate-x-1 transition-all duration-200">
                     Explore
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
-              </motion.article>
-            ))}
-          </AnimatePresence>
-        </motion.div>
+                </FloatSlot>
+            </motion.article>
+          ))}
+        </div>
       )}
 
       {/* Quick Syllabus Preview Dialog */}

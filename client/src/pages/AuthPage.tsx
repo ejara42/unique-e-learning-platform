@@ -22,7 +22,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { UserRole } from '../types';
-import { Button, Input, Select, ThemeToggle, AuroraBackground, ProgressBar } from '../components/ui';
+import { Button, Input, Select, ThemeToggle, AuroraBackground, ProgressBar, TextReveal } from '../components/ui';
 
 interface AuthPageProps {
   initialMode?: 'signin' | 'signup';
@@ -297,7 +297,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
               <Lock size={11} />
               <span>Secure Access</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight mt-2">
+            <TextReveal
+              as="h2"
+              inView={false}
+              delay={0.08}
+              duration={1.1}
+              className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight mt-2"
+            >
               {mode === 'signin'
                 ? 'Welcome back'
                 : mode === 'signup'
@@ -305,7 +311,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 : mode === 'forgot'
                 ? 'Reset Password'
                 : 'Set New Password'}
-            </h2>
+            </TextReveal>
           </div>
 
           {/* Toggle Mode Tabs (Sign In vs Register vs Back) */}

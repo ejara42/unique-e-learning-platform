@@ -43,6 +43,9 @@ import {
   TableHead,
   TableCell,
   Pagination,
+  TextReveal,
+  StaggerReveal,
+  StaggerItem,
 } from '../components/ui';
 
 type InstTab = 'users' | 'branding' | 'courses' | 'exams' | 'admissions' | 'announcements';
@@ -187,7 +190,7 @@ export const InstitutionAdminDashboard: React.FC = () => {
         <Breadcrumbs
           items={[
             { label: 'Platform', onClick: () => setCurrentPage('landing') },
-            { label: 'Institution Admin Dashboard' },
+            { label: 'Organization Console' },
           ]}
         />
         <ToastViewport toast={toast} onDismiss={dismissToast} />
@@ -222,13 +225,25 @@ export const InstitutionAdminDashboard: React.FC = () => {
                   {orgName}
                 </span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0">
+              <TextReveal
+                as="h1"
+                inView={false}
+                delay={0.08}
+                duration={1.15}
+                className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight m-0"
+              >
                 Organization Management Console
-              </h1>
-              <p className="text-muted-foreground text-xs sm:text-sm mt-1 mb-0">
+              </TextReveal>
+              <TextReveal
+                as="p"
+                inView={false}
+                delay={0.22}
+                duration={1.05}
+                className="text-muted-foreground text-xs sm:text-sm mt-1 mb-0"
+              >
                 {activeTenant?.branding?.portalTagline ||
                   'Manage your organization’s instructors, learners, enrollments, course & exam approvals, and portal branding.'}
-              </p>
+              </TextReveal>
             </div>
           </div>
 
@@ -261,54 +276,88 @@ export const InstitutionAdminDashboard: React.FC = () => {
           </div>
         </motion.div>
 
-        {/* Organization KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-          <StatCard
-            label="Organization Instructors"
-            value={overview?.totalTeachers ?? 0}
-            subtext="Scoped to this institution"
-            icon={<Users size={20} />}
-            color="teal"
-          />
-          <StatCard
-            label="Enrolled Students"
-            value={overview?.totalStudents ?? 0}
-            subtext="Active learners in org"
-            icon={<UserCheck size={20} />}
-            color="primary"
-          />
-          <StatCard
-            label="Courses Pending Review"
-            value={pendingCoursesCount}
-            subtext={`${coursesQueue.length} total org courses`}
-            icon={<BookOpen size={20} />}
-            color="indigo"
-          />
-          <StatCard
-            label="Exams Pending Approval"
-            value={pendingExamsCount}
-            subtext={`${examQueue.length} total org exams`}
-            icon={<ClipboardCheck size={20} />}
-            color="warning"
-          />
-        </div>
+        {/* Organization KPI Cards (Alternating Left/Right Reveal) */}
+        <StaggerReveal className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6" staggerDelay={0.14}>
+          <StaggerItem index={0}>
+            <StatCard
+              label="Organization Instructors"
+              value={overview?.totalTeachers ?? 0}
+              subtext="Scoped to this institution"
+              icon={<Users size={20} />}
+              color="teal"
+            />
+          </StaggerItem>
+          <StaggerItem index={1}>
+            <StatCard
+              label="Enrolled Students"
+              value={overview?.totalStudents ?? 0}
+              subtext="Active learners in org"
+              icon={<UserCheck size={20} />}
+              color="primary"
+            />
+          </StaggerItem>
+          <StaggerItem index={2}>
+            <StatCard
+              label="Courses Pending Review"
+              value={pendingCoursesCount}
+              subtext={`${coursesQueue.length} total org courses`}
+              icon={<BookOpen size={20} />}
+              color="indigo"
+            />
+          </StaggerItem>
+          <StaggerItem index={3}>
+            <StatCard
+              label="Exams Pending Approval"
+              value={pendingExamsCount}
+              subtext={`${examQueue.length} total org exams`}
+              icon={<ClipboardCheck size={20} />}
+              color="warning"
+            />
+          </StaggerItem>
+        </StaggerReveal>
 
         {/* Navigation Tabs */}
-        <Tabs
-          className="mb-6"
-          variant="line"
-          activeTab={activeTab}
-          onChange={(id) => setActiveTab(id as InstTab)}
-          ariaLabel="Institution Admin Sections"
-          tabs={[
-            { id: 'users', label: 'Instructors, Students & Enrollments', icon: <Users size={16} /> },
-            { id: 'branding', label: 'Organization Customization', icon: <Palette size={16} /> },
-            { id: 'courses', label: 'Course Approvals', icon: <BookOpen size={16} />, count: coursesQueue.length },
-            { id: 'exams', label: 'Exam Approval Queue', icon: <ClipboardCheck size={16} />, count: examQueue.length },
-            { id: 'admissions', label: 'Student Admissions', icon: <UserCheck size={16} />, count: admissions.length },
-            { id: 'announcements', label: 'Announcements', icon: <Megaphone size={16} /> },
-          ]}
-        />
+        <div className="mb-6 flex items-center border-b border-border overflow-x-auto max-w-full">
+          {[
+            { id: 'users' as const, label: 'Instructors, Students & Enrollments', icon: <Users size={16} /> },
+            { id: 'branding' as const, label: 'Organization Customization', icon: <Palette size={16} /> },
+            { id: 'courses' as const, label: 'Course Approvals', icon: <BookOpen size={16} />, count: coursesQueue.length },
+            { id: 'exams' as const, label: 'Exam Approval Queue', icon: <ClipboardCheck size={16} />, count: examQueue.length },
+            { id: 'admissions' as const, label: 'Student Admissions', icon: <UserCheck size={16} />, count: admissions.length },
+            { id: 'announcements' as const, label: 'Announcements', icon: <Megaphone size={16} /> },
+          ].map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  'relative inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold border-b-2 -mb-px transition-colors duration-200 whitespace-nowrap cursor-pointer',
+                  isActive
+                    ? 'border-orange-600 dark:border-orange-400 text-orange-700 dark:text-orange-300'
+                    : 'border-transparent text-muted-foreground hover:text-orange-600 dark:hover:text-orange-300 hover:border-orange-400/60'
+                )}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+                {typeof tab.count === 'number' && (
+                  <span
+                    className={cn(
+                      'text-[11px] px-1.5 py-0.5 rounded-full font-bold',
+                      isActive
+                        ? 'bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300'
+                        : 'bg-surface-subtle text-muted-foreground'
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
         {isLoading ? (
           <DashboardSkeleton />
@@ -336,7 +385,7 @@ export const InstitutionAdminDashboard: React.FC = () => {
             )}
 
             {activeTab === 'courses' && (
-              <div className="flex flex-col gap-3.5">
+              <StaggerReveal key={`inst-courses-${coursesQueue.length}`} className="flex flex-col gap-3.5" staggerDelay={0.14}>
                 {coursesQueue.length === 0 ? (
                   <EmptyState
                     icon={<BookOpen size={32} />}
@@ -344,9 +393,9 @@ export const InstitutionAdminDashboard: React.FC = () => {
                     description="Instructor-created courses in your organization will appear here for approval and publishing."
                   />
                 ) : (
-                  coursesQueue.map((course) => (
+                  coursesQueue.map((course, idx) => (
+                    <StaggerItem key={course.id} index={idx}>
                     <div
-                      key={course.id}
                       className="bg-card rounded-2xl border border-border p-5 flex flex-wrap justify-between items-center gap-4 shadow-xs card-hover-lift"
                     >
                       <div className="flex-1 min-w-[240px]">
@@ -404,9 +453,10 @@ export const InstitutionAdminDashboard: React.FC = () => {
                         </Button>
                       </div>
                     </div>
+                    </StaggerItem>
                   ))
                 )}
-              </div>
+              </StaggerReveal>
             )}
 
             {activeTab === 'exams' && (

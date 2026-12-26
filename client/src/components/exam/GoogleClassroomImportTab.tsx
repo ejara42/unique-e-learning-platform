@@ -76,10 +76,10 @@ export const GoogleClassroomImportTab: React.FC<GoogleClassroomImportTabProps> =
 
   return (
     <div className="space-y-4">
-      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div className="p-4 rounded-xl bg-surface-subtle border border-border flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h4 className="text-sm font-extrabold text-slate-900">Google Classroom Coursework Sync</h4>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h4 className="text-sm font-extrabold text-foreground">Google Classroom Coursework Sync</h4>
+          <p className="text-xs text-muted-foreground mt-0.5">
             Import active Google Classroom courses and assignments into EduSphere modules via OAuth 2.0.
           </p>
         </div>
@@ -99,8 +99,8 @@ export const GoogleClassroomImportTab: React.FC<GoogleClassroomImportTabProps> =
         <div
           className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
             message.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
+              ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+              : 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-300'
           }`}
         >
           {message.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
@@ -109,17 +109,17 @@ export const GoogleClassroomImportTab: React.FC<GoogleClassroomImportTabProps> =
       )}
 
       {loading ? (
-        <div className="py-8 text-center text-xs text-slate-500">Checking Google Classroom connection...</div>
+        <div className="py-8 text-center text-xs text-muted-foreground">Checking Google Classroom connection...</div>
       ) : !status?.configured ? (
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+        <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-900 dark:text-amber-200 space-y-1">
           <div className="font-bold">Google OAuth credentials required on server</div>
           <p>
             Configure <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in the backend environment to enable live Google Classroom import.
           </p>
         </div>
       ) : !status.connected ? (
-        <div className="p-6 rounded-xl border border-slate-200 text-center space-y-3">
-          <p className="text-xs text-slate-600">
+        <div className="p-6 rounded-xl border border-border bg-surface-subtle/50 text-center space-y-3">
+          <p className="text-xs text-muted-foreground">
             Sign in with your Google Workspace for Education account to list your active Classroom courses.
           </p>
           <Button type="button" onClick={handleConnect} icon={<Link2 size={14} />}>
@@ -128,21 +128,21 @@ export const GoogleClassroomImportTab: React.FC<GoogleClassroomImportTabProps> =
         </div>
       ) : (
         <div className="space-y-2">
-          <div className="text-xs text-emerald-700 font-semibold">
+          <div className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold">
             Connected as {status.email || 'Google Educator'} ({courses.length} active courses)
           </div>
           {courses.length === 0 ? (
-            <p className="text-xs text-slate-500 py-4">No active Google Classroom courses found for this account.</p>
+            <p className="text-xs text-muted-foreground py-4">No active Google Classroom courses found for this account.</p>
           ) : (
-            <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+            <div className="divide-y divide-border border border-border rounded-xl overflow-hidden">
               {courses.map(course => (
-                <div key={course.id} className="p-3 bg-white flex items-center justify-between gap-3">
+                <div key={course.id} className="p-3 bg-card flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5 truncate">
-                      <BookOpen size={13} className="text-blue-600 shrink-0" />
+                    <div className="text-xs font-bold text-foreground flex items-center gap-1.5 truncate">
+                      <BookOpen size={13} className="text-blue-600 dark:text-sky-400 shrink-0" />
                       {course.name}
                     </div>
-                    {course.section && <div className="text-[11px] text-slate-500">{course.section}</div>}
+                    {course.section && <div className="text-[11px] text-muted-foreground">{course.section}</div>}
                   </div>
                   <Button
                     type="button"

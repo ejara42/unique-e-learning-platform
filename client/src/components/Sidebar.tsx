@@ -145,7 +145,7 @@ export const Sidebar: React.FC = () => {
           {/* Institution Tenant Pill if user belongs to an institution */}
           {(activeTenant?.name || currentUser?.institutionalTitle || currentUser?.institutionId) && (
             <div
-              title={activeTenant?.name || currentUser?.institutionalTitle || currentUser?.institutionId}
+              title={activeTenant?.name || currentUser?.institutionalTitle || currentUser?.institutionId || undefined}
               className="flex items-center gap-2 bg-white/[0.05] border border-white/10 rounded-xl px-2.5 py-2 mb-4 text-xs text-slate-200 font-semibold"
             >
               {activeTenant?.branding?.logoUrl ? (

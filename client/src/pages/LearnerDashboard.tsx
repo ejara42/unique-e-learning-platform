@@ -485,10 +485,16 @@ export const LearnerDashboard: React.FC = () => {
                           {course.title}
                         </h4>
                         <div className="flex items-center justify-between text-xs">
-                          <span className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">
-                            <Star size={12} className="fill-amber-500 text-amber-500" />
-                            <span>{course.rating.toFixed(1)}</span>
-                          </span>
+                          {Number(course.ratingCount) > 0 && Number(course.rating) > 0 ? (
+                            <span className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">
+                              <Star size={12} className="fill-amber-500 text-amber-500" />
+                              <span>{Number(course.rating).toFixed(1)}</span>
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground font-semibold">
+                              {course.level || 'Accredited'}
+                            </span>
+                          )}
                           <span className="font-extrabold text-foreground">
                             {course.price === 0 ? 'Free' : `$${course.price}`}
                           </span>

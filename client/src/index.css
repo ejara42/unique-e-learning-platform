@@ -47,6 +47,11 @@
     --ring: 221.2 83.2% 53.3%;
 
     --radius: 0.75rem;
+    --radius-card: 1rem;
+    --z-navbar: 100;
+    --z-dropdown: 200;
+    --z-modal: 250;
+    --transition-base: 200ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .dark {

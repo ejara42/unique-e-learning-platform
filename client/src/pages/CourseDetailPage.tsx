@@ -373,13 +373,15 @@ export const CourseDetailPage: React.FC = () => {
 
               {/* Metrics Bar */}
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs sm:text-sm text-slate-300 pt-5 border-t border-white/10">
-                <div className="inline-flex items-center gap-1.5 font-bold text-amber-300">
-                  <Star size={15} className="fill-amber-400 text-amber-400" />
-                  <span>{course.rating.toFixed(1)}</span>
-                  <span className="text-slate-400 font-medium">
-                    ({course.ratingCount} evaluations)
-                  </span>
-                </div>
+                {(course.ratingCount > 0 || reviews.length > 0) && Number(course.rating) > 0 && (
+                  <div className="inline-flex items-center gap-1.5 font-bold text-amber-300">
+                    <Star size={15} className="fill-amber-400 text-amber-400" />
+                    <span>{Number(course.rating).toFixed(1)}</span>
+                    <span className="text-slate-400 font-medium">
+                      ({course.ratingCount || reviews.length} evaluations)
+                    </span>
+                  </div>
+                )}
 
                 <div className="inline-flex items-center gap-1.5">
                   <Users size={15} className="text-blue-400" />
@@ -768,8 +770,10 @@ export const CourseDetailPage: React.FC = () => {
               {activeTab === 'reviews' && (
                 <div className="bg-card border border-border rounded-2xl p-6 sm:p-7 shadow-xs">
                   <div className="flex items-center gap-5 mb-6 flex-wrap">
-                    <div className="text-4xl font-extrabold text-foreground leading-none">
-                      {course.rating || 5.0}
+                    <div className="text-4xl font-extrabold text-foreground leading-none tabular-nums">
+                      {(course.ratingCount > 0 || reviews.length > 0) && Number(course.rating) > 0
+                        ? Number(course.rating).toFixed(1)
+                        : '—'}
                     </div>
                     <div>
                       <div className="flex gap-1 text-amber-500 mb-1">
@@ -778,15 +782,17 @@ export const CourseDetailPage: React.FC = () => {
                             key={i}
                             size={18}
                             className={
-                              i < Math.round(course.rating || 5)
+                              (course.ratingCount > 0 || reviews.length > 0) && i < Math.round(course.rating || 0)
                                 ? 'fill-amber-500 text-amber-500'
-                                : 'text-amber-500'
+                                : 'text-amber-500/40'
                             }
                           />
                         ))}
                       </div>
                       <div className="text-xs sm:text-sm text-muted-foreground">
-                        Overall Course Rating • Based on {course.ratingCount || reviews.length || 1} verified evaluations
+                        {(course.ratingCount > 0 || reviews.length > 0)
+                          ? `Overall Course Rating • Based on ${course.ratingCount || reviews.length} verified evaluations`
+                          : 'Overall Course Rating • No verified evaluations yet'}
                       </div>
                     </div>
                   </div>

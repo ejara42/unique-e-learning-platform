@@ -1,21 +1,17 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSafeReducedMotion } from '../../lib/motion';
 import {
   Award,
-  BookOpen,
   Building2,
   CheckCircle2,
-  ChevronDown,
   FileSpreadsheet,
   Layers,
   Laptop,
   PlayCircle,
-  QrCode,
   ShieldCheck,
   Users,
   ArrowRight,
-  Search,
 } from 'lucide-react';
 import { Button, ScrollReveal, DirectionalReveal, TextReveal } from '../ui';
 import { cn } from '../../lib/utils';
@@ -100,7 +96,6 @@ export const AnimatedCounter: React.FC<AnimatedCounterProps> = ({
 interface ShowcaseProps {
   onOpenCourses: () => void;
   onNavigate: (page: any) => void;
-  onOpenVerification: (code: string) => void;
   courseCount: number;
   tenantCount: number;
 }
@@ -110,7 +105,6 @@ type RoleView = 'student' | 'instructor' | 'admin';
 export const PlatformDashboardShowcase: React.FC<ShowcaseProps> = ({
   onOpenCourses,
   onNavigate,
-  onOpenVerification,
   courseCount,
   tenantCount,
 }) => {
@@ -256,14 +250,6 @@ export const PlatformDashboardShowcase: React.FC<ShowcaseProps> = ({
                   rightIcon={<ArrowRight size={15} />}
                 >
                   {activeConfig.ctaLabel}
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="md"
-                  onClick={() => onOpenVerification('')}
-                  leftIcon={<QrCode size={15} />}
-                >
-                  Verify Credential
                 </Button>
               </div>
             </DirectionalReveal>
@@ -427,217 +413,59 @@ export const PlatformDashboardShowcase: React.FC<ShowcaseProps> = ({
   );
 };
 
-interface FaqItem {
-  id: string;
-  question: string;
-  answer: string;
-}
-
-const HOMEPAGE_FAQS: FaqItem[] = [
-  {
-    id: 'faq-platform',
-    question: 'How does EduSphere isolate data across institutions?',
-    answer:
-      'Every accredited campus receives an isolated tenant portal with its own custom branding, domains, user roles, and course catalog.',
-  },
-  {
-    id: 'faq-exams',
-    question: 'How do assessments and chapter quizzes work?',
-    answer:
-      'Courses support practice and mandatory chapter quizzes alongside timed proctored exams using multiple choice, short answer, and essay questions.',
-  },
-  {
-    id: 'faq-certificates',
-    question: 'How are earned certificates verified?',
-    answer:
-      'Graduates receive institution-branded A4 PDF diplomas stamped with QR codes and SHA-256 verification hashes redeemable publicly without login.',
-  },
-  {
-    id: 'faq-institutions',
-    question: 'How does an institution apply for onboarding?',
-    answer:
-      'Institutional administrators submit an accreditation dossier with contact details and licensing records for platform review and immediate portal setup.',
-  },
-];
-
 export const HomepageFaqAndCta: React.FC<{
   onOpenCourses: () => void;
   onNavigate: (page: any) => void;
-  onOpenVerification: (code: string) => void;
-}> = ({ onOpenCourses, onNavigate, onOpenVerification }) => {
-  const shouldReduceMotion = useSafeReducedMotion();
-  const [verifyCode, setVerifyCode] = useState('');
-  const [openFaqId, setOpenFaqId] = useState<string | null>(HOMEPAGE_FAQS[0].id);
-  const accordionIdPrefix = useId();
-
-  const handleVerifySubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onOpenVerification(verifyCode.trim());
-  };
-
+}> = ({ onOpenCourses, onNavigate }) => {
   return (
-    <>
-      {/* Section 8: Public Credential Trust & FAQ Split (#FFFFFF pure white) */}
-      <section className="bg-white dark:bg-background py-14 sm:py-18 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
-        <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-          {/* Instant Credential Lookup */}
-          <div className="lg:col-span-5 rounded-3xl bg-[#F5F9FF] dark:bg-card border border-[#DCE8F8] dark:border-border p-6 sm:p-8 shadow-xs space-y-4">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.12em] text-[#167D9A] dark:text-sky-400">
-              <QrCode size={14} />
-              <span>Credential Verification</span>
-            </span>
-            <TextReveal
-              as="h2"
-              delay={0.08}
-              duration={1.0}
-              className="text-xl sm:text-2xl font-extrabold text-[#102B50] dark:text-white tracking-tight"
-            >
-              Verify Any Diploma Without Sign-In
-            </TextReveal>
-            <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-300 leading-relaxed m-0">
-              Look up a certificate code to confirm the issuing institution seal, student record, and SHA-256 validity.
-            </p>
-            <form onSubmit={handleVerifySubmit} className="flex flex-col sm:flex-row gap-2.5 pt-1">
-              <div className="relative flex-1 flex items-center bg-white dark:bg-slate-900 rounded-xl border border-[#DCE8F8] dark:border-border focus-within:border-[#167D9A] focus-within:ring-4 focus-within:ring-cyan-500/10 shadow-xs">
-                <Search size={16} className="ml-3.5 text-[#475569] dark:text-slate-400 shrink-0" />
-                <input
-                  type="text"
-                  value={verifyCode}
-                  onChange={(e) => setVerifyCode(e.target.value)}
-                  placeholder="Certificate code (e.g. EDU-2026-...)"
-                  aria-label="Certificate verification code"
-                  className="w-full h-11 px-3 bg-transparent text-sm text-[#102B50] dark:text-foreground placeholder:text-slate-400 outline-none"
-                />
-              </div>
-              <Button type="submit" variant="primary" size="lg" className="h-11 px-5 rounded-xl shrink-0">
-                Verify
-              </Button>
-            </form>
-          </div>
-
-          {/* Concise FAQ Accordion */}
-          <div className="lg:col-span-7">
-            <div className="mb-5">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.12em] text-[#167D9A] dark:text-sky-400">
-                <BookOpen size={14} />
-                <span>Common Questions</span>
-              </span>
+    <section className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#F5F9FF] to-[#E6F4FA] dark:from-slate-900/70 dark:to-slate-900 py-14 sm:py-16 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1240px] mx-auto relative z-10">
+        <ScrollReveal duration={1.1}>
+          <div className="rounded-3xl bg-white dark:bg-card border border-[#DCE8F8] dark:border-border p-7 sm:p-10 shadow-[0_18px_50px_-24px_rgba(16,43,80,0.16)] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-xl">
               <TextReveal
                 as="h2"
                 delay={0.08}
                 duration={1.0}
-                className="text-xl sm:text-2xl font-extrabold text-[#102B50] dark:text-white tracking-tight mt-1"
+                className="text-2xl sm:text-3xl font-extrabold text-[#102B50] dark:text-white tracking-tight"
               >
-                Frequently Asked Questions
+                Ready to Join or Launch a Campus Portal?
               </TextReveal>
+              <p className="text-[#475569] dark:text-slate-300 text-sm sm:text-base mt-2 leading-relaxed m-0">
+                Start learning from accredited courses today or submit an institutional registration dossier.
+              </p>
             </div>
 
-            <ScrollReveal duration={1.1}>
-              <div className="rounded-2xl border border-[#DCE8F8] dark:border-border bg-white dark:bg-card divide-y divide-[#DCE8F8] dark:divide-border shadow-[0_6px_24px_-12px_rgba(16,43,80,0.08)] overflow-hidden">
-              {HOMEPAGE_FAQS.map((faq) => {
-                const isOpen = openFaqId === faq.id;
-                const panelId = `${accordionIdPrefix}-${faq.id}`;
-                const btnId = `${accordionIdPrefix}-btn-${faq.id}`;
-
-                return (
-                  <div key={faq.id}>
-                    <button
-                      id={btnId}
-                      type="button"
-                      aria-expanded={isOpen}
-                      aria-controls={panelId}
-                      onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
-                      className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-orange-50/50 dark:hover:bg-slate-800/70 transition-colors duration-200 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
-                    >
-                      <span className="text-sm font-bold text-[#102B50] dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-300 transition-colors">
-                        {faq.question}
-                      </span>
-                      <ChevronDown
-                        size={18}
-                        className={cn(
-                          'text-[#174A75] dark:text-sky-400 shrink-0 transition-transform duration-300',
-                          isOpen && 'rotate-180'
-                        )}
-                      />
-                    </button>
-
-                    <AnimatePresence initial={false}>
-                      {isOpen && (
-                        <motion.div
-                          id={panelId}
-                          role="region"
-                          aria-labelledby={btnId}
-                          initial={shouldReduceMotion ? false : { height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={shouldReduceMotion ? undefined : { height: 0, opacity: 0 }}
-                          transition={{ duration: shouldReduceMotion ? 0 : 0.28, ease: EASE }}
-                          className="overflow-hidden"
-                        >
-                          <div className="px-5 pb-4 pt-0 text-xs sm:text-sm text-[#475569] dark:text-slate-300 leading-relaxed">
-                            {faq.answer}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                );
-              })}
-              </div>
-            </ScrollReveal>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={onOpenCourses}
+                rightIcon={<ArrowRight size={16} />}
+              >
+                Browse Course Catalog
+              </Button>
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => onNavigate('register')}
+                leftIcon={<Users size={16} />}
+              >
+                Create Account
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => onNavigate('institution-register')}
+                leftIcon={<Building2 size={16} />}
+                className="border-[#174A75]/25 text-[#102B50] dark:text-white hover:bg-[#F0F7FF]"
+              >
+                Register Institution
+              </Button>
+            </div>
           </div>
-        </div>
-      </section>
-
-      {/* Section 9: Focused Final Call to Action (Bright Light-Blue Canvas transitioning cleanly into Dark Footer) */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#F5F9FF] to-[#E6F4FA] dark:from-slate-900/70 dark:to-slate-900 py-14 sm:py-16 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-[1240px] mx-auto relative z-10">
-            <ScrollReveal duration={1.1}>
-              <div className="rounded-3xl bg-white dark:bg-card border border-[#DCE8F8] dark:border-border p-7 sm:p-10 shadow-[0_18px_50px_-24px_rgba(16,43,80,0.16)] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              <div className="max-w-xl">
-                <TextReveal
-                  as="h2"
-                  delay={0.08}
-                  duration={1.0}
-                  className="text-2xl sm:text-3xl font-extrabold text-[#102B50] dark:text-white tracking-tight"
-                >
-                  Ready to Join or Launch a Campus Portal?
-                </TextReveal>
-                <p className="text-[#475569] dark:text-slate-300 text-sm sm:text-base mt-2 leading-relaxed m-0">
-                  Start learning from accredited courses today or submit an institutional registration dossier.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 shrink-0">
-                <Button
-                  variant="primary"
-                  size="lg"
-                  onClick={onOpenCourses}
-                  rightIcon={<ArrowRight size={16} />}
-                >
-                  Browse Course Catalog
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  onClick={() => onNavigate('register')}
-                  leftIcon={<Users size={16} />}
-                >
-                  Create Account
-                </Button>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={() => onNavigate('institution-register')}
-                  leftIcon={<Building2 size={16} />}
-                  className="border-[#174A75]/25 text-[#102B50] dark:text-white hover:bg-[#F0F7FF]"
-                >
-                  Register Institution
-                </Button>
-              </div>
-              </div>
-            </ScrollReveal>
-          </div>
-        </section>
-    </>
+        </ScrollReveal>
+      </div>
+    </section>
   );
 };

@@ -37,7 +37,7 @@ import {
 import { cn } from '../lib/utils';
 
 export const LandingPage: React.FC = () => {
-  const { openCourse, setCurrentPage, openVerification, t, activeTenant, refreshTenantPortal, currentUser } = useApp();
+  const { openCourse, setCurrentPage, t, activeTenant, refreshTenantPortal, currentUser } = useApp();
   const shouldReduceMotion = useSafeReducedMotion();
   const [tenants, setTenants] = useState<ITenant[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -187,8 +187,8 @@ export const LandingPage: React.FC = () => {
       description:
         'Graduates earn institution-branded PDF diplomas stamped with QR codes for instant public verification.',
       highlights: ['Instant PDF Diploma Export', 'Embedded Verification QR', 'Public Audit Ledger'],
-      ctaLabel: 'Verify a Certificate',
-      onAction: () => openVerification(''),
+      ctaLabel: 'Browse Courses',
+      onAction: scrollToCatalog,
       icon: <Award size={20} />,
       color: 'text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border-amber-200/80 dark:border-amber-500/30',
     },
@@ -812,7 +812,6 @@ export const LandingPage: React.FC = () => {
       <PlatformDashboardShowcase
         onOpenCourses={scrollToCatalog}
         onNavigate={setCurrentPage}
-        onOpenVerification={openVerification}
         courseCount={liveMetrics.courseCount}
         tenantCount={liveMetrics.tenantCount}
       />
@@ -958,11 +957,10 @@ export const LandingPage: React.FC = () => {
           </div>
         </section>
 
-      {/* SECTIONS 8, 9 & 10: Public Verification Trust, FAQ Accordion & Light Final CTA */}
+      {/* Final Call to Action */}
       <HomepageFaqAndCta
         onOpenCourses={scrollToCatalog}
         onNavigate={setCurrentPage}
-        onOpenVerification={openVerification}
       />
     </div>
   );

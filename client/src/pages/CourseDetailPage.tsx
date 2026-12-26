@@ -40,6 +40,8 @@ export const CourseDetailPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'curriculum' | 'instructor' | 'reviews'>('overview');
   const [expandedModule, setExpandedModule] = useState<string | null>(null);
   const [isEnrolled, setIsEnrolled] = useState(false);
+  const [completedLessonIds, setCompletedLessonIds] = useState<string[]>([]);
+  const [chapterProgress, setChapterProgress] = useState<Array<{ moduleId: string; quizMode?: string | null; passed?: boolean; quizTitle?: string | null }>>([]);
   const [enrollMsg, setEnrollMsg] = useState('');
   const [isEnrolling, setIsEnrolling] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -77,13 +79,16 @@ export const CourseDetailPage: React.FC = () => {
       setEnrollMsg('');
 
       try {
-        const [courseRes, myCoursesRes, reviewsRes, assessmentsRes] = await Promise.all([
+        const [courseRes, myCoursesRes, reviewsRes, assessmentsRes, chaptersRes] = await Promise.all([
           api.getCourse(effectiveCourseId),
           currentUser ? api.getMyCourses().catch(() => ({ enrollments: [] as any[] })) : Promise.resolve({ enrollments: [] as any[] }),
           api.getCourseReviews(effectiveCourseId).catch(() => ({ reviews: [] })),
           api.getAssessmentsByCourse
             ? api.getAssessmentsByCourse(effectiveCourseId).catch(() => ({ assessments: [] as IAssessment[] }))
             : Promise.resolve({ assessments: [] as IAssessment[] }),
+          currentUser && typeof api.getChaptersQuizProgress === 'function'
+            ? api.getChaptersQuizProgress(effectiveCourseId).catch(() => ({ chapters: [] }))
+            : Promise.resolve({ chapters: [] }),
         ]);
 
         if (!isMounted) return;
@@ -99,16 +104,19 @@ export const CourseDetailPage: React.FC = () => {
         setExpandedModule(courseRes.course?.modules?.[0]?.id ?? null);
         setReviews(reviewsRes.reviews || []);
         setCourseAssessments(assessmentsRes.assessments || []);
+        setChapterProgress(chaptersRes?.chapters || []);
 
         if (currentUser) {
-          const found = myCoursesRes.enrollments?.some(
+          const activeEnr = myCoursesRes.enrollments?.find(
             (e: any) =>
               e.courseId === effectiveCourseId &&
               (!e.status || ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status))
           );
-          setIsEnrolled(Boolean(found));
+          setIsEnrolled(Boolean(activeEnr));
+          setCompletedLessonIds(Array.isArray(activeEnr?.completedLessonIds) ? activeEnr.completedLessonIds : []);
         } else {
           setIsEnrolled(false);
+          setCompletedLessonIds([]);
         }
       } catch (error: any) {
         if (!isMounted) return;
@@ -240,9 +248,43 @@ export const CourseDetailPage: React.FC = () => {
     return activeUser;
   };
 
-  const launchSpecificAssessment = async (assessmentId: string) => {
+  const completedSet = new Set(completedLessonIds);
+  const passedMandatoryModuleIds = new Set(
+    chapterProgress.filter((ch) => ch.passed).map((ch) => ch.moduleId)
+  );
+  const unmetMandatoryQuizzes = chapterProgress.filter(
+    (ch) => ch.quizMode === 'MANDATORY' && !ch.passed
+  );
+  const remainingRequiredLessons = (course.modules || []).reduce((count, mod) => {
+    const modLessons = mod.lessons || [];
+    const incomplete = modLessons.filter((les: any) => {
+      if (!les?.id || les.isOptional || les.required === false) return false;
+      if (les.contentType === 'QUIZ' && passedMandatoryModuleIds.has(mod.id)) return false;
+      return !completedSet.has(les.id);
+    }).length;
+    return count + incomplete;
+  }, 0);
+  const isFinalExamLocked =
+    isEnrolled && (remainingRequiredLessons > 0 || unmetMandatoryQuizzes.length > 0);
+  const finalExamLockMessage = unmetMandatoryQuizzes.length > 0
+    ? `Complete and pass mandatory quiz "${unmetMandatoryQuizzes[0].quizTitle || 'Chapter Quiz'}" before taking the final examination.`
+    : `Complete ${remainingRequiredLessons} remaining required lesson${remainingRequiredLessons === 1 ? '' : 's'} to unlock the final examination.`;
+
+  const launchSpecificAssessment = async (assessmentId: string, assessmentObj?: IAssessment) => {
     const activeUser = await ensureAuthenticatedUser();
     if (!activeUser) return;
+    if (
+      assessmentObj?.type === 'FINAL_EXAM' &&
+      assessmentObj.issueCertificate !== false &&
+      isFinalExamLocked
+    ) {
+      showToast({
+        title: 'Final Examination Locked',
+        description: finalExamLockMessage,
+        tone: 'warning',
+      });
+      return;
+    }
     startExam(assessmentId);
   };
 
@@ -251,7 +293,16 @@ export const CourseDetailPage: React.FC = () => {
     if (!activeUser) return;
     if (!course) return;
     if (courseAssessments.length > 0) {
-      startExam(courseAssessments[0].id);
+      const target = courseAssessments[0];
+      if (target.type === 'FINAL_EXAM' && target.issueCertificate !== false && isFinalExamLocked) {
+        showToast({
+          title: 'Final Examination Locked',
+          description: finalExamLockMessage,
+          tone: 'warning',
+        });
+        return;
+      }
+      startExam(target.id);
       return;
     }
     try {
@@ -904,17 +955,35 @@ export const CourseDetailPage: React.FC = () => {
                 variant="secondary"
                 size="md"
                 className="w-full mt-2 justify-center"
-                icon={<ShieldCheck size={15} />}
+                disabled={courseAssessments[0]?.type === 'FINAL_EXAM' && courseAssessments[0]?.issueCertificate !== false && isFinalExamLocked}
+                icon={
+                  courseAssessments[0]?.type === 'FINAL_EXAM' && courseAssessments[0]?.issueCertificate !== false && isFinalExamLocked
+                    ? <Lock size={15} />
+                    : <ShieldCheck size={15} />
+                }
               >
-                {courseAssessments[0]?.title ? `Start ${courseAssessments[0].title}` : 'Take Course Assessment'}
+                {courseAssessments[0]?.type === 'FINAL_EXAM' && courseAssessments[0]?.issueCertificate !== false && isFinalExamLocked
+                  ? 'Complete Coursework to Unlock Final Exam'
+                  : courseAssessments[0]?.title
+                    ? `Start ${courseAssessments[0].title}`
+                    : 'Take Course Assessment'}
               </Button>
+
+              {isFinalExamLocked && courseAssessments.some((a) => a.type === 'FINAL_EXAM' && a.issueCertificate !== false) && (
+                <div className="mt-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/30 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300 leading-snug">
+                  {finalExamLockMessage}
+                </div>
+              )}
 
               {courseAssessments.length > 0 && (
                 <div className="mt-4 pt-3.5 border-t border-border flex flex-col gap-2">
                   <div className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
                     Course Exams &amp; Quizzes ({courseAssessments.length})
                   </div>
-                  {courseAssessments.map((assess) => (
+                  {courseAssessments.map((assess) => {
+                    const lockedForUser =
+                      assess.type === 'FINAL_EXAM' && assess.issueCertificate !== false && isFinalExamLocked;
+                    return (
                     <div
                       key={assess.id}
                       className="rounded-xl border border-border bg-surface-subtle p-2.5 flex items-center justify-between gap-2"
@@ -934,14 +1003,17 @@ export const CourseDetailPage: React.FC = () => {
                       </div>
                       <Button
                         size="sm"
-                        variant="primary"
-                        onClick={() => launchSpecificAssessment(assess.id)}
+                        variant={lockedForUser ? 'secondary' : 'primary'}
+                        disabled={lockedForUser}
+                        onClick={() => launchSpecificAssessment(assess.id, assess)}
                         className="shrink-0 text-xs"
+                        icon={lockedForUser ? <Lock size={12} /> : undefined}
                       >
-                        Start
+                        {lockedForUser ? 'Locked' : 'Start'}
                       </Button>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               )}
 

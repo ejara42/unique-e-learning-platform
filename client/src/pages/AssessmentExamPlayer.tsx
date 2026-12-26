@@ -22,6 +22,7 @@ import {
   Eraser,
   Filter,
   HelpCircle,
+  Download,
 } from 'lucide-react';
 import { Button, Badge, ToastViewport, useToast, ThemeToggle, ProgressBar } from '../components/ui';
 
@@ -42,6 +43,7 @@ export const AssessmentExamPlayer: React.FC = () => {
   const [assessment, setAssessment] = useState<IAssessment | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [downloadingCertificate, setDownloadingCertificate] = useState(false);
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [textAnswers, setTextAnswers] = useState<Record<string, string>>({});
@@ -155,7 +157,15 @@ export const AssessmentExamPlayer: React.FC = () => {
                   setTextAnswers((prev) => ({ ...restoredTxt, ...prev }));
                 }
               })
-              .catch(() => undefined);
+              .catch((attemptErr: any) => {
+                if (cancelled) return;
+                if (attemptErr?.status === 403 || attemptErr?.message) {
+                  setLoadError(
+                    attemptErr.message ||
+                      'Complete all required course lessons and prerequisites before starting this final examination.'
+                  );
+                }
+              });
           }
         })
         .catch((err) => {
@@ -604,31 +614,68 @@ export const AssessmentExamPlayer: React.FC = () => {
                 <div className="bg-gradient-to-br from-emerald-50/80 via-card to-blue-50/70 dark:from-emerald-500/15 dark:via-card dark:to-blue-500/15 border border-emerald-200 dark:border-emerald-500/30 rounded-2xl p-5 mb-7 text-left flex items-center justify-between flex-wrap gap-4 shadow-xs">
                   <div>
                     <div className="text-xs text-emerald-700 dark:text-emerald-300 font-bold uppercase tracking-wider">
-                      Cryptographic Exam Certificate Issued
+                      Official Institutional Certificate Issued
                     </div>
                     <div className="text-base font-extrabold text-foreground mt-0.5">
                       {result.certificate.achievementTitle || assessment.certificateTitle || assessment.title}
                     </div>
-                    <div className="text-xs font-bold text-foreground mt-1 font-mono">
-                      ID: {result.certificate.certificateNumber}
+                    <div className="text-xs text-muted-foreground mt-1">
+                      Issued by <strong className="text-foreground">{result.certificate.institutionName || 'Institutional Partner'}</strong>
                     </div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
-                      Accredited by {result.certificate.institutionName || 'Institutional Partner'}
+                    <div className="text-[11px] font-semibold text-muted-foreground mt-1 font-mono">
+                      Ref: {result.certificate.certificateNumber}
                     </div>
                   </div>
 
-                  <Button
-                    variant="primary"
-                    size="md"
-                    onClick={() => openVerification(result.certificate!.certificateNumber)}
-                    icon={<QrCode size={15} />}
-                  >
-                    Verify Credential
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="primary"
+                      size="md"
+                      isLoading={downloadingCertificate}
+                      icon={<Download size={15} />}
+                      onClick={async () => {
+                        const code = result.certificate!.certificateNumber;
+                        setDownloadingCertificate(true);
+                        try {
+                          const blob = await api.downloadCertificatePdf(code);
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `${code}.pdf`;
+                          a.click();
+                          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                          showToast({ title: 'Certificate downloaded', description: `${code}.pdf saved to your device.`, tone: 'success' });
+                        } catch (err: any) {
+                          showToast({ title: 'Download failed', description: err?.message || 'Unable to generate PDF certificate.', tone: 'error' });
+                        } finally {
+                          setDownloadingCertificate(false);
+                        }
+                      }}
+                    >
+                      Download Certificate PDF
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() => openVerification(result.certificate!.certificateNumber)}
+                      icon={<QrCode size={15} />}
+                    >
+                      View &amp; Verify
+                    </Button>
+                  </div>
                 </div>
               )}
 
-              <div className="flex justify-center gap-3">
+              <div className="flex justify-center gap-3 flex-wrap">
+                {result.passed && result.certificate && (
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => setCurrentPage('learner-dashboard')}
+                  >
+                    Go to My Certificates
+                  </Button>
+                )}
                 <Button
                   variant="primary"
                   size="md"

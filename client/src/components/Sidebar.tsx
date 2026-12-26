@@ -19,7 +19,7 @@ import {
 import { ThemeToggle } from './ui';
 
 export const Sidebar: React.FC = () => {
-  const { currentPage, setCurrentPage, currentUser, logoutUser, sidebarOpen, setSidebarOpen, openVerification, activeTenant } = useApp();
+  const { currentPage, setCurrentPage, currentUser, logoutUser, sidebarOpen, setSidebarOpen, activeTenant } = useApp();
   const [collapsed, setCollapsed] = React.useState<boolean>(() => {
     try {
       return localStorage.getItem('edusphere_sidebar_collapsed') === 'true';
@@ -368,31 +368,37 @@ export const Sidebar: React.FC = () => {
 
             <button
               type="button"
-              title="Get Certificate"
-              onClick={() => handleNav(() => openVerification(''))}
+              title="My Certificates"
+              onClick={() =>
+                handleNav(() => {
+                  setCurrentPage(
+                    isSuperAdmin
+                      ? 'admin-dashboard'
+                      : isInstitutionAdmin
+                        ? 'institution-admin'
+                        : isTeacher
+                          ? 'teacher-studio'
+                          : 'learner-dashboard'
+                  );
+                  if (!isSuperAdmin && !isInstitutionAdmin && !isTeacher) {
+                    window.setTimeout(() => {
+                      document.getElementById('my-certificates')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }, 80);
+                  }
+                })
+              }
               className={cn(
                 'flex items-center w-full px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 mb-1 text-left cursor-pointer border',
                 collapsed ? 'md:justify-center justify-between' : 'justify-between',
-                currentPage === 'certificate-verify'
-                  ? 'bg-blue-600 text-white border-blue-500 shadow-md shadow-blue-600/30'
-                  : 'bg-teal-500/10 border-teal-500/25 text-teal-300 hover:bg-teal-500/20 hover:text-teal-200'
+                currentPage === 'learner-dashboard'
+                  ? 'bg-teal-500/15 border-teal-500/35 text-teal-200'
+                  : 'bg-teal-500/10 border-teal-500/25 text-teal-300 hover:bg-orange-500/15 hover:border-orange-400/50 hover:text-orange-200'
               )}
             >
               <div className="flex items-center gap-3">
-                <Award size={18} className={currentPage === 'certificate-verify' ? 'text-white shrink-0' : 'text-teal-400 shrink-0'} />
-                <span className={cn('font-bold', collapsed && 'md:hidden')}>Get Certificate</span>
+                <Award size={18} className="text-teal-400 shrink-0" />
+                <span className={cn('font-bold', collapsed && 'md:hidden')}>My Certificates</span>
               </div>
-              <span
-                className={cn(
-                  'text-[10px] font-extrabold px-1.5 py-0.5 rounded uppercase',
-                  collapsed && 'md:hidden',
-                  currentPage === 'certificate-verify'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-teal-500/20 text-teal-200'
-                )}
-              >
-                Official
-              </span>
             </button>
 
             <button

@@ -19,7 +19,8 @@ import {
   BookOpen,
   Sparkles,
   ArrowRight,
-  Award
+  Info,
+  Mail
 } from 'lucide-react';
 import { ThemeToggle } from './ui';
 import { LanguageCode } from '../i18n';
@@ -30,7 +31,6 @@ export const Header: React.FC = () => {
     setCurrentPage,
     currentUser,
     logoutUser,
-    openVerification,
     sidebarOpen,
     toggleSidebar,
     language,
@@ -158,24 +158,25 @@ export const Header: React.FC = () => {
         }, 60);
       },
     },
+    { key: 'about', label: 'About', icon: Info, isActive: currentPage === 'about', action: () => setCurrentPage('about') },
+    { key: 'contact', label: 'Contact', icon: Mail, isActive: currentPage === 'contact', action: () => setCurrentPage('contact') },
     { key: 'institutions', label: t.institutions, icon: Building2, isActive: currentPage === 'institution-register', action: () => setCurrentPage('institution-register') },
-    { key: 'verify', label: t.getCertificate || 'Get Certificate', icon: Award, isActive: currentPage === 'certificate-verify', action: () => openVerification('') },
   ];
 
   const navItemClass = (isActive: boolean) =>
     cn(
-      'relative inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-2 text-xs xl:text-sm transition-all duration-200 cursor-pointer whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 rounded-xl',
+      'relative inline-flex items-center gap-1.5 px-3 xl:px-3.5 py-2 text-[14px] xl:text-[14.5px] font-semibold tracking-[-0.01em] transition-all duration-200 cursor-pointer whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 rounded-xl',
       isActive
-        ? 'font-bold text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/15 after:absolute after:bottom-0 after:inset-x-2.5 after:h-[2px] after:bg-orange-600 dark:after:bg-orange-400 after:rounded-full'
-        : 'font-semibold text-slate-700 dark:text-slate-200 bg-transparent hover:bg-orange-50/80 dark:hover:bg-orange-500/15 hover:text-orange-600 dark:hover:text-orange-300'
+        ? 'text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/15 after:absolute after:bottom-0 after:inset-x-3 after:h-[2px] after:bg-orange-600 dark:after:bg-orange-400 after:rounded-full'
+        : 'text-slate-700 dark:text-slate-200 bg-transparent hover:bg-orange-50/80 dark:hover:bg-orange-500/15 hover:text-orange-600 dark:hover:text-orange-300'
     );
 
-  const primaryDesktopItems = navItems.slice(0, 2);
-  const secondaryDesktopItems = navItems.slice(2);
+  const primaryDesktopItems = navItems.slice(0, 3);
+  const secondaryDesktopItems = navItems.slice(3);
   const isSecondaryActive = secondaryDesktopItems.some((item) => item.isActive);
 
   return (
-    <header className="sticky top-0 z-[100] bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors duration-200">
+    <header className="sticky top-0 z-[100] font-sans bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors duration-200">
       <a
         href="#main-content"
         className="skip-link"
@@ -313,7 +314,7 @@ export const Header: React.FC = () => {
 
         {/* Desktop Navigation Links & Action Buttons */}
         <div className="hidden md:flex items-center justify-end gap-2 lg:gap-3 min-w-0 flex-1">
-          <nav aria-label="Main navigation" className="flex items-center gap-0.5 lg:gap-1 min-w-0">
+          <nav aria-label="Main navigation" className="flex items-center gap-1 lg:gap-1.5 min-w-0">
             {/* Primary Links (Always Visible on Desktop md+) */}
             {primaryDesktopItems.map(({ key, label, icon: Icon, isActive, action }) => (
               <button
@@ -335,17 +336,7 @@ export const Header: React.FC = () => {
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={action}
-                className={cn(
-                  'hidden xl:inline-flex',
-                  key === 'verify'
-                    ? cn(
-                        'items-center gap-1.5 px-3 py-1.5 rounded-full text-xs xl:text-sm transition-all duration-200 cursor-pointer border whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40',
-                        isActive
-                          ? 'font-bold text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/20 border-orange-300 dark:border-orange-500/40 shadow-xs'
-                          : 'font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-orange-500 dark:hover:border-orange-400 hover:text-orange-600 dark:hover:text-orange-300 hover:bg-orange-50/70 dark:hover:bg-orange-500/15 shadow-xs'
-                      )
-                    : navItemClass(isActive)
-                )}
+                className={cn('hidden xl:inline-flex', navItemClass(isActive))}
               >
                 <Icon size={15} className="shrink-0" />
                 <span>{label}</span>
@@ -553,7 +544,7 @@ export const Header: React.FC = () => {
                 }}
                 className="w-full flex items-center justify-start gap-2.5 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-base transition-colors cursor-pointer"
               >
-                <Icon size={18} className={key === 'verify' ? 'text-blue-700 dark:text-sky-400' : 'text-slate-600 dark:text-slate-400'} />
+                <Icon size={18} className="text-slate-600 dark:text-slate-400" />
                 <span>{label}</span>
               </button>
             ))}

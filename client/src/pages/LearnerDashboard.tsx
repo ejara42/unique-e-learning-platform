@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
 import { IEnrollment, ICourse, ILiveSession, ICertificate } from '../types';
+import { toast } from 'sonner';
 import {
   BookOpen,
   CheckCircle2,
@@ -16,7 +17,8 @@ import {
   ShieldCheck,
   Calendar,
   Lock,
-  Compass
+  Compass,
+  Download
 } from 'lucide-react';
 import { Button, StatCard, Badge, Breadcrumbs, ProgressBar, TextReveal, StaggerReveal, StaggerItem } from '../components/ui';
 
@@ -27,6 +29,25 @@ export const LearnerDashboard: React.FC = () => {
   const [certificates, setCertificates] = useState<ICertificate[]>([]);
   const [recommended, setRecommended] = useState<ICourse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [downloadingCertCode, setDownloadingCertCode] = useState<string | null>(null);
+
+  const handleDownloadCertificate = async (certCode: string) => {
+    setDownloadingCertCode(certCode);
+    try {
+      const blob = await api.downloadCertificatePdf(certCode);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${certCode}.pdf`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success('Certificate PDF downloaded');
+    } catch (err: any) {
+      toast.error(err?.message || 'Unable to download certificate PDF right now.');
+    } finally {
+      setDownloadingCertCode(null);
+    }
+  };
 
   useEffect(() => {
     if (currentUser?.activeRole === 'INSTRUCTOR') {
@@ -123,10 +144,12 @@ export const LearnerDashboard: React.FC = () => {
             <Button
               variant="primary"
               size="md"
-              onClick={() => openVerification('')}
+              onClick={() => {
+                document.getElementById('my-certificates')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
               icon={<Award size={15} />}
             >
-              Verify Certificate
+              My Certificates
             </Button>
           </div>
         </motion.div>
@@ -479,59 +502,72 @@ export const LearnerDashboard: React.FC = () => {
             )}
           </div>
 
-          {/* Right Rail: Credentials & Compliance Dossier */}
+          {/* Right Rail: My Certificates & Academic Standards */}
           <div className="flex flex-col gap-6 min-w-0">
-            {/* Verifiable Credentials Dossier */}
-            <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-xs">
-              <div className="flex items-center gap-2 mb-3">
-                <Award size={18} className="text-blue-700 dark:text-sky-400" />
-                <h3 className="text-base font-extrabold text-foreground m-0">
-                  Earned Credentials
-                </h3>
+            {/* My Certificates Dossier */}
+            <div id="my-certificates" className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-xs scroll-mt-24">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <Award size={18} className="text-blue-700 dark:text-sky-400" />
+                  <h3 className="text-base font-extrabold text-foreground m-0">
+                    My Certificates
+                  </h3>
+                </div>
+                {certificates.length > 0 && (
+                  <Badge variant="verified" size="sm">
+                    {certificates.length} Issued
+                  </Badge>
+                )}
               </div>
               <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mb-4">
-                Official certificates granted upon passing proctored assessments, cryptographically verifiable via SHA-256 hash.
+                Official institutional certificates automatically issued when you complete course requirements and pass the final examination.
               </p>
 
               {certificates.length === 0 ? (
                 <div className="py-6 px-4 text-center bg-surface-subtle rounded-xl text-xs sm:text-sm text-muted-foreground border border-dashed border-border">
-                  Complete all modules and achieve a passing score in the final assessment to earn your official certificate.
+                  Complete all required lessons and achieve a passing score in your final examination to unlock and download your official institutional certificate here.
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">
                   {certificates.map((cert) => (
                     <div
                       key={cert.id}
-                      className="bg-surface-subtle border border-border rounded-xl px-3.5 py-3"
+                      className="bg-surface-subtle border border-border rounded-xl px-3.5 py-3.5"
                     >
                       <div className="flex justify-between items-start gap-2 mb-1">
                         <div className="font-bold text-sm text-foreground">
                           {cert.courseTitle}
                         </div>
                         <Badge variant="verified" size="sm">
-                          Score: {cert.gradePercentage}%
+                          {cert.gradePercentage}%
                         </Badge>
                       </div>
-                      <div className="text-xs text-muted-foreground mb-2.5">
-                        Code: <code className="font-mono text-foreground">{cert.certificateNumber}</code>
+                      <div className="text-xs text-muted-foreground mb-1">
+                        Issued by <span className="font-semibold text-foreground">{cert.institutionName || 'Accredited Institution'}</span>
                       </div>
-                      <div className="flex gap-2 items-center">
-                        <button
-                          type="button"
-                          onClick={() => openVerification(cert.certificateNumber)}
-                          className="bg-blue-700 hover:bg-blue-800 border-0 rounded-lg text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1 px-2.5 py-1.5 transition-colors"
+                      <div className="text-[11px] text-muted-foreground mb-3 flex flex-wrap items-center gap-2">
+                        <span>Issued {new Date(cert.issueDate).toLocaleDateString()}</span>
+                        <span>•</span>
+                        <code className="font-mono text-foreground">{cert.certificateNumber}</code>
+                      </div>
+                      <div className="flex flex-wrap gap-2 items-center">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          isLoading={downloadingCertCode === cert.certificateNumber}
+                          onClick={() => void handleDownloadCertificate(cert.certificateNumber)}
+                          icon={<Download size={13} />}
                         >
-                          <Award size={13} />
-                          <span>Get Certificate</span>
-                        </button>
-                        <button
-                          type="button"
+                          Download PDF
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
                           onClick={() => openVerification(cert.certificateNumber)}
-                          className="bg-card hover:bg-muted border border-border rounded-lg text-foreground text-xs font-semibold cursor-pointer inline-flex items-center gap-1 px-2.5 py-1.5 transition-colors"
+                          icon={<ShieldCheck size={12} />}
                         >
-                          <ShieldCheck size={12} />
-                          <span>Verify</span>
-                        </button>
+                          View Certificate
+                        </Button>
                       </div>
                     </div>
                   ))}
@@ -549,34 +585,9 @@ export const LearnerDashboard: React.FC = () => {
               </div>
               <ul className="pl-4 m-0 text-xs sm:text-sm text-muted-foreground leading-relaxed flex flex-col gap-2 list-disc">
                 <li>Assessments monitor window focus and tab switches to ensure independent examination integrity.</li>
-                <li>Minimum syllabus passing benchmark is strictly enforced before credential generation.</li>
-                <li>All certificate records are permanently recorded in the institution's immutable ledger.</li>
+                <li>Required course materials and minimum passing benchmarks must be met before taking the final exam and receiving your diploma.</li>
+                <li>Issued credentials retain your institution’s official branding and are backed by verifiable QR records.</li>
               </ul>
-            </div>
-
-            {/* Quick Verification Lookup */}
-            <div className="relative overflow-hidden bg-mesh-dark text-white rounded-2xl p-6 shadow-elevated border border-slate-800/80">
-              <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern-dark opacity-40 pointer-events-none" />
-              <div className="relative z-10">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider text-blue-300 mb-2.5">
-                  <ShieldCheck size={12} />
-                  <span>SHA-256 Registry</span>
-                </div>
-                <h4 className="text-base font-extrabold text-white mb-1.5">
-                  Certificate Verification Portal
-                </h4>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
-                  Retrieve, download, or verify credentials issued to colleagues or students by entering the code.
-                </p>
-                <Button
-                  variant="primary"
-                  size="md"
-                  onClick={() => openVerification('')}
-                  className="w-full"
-                >
-                  Get &amp; Verify Certificate
-                </Button>
-              </div>
             </div>
           </div>
         </div>

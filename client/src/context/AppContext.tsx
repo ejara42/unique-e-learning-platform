@@ -32,6 +32,8 @@ function readTenantSlugFromLocation(): string | null {
 
 export type AppPage =
   | 'landing'
+  | 'about'
+  | 'contact'
   | 'login'
   | 'register'
   | 'learner-dashboard'
@@ -107,6 +109,10 @@ const pageToPath = (page: AppPage, context: { selectedCourseId: string | null; s
   switch (page) {
     case 'landing':
       return '/';
+    case 'about':
+      return '/about';
+    case 'contact':
+      return '/contact';
     case 'login':
       return '/login';
     case 'register':
@@ -141,6 +147,8 @@ const pageToPath = (page: AppPage, context: { selectedCourseId: string | null; s
 };
 
 const pathToPage = (pathname: string): AppPage => {
+  if (pathname === '/about') return 'about';
+  if (pathname === '/contact') return 'contact';
   if (pathname === '/login') return 'login';
   if (pathname === '/register') return 'register';
   if (pathname === '/dashboard') return 'learner-dashboard';

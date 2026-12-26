@@ -172,23 +172,29 @@ async function evaluateCertificateEligibility(
     }
   }
 
+async function evaluateFinalExamPrerequisites(
+  course: ICourse,
+  enrollment: { completedLessonIds?: string[] },
+  learnerId: string,
+  targetAssessmentId: string
+): Promise<{ eligible: boolean; reason?: string }> {
   // Verify all mandatory chapter quizzes and required course quiz have been passed
   const courseAssessments = await repo.getAssessmentsByCourseId(course.id, false).catch(() => [] as IAssessment[]);
   const passedModuleIds = new Set<string>();
   const mandatoryPrereqs = courseAssessments.filter(
     (a) =>
-      a.id !== assessment.id &&
+      a.id !== targetAssessmentId &&
       a.status !== 'ARCHIVED' &&
       a.status !== 'REJECTED' &&
       (a.quizMode === 'MANDATORY' || course.completionCriteria?.requiredQuizId === a.id)
   );
 
   for (const prereq of mandatoryPrereqs) {
-    const passed = await hasLearnerPassedAssessment(prereq.id, submission.learnerId);
+    const passed = await hasLearnerPassedAssessment(prereq.id, learnerId);
     if (!passed) {
       return {
         eligible: false,
-        reason: `Mandatory prerequisite assessment "${prereq.title}" must be passed first.`,
+        reason: `Complete and pass prerequisite assessment "${prereq.title}" before taking the final examination.`,
       };
     }
     if (prereq.moduleId) {
@@ -207,13 +213,70 @@ async function evaluateCertificateEligibility(
       if (!completedLessonIds.has(lesson.id) && !isQuizSatisfied) {
         return {
           eligible: false,
-          reason: 'All required course lessons and activities must be completed before certificate issuance.',
+          reason: 'All required course lessons and activities must be completed before taking the final examination.',
         };
       }
     }
   }
 
   return { eligible: true };
+}
+
+async function evaluateCertificateEligibility(
+  submission: ISubmission,
+  assessment: IAssessment,
+  course: ICourse | null
+): Promise<{ eligible: boolean; reason?: string }> {
+  if (assessment.type !== 'FINAL_EXAM') {
+    return { eligible: false, reason: 'Only FINAL_EXAM assessments can issue course completion certificates.' };
+  }
+  if (assessment.quizMode === 'PRACTICE' || assessment.issueCertificate === false) {
+    return { eligible: false, reason: 'Assessment is not eligible for certificate issuance.' };
+  }
+  if (assessment.status && assessment.status !== 'PUBLISHED') {
+    return { eligible: false, reason: 'Assessment must be published before certificates can be issued.' };
+  }
+  if (submission.status === 'NEEDS_MANUAL_REVIEW' || !submission.passed) {
+    return { eligible: false, reason: 'Final examination must be completely graded and passed.' };
+  }
+  if (!course) {
+    return { eligible: false, reason: 'Associated course could not be resolved.' };
+  }
+
+  const requiredPassingPct = Math.max(
+    Number(assessment.passingScorePct || 0),
+    Number(course.completionCriteria?.minimumPassingGradePct || 0)
+  );
+  if (Number(submission.percentageScore || 0) < requiredPassingPct) {
+    return { eligible: false, reason: `Final score below required threshold (${requiredPassingPct}%).` };
+  }
+
+  // Verify valid enrollment belonging to the right course and institution
+  const directEnrollment = await repo.getEnrollment(course.id, submission.learnerId).catch(() => null);
+  const enrollment =
+    directEnrollment ||
+    (await repo.getEnrollmentsByLearner(submission.learnerId).catch(() => [])).find(
+      (e) => e.courseId === course.id
+    ) ||
+    null;
+
+  if (!enrollment || !['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(enrollment.status)) {
+    return { eligible: false, reason: 'Learner does not hold an active enrollment in this course.' };
+  }
+
+  if (course.tenantId) {
+    if (enrollment.tenantId && enrollment.tenantId !== course.tenantId) {
+      return { eligible: false, reason: 'Enrollment institution does not match course institution.' };
+    }
+    if (assessment.tenantId && assessment.tenantId !== course.tenantId) {
+      return { eligible: false, reason: 'Assessment institution does not match course institution.' };
+    }
+    if (submission.tenantId && submission.tenantId !== course.tenantId) {
+      return { eligible: false, reason: 'Submission institution does not match course institution.' };
+    }
+  }
+
+  return evaluateFinalExamPrerequisites(course, enrollment, submission.learnerId, assessment.id);
 }
 
 async function ensureCertificateForSubmission(
@@ -1071,9 +1134,29 @@ router.post('/:id/start', requireAuth, validateParams(identifierParamsSchema), v
     }
 
     const enrollments = await repo.getEnrollmentsByLearner(learnerId);
-    if (!hasActiveEnrollment(enrollments, course.id)) {
+    const activeEnrollment = enrollments.find(
+      (e) => e.courseId === course.id && ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status)
+    );
+    const isManager = canUserManageCourse(req, course);
+    if (!isManager && !activeEnrollment) {
       res.status(403).json({ message: 'Active course enrollment is required before starting this assessment.' });
       return;
+    }
+
+    if (
+      !isManager &&
+      activeEnrollment &&
+      assessment.type === 'FINAL_EXAM' &&
+      assessment.issueCertificate !== false
+    ) {
+      const prereqCheck = await evaluateFinalExamPrerequisites(course, activeEnrollment, learnerId, assessment.id);
+      if (!prereqCheck.eligible) {
+        res.status(403).json({
+          error: 'FINAL_EXAM_LOCKED',
+          message: prereqCheck.reason || 'Complete all required course lessons and prerequisites before taking the final examination.',
+        });
+        return;
+      }
     }
 
     let maxAttempts = assessment.maxAttempts ?? 5;

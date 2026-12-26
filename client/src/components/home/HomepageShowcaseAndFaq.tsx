@@ -3,26 +3,21 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useSafeReducedMotion } from '../../lib/motion';
 import {
   Award,
-  BarChart3,
   BookOpen,
   Building2,
   CheckCircle2,
   ChevronDown,
   FileSpreadsheet,
-  Globe2,
-  GraduationCap,
   Layers,
   Laptop,
-  Lock,
   PlayCircle,
   QrCode,
   ShieldCheck,
-  Sparkles,
   Users,
   ArrowRight,
   Search,
 } from 'lucide-react';
-import { Button, ScrollReveal, DirectionalReveal, TextReveal, StaggerReveal, StaggerItem, FloatSlot } from '../ui';
+import { Button, ScrollReveal, DirectionalReveal, TextReveal } from '../ui';
 import { cn } from '../../lib/utils';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -182,37 +177,30 @@ export const PlatformDashboardShowcase: React.FC<ShowcaseProps> = ({
   const activeConfig = roles.find((r) => r.id === activeRole) || roles[0];
 
   return (
-    <section className="bg-white dark:bg-background py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
+    <section className="bg-white dark:bg-background py-14 sm:py-18 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
       <div className="max-w-[1240px] mx-auto">
-        <div className="text-center max-w-3xl mx-auto mb-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F0F7FF] dark:bg-blue-500/15 border border-[#DCE8F8] dark:border-blue-500/30 text-[#174A75] dark:text-sky-300 text-xs font-bold uppercase tracking-[0.1em] mb-3">
-            <Laptop size={14} className="text-[#167D9A] dark:text-sky-400" />
-            <span>Platform Workspace Previews</span>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.12em] text-[#167D9A] dark:text-sky-400">
+              <Laptop size={14} />
+              <span>Workspace Preview</span>
+            </span>
+            <TextReveal
+              as="h2"
+              delay={0.08}
+              duration={1.0}
+              className="text-2xl sm:text-3xl font-extrabold text-[#102B50] dark:text-white tracking-[-0.025em] mt-1"
+            >
+              Tailored Portals for Every Role
+            </TextReveal>
           </div>
-          <TextReveal
-            as="h2"
-            delay={0.08}
-            duration={1.0}
-            className="text-2xl sm:text-4xl font-extrabold text-[#102B50] dark:text-white tracking-[-0.025em]"
-          >
-            Purpose-Built Workspaces for Every Academic Role
-          </TextReveal>
-          <TextReveal
-            as="p"
-            delay={0.22}
-            duration={0.95}
-            className="text-[#475569] dark:text-slate-300 text-sm sm:text-base mt-3 leading-relaxed"
-          >
-            Switch between EduSphere’s Student, Instructor, and Institution Administration portals to inspect how workflows connect seamlessly on one unified architecture.
-          </TextReveal>
-        </div>
 
-        {/* Role Switcher Pills */}
-        <div
-          role="tablist"
-          aria-label="Platform dashboard views"
-          className="flex flex-wrap items-center justify-center gap-2.5 mb-8"
-        >
+          {/* Role Switcher Pills */}
+          <div
+            role="tablist"
+            aria-label="Platform dashboard views"
+            className="flex flex-wrap items-center gap-2"
+          >
           {roles.map((role) => {
             const isSelected = role.id === activeRole;
             return (
@@ -233,6 +221,7 @@ export const PlatformDashboardShowcase: React.FC<ShowcaseProps> = ({
               </button>
             );
           })}
+          </div>
         </div>
 
         {/* Browser Frame Preview + Explanation Split */}
@@ -438,155 +427,6 @@ export const PlatformDashboardShowcase: React.FC<ShowcaseProps> = ({
   );
 };
 
-export const LearningJourneySection: React.FC<{
-  onOpenCourses: () => void;
-  onRegisterInstitution: () => void;
-}> = ({ onOpenCourses, onRegisterInstitution }) => {
-  const highlights = [
-    {
-      badge: 'Flexible & Multilingual Access',
-      title: 'Accessible Across Languages, Devices, and Schedules',
-      description:
-        'Learners switch seamlessly between self-paced reading modules, adaptive HLS video streams, and live virtual classrooms in English, Amharic, Afaan Oromoo, Arabic (RTL), and French.',
-      points: [
-        'Mobile, tablet, and desktop responsive learning interface',
-        'Integrated AI Tutor assistant for course context Q&A',
-        'LiveKit interactive classroom stages with recording support',
-      ],
-      visualTitle: 'Adaptive Study & Live Stage',
-      visualTags: ['5 Supported Languages + RTL', 'HLS Video + Notes', 'Live Classroom Rooms'],
-      icon: <Globe2 size={22} className="text-[#167D9A] dark:text-sky-400" />,
-      reverse: false,
-    },
-    {
-      badge: 'Structured Progression & Assessments',
-      title: 'Enforce Real Mastery Before Issuing Credentials',
-      description:
-        'Courses pair ordered chapters with prerequisite completion checks, mandatory chapter quizzes, proctoring event telemetry, and faculty rubric grading before final exam certificates unlock.',
-      points: [
-        'Completed lesson tracking and mandatory quiz gates',
-        'Multiple-choice, True/False, and manually graded Essay questions',
-        'Configurable passing percentages and attempt limits',
-      ],
-      visualTitle: 'Progression & Exam Integrity',
-      visualTags: ['Mandatory Chapter Quizzes', 'Proctoring Telemetry', 'Manual Faculty Rubrics'],
-      icon: <ShieldCheck size={22} className="text-[#174A75] dark:text-sky-300" />,
-      reverse: true,
-    },
-    {
-      badge: 'Institutional Governance & Branding',
-      title: 'Authentic University Identity on Every Issued Diploma',
-      description:
-        'Each accredited institution manages its own logo, official stamp seal, signatory title, and portal colors—automatically snapshotted onto PDF certificates so credentials stay immutable over time.',
-      points: [
-        'Institution-branded A4 landscape PDF diplomas',
-        'Embedded QR code linked to public SHA-256 verification',
-        'Zero cross-tenant data leakage across institutional portals',
-      ],
-      visualTitle: 'Institution-Branded Credentials',
-      visualTags: ['Official Seal Snapshot', 'QR Verification Code', 'Public Audit Ledger'],
-      icon: <Award size={22} className="text-[#167D9A] dark:text-cyan-300" />,
-      reverse: false,
-    },
-  ];
-
-  return (
-    <section className="relative bg-[#F0F7FF] dark:bg-slate-900/45 py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 right-0 w-96 h-96 rounded-full bg-cyan-200/35 dark:bg-cyan-500/10 blur-3xl"
-      />
-      <div className="max-w-[1240px] mx-auto relative z-10">
-        <div className="text-center max-w-3xl mx-auto mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-blue-500/15 border border-[#DCE8F8] dark:border-blue-500/30 text-[#174A75] dark:text-sky-300 text-xs font-bold uppercase tracking-[0.1em] mb-3 shadow-xs">
-            <Sparkles size={13} className="text-[#167D9A] dark:text-sky-400" />
-            <span>Learning Journey &amp; Benefits</span>
-          </div>
-          <TextReveal
-            as="h2"
-            delay={0.08}
-            duration={1.0}
-            className="text-2xl sm:text-4xl font-extrabold text-[#102B50] dark:text-white tracking-[-0.025em]"
-          >
-            Built for Academic Rigor and Real-World Outcomes
-          </TextReveal>
-          <TextReveal
-            as="p"
-            delay={0.22}
-            duration={0.95}
-            className="text-[#475569] dark:text-slate-300 text-sm sm:text-base mt-3 leading-relaxed"
-          >
-            From flexible daily coursework to institutional credential governance, every step is engineered for clarity and trust.
-          </TextReveal>
-        </div>
-
-        <div className="space-y-8 sm:space-y-10 overflow-x-clip">
-          {highlights.map((item, idx) => (
-            <DirectionalReveal key={item.title} direction="alternate" index={idx} duration={1.35}>
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center bg-white dark:bg-card rounded-3xl border border-[#DCE8F8] dark:border-border p-6 sm:p-8 shadow-[0_8px_28px_-12px_rgba(16,43,80,0.08)]">
-                {/* Text Content */}
-                <div className={cn('lg:col-span-7 space-y-4', item.reverse && 'lg:order-2')}>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F0F7FF] dark:bg-blue-500/15 border border-[#DCE8F8] dark:border-blue-500/30 text-[11px] font-bold text-[#174A75] dark:text-sky-300 uppercase tracking-wider">
-                    {item.badge}
-                  </span>
-                  <h3 className="text-xl sm:text-2xl font-extrabold text-[#102B50] dark:text-white tracking-tight">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm sm:text-[15px] text-[#475569] dark:text-slate-300 leading-relaxed m-0">
-                    {item.description}
-                  </p>
-                  <ul className="space-y-2 pt-1 list-none p-0 m-0">
-                    {item.points.map((pt) => (
-                      <li key={pt} className="flex items-start gap-2.5 text-xs sm:text-sm font-semibold text-[#102B50] dark:text-slate-200">
-                        <CheckCircle2 size={16} className="text-[#167D9A] dark:text-sky-400 shrink-0 mt-0.5" />
-                        <span>{pt}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Bright Visual Element Card with Subtle Floating Drift */}
-                <div className={cn('lg:col-span-5', item.reverse && 'lg:order-1')}>
-                  <FloatSlot duration={`${5.2 + (idx % 3) * 0.6}s`} delay={`${idx * 0.3}s`}>
-                    <div className="rounded-2xl bg-gradient-to-br from-[#F5F9FF] via-[#F0F7FF] to-[#E6F4FA] dark:from-slate-800 dark:to-slate-900 border border-[#DCE8F8] dark:border-slate-700 p-5 sm:p-6 card-hover-lift">
-                      <div className="w-12 h-12 rounded-2xl bg-white dark:bg-slate-800 border border-[#DCE8F8] dark:border-slate-600 shadow-xs flex items-center justify-center mb-4">
-                        {item.icon}
-                      </div>
-                      <div className="text-base font-extrabold text-[#102B50] dark:text-white mb-3">
-                        {item.visualTitle}
-                      </div>
-                      <div className="space-y-2">
-                        {item.visualTags.map((tag) => (
-                          <div
-                            key={tag}
-                            className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900/70 border border-[#DCE8F8] dark:border-slate-700 text-xs font-semibold text-[#102B50] dark:text-slate-200"
-                          >
-                            <span>{tag}</span>
-                            <span className="w-2 h-2 rounded-full bg-[#167D9A]" />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </FloatSlot>
-                </div>
-              </div>
-            </DirectionalReveal>
-          ))}
-        </div>
-
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
-          <Button variant="primary" size="md" onClick={onOpenCourses} rightIcon={<ArrowRight size={15} />}>
-            Explore Available Courses
-          </Button>
-          <Button variant="secondary" size="md" onClick={onRegisterInstitution} leftIcon={<Building2 size={15} />}>
-            Register an Institution
-          </Button>
-        </div>
-      </div>
-    </section>
-  );
-};
-
 interface FaqItem {
   id: string;
   question: string;
@@ -596,45 +436,27 @@ interface FaqItem {
 const HOMEPAGE_FAQS: FaqItem[] = [
   {
     id: 'faq-platform',
-    question: 'What is EduSphere and how does its multi-tenant architecture work?',
+    question: 'How does EduSphere isolate data across institutions?',
     answer:
-      'EduSphere is an enterprise academic platform supporting high schools, TVET institutes, colleges, universities, and independent learners. Each verified institution operates inside an isolated tenant portal with its own subdomain or slug, custom branding, signatory seal, user roles, and course catalog.',
-  },
-  {
-    id: 'faq-enrollment',
-    question: 'How do students enroll in free or paid courses?',
-    answer:
-      'Students can browse the verified course directory, inspect course syllabi and module counts, and enroll directly on free syllabi or complete checkout on paid institutional programs. Enrolled courses immediately appear in My Courses and the Learner Dashboard.',
-  },
-  {
-    id: 'faq-progression',
-    question: 'How are learning activities and chapter quizzes tracked?',
-    answer:
-      'As learners watch lectures or read study briefs in the Lesson Player, progress updates track completedLessonIds and overall completion percentages. Instructors can mark chapter quizzes as Practice, Graded, or Mandatory to ensure readiness before advancing.',
+      'Every accredited campus receives an isolated tenant portal with its own custom branding, domains, user roles, and course catalog.',
   },
   {
     id: 'faq-exams',
-    question: 'How do examinations, proctoring checks, and manual grading work?',
+    question: 'How do assessments and chapter quizzes work?',
     answer:
-      'Examinations support Multiple Choice, True/False, and written Essay questions with configurable time limits, attempt caps, and passing thresholds. Objective questions auto-grade while essay answers route to the Instructor Grading Drawer before final results are released.',
+      'Courses support practice and mandatory chapter quizzes alongside timed proctored exams using multiple choice, short answer, and essay questions.',
   },
   {
     id: 'faq-certificates',
-    question: 'How are completion certificates issued and publicly verified?',
+    question: 'How are earned certificates verified?',
     answer:
-      'When a learner satisfies course completion rules and passes a certificate-eligible Final Examination, EduSphere issues a unique certificate bearing a SHA-256 verification hash, QR code, and an immutable snapshot of the issuing institution’s logo, stamp seal, and signatory.',
-  },
-  {
-    id: 'faq-instructors',
-    question: 'What authoring tools are included for instructors?',
-    answer:
-      'Instructors can build structured courses in the 4-step Teacher Course Studio, attach videos or reading resources, draft questions with Gemini AI assistance, or bulk-import exam banks using standardized Excel (.xlsx), CSV, Aiken text, or JSON files.',
+      'Graduates receive institution-branded A4 PDF diplomas stamped with QR codes and SHA-256 verification hashes redeemable publicly without login.',
   },
   {
     id: 'faq-institutions',
-    question: 'How can a school, college, or university register an official portal?',
+    question: 'How does an institution apply for onboarding?',
     answer:
-      'Administrators submit an institutional dossier with domain preferences, contact details, and accreditation documents through the Institution Registration page. Once approved by a Platform Administrator, full tenant customization and role management unlock immediately.',
+      'Institutional administrators submit an accreditation dossier with contact details and licensing records for platform review and immediate portal setup.',
   },
 ];
 
@@ -655,120 +477,58 @@ export const HomepageFaqAndCta: React.FC<{
 
   return (
     <>
-      {/* Section 8: Public Credential Trust & Instant Verification (#F5F9FF soft blue-gray) */}
-      <section className="bg-[#F5F9FF] dark:bg-slate-900/50 py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
-          <div className="max-w-[1240px] mx-auto">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-6 space-y-4">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-blue-500/15 border border-[#DCE8F8] dark:border-blue-500/30 text-[#174A75] dark:text-sky-300 text-xs font-bold uppercase tracking-wider shadow-xs">
-                  <QrCode size={14} className="text-[#167D9A] dark:text-sky-400" />
-                  <span>Public Verification &amp; Academic Trust</span>
-                </div>
-                <TextReveal
-                  as="h2"
-                  delay={0.08}
-                  duration={1.0}
-                  className="text-2xl sm:text-3xl font-extrabold text-[#102B50] dark:text-white tracking-tight"
-                >
-                  Authenticate Earned Certificates Anytime Without Sign-In
-                </TextReveal>
-                <TextReveal
-                  as="p"
-                  delay={0.2}
-                  duration={0.95}
-                  className="text-sm sm:text-base text-[#475569] dark:text-slate-300 leading-relaxed"
-                >
-                  Employers, university registrars, and licensing boards can verify any EduSphere credential code or scan the embedded QR code to confirm issuer seal, student name, and validity status.
-                </TextReveal>
-
-                <form
-                  onSubmit={handleVerifySubmit}
-                  className="flex flex-col sm:flex-row gap-2.5 pt-2 max-w-xl"
-                >
-                  <div className="relative flex-1 flex items-center bg-white dark:bg-card rounded-xl border border-[#DCE8F8] dark:border-border focus-within:border-[#167D9A] focus-within:ring-4 focus-within:ring-cyan-500/10 shadow-xs">
-                    <Search size={16} className="ml-3.5 text-[#475569] dark:text-slate-400 shrink-0" />
-                    <input
-                      type="text"
-                      value={verifyCode}
-                      onChange={(e) => setVerifyCode(e.target.value)}
-                      placeholder="Enter certificate number (e.g., EDU-2026-...)"
-                      aria-label="Certificate verification code"
-                      className="w-full h-11 px-3 bg-transparent text-sm text-[#102B50] dark:text-foreground placeholder:text-slate-400 outline-none"
-                    />
-                  </div>
-                  <Button type="submit" variant="primary" size="lg" className="h-11 px-5 rounded-xl shrink-0">
-                    Verify Certificate
-                  </Button>
-                </form>
+      {/* Section 8: Public Credential Trust & FAQ Split (#FFFFFF pure white) */}
+      <section className="bg-white dark:bg-background py-14 sm:py-18 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
+        <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          {/* Instant Credential Lookup */}
+          <div className="lg:col-span-5 rounded-3xl bg-[#F5F9FF] dark:bg-card border border-[#DCE8F8] dark:border-border p-6 sm:p-8 shadow-xs space-y-4">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.12em] text-[#167D9A] dark:text-sky-400">
+              <QrCode size={14} />
+              <span>Credential Verification</span>
+            </span>
+            <TextReveal
+              as="h2"
+              delay={0.08}
+              duration={1.0}
+              className="text-xl sm:text-2xl font-extrabold text-[#102B50] dark:text-white tracking-tight"
+            >
+              Verify Any Diploma Without Sign-In
+            </TextReveal>
+            <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-300 leading-relaxed m-0">
+              Look up a certificate code to confirm the issuing institution seal, student record, and SHA-256 validity.
+            </p>
+            <form onSubmit={handleVerifySubmit} className="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <div className="relative flex-1 flex items-center bg-white dark:bg-slate-900 rounded-xl border border-[#DCE8F8] dark:border-border focus-within:border-[#167D9A] focus-within:ring-4 focus-within:ring-cyan-500/10 shadow-xs">
+                <Search size={16} className="ml-3.5 text-[#475569] dark:text-slate-400 shrink-0" />
+                <input
+                  type="text"
+                  value={verifyCode}
+                  onChange={(e) => setVerifyCode(e.target.value)}
+                  placeholder="Certificate code (e.g. EDU-2026-...)"
+                  aria-label="Certificate verification code"
+                  className="w-full h-11 px-3 bg-transparent text-sm text-[#102B50] dark:text-foreground placeholder:text-slate-400 outline-none"
+                />
               </div>
-
-              <div className="lg:col-span-6">
-                <StaggerReveal className="grid grid-cols-1 sm:grid-cols-2 gap-4" staggerDelay={0.14}>
-                  {[
-                    {
-                      title: 'Immutable Brand Snapshot',
-                      detail: 'Logo, stamp seal, and signatory captured at issuance protect historical diploma accuracy.',
-                      icon: <Award size={18} className="text-[#167D9A] dark:text-sky-400" />,
-                    },
-                    {
-                      title: 'Strict Role Access Control',
-                      detail: 'Enforced boundaries for Platform Admin, Institution Admin, Instructor, and Student roles.',
-                      icon: <Lock size={18} className="text-[#174A75] dark:text-sky-300" />,
-                    },
-                    {
-                      title: 'Session & CSRF Safeguards',
-                      detail: 'HttpOnly cookie or bearer auth paired with CSRF validation across mutating endpoints.',
-                      icon: <ShieldCheck size={18} className="text-emerald-600 dark:text-emerald-400" />,
-                    },
-                    {
-                      title: 'Audit Trail Visibility',
-                      detail: 'Institutional status changes, admissions decisions, and grade releases logged reliably.',
-                      icon: <BarChart3 size={18} className="text-[#174A75] dark:text-sky-300" />,
-                    },
-                  ].map((card, idx) => (
-                    <StaggerItem key={card.title} index={idx}>
-                      <div className="h-full rounded-2xl bg-white dark:bg-card border border-[#DCE8F8] dark:border-border p-5 shadow-xs card-hover-lift">
-                        <div className="w-9 h-9 rounded-xl bg-[#F0F7FF] dark:bg-slate-800 border border-[#DCE8F8] dark:border-slate-700 flex items-center justify-center mb-3">
-                          {card.icon}
-                        </div>
-                        <div className="text-sm font-extrabold text-[#102B50] dark:text-white mb-1">
-                          {card.title}
-                        </div>
-                        <p className="text-xs text-[#475569] dark:text-slate-400 leading-relaxed m-0">
-                          {card.detail}
-                        </p>
-                      </div>
-                    </StaggerItem>
-                  ))}
-                </StaggerReveal>
-              </div>
-            </div>
+              <Button type="submit" variant="primary" size="lg" className="h-11 px-5 rounded-xl shrink-0">
+                Verify
+              </Button>
+            </form>
           </div>
-        </section>
 
-      {/* Section 9: Frequently Asked Questions (#FFFFFF pure white) */}
-      <section className="bg-white dark:bg-background py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
-          <div className="max-w-[920px] mx-auto">
-            <div className="text-center mb-10">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F0F7FF] dark:bg-blue-500/15 border border-[#DCE8F8] dark:border-blue-500/30 text-[#174A75] dark:text-sky-300 text-xs font-bold uppercase tracking-[0.1em] mb-3">
-                <BookOpen size={14} className="text-[#167D9A] dark:text-sky-400" />
-                <span>Platform Questions</span>
-              </div>
+          {/* Concise FAQ Accordion */}
+          <div className="lg:col-span-7">
+            <div className="mb-5">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.12em] text-[#167D9A] dark:text-sky-400">
+                <BookOpen size={14} />
+                <span>Common Questions</span>
+              </span>
               <TextReveal
                 as="h2"
                 delay={0.08}
                 duration={1.0}
-                className="text-2xl sm:text-4xl font-extrabold text-[#102B50] dark:text-white tracking-tight"
+                className="text-xl sm:text-2xl font-extrabold text-[#102B50] dark:text-white tracking-tight mt-1"
               >
                 Frequently Asked Questions
-              </TextReveal>
-              <TextReveal
-                as="p"
-                delay={0.2}
-                duration={0.95}
-                className="text-sm sm:text-base text-[#475569] dark:text-slate-300 mt-2.5"
-              >
-                Answers grounded in EduSphere’s live enrollment, examination, certificate, and institutional onboarding workflows.
               </TextReveal>
             </div>
 
@@ -787,9 +547,9 @@ export const HomepageFaqAndCta: React.FC<{
                       aria-expanded={isOpen}
                       aria-controls={panelId}
                       onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
-                      className="w-full px-5 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-orange-50/50 dark:hover:bg-slate-800/70 transition-colors duration-200 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
+                      className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-orange-50/50 dark:hover:bg-slate-800/70 transition-colors duration-200 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
                     >
-                      <span className="text-sm sm:text-base font-bold text-[#102B50] dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-300 transition-colors">
+                      <span className="text-sm font-bold text-[#102B50] dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-300 transition-colors">
                         {faq.question}
                       </span>
                       <ChevronDown
@@ -813,7 +573,7 @@ export const HomepageFaqAndCta: React.FC<{
                           transition={{ duration: shouldReduceMotion ? 0 : 0.28, ease: EASE }}
                           className="overflow-hidden"
                         >
-                          <div className="px-5 sm:px-6 pb-5 pt-0 text-xs sm:text-sm text-[#475569] dark:text-slate-300 leading-relaxed">
+                          <div className="px-5 pb-4 pt-0 text-xs sm:text-sm text-[#475569] dark:text-slate-300 leading-relaxed">
                             {faq.answer}
                           </div>
                         </motion.div>
@@ -825,43 +585,26 @@ export const HomepageFaqAndCta: React.FC<{
               </div>
             </ScrollReveal>
           </div>
-        </section>
+        </div>
+      </section>
 
-      {/* Section 10: Final Call to Action (Bright Light-Blue Canvas transitioning cleanly into Dark Footer) */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#F5F9FF] to-[#E6F4FA] dark:from-slate-900/70 dark:to-slate-900 py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -left-24 top-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-sky-300/25 dark:bg-sky-500/10 blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-24 bottom-0 w-96 h-96 rounded-full bg-cyan-300/25 dark:bg-cyan-500/10 blur-3xl"
-          />
-
+      {/* Section 9: Focused Final Call to Action (Bright Light-Blue Canvas transitioning cleanly into Dark Footer) */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#F5F9FF] to-[#E6F4FA] dark:from-slate-900/70 dark:to-slate-900 py-14 sm:py-16 px-4 sm:px-6 lg:px-8">
           <div className="max-w-[1240px] mx-auto relative z-10">
             <ScrollReveal duration={1.1}>
-              <div className="rounded-3xl bg-white dark:bg-card border border-[#DCE8F8] dark:border-border p-8 sm:p-12 shadow-[0_18px_50px_-24px_rgba(16,43,80,0.16)] flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-              <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F0F7FF] dark:bg-blue-500/15 border border-[#DCE8F8] dark:border-blue-500/30 text-[#174A75] dark:text-sky-300 text-xs font-bold uppercase tracking-wider mb-3">
-                  <GraduationCap size={14} className="text-[#167D9A] dark:text-sky-400" />
-                  <span>Ready to Begin</span>
-                </div>
+              <div className="rounded-3xl bg-white dark:bg-card border border-[#DCE8F8] dark:border-border p-7 sm:p-10 shadow-[0_18px_50px_-24px_rgba(16,43,80,0.16)] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="max-w-xl">
                 <TextReveal
                   as="h2"
                   delay={0.08}
                   duration={1.0}
-                  className="text-2xl sm:text-4xl font-extrabold text-[#102B50] dark:text-white tracking-tight"
+                  className="text-2xl sm:text-3xl font-extrabold text-[#102B50] dark:text-white tracking-tight"
                 >
-                  Start Learning, Teaching, or Leading an Accredited Portal Today
+                  Ready to Join or Launch a Campus Portal?
                 </TextReveal>
-                <TextReveal
-                  as="p"
-                  delay={0.22}
-                  duration={0.95}
-                  className="text-[#475569] dark:text-slate-300 text-sm sm:text-base mt-3 leading-relaxed"
-                >
-                  Explore verified courses immediately, create an account as a student or instructor, or submit an institutional registration dossier to launch a dedicated campus portal.
-                </TextReveal>
+                <p className="text-[#475569] dark:text-slate-300 text-sm sm:text-base mt-2 leading-relaxed m-0">
+                  Start learning from accredited courses today or submit an institutional registration dossier.
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3 shrink-0">

@@ -19,10 +19,8 @@ import {
   BookOpen,
   Sparkles,
   ArrowRight,
-  Award,
-  Search
+  Award
 } from 'lucide-react';
-import { openCommandPalette } from './CommandPalette';
 import { ThemeToggle } from './ui';
 import { LanguageCode } from '../i18n';
 
@@ -407,22 +405,9 @@ export const Header: React.FC = () => {
             </div>
           </nav>
 
-          {/* Authentication, Theme & Quick Jump Action Zone */}
+          {/* Authentication & Theme Action Zone */}
           <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
             <ThemeToggle variant="icon" />
-            <button
-              type="button"
-              onClick={openCommandPalette}
-              aria-label="Open quick search palette"
-              title="Quick Jump (Ctrl/Cmd + K)"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-orange-50/70 dark:hover:bg-orange-500/15 border border-slate-200/90 dark:border-slate-700 hover:border-orange-500 dark:hover:border-orange-400 text-slate-700 dark:text-slate-200 hover:text-orange-600 dark:hover:text-orange-300 text-xs font-medium shadow-xs transition-all duration-200 cursor-pointer shrink-0"
-            >
-              <Search size={14} className="shrink-0" />
-              <span className="hidden 2xl:inline">Quick Jump</span>
-              <kbd className="hidden lg:inline px-1.5 py-0.5 text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded">
-                ⌘K
-              </kbd>
-            </button>
             {currentUser ? (
               <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
                 <NotificationBell />
@@ -505,14 +490,6 @@ export const Header: React.FC = () => {
         {/* Mobile Action Controls */}
         <div className="flex md:hidden items-center gap-1 sm:gap-1.5 shrink-0">
           <ThemeToggle variant="compact" />
-          <button
-            type="button"
-            onClick={openCommandPalette}
-            aria-label="Open quick search"
-            className="p-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-orange-50/70 dark:hover:bg-orange-500/15 hover:text-orange-600 dark:hover:text-orange-300 transition-colors cursor-pointer inline-flex items-center justify-center"
-          >
-            <Search size={19} />
-          </button>
           {isDashboardPage && (
             <button
               type="button"

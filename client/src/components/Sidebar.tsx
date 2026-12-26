@@ -14,11 +14,9 @@ import {
   ShieldCheck,
   GraduationCap,
   X,
-  ChevronRight,
-  Search
+  ChevronRight
 } from 'lucide-react';
 import { ThemeToggle } from './ui';
-import { openCommandPalette } from './CommandPalette';
 
 export const Sidebar: React.FC = () => {
   const { currentPage, setCurrentPage, currentUser, logoutUser, sidebarOpen, setSidebarOpen, openVerification, activeTenant } = useApp();
@@ -163,23 +161,6 @@ export const Sidebar: React.FC = () => {
 
           {/* Navigation Section */}
           <div className="flex flex-col">
-            <button
-              type="button"
-              onClick={() => handleNav(openCommandPalette)}
-              title="Quick Jump (Ctrl/Cmd + K)"
-              className={cn(
-                'flex items-center w-full px-3 py-2 mb-3 rounded-xl bg-white/[0.05] hover:bg-orange-500/15 border border-white/15 hover:border-orange-400/50 text-xs text-slate-200 hover:text-orange-300 transition-colors duration-200 cursor-pointer',
-                collapsed ? 'md:justify-center justify-between' : 'justify-between'
-              )}
-            >
-              <span className="inline-flex items-center gap-2 font-medium">
-                <Search size={13} className="text-slate-400 shrink-0" />
-                <span className={cn(collapsed && 'md:hidden')}>Quick Jump</span>
-              </span>
-              <kbd className={cn('px-1.5 py-0.5 rounded bg-slate-900 border border-white/10 font-mono text-[10px] text-slate-400', collapsed && 'md:hidden')}>
-                ⌘K
-              </kbd>
-            </button>
             <div className={cn(sectionLabelClass, collapsed && 'md:hidden')}>Main Workspace</div>
 
             {isSuperAdmin ? (

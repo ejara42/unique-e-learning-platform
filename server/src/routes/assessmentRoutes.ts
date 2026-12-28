@@ -118,60 +118,6 @@ async function hasLearnerPassedAssessment(assessmentId: string, learnerId: strin
   return false;
 }
 
-async function evaluateCertificateEligibility(
-  submission: ISubmission,
-  assessment: IAssessment,
-  course: ICourse | null
-): Promise<{ eligible: boolean; reason?: string }> {
-  if (assessment.type !== 'FINAL_EXAM') {
-    return { eligible: false, reason: 'Only FINAL_EXAM assessments can issue course completion certificates.' };
-  }
-  if (assessment.quizMode === 'PRACTICE' || assessment.issueCertificate === false) {
-    return { eligible: false, reason: 'Assessment is not eligible for certificate issuance.' };
-  }
-  if (assessment.status && assessment.status !== 'PUBLISHED') {
-    return { eligible: false, reason: 'Assessment must be published before certificates can be issued.' };
-  }
-  if (submission.status === 'NEEDS_MANUAL_REVIEW' || !submission.passed) {
-    return { eligible: false, reason: 'Final examination must be completely graded and passed.' };
-  }
-  if (!course) {
-    return { eligible: false, reason: 'Associated course could not be resolved.' };
-  }
-
-  const requiredPassingPct = Math.max(
-    Number(assessment.passingScorePct || 0),
-    Number(course.completionCriteria?.minimumPassingGradePct || 0)
-  );
-  if (Number(submission.percentageScore || 0) < requiredPassingPct) {
-    return { eligible: false, reason: `Final score below required threshold (${requiredPassingPct}%).` };
-  }
-
-  // Verify valid enrollment belonging to the right course and institution
-  const directEnrollment = await repo.getEnrollment(course.id, submission.learnerId).catch(() => null);
-  const enrollment =
-    directEnrollment ||
-    (await repo.getEnrollmentsByLearner(submission.learnerId).catch(() => [])).find(
-      (e) => e.courseId === course.id
-    ) ||
-    null;
-
-  if (!enrollment || !['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(enrollment.status)) {
-    return { eligible: false, reason: 'Learner does not hold an active enrollment in this course.' };
-  }
-
-  if (course.tenantId) {
-    if (enrollment.tenantId && enrollment.tenantId !== course.tenantId) {
-      return { eligible: false, reason: 'Enrollment institution does not match course institution.' };
-    }
-    if (assessment.tenantId && assessment.tenantId !== course.tenantId) {
-      return { eligible: false, reason: 'Assessment institution does not match course institution.' };
-    }
-    if (submission.tenantId && submission.tenantId !== course.tenantId) {
-      return { eligible: false, reason: 'Submission institution does not match course institution.' };
-    }
-  }
-
 async function evaluateFinalExamPrerequisites(
   course: ICourse,
   enrollment: { completedLessonIds?: string[] },

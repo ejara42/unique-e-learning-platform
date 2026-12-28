@@ -198,7 +198,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
     setCurrentPage,
   ]);
 
-  if (!currentUser || steps.length === 0 || dismissed) {
+  if (!currentUser || !role || steps.length === 0 || dismissed) {
     return null;
   }
 

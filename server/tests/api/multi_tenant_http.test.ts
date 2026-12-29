@@ -45,13 +45,13 @@ async function runMultiTenantHttpSuite() {
   if (wasOffline) {
     connectionState.isConnected = true;
     const testUsers = new Map<string, any>();
-    testUsers.set('user-student-alpha', { id: 'user-student-alpha', tokenVersion: 0 });
-    testUsers.set('user-student-beta', { id: 'user-student-beta', tokenVersion: 0 });
-    testUsers.set('user-admin-alpha', { id: 'user-admin-alpha', tokenVersion: 0, institutionId: 'tenant-alpha-college' });
-    testUsers.set('user-admin-beta', { id: 'user-admin-beta', tokenVersion: 0, institutionId: 'tenant-beta-institute' });
-    testUsers.set('instructor-alpha', { id: 'instructor-alpha', tokenVersion: 0, institutionId: 'tenant-alpha-college' });
-    testUsers.set('instructor-beta', { id: 'instructor-beta', tokenVersion: 0, institutionId: 'tenant-beta-institute' });
-    testUsers.set('user-platform-root', { id: 'user-platform-root', tokenVersion: 0 });
+    testUsers.set('user-student-alpha', { id: 'user-student-alpha', tokenVersion: 0, globalRole: 'STANDARD_USER', activeRole: 'STUDENT', authorizedRoles: ['STUDENT'], accountStatus: 'ACTIVE', institutionId: 'tenant-alpha-college' });
+    testUsers.set('user-student-beta', { id: 'user-student-beta', tokenVersion: 0, globalRole: 'STANDARD_USER', activeRole: 'STUDENT', authorizedRoles: ['STUDENT'], accountStatus: 'ACTIVE', institutionId: 'tenant-beta-institute' });
+    testUsers.set('user-admin-alpha', { id: 'user-admin-alpha', tokenVersion: 0, globalRole: 'STANDARD_USER', activeRole: 'INSTITUTION_ADMIN', authorizedRoles: ['INSTITUTION_ADMIN'], accountStatus: 'ACTIVE', institutionId: 'tenant-alpha-college' });
+    testUsers.set('user-admin-beta', { id: 'user-admin-beta', tokenVersion: 0, globalRole: 'STANDARD_USER', activeRole: 'INSTITUTION_ADMIN', authorizedRoles: ['INSTITUTION_ADMIN'], accountStatus: 'ACTIVE', institutionId: 'tenant-beta-institute' });
+    testUsers.set('instructor-alpha', { id: 'instructor-alpha', tokenVersion: 0, globalRole: 'STANDARD_USER', activeRole: 'INSTRUCTOR', authorizedRoles: ['INSTRUCTOR'], accountStatus: 'ACTIVE', institutionId: 'tenant-alpha-college' });
+    testUsers.set('instructor-beta', { id: 'instructor-beta', tokenVersion: 0, globalRole: 'STANDARD_USER', activeRole: 'INSTRUCTOR', authorizedRoles: ['INSTRUCTOR'], accountStatus: 'ACTIVE', institutionId: 'tenant-beta-institute' });
+    testUsers.set('user-platform-root', { id: 'user-platform-root', tokenVersion: 0, globalRole: 'PLATFORM_SUPERADMIN', activeRole: 'PLATFORM_ADMIN', authorizedRoles: ['PLATFORM_ADMIN', 'ADMIN'], accountStatus: 'ACTIVE', institutionId: null });
 
     (UserModel as any).findOne = (query: any) => {
       const u = testUsers.get(query.id) || null;
@@ -291,7 +291,7 @@ async function runMultiTenantHttpSuite() {
     assert([400, 403].includes(res.status), `Privilege escalation to INSTITUTION_ADMIN must be rejected with 400 or 403, got ${res.status}`);
   });
 
-  await test('Registration: Student, independent learner, and instructor roles remain distinct and removed Guardian role is rejected', async () => {
+  await test('Registration: Public registrations always create LEARNER and reject privileged or INSTRUCTOR self-registration', async () => {
     const originalGetUserByEmail = repo.getUserByEmail;
     const originalCreateUser = repo.createUser;
     const createdUsers: Array<{ activeRole: string; authorizedRoles?: string[] }> = [];
@@ -302,37 +302,31 @@ async function runMultiTenantHttpSuite() {
     };
 
     try {
-      for (const role of ['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR'] as const) {
+      const learnerRes = await request(app)
+        .post('/api/auth/register')
+        .send({
+          fullName: 'Marketplace Learner Test',
+          email: `learner-${Date.now()}@example.edu`,
+          password: 'ComplexPassword#2026!',
+          role: 'LEARNER',
+        });
+
+      assert.strictEqual(learnerRes.status, 201, `LEARNER registration must succeed: ${JSON.stringify(learnerRes.body)}`);
+      assert.strictEqual(learnerRes.body.user.activeRole, 'LEARNER');
+      assert.deepStrictEqual(learnerRes.body.user.authorizedRoles, ['LEARNER']);
+      assert.strictEqual(createdUsers[0].activeRole, 'LEARNER');
+
+      for (const disallowedRole of ['INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'GUARDIAN']) {
         const res = await request(app)
           .post('/api/auth/register')
           .send({
-            fullName: `${role.replace('_', ' ')} Test`,
-            email: `${role.toLowerCase()}-${Date.now()}@example.edu`,
+            fullName: 'Disallowed Role Test',
+            email: `disallowed-${disallowedRole.toLowerCase()}-${Date.now()}@example.edu`,
             password: 'ComplexPassword#2026!',
-            role,
+            role: disallowedRole,
           });
-
-        assert.strictEqual(res.status, 201, `${role} registration must succeed: ${JSON.stringify(res.body)}`);
-        assert.strictEqual(res.body.user.activeRole, role);
-        assert.deepStrictEqual(res.body.user.authorizedRoles, [role]);
+        assert([400, 403].includes(res.status), `${disallowedRole} registration must be rejected with 400 or 403, got ${res.status}`);
       }
-
-      assert.deepStrictEqual(createdUsers.map(user => user.activeRole), [
-        'STUDENT',
-        'INDEPENDENT_LEARNER',
-        'INSTRUCTOR',
-      ]);
-
-      // Verify GUARDIAN role is rejected since Parent/Guardian module was removed
-      const guardianAttempt = await request(app)
-        .post('/api/auth/register')
-        .send({
-          fullName: 'Removed Guardian Role',
-          email: `guardian-removed-${Date.now()}@example.edu`,
-          password: 'ComplexPassword#2026!',
-          role: 'GUARDIAN',
-        });
-      assert.strictEqual(guardianAttempt.status, 400, `Removed GUARDIAN role must be rejected with 400, got ${guardianAttempt.status}`);
 
       // Verify /api/guardian endpoints are unmounted
       const guardianEndpoint = await request(app).get('/api/guardian/wards');
@@ -406,55 +400,36 @@ async function runMultiTenantHttpSuite() {
     assert.strictEqual(res.status, 401, `Unauthenticated submission lookup must return HTTP 401, got ${res.status}`);
   });
 
-  // 14. Tenant Registration Type Boundaries (Reject K12_SCHOOL, Allow HIGH_SCHOOL)
-  await test('Tenant Registration: Rejects removed K12_SCHOOL type and accepts HIGH_SCHOOL', async () => {
-    const k12Res = await request(app)
+  // 14. Decommissioned Tenant Registration Route Returns 404
+  await test('Tenant Registration: Decommissioned /api/tenants/register returns 404', async () => {
+    const res = await request(app)
       .post('/api/tenants/register')
       .send({
-        institutionName: 'Legacy Primary School',
-        institutionType: 'K12_SCHOOL',
-        contactEmail: 'legacy@primary.edu',
+        institutionName: 'Entoto Science High School',
+        institutionType: 'HIGH_SCHOOL',
+        contactEmail: 'dean@entotohs.edu.et',
       });
-    assert.strictEqual(k12Res.status, 400, `K12_SCHOOL must be rejected with HTTP 400, got ${k12Res.status}`);
-
-    const originalCreateTenant = repo.createTenant;
-    const originalCreateAuditLog = repo.createAuditLog;
-    repo.createTenant = async tenant => tenant;
-    repo.createAuditLog = async log => log;
-    try {
-      const hsRes = await request(app)
-        .post('/api/tenants/register')
-        .send({
-          institutionName: 'Entoto Science High School',
-          institutionType: 'HIGH_SCHOOL',
-          contactEmail: 'dean@entotohs.edu.et',
-        });
-      assert.strictEqual(hsRes.status, 201, `HIGH_SCHOOL must be accepted with HTTP 201, got ${hsRes.status}`);
-      assert.strictEqual(hsRes.body.tenant.type, 'HIGH_SCHOOL');
-    } finally {
-      repo.createTenant = originalCreateTenant;
-      repo.createAuditLog = originalCreateAuditLog;
-    }
+    assert.strictEqual(res.status, 404, `Decommissioned /api/tenants/register must return 404, got ${res.status}`);
   });
 
-  // 15. Principal Leadership Route Protection
-  await test('Principal Routes: Enforces authentication (401) and admin/principal authority (403 for students)', async () => {
+  // 15. Decommissioned Principal Routes Return 404
+  await test('Principal Routes: Decommissioned /api/principal/* endpoints return 404', async () => {
     const anonRes = await request(app).get('/api/principal/overview');
-    assert.strictEqual(anonRes.status, 401, `Expected 401 for unauthenticated principal overview, got ${anonRes.status}`);
+    assert.strictEqual(anonRes.status, 404, `Expected 404 for decommissioned principal overview, got ${anonRes.status}`);
 
-    const studentRes = await request(app)
+    const adminRes = await request(app)
       .get('/api/principal/overview')
-      .set('Authorization', `Bearer ${tokenStudentA}`);
-    assert.strictEqual(studentRes.status, 403, `Expected 403 for student accessing principal overview, got ${studentRes.status}`);
+      .set('Authorization', `Bearer ${tokenAdminA}`);
+    assert.strictEqual(adminRes.status, 404, `Expected 404 for decommissioned principal overview, got ${adminRes.status}`);
   });
 
-  // 16. Cross-Tenant Principal Curriculum Gate & Removed Parent Audience Enforcement
-  await test('Principal Tenant Isolation & Schema Hardening: Cross-tenant curriculum review blocked (403) and PARENTS/Primary rejected (400)', async () => {
+  // 16. Decommissioned Principal Curriculum/Announcements Return 404 & Primary Course Level Rejected (400)
+  await test('Course Scope Hardening: Decommissioned principal endpoints return 404 and Primary course level rejected (400)', async () => {
     const crossTenantApproval = await request(app)
       .patch('/api/principal/curriculum/restricted-course/approval')
       .set('Authorization', `Bearer ${tokenAdminB}`)
       .send({ action: 'APPROVE', remarks: 'Cross-tenant hijack attempt' });
-    assert.strictEqual(crossTenantApproval.status, 403, `Cross-tenant principal approval must return 403, got ${crossTenantApproval.status}`);
+    assert.strictEqual(crossTenantApproval.status, 404, `Decommissioned principal approval must return 404, got ${crossTenantApproval.status}`);
     assert.ok(crossTenantApproval.headers['x-request-id'], 'X-Request-Id trace header must be set on API responses');
 
     const parentBroadcast = await request(app)
@@ -465,7 +440,7 @@ async function runMultiTenantHttpSuite() {
         content: 'Attempt to target removed parent role',
         targetAudience: 'PARENTS',
       });
-    assert.strictEqual(parentBroadcast.status, 400, `PARENTS audience must be rejected with HTTP 400, got ${parentBroadcast.status}`);
+    assert.strictEqual(parentBroadcast.status, 404, `Decommissioned principal announcements must return 404, got ${parentBroadcast.status}`);
 
     const primaryCourseAttempt = await request(app)
       .post('/api/courses')
@@ -516,16 +491,13 @@ async function runMultiTenantHttpSuite() {
 
     try {
       const resolveRes = await request(app).get('/api/tenants/resolve?slug=aau');
-      assert.strictEqual(resolveRes.status, 200, `Expected 200 on /api/tenants/resolve, got ${resolveRes.status}`);
-      assert.strictEqual(resolveRes.body.tenant?.name, 'Addis Ababa University');
-      assert.strictEqual(resolveRes.body.tenant?.branding?.primaryColor, '#1E3A8A');
-      assert.strictEqual(resolveRes.body.tenant?.branding?.signatoryName, 'Prof. Bekele Tadesse');
+      assert.strictEqual(resolveRes.status, 404, `Expected 404 on decommissioned /api/tenants/resolve, got ${resolveRes.status}`);
 
       const crossTenantPatch = await request(app)
         .patch('/api/tenants/tenant-alpha-college/customization')
         .set('Authorization', `Bearer ${tokenAdminB}`)
         .send({ branding: { primaryColor: '#DC2626' } });
-      assert.strictEqual(crossTenantPatch.status, 403, `Cross-tenant customization must return 403, got ${crossTenantPatch.status}`);
+      assert.strictEqual(crossTenantPatch.status, 404, `Decommissioned tenant customization must return 404, got ${crossTenantPatch.status}`);
     } finally {
       repo.getTenantById = originalGetTenantById;
     }
@@ -861,10 +833,17 @@ async function runMultiTenantHttpSuite() {
         .send({ decision: 'APPROVE' });
       assert.strictEqual(studentReview.status, 403);
 
+      // Former INSTITUTION_ADMIN cannot approve/reject reviews (403 -> requireAdmin enforced)
+      const legacyAdminReview = await request(app)
+        .post(`/api/assessments/${draftId}/review`)
+        .set('Authorization', `Bearer ${tokenAdminA}`)
+        .send({ decision: 'APPROVE' });
+      assert.strictEqual(legacyAdminReview.status, 403);
+
       // Admin rejects with reason -> REJECTED -> Instructor revises & resubmits -> Admin approves -> Locked
       const rejectRes = await request(app)
         .post(`/api/assessments/${draftId}/review`)
-        .set('Authorization', `Bearer ${tokenAdminA}`)
+        .set('Authorization', `Bearer ${tokenPlatformSuperAdmin}`)
         .send({ decision: 'REJECT', reason: 'Add explanation detail before publishing.' });
       assert.strictEqual(rejectRes.status, 200);
       assert.strictEqual(rejectRes.body.assessment.status, 'REJECTED');
@@ -878,7 +857,7 @@ async function runMultiTenantHttpSuite() {
 
       const approveRes = await request(app)
         .post(`/api/assessments/${draftId}/review`)
-        .set('Authorization', `Bearer ${tokenAdminA}`)
+        .set('Authorization', `Bearer ${tokenPlatformSuperAdmin}`)
         .send({ decision: 'APPROVE' });
       assert.strictEqual(approveRes.status, 200);
       assert.strictEqual(approveRes.body.assessment.status, 'APPROVED');
@@ -1776,22 +1755,20 @@ async function runMultiTenantHttpSuite() {
       const ovRes = await request(app)
         .get('/api/principal/overview')
         .set('Authorization', `Bearer ${tokenAdminA}`);
-      assert.strictEqual(ovRes.status, 200);
-      assert.strictEqual(ovRes.body.overview?.tenantId, 'tenant-alpha-college');
-      assert.strictEqual(ovRes.body.overview?.institutionName, 'Alpha College of Computing');
+      assert.strictEqual(ovRes.status, 404);
 
-      // Institution Admin cannot query another tenant's enrollments
-      const crossEnrRes = await request(app)
-        .get('/api/admin/enrollments?institutionId=tenant-beta-institute')
+      // Legacy INSTITUTION_ADMIN cannot access Marketplace /api/admin/enrollments
+      const legacyAdminRes = await request(app)
+        .get('/api/admin/enrollments')
         .set('Authorization', `Bearer ${tokenAdminA}`);
-      assert.strictEqual(crossEnrRes.status, 403);
+      assert.strictEqual(legacyAdminRes.status, 403);
 
-      // Platform Super Admin filters enrollments across specific tenant cleanly
+      // Platform Admin queries unified marketplace enrollments cleanly
       const superEnrRes = await request(app)
-        .get('/api/admin/enrollments?institutionId=tenant-beta-institute')
+        .get('/api/admin/enrollments')
         .set('Authorization', `Bearer ${tokenPlatformSuperAdmin}`);
       assert.strictEqual(superEnrRes.status, 200);
-      assert.deepStrictEqual(lastEnrollmentFilter, { tenantId: 'tenant-beta-institute' });
+      assert.deepStrictEqual(lastEnrollmentFilter, {});
     } finally {
       repo.getTenantById = origGetTenantById;
       (UserModel as any).countDocuments = origUserCount;
@@ -1957,7 +1934,7 @@ async function runMultiTenantHttpSuite() {
     assert.strictEqual(unknownApiRes.body.error, 'NOT_FOUND');
   });
 
-  await test('Managed Storage Upload & Retrieval: Persists authenticated image/document uploads and unauthenticated VERIFICATION_DOC without R2', async () => {
+  await test('Managed Storage Upload & Retrieval: Rejects unauthenticated VERIFICATION_DOC and enforces private ACLs', async () => {
     const { FileAssetModel } = await import('../../src/models');
     const { storageService } = await import('../../src/services/storageService');
     const origCreate = (FileAssetModel as any).create;
@@ -1993,6 +1970,7 @@ async function runMultiTenantHttpSuite() {
         });
       assert.strictEqual(unauthCourseMaterial.status, 401);
 
+      // Phase 6: Unauthenticated VERIFICATION_DOC gap is closed (401)
       const unauthVerificationDoc = await request(app)
         .post('/api/storage/upload?category=VERIFICATION_DOC')
         .field('category', 'VERIFICATION_DOC')
@@ -2001,9 +1979,25 @@ async function runMultiTenantHttpSuite() {
           filename: 'license.pdf',
           contentType: 'application/pdf',
         });
-      assert.strictEqual(unauthVerificationDoc.status, 201, JSON.stringify(unauthVerificationDoc.body));
-      assert.ok(unauthVerificationDoc.body.assetId);
-      assert.ok(String(unauthVerificationDoc.body.fileUrl).startsWith('/api/storage/files/'));
+      assert.strictEqual(unauthVerificationDoc.status, 401);
+
+      // Authenticated learner uploads INSTRUCTOR_VERIFICATION_DOC (always private isPublic=false)
+      const authVerificationDoc = await request(app)
+        .post('/api/storage/upload?category=INSTRUCTOR_VERIFICATION_DOC')
+        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .field('category', 'INSTRUCTOR_VERIFICATION_DOC')
+        .field('isPublic', 'true')
+        .attach('file', Buffer.from('%PDF-1.4\n%license', 'utf8'), {
+          filename: 'license.pdf',
+          contentType: 'application/pdf',
+        });
+      assert.strictEqual(authVerificationDoc.status, 201, JSON.stringify(authVerificationDoc.body));
+      assert.strictEqual(authVerificationDoc.body.asset?.isPublic, false);
+
+      const peerReadVerification = await request(app)
+        .get(authVerificationDoc.body.fileUrl)
+        .set('Authorization', `Bearer ${tokenStudentB}`);
+      assert.strictEqual(peerReadVerification.status, 403);
 
       const pngBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
       const authImageUpload = await request(app)
@@ -2222,14 +2216,13 @@ async function runMultiTenantHttpSuite() {
           institutionType: 'UNIVERSITY',
           contactEmail: 'intl@academy.edu',
         });
-      assert.strictEqual(symbolNameReg.status, 201, `Expected 201 for non-ASCII tenant name, got ${symbolNameReg.status}`);
-      assert.ok(symbolNameReg.body.tenant.slug.startsWith('tenant-'), 'Empty normalized slug must use tenant- prefix');
+      assert.strictEqual(symbolNameReg.status, 404, `Decommissioned /api/tenants/register must return 404, got ${symbolNameReg.status}`);
 
       const conflictRes = await request(app)
         .patch('/api/tenants/tenant-alpha-college/customization')
         .set('Authorization', `Bearer ${tokenAdminA}`)
         .send({ domains: ['beta.edusphere.io'] });
-      assert.strictEqual(conflictRes.status, 409, `Duplicate domain claim must return 409 Conflict, got ${conflictRes.status}`);
+      assert.strictEqual(conflictRes.status, 404, `Decommissioned tenant customization must return 404, got ${conflictRes.status}`);
     } finally {
       repo.getTenantById = origGetTenant;
       repo.createTenant = origCreateTenant;
@@ -2304,19 +2297,23 @@ async function runMultiTenantHttpSuite() {
     });
 
     try {
-      const usersRes = await request(app)
+      const legacyAdminRes = await request(app)
         .get('/api/admin/users?role=INSTRUCTOR&search=hanna')
         .set('Authorization', `Bearer ${tokenAdminA}`);
+      assert.strictEqual(legacyAdminRes.status, 403);
+
+      const usersRes = await request(app)
+        .get('/api/admin/users?role=INSTRUCTOR&search=hanna')
+        .set('Authorization', `Bearer ${tokenPlatformSuperAdmin}`);
       assert.strictEqual(usersRes.status, 200);
       assert.strictEqual(usersRes.body.users.length, 1);
       assert.strictEqual(usersRes.body.users[0].id, 'u-1');
 
       const enrollmentsRes = await request(app)
         .get('/api/admin/enrollments?courseId=course-101&status=ACTIVE')
-        .set('Authorization', `Bearer ${tokenAdminA}`);
+        .set('Authorization', `Bearer ${tokenPlatformSuperAdmin}`);
       assert.strictEqual(enrollmentsRes.status, 200);
       assert.deepStrictEqual(capturedEnrollmentFilter, {
-        tenantId: 'tenant-alpha-college',
         courseId: 'course-101',
         status: 'ACTIVE',
       });
@@ -2676,7 +2673,7 @@ async function runMultiTenantHttpSuite() {
     try {
       const res = await request(app)
         .get('/api/admin/enrollments?page=2&limit=5')
-        .set('Authorization', `Bearer ${tokenAdminA}`);
+        .set('Authorization', `Bearer ${tokenPlatformSuperAdmin}`);
       assert.strictEqual(res.status, 200);
       assert.strictEqual(capturedSkip, 5);
       assert.strictEqual(capturedLimit, 5);
@@ -2764,7 +2761,7 @@ async function runMultiTenantHttpSuite() {
     }
   });
 
-  await test('Public Startup Endpoints: /api/auth/session returns 200 for guests/users and /api/tenants/resolve short-circuits shared Pages/Render hosts', async () => {
+  await test('Public Startup Endpoints: /api/auth/session returns 200 and decommissioned /api/tenants/resolve returns 404', async () => {
     const anonSessionRes = await request(app).get('/api/auth/session');
     assert.strictEqual(anonSessionRes.status, 200);
     assert.strictEqual(anonSessionRes.body.authenticated, false);
@@ -2798,9 +2795,7 @@ async function runMultiTenantHttpSuite() {
     const pagesResolveRes = await request(app).get(
       '/api/tenants/resolve?host=unique-e-learning-platform.pages.dev'
     );
-    assert.strictEqual(pagesResolveRes.status, 200);
-    assert.strictEqual(pagesResolveRes.body.tenant, null);
-    assert.strictEqual(pagesResolveRes.body.resolvedBy, 'none');
+    assert.strictEqual(pagesResolveRes.status, 404);
   });
 
   await test('Storage MIME Normalization: Accepts image/jpg, .jfif, and browser generic .xlsx uploads', async () => {
@@ -2908,12 +2903,16 @@ async function runMultiTenantHttpSuite() {
   });
 
   await test('Tenant Policy Enforcement: Honors enabledFeatures toggles for SCORM, Live Classes, PDF Certificates, and AI', async () => {
-    const { CertificateModel } = await import('../../src/models');
+    const { CertificateModel, ScormSessionModel } = await import('../../src/models');
     const origGetTenant = repo.getTenantById;
     const origGetCourseById = repo.getCourseById;
     const origGetEnrollments = repo.getEnrollmentsByLearner;
     const origGetLive = repo.getLiveSessionById;
     const origGetCertByCode = repo.getCertificateByCode;
+    const origScormFindOne = (ScormSessionModel as any).findOne;
+    const origScormCreate = (ScormSessionModel as any).create;
+    (ScormSessionModel as any).findOne = async () => null;
+    (ScormSessionModel as any).create = async (doc: any) => doc;
 
     repo.getTenantById = async (id: string) =>
       id === 'tenant-alpha-college'
@@ -2986,26 +2985,30 @@ async function runMultiTenantHttpSuite() {
     });
 
     try {
-      const scormBlocked = await request(app)
+      // Phase 8: Legacy tenant enabledFeatures flags no longer gate SCORM, Live Classes, or PDF Certificates
+      const scormAllowed = await request(app)
         .post('/api/interoperability/scorm/initialize')
         .set('Authorization', `Bearer ${tokenStudentA}`)
         .send({ courseId: 'course-policy-alpha' });
-      assert.strictEqual(scormBlocked.status, 403);
+      assert.strictEqual(scormAllowed.status, 200);
 
-      const liveBlocked = await request(app)
+      const liveAllowed = await request(app)
         .post('/api/live-sessions/live-pol-1/token')
         .set('Authorization', `Bearer ${tokenStudentA}`)
         .send({});
-      assert.strictEqual(liveBlocked.status, 403);
+      assert.strictEqual(liveAllowed.status, 200);
 
-      const pdfBlocked = await request(app).get('/api/certificates/EDU-2026-POL1-0001/pdf');
-      assert.strictEqual(pdfBlocked.status, 403);
+      // Phase 6: PDF certificate downloads are no longer gated by legacy tenant enabledFeatures
+      const pdfAllowed = await request(app).get('/api/certificates/EDU-2026-POL1-0001/pdf');
+      assert.strictEqual(pdfAllowed.status, 200);
     } finally {
       repo.getTenantById = origGetTenant;
       repo.getCourseById = origGetCourseById;
       repo.getEnrollmentsByLearner = origGetEnrollments;
       repo.getLiveSessionById = origGetLive;
       repo.getCertificateByCode = origGetCertByCode;
+      (ScormSessionModel as any).findOne = origScormFindOne;
+      (ScormSessionModel as any).create = origScormCreate;
       void CertificateModel;
     }
   });
@@ -3242,15 +3245,12 @@ async function runMultiTenantHttpSuite() {
       assert.strictEqual(failedFinal.body.passed, false);
       assert.strictEqual(failedFinal.body.certificate, undefined);
 
-      // 4. Mismatched institution enrollment MUST NOT issue certificate
-      currentEnrollment.tenantId = 'tenant-beta-institute';
-      const mismatchFinal = await request(app)
+      // 4. Course author MUST NOT take or receive self-certification on own course
+      const selfAttemptRes = await request(app)
         .post('/api/assessments/final-exam-1/submit')
-        .set('Authorization', `Bearer ${tokenStudentA}`)
+        .set('Authorization', `Bearer ${tokenInstructorA}`)
         .send({ answers: [{ questionId: 'qf1', selectedOption: 0 }] });
-      assert.strictEqual(mismatchFinal.status, 200);
-      assert.strictEqual(mismatchFinal.body.certificate, undefined);
-      currentEnrollment.tenantId = 'tenant-alpha-college';
+      assert.strictEqual(selfAttemptRes.status, 403);
 
       // 5. Pending manual essay grading MUST NOT issue certificate until graded
       const essaySub = await request(app)
@@ -3283,7 +3283,7 @@ async function runMultiTenantHttpSuite() {
       assert.strictEqual(gradeRes.status, 200);
       assert.ok(gradeRes.body.certificate?.certificateNumber, 'Finalizing passing manual grade must issue certificate');
       assert.strictEqual(gradeRes.body.certificate.brandingSnapshot?.institutionName, 'Alpha University');
-      assert.strictEqual(gradeRes.body.certificate.brandingSnapshot?.signatoryName, 'Dr. Dawit Mekonnen');
+      assert.strictEqual(gradeRes.body.certificate.brandingSnapshot?.signatoryName, 'Prof. Alpha');
       assert.strictEqual(certCreations, 1);
 
       // 6. Repeated FINAL_EXAM submission must remain idempotent (no duplicate cert)
@@ -3322,6 +3322,7 @@ async function runMultiTenantHttpSuite() {
     const origGetCert = repo.getCertificateByCode;
     const origRevokeCert = repo.revokeCertificate;
     const origGetTenant = repo.getTenantById;
+    const origCreateAuditLog = repo.createAuditLog;
     const origGetAsset = storageService.getManagedAssetContent.bind(storageService);
 
     // Minimal valid 1x1 PNG buffer
@@ -3386,6 +3387,7 @@ async function runMultiTenantHttpSuite() {
     let alphaLiveSignatory = 'Dr. Dawit Mekonnen';
 
     repo.getCertificateByCode = async (code: string) => certs.get(code) || null;
+    repo.createAuditLog = async () => undefined;
     repo.revokeCertificate = async (idOrCode: string, reason: string) => {
       for (const c of certs.values()) {
         if (c.id === idOrCode || c.certificateNumber === idOrCode) {
@@ -3466,10 +3468,17 @@ async function runMultiTenantHttpSuite() {
         });
       assert.strictEqual(betaPdfRes.status, 200);
 
-      // Revoke Alpha certificate and verify REVOKED status across verify + PDF endpoints
-      const revokeRes = await request(app)
+      // Former INSTITUTION_ADMIN cannot revoke certificates (requireAdmin enforced)
+      const legacyRevokeRes = await request(app)
         .patch('/api/certificates/EDU-2026-ALPH-1001/revoke')
         .set('Authorization', `Bearer ${tokenAdminA}`)
+        .send({ reason: 'Unauthorized tenant admin attempt' });
+      assert.strictEqual(legacyRevokeRes.status, 403);
+
+      // Authoritative Platform ADMIN revokes Alpha certificate cleanly and verifies REVOKED state
+      const revokeRes = await request(app)
+        .patch('/api/certificates/EDU-2026-ALPH-1001/revoke')
+        .set('Authorization', `Bearer ${tokenPlatformSuperAdmin}`)
         .send({ reason: 'Exam misconduct confirmed' });
       assert.strictEqual(revokeRes.status, 200);
 
@@ -3492,6 +3501,7 @@ async function runMultiTenantHttpSuite() {
       repo.getCertificateByCode = origGetCert;
       repo.revokeCertificate = origRevokeCert;
       repo.getTenantById = origGetTenant;
+      repo.createAuditLog = origCreateAuditLog;
       (storageService as any).getManagedAssetContent = origGetAsset;
     }
   });

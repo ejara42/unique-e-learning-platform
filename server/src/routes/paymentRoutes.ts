@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { paymentService } from '../services/paymentService';
+import { ethiopianPspAdapter, getPaymentRailCapabilities } from '../services/paymentGatewayAdapter';
 import { requireAuth, AuthRequest } from '../middleware/auth';
 import { config } from '../config';
 import { eventBus } from '../events/eventBus';
@@ -45,6 +46,23 @@ function isSafeRedirectUrl(value: string | undefined, fallback: string): string 
   }
 }
 
+// GET /api/payments/capabilities - Payment & payout rail capability advertisement
+router.get('/capabilities', (_req: Request, res: Response) => {
+  res.json(getPaymentRailCapabilities());
+});
+
+// POST /api/payments/ethiopia/checkout - Explicit unimplemented Ethiopian PSP adapter (fails closed with 501)
+router.post('/ethiopia/checkout', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    await ethiopianPspAdapter.createPaymentSession();
+  } catch (err: any) {
+    res.status(err?.statusCode || 501).json({
+      error: err?.code || 'PAYMENT_RAIL_UNIMPLEMENTED',
+      message: err?.message || 'Ethiopian domestic PSP payments are not implemented yet.',
+    });
+  }
+});
+
 // POST /api/payments/create-checkout-session
 router.post('/create-checkout-session', requireAuth, validateBody(paymentCheckoutSchema), async (req: AuthRequest, res: Response) => {
   try {
@@ -76,6 +94,13 @@ router.post('/create-checkout-session', requireAuth, validateBody(paymentCheckou
       session,
     });
   } catch (err: any) {
+    if (typeof err?.statusCode === 'number') {
+      res.status(err.statusCode).json({
+        error: err.code || 'CHECKOUT_REJECTED',
+        message: err.message,
+      });
+      return;
+    }
     res.status(500).json({ message: 'Payment session creation failed', error: err.message });
   }
 });
@@ -97,14 +122,13 @@ router.post('/webhook', async (req: Request, res: Response) => {
 
   let event: any;
   try {
-    // Official Stripe SDK signature verification
     event = paymentService.constructWebhookEvent(rawBody, sig);
   } catch (err: any) {
     res.status(400).json({ message: `Webhook signature verification failed: ${err.message}` });
     return;
   }
 
-  // Atomic Idempotency Gate: Prevent double-enrollment or duplicate payout execution
+  // Atomic Idempotency Gate
   const decision = await paymentService.beginEventProcessing(event);
   if (!decision.shouldProcess) {
     if (decision.status === 'ALREADY_COMPLETED') {
@@ -115,7 +139,6 @@ router.post('/webhook', async (req: Request, res: Response) => {
       });
       return;
     }
-    // Concurrent delivery in-flight
     res.status(429).json({
       received: false,
       message: 'Concurrent event delivery in flight. Retry later.',
@@ -123,14 +146,12 @@ router.post('/webhook', async (req: Request, res: Response) => {
     return;
   }
 
-  // Handle Event
   try {
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object;
       const enrollment = await paymentService.handleCheckoutCompleted(session);
       await paymentService.markEventCompleted(event.id);
 
-      // Async event dispatch to decoupled event bus
       eventBus.publish('COURSE_ENROLLED', enrollment.id, {
         enrollmentId: enrollment.id,
         courseId: enrollment.courseId,
@@ -143,6 +164,20 @@ router.post('/webhook', async (req: Request, res: Response) => {
         message: 'Payment verified and enrollment granted',
         enrollment,
       });
+      return;
+    }
+
+    if (event.type === 'charge.refunded') {
+      await paymentService.handleChargeRefunded(event.data.object);
+      await paymentService.markEventCompleted(event.id);
+      res.status(200).json({ received: true, message: 'Refund synchronized' });
+      return;
+    }
+
+    if (event.type === 'charge.dispute.created') {
+      await paymentService.handleDisputeCreated(event.data.object);
+      await paymentService.markEventCompleted(event.id);
+      res.status(200).json({ received: true, message: 'Dispute hold recorded' });
       return;
     }
 

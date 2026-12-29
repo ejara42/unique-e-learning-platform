@@ -5,7 +5,6 @@ import {
   Compass,
   UserCheck,
   BookOpen,
-  Palette,
   ShieldCheck,
   Sparkles,
   X,
@@ -30,25 +29,19 @@ interface OnboardingGuideProps {
   enrolledCount?: number;
   completedCount?: number;
   authoredCourseCount?: number;
-  brandConfigured?: boolean;
-  institutionCount?: number;
   onOpenProfileSettings?: () => void;
   onJumpToCatalog?: () => void;
   onJumpToCreateCourse?: () => void;
-  onJumpToBranding?: () => void;
 }
 
 export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
   enrolledCount = 0,
   authoredCourseCount = 0,
-  brandConfigured = false,
-  institutionCount = 0,
   onOpenProfileSettings,
   onJumpToCatalog,
   onJumpToCreateCourse,
-  onJumpToBranding,
 }) => {
-  const { currentUser, setCurrentPage, activeTenant } = useApp();
+  const { currentUser, setCurrentPage } = useApp();
   const storageKey = currentUser?.id ? `edusphere_onboarding_dismissed_${currentUser.id}` : 'edusphere_onboarding_dismissed';
 
   const [dismissed, setDismissed] = useState<boolean>(() => {
@@ -66,7 +59,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
   const steps: OnboardingStep[] = useMemo(() => {
     if (!currentUser || !role) return [];
 
-    if (role === 'STUDENT' || role === 'INDEPENDENT_LEARNER') {
+    if (role === 'LEARNER' || role === 'STUDENT' || role === 'INDEPENDENT_LEARNER') {
       return [
         {
           id: 'learner-profile',
@@ -81,11 +74,11 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
         },
         {
           id: 'learner-catalog',
-          title: 'Enroll in an Accredited Course',
+          title: 'Enroll in Your First Course',
           description:
             enrolledCount > 0
-              ? `You are enrolled in ${enrolledCount} curriculum program${enrolledCount === 1 ? '' : 's'}.`
-              : 'Explore courses available to your portal and enroll to begin structured lessons.',
+              ? `You are enrolled in ${enrolledCount} marketplace course${enrolledCount === 1 ? '' : 's'}.`
+              : 'Explore courses in the catalog and enroll to begin structured lessons.',
           completed: enrolledCount > 0,
           actionLabel: enrolledCount > 0 ? 'My Courses' : 'Explore Courses',
           onAction: () => (enrolledCount > 0 ? setCurrentPage('my-courses') : (onJumpToCatalog ? onJumpToCatalog() : setCurrentPage('landing'))),
@@ -131,50 +124,24 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
       ];
     }
 
-    if (role === 'INSTITUTION_ADMIN') {
-      return [
-        {
-          id: 'inst-profile',
-          title: 'Verify Administrator Profile',
-          description: 'Keep your institutional leadership contact and security credentials current.',
-          completed: hasName && hasBio,
-          actionLabel: hasBio ? 'Account Settings' : 'Update Profile',
-          onAction: () => onOpenProfileSettings?.(),
-          icon: <UserCheck size={15} />,
-        },
-        {
-          id: 'inst-branding',
-          title: 'Configure Portal Branding & Seal',
-          description:
-            brandConfigured || Boolean(activeTenant?.branding?.logoUrl)
-              ? 'Official institutional colors, logo, and signatory metadata are configured.'
-              : 'Upload your institution logo, colors, and official certificate seal.',
-          completed: brandConfigured || Boolean(activeTenant?.branding?.logoUrl),
-          actionLabel: 'Customize Portal',
-          onAction: () => onJumpToBranding?.(),
-          icon: <Palette size={15} />,
-        },
-      ];
-    }
-
-    if (role === 'PLATFORM_ADMIN') {
+    if (role === 'PLATFORM_ADMIN' || role === 'ADMIN') {
       return [
         {
           id: 'platform-security',
-          title: 'Maintain Superadmin Security',
-          description: 'Confirm your administrator profile and rotate credentials regularly.',
+          title: 'Maintain Marketplace Admin Security',
+          description: 'Confirm your administrator profile and keep moderation & treasury credentials current.',
           completed: hasName && hasBio,
           actionLabel: 'Security Settings',
           onAction: () => onOpenProfileSettings?.(),
           icon: <ShieldCheck size={15} />,
         },
         {
-          id: 'platform-tenants',
-          title: 'Govern Accredited Institutions',
-          description: `${institutionCount} registered tenant institution${institutionCount === 1 ? '' : 's'} managed across the platform.`,
-          completed: institutionCount > 0,
-          actionLabel: 'Onboard Tenant',
-          onAction: () => setCurrentPage('institution-register'),
+          id: 'platform-moderation',
+          title: 'Review Marketplace Operations',
+          description: 'Oversee course quality approvals, instructor applications, financial payouts, and support tickets.',
+          completed: true,
+          actionLabel: 'Open Console',
+          onAction: () => setCurrentPage('admin-dashboard'),
           icon: <Compass size={15} />,
         },
       ];
@@ -188,13 +155,9 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
     hasName,
     enrolledCount,
     authoredCourseCount,
-    brandConfigured,
-    institutionCount,
-    activeTenant,
     onOpenProfileSettings,
     onJumpToCatalog,
     onJumpToCreateCourse,
-    onJumpToBranding,
     setCurrentPage,
   ]);
 

@@ -229,7 +229,7 @@ export const LiveClassroomPage: React.FC = () => {
 
   /* User Identity */
   const role = currentUser?.activeRole || 'STUDENT';
-  const isInstructor = role === 'INSTRUCTOR' || role === 'PLATFORM_ADMIN' || role === 'INSTITUTION_ADMIN';
+  const isInstructor = role === 'INSTRUCTOR' || role === 'ADMIN' || role === 'PLATFORM_ADMIN';
   const hostName = liveSession?.instructorName || '';
   const currentUserId = currentUser?.id || 'self-user';
 

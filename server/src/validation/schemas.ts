@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  MARKETPLACE_COURSE_VISIBILITIES,
+  isValidIso4217Currency,
+  getCurrencyMinorUnit,
+} from '../types';
 
 /**
  * Enterprise Schema Definitions for EduSphere (Zod)
@@ -53,10 +58,22 @@ export const courseIdParamsSchema = z.object({
 }).strict();
 
 export const courseCatalogQuerySchema = z.object({
-  category: z.string().trim().min(1).max(60).optional(),
+  category: z.string().trim().min(1).max(80).optional(),
   search: z.string().trim().max(120).optional(),
+  q: z.string().trim().max(120).optional(),
   level: z.string().trim().max(60).optional(),
-}).strict();
+  instructorId: z.string().trim().min(1).max(128).optional(),
+  minPrice: z.coerce.number().finite().min(0).max(100000).optional(),
+  maxPrice: z.coerce.number().finite().min(0).max(100000).optional(),
+  minRating: z.coerce.number().finite().min(0).max(5).optional(),
+  sort: z.enum(['popular', 'rating', 'price_asc', 'price_desc', 'newest']).optional(),
+  page: z.coerce.number().int().positive().max(100000).optional(),
+  limit: z.coerce.number().int().positive().max(100).optional(),
+}).strict().refine(value =>
+  value.minPrice === undefined ||
+  value.maxPrice === undefined ||
+  value.minPrice <= value.maxPrice,
+  { message: 'minPrice must not exceed maxPrice' });
 
 export const liveSessionQuerySchema = z.object({
   courseId: z.string().trim().min(1).max(128).optional(),
@@ -72,11 +89,13 @@ export const adminAdmissionsQuerySchema = z.object({
 }).strict();
 export const searchCoursesQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
-  category: z.string().trim().max(60).optional(),
+  category: z.string().trim().max(80).optional(),
   level: z.string().trim().max(60).optional(),
+  instructorId: z.string().trim().min(1).max(128).optional(),
   minPrice: z.coerce.number().finite().min(0).max(100000).optional(),
   maxPrice: z.coerce.number().finite().min(0).max(100000).optional(),
   minRating: z.coerce.number().finite().min(0).max(5).optional(),
+  sort: z.enum(['relevance', 'popular', 'rating', 'price_asc', 'price_desc', 'newest']).optional(),
   page: z.coerce.number().int().positive().max(100000).optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
 }).strict().refine(value =>
@@ -121,7 +140,18 @@ export const storageUploadSchema = z.object({
   fileName: z.string().trim().min(1).max(255).refine(name => !/[\\/]/.test(name), 'File name must not contain path separators'),
   fileType: z.string().trim().min(3).max(100),
   fileSize: z.number().int().positive().max(1024 * 1024 * 1024),
-  category: z.enum(['COURSE_MATERIAL', 'IMAGE', 'VIDEO_SOURCE', 'TRANSCODED_HLS', 'VERIFICATION_DOC']),
+  category: z.enum([
+    'COURSE_THUMBNAIL',
+    'IMAGE',
+    'VIDEO_SOURCE',
+    'TRANSCODED_HLS',
+    'COURSE_MATERIAL',
+    'INSTRUCTOR_VERIFICATION_DOC',
+    'VERIFICATION_DOC',
+    'BANK_VERIFICATION_DOC',
+    'LEGACY_CERTIFICATE_ASSET',
+  ]),
+  courseId: z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),
   isPublic: z.boolean().optional(),
 }).strict();
 
@@ -166,17 +196,40 @@ export const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'Name must be at least 2 characters in length').max(100).regex(/^[\p{L}\s'-]+$/u, 'Full name must contain only letters and cannot include numbers or symbols'),
   email: z.string().trim().email('A valid email address is required').max(255).toLowerCase(),
   password: strongPassword,
-  role: z.enum(['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR'], {
-    message: 'Valid registration roles are STUDENT, INDEPENDENT_LEARNER, or INSTRUCTOR',
-  }),
-  institutionName: z.string().trim().max(150).optional(),
+  role: z.enum(['LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER'], {
+    message: 'New public registrations must register as LEARNER. Instructors apply separately after signup.',
+  }).optional(),
 }).strict();
 
 export const switchRoleSchema = z.object({
-  newRole: z.enum(['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER'], {
+  newRole: z.enum(['ADMIN', 'INSTRUCTOR', 'LEARNER', 'PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'STUDENT', 'INDEPENDENT_LEARNER'], {
     message: 'Invalid role specified',
   }),
 }).strict();
+
+export const instructorApplySchema = z.object({
+  headline: sanitizedString(5, 160),
+  bio: sanitizedString(20, 2000),
+  expertiseCategories: z.array(sanitizedString(2, 60)).min(1, 'Select at least one expertise area').max(10),
+  portfolioUrl: z.string().trim().max(2048).refine(
+    (v) => !v || /^https?:\/\//i.test(v),
+    'Portfolio URL must start with http:// or https://'
+  ).optional().or(z.literal('')),
+  motivation: z.string().trim().max(1500).transform(sanitizeHtmlString).optional(),
+  verificationAssetIds: z.array(z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/)).max(10).optional(),
+}).strict();
+
+export const instructorApplicationsQuerySchema = z.object({
+  status: z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional(),
+}).strict();
+
+export const instructorApplicationReviewSchema = z.object({
+  decision: z.enum(['APPROVE', 'REJECT']),
+  remarks: z.string().trim().max(1000).transform(sanitizeHtmlString).optional(),
+}).strict().refine(
+  (val) => val.decision !== 'REJECT' || (Boolean(val.remarks) && val.remarks!.trim().length >= 5),
+  { message: 'Please provide rejection remarks (at least 5 characters) explaining why the application was declined.' }
+);
 
 export const forgotPasswordSchema = z.object({
   email: z.string().trim().email('A valid email address is required').max(255).toLowerCase(),
@@ -209,21 +262,54 @@ export const updateProfileSchema = z.object({
 const DISALLOWED_PRIMARY_LEVEL_PATTERN =
   /\b(primary|elementary|k-?12|kindergarten|pre-?school)\b|grades?\s*[1-8](?:\s*[-–]\s*[1-8])?(?![0-9])/i;
 
-export const createCourseSchema = z.object({
+const coursePricingFields = {
+  price: z.number().finite().min(0, 'Price must be non-negative').max(100000).optional(),
+  priceMinor: z
+    .number()
+    .int('priceMinor must be an integer')
+    .min(0, 'priceMinor must be non-negative')
+    .max(100000000, 'priceMinor exceeds allowed maximum')
+    .optional(),
+  currency: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]{3}$/, 'currency must be a valid uppercase 3-letter ISO 4217 code')
+    .refine(isValidIso4217Currency, 'currency must be a supported ISO 4217 currency code')
+    .optional(),
+  currencyMinorUnit: z
+    .number()
+    .int('currencyMinorUnit must be an integer')
+    .min(0, 'currencyMinorUnit must be at least 0')
+    .max(4, 'currencyMinorUnit must not exceed 4')
+    .optional(),
+};
+
+const courseBaseFields = {
   title: sanitizedString(3, 120).refine(
     (val) => !DISALLOWED_PRIMARY_LEVEL_PATTERN.test(val),
     'Course title must target secondary school (Grades 9-12), vocational, college, university, or independent study'
   ),
+  subtitle: z.string().trim().max(240).transform(sanitizeHtmlString).optional(),
   description: z.string().trim().max(5000).transform(sanitizeHtmlString).optional(),
   category: sanitizedString(2, 60).refine(
     (val) => !DISALLOWED_PRIMARY_LEVEL_PATTERN.test(val),
     'Course category must target secondary school, vocational, college, university, or independent study'
   ),
+  categorySlug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'categorySlug must be lowercase alphanumeric hyphenated slug')
+    .max(80)
+    .optional(),
   level: z.string().trim().max(60).refine(
     (val) => !DISALLOWED_PRIMARY_LEVEL_PATTERN.test(val),
     'Course level must be Secondary High School (Grades 9-12) or higher'
   ).optional(),
-  price: z.number().finite().min(0, 'Price must be non-negative').max(100000).optional(),
+  language: z.string().trim().min(2).max(20).optional(),
+  requirements: z.array(sanitizedString(2, 300)).max(30).optional(),
+  targetAudience: z.array(sanitizedString(2, 300)).max(30).optional(),
+  ...coursePricingFields,
   thumbnailUrl: z
     .string()
     .trim()
@@ -231,8 +317,7 @@ export const createCourseSchema = z.object({
     .refine((v) => !v || v.startsWith('/') || /^https?:\/\//i.test(v), 'Thumbnail must be a valid URL or path')
     .optional()
     .or(z.literal('')),
-  visibility: z.enum(['PUBLIC', 'INSTITUTION_RESTRICTED']).optional(),
-  approvalStatus: z.enum(['DRAFT', 'UNDER_PRINCIPAL_REVIEW', 'APPROVED', 'REJECTED']).optional(),
+  visibility: z.enum(MARKETPLACE_COURSE_VISIBILITIES).optional(),
   modules: z.array(z.object({
     id: z.string().trim().min(1).max(128),
     title: sanitizedString(2, 150),
@@ -266,10 +351,80 @@ export const createCourseSchema = z.object({
     minimumPassingGradePct: z.number().finite().min(0).max(100).optional(),
     requiredQuizId: z.string().trim().min(1).max(128).optional(),
   }).strict().optional(),
-  isPublished: z.boolean().optional(),
-}).strict();
+};
 
-export const updateCourseSchema = createCourseSchema.partial().strict();
+function validateCoursePricingRefinement(
+  data: {
+    price?: number;
+    priceMinor?: number;
+    currency?: string;
+    currencyMinorUnit?: number;
+  },
+  ctx: z.RefinementCtx,
+  requireCurrencyWhenMinorUnitSet: boolean
+): void {
+  const effectiveCurrency = data.currency ?? 'USD';
+  let expectedMinorUnit: number;
+  try {
+    expectedMinorUnit = getCurrencyMinorUnit(effectiveCurrency);
+  } catch {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['currency'],
+      message: `Unsupported currency: ${String(effectiveCurrency)}`,
+    });
+    return;
+  }
+
+  if (data.currencyMinorUnit !== undefined) {
+    if (requireCurrencyWhenMinorUnitSet && !data.currency) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['currency'],
+        message: 'currency must be supplied alongside currencyMinorUnit on partial updates',
+      });
+      return;
+    }
+    if (data.currencyMinorUnit !== expectedMinorUnit) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['currencyMinorUnit'],
+        message: `currencyMinorUnit must equal ${expectedMinorUnit} for ${effectiveCurrency}`,
+      });
+    }
+  }
+
+  if (data.price !== undefined) {
+    const factor = 10 ** expectedMinorUnit;
+    const scaled = data.price * factor;
+    if (Math.abs(scaled - Math.round(scaled)) > 1e-6) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['price'],
+        message: `Price must not exceed ${expectedMinorUnit} decimal places for ${effectiveCurrency}`,
+      });
+      return;
+    }
+    if (data.priceMinor !== undefined && Math.round(scaled) !== data.priceMinor) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['priceMinor'],
+        message: `priceMinor (${data.priceMinor}) conflicts with transitional price (${data.price}) for ${effectiveCurrency}`,
+      });
+    }
+  }
+}
+
+export const createCourseSchema = z
+  .object(courseBaseFields)
+  .strict()
+  .superRefine((data, ctx) => validateCoursePricingRefinement(data, ctx, false));
+
+export const updateCourseSchema = z
+  .object(courseBaseFields)
+  .partial()
+  .strict()
+  .superRefine((data, ctx) => validateCoursePricingRefinement(data, ctx, true));
 
 export const courseReviewSchema = z.object({
   rating: z.number()
@@ -413,8 +568,17 @@ export const adminCreateUserSchema = z.object({
   fullName: sanitizedString(2, 100),
   email: z.string().trim().email().max(255).toLowerCase(),
   password: strongPassword.optional(),
-  role: z.enum(['INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT']),
-  institutionId: z.string().trim().min(1).max(128).optional(),
+  role: z.enum(['LEARNER', 'INSTRUCTOR', 'STUDENT']),
+}).strict();
+
+export const adminUserStatusUpdateSchema = z.object({
+  accountStatus: z.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']),
+  remarks: z.string().trim().max(500).transform(sanitizeHtmlString).optional(),
+}).strict();
+
+export const adminSupportTicketUpdateSchema = z.object({
+  status: z.enum(['OPEN', 'IN_REVIEW', 'RESOLVED']),
+  remarks: z.string().trim().max(1000).transform(sanitizeHtmlString).optional(),
 }).strict();
 
 export const adminManualEnrollmentSchema = z.object({
@@ -429,6 +593,37 @@ export const adminManualEnrollmentSchema = z.object({
 export const adminEnrollmentStatusSchema = z.object({
   status: z.enum(['PENDING_APPROVAL', 'ENROLLED', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'EXPIRED', 'REJECTED']),
 }).strict();
+
+export const adminCoursesQuerySchema = z.object({
+  approvalStatus: z.enum([
+    'DRAFT',
+    'PENDING_REVIEW',
+    'PUBLISHED',
+    'REJECTED',
+    'SUSPENDED',
+    'UNDER_PRINCIPAL_REVIEW',
+    'APPROVED',
+  ]).optional(),
+  visibility: z.enum(['PUBLIC', 'UNLISTED', 'INSTITUTION_RESTRICTED']).optional(),
+  category: z.string().trim().max(80).optional(),
+  search: z.string().trim().max(120).optional(),
+  quarantined: z.enum(['true', 'false']).optional(),
+  page: z.coerce.number().int().min(1).max(1000).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+}).strict();
+
+export const courseModerationSchema = z.object({
+  status: z.enum(['PUBLISHED', 'REJECTED', 'SUSPENDED']),
+  remarks: z.string().trim().max(1500).transform(sanitizeHtmlString).optional(),
+}).strict().superRefine((data, ctx) => {
+  if ((data.status === 'REJECTED' || data.status === 'SUSPENDED') && (!data.remarks || data.remarks.trim().length < 5)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['remarks'],
+      message: 'Moderation remarks (at least 5 characters) are required when rejecting or suspending a course.',
+    });
+  }
+});
 
 export const assessmentSubmissionSchema = z.object({
   answers: z.array(z.object({
@@ -556,6 +751,102 @@ export const googleImportCourseSchema = z.object({
   level: z.string().trim().max(60).default('University Undergraduate'),
   issueCertificate: z.boolean().default(true),
   passingScorePct: z.number().int().min(40).max(100).default(75),
+}).strict();
+
+export const instructorAnalyticsQuerySchema = z.object({
+  courseId: z.string().trim().min(1).max(128).optional(),
+}).strict();
+
+export const createLiveSessionSchema = z.object({
+  courseId: z.string().trim().min(1, 'courseId is required').max(128),
+  title: sanitizedString(3, 150),
+  scheduledStartTime: z
+    .string()
+    .trim()
+    .refine((v) => !Number.isNaN(Date.parse(v)), 'Valid scheduledStartTime ISO timestamp is required'),
+  durationMinutes: z.number().int().min(5).max(480).default(60),
+  status: z.enum(['SCHEDULED', 'LIVE']).default('SCHEDULED'),
+}).strict();
+
+export const updateLiveSessionSchema = z.object({
+  title: sanitizedString(3, 150).optional(),
+  scheduledStartTime: z
+    .string()
+    .trim()
+    .refine((v) => !Number.isNaN(Date.parse(v)), 'Valid scheduledStartTime ISO timestamp is required')
+    .optional(),
+  durationMinutes: z.number().int().min(5).max(480).optional(),
+  status: z.enum(['SCHEDULED', 'LIVE', 'CONCLUDED']).optional(),
+}).strict().refine(
+  (val) => Object.keys(val).length > 0,
+  { message: 'At least one live session field must be updated' }
+);
+
+export const refundRequestSchema = z.object({
+  orderId: z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),
+  orderItemId: z.string().trim().min(1, 'orderItemId is required').max(128).regex(/^[A-Za-z0-9_-]+$/),
+  reason: sanitizedString(5, 1000),
+}).strict();
+
+export const adminRemarksSchema = z.object({
+  remarks: z.string().trim().max(1000).transform(sanitizeHtmlString).optional(),
+}).strict();
+
+export const adminRejectReasonSchema = z.object({
+  remarks: sanitizedString(3, 1000),
+}).strict();
+
+export const payoutProfileUpdateSchema = z.object({
+  countryCode: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'countryCode must be a valid ISO 3166-1 alpha-2 country code'),
+  payoutMethod: z.enum(['BANK_TRANSFER_MANUAL', 'STRIPE_CONNECT']).default('BANK_TRANSFER_MANUAL'),
+  accountHolderName: sanitizedString(2, 120),
+  bankName: sanitizedString(2, 120),
+  accountNumberOrIban: z.string().trim().min(4, 'Account number or IBAN must be at least 4 characters').max(64),
+  routingOrSwift: z.string().trim().max(32).optional(),
+  kycDocumentAssetIds: z.array(z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/)).max(5).optional(),
+}).strict();
+
+export const instructorPayoutRequestSchema = z.object({
+  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, 'Valid 3-letter ISO 4217 currency code required').default('USD'),
+  amountMinor: z.number().int('amountMinor must be an integer').positive('amountMinor must be greater than zero').max(100_000_000),
+  method: z.enum(['BANK_TRANSFER_MANUAL', 'STRIPE_CONNECT']).default('BANK_TRANSFER_MANUAL'),
+}).strict();
+
+export const adminPayoutSettleSchema = z.object({
+  settlementReference: sanitizedString(3, 160),
+  providerTransferId: z.string().trim().max(160).optional(),
+  remarks: z.string().trim().max(1000).transform(sanitizeHtmlString).optional(),
+}).strict();
+
+export const adminPayoutFailSchema = z.object({
+  reason: sanitizedString(3, 1000),
+}).strict();
+
+export const adminInstructorKycSchema = z.object({
+  kycStatus: z.enum(['VERIFIED', 'REJECTED']),
+  remarks: z.string().trim().max(1000).transform(sanitizeHtmlString).optional(),
+}).strict();
+
+export const adminFinancialListQuerySchema = z.object({
+  status: z.string().trim().max(40).optional(),
+  currency: z.string().trim().toUpperCase().max(3).optional(),
+  instructorId: z.string().trim().max(128).optional(),
+  page: z.coerce.number().int().min(1).max(1000).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+}).strict();
+
+export const adminUsersQuerySchema = z.object({
+  role: z.string().trim().toUpperCase().max(40).optional(),
+  accountStatus: z.enum(['ALL', 'ACTIVE', 'SUSPENDED', 'DISABLED']).optional(),
+  search: z.string().trim().max(120).optional(),
+  migratedOnly: z.enum(['true', 'false']).optional(),
+  page: z.coerce.number().int().min(1).max(1000).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+}).strict();
+
+export const adminSupportTicketsQuerySchema = z.object({
+  status: z.enum(['ALL', 'OPEN', 'IN_REVIEW', 'RESOLVED']).optional(),
+  category: z.string().trim().toUpperCase().max(40).optional(),
 }).strict();
 
 export type LoginInput = z.infer<typeof loginSchema>;

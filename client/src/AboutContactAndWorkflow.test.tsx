@@ -15,10 +15,8 @@ import { api } from './api';
 vi.mock('./api', () => ({
   getSocketBaseUrl: () => 'http://localhost:5000',
   getApiBaseUrl: () => '/api',
-  getActiveTenantSlug: () => null,
   api: {
     getMe: vi.fn(),
-    resolveTenantPortal: vi.fn(),
     getNotifications: vi.fn().mockResolvedValue({ unreadCount: 0, notifications: [] }),
     submitSupportTicket: vi.fn(),
     getMyCourses: vi.fn(),
@@ -39,7 +37,6 @@ describe('About, Contact, Navbar Typography & Agreed Certificate Workflow', () =
   beforeEach(() => {
     vi.clearAllMocks();
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-    vi.mocked(api.resolveTenantPortal).mockResolvedValue({ tenant: null, resolvedBy: 'none' });
   });
 
   it('Header renders About and Contact with 600-weight navigation and excludes Get Certificate', async () => {
@@ -63,7 +60,7 @@ describe('About, Contact, Navbar Typography & Agreed Certificate Workflow', () =
     expect(screen.queryByRole('button', { name: /Get Certificate/i })).not.toBeInTheDocument();
   });
 
-  it('AboutPage presents EduSphere mission, vision, and institution-issued certification model', () => {
+  it('AboutPage presents EduSphere mission, vision, and marketplace certification model', () => {
     vi.mocked(api.getMe).mockRejectedValue(new Error('Unauthenticated'));
 
     render(
@@ -74,10 +71,10 @@ describe('About, Contact, Navbar Typography & Agreed Certificate Workflow', () =
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('heading', { name: /Trusted Digital Infrastructure for Accredited Education/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Trusted Digital Infrastructure for Modern Online Learning/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Our Mission/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Our Vision/i })).toBeInTheDocument();
-    expect(screen.getByText(/Each educational institution is the official issuer of its certificates/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tamper-Evident Digital Certificates/i)).toBeInTheDocument();
   });
 
   it('ContactPage submits support ticket inquiry and shows returned reference code', async () => {

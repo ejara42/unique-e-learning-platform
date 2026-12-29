@@ -1,18 +1,21 @@
 import {
   IUser,
   ICourse,
-  ITenant,
   IEnrollment,
   IAssessment,
   IAssessmentSubmission,
   ICertificate,
-  ICertificateBrandingSnapshot,
   ILiveSession,
   IAuditLog,
   UserRole,
-  IStudentIntervention,
-  IInstitutionalAnnouncement,
+  CatalogSortOption,
+  ICategory,
+  ICatalogFacets,
+  ICatalogPagination,
   INotification,
+  IInstructorApplication,
+  IAdminMarketplaceMetrics,
+  ISupportTicket,
 } from '../types';
 
 export class ApiError extends Error {
@@ -55,36 +58,6 @@ export function getSocketBaseUrl(): string {
     return rawApiUrl.replace(/\/+$/, '').replace(/\/api$/, '');
   }
   return typeof window !== 'undefined' ? window.location.origin : '';
-}
-
-export function getActiveTenantSlug(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const querySlug = new URLSearchParams(window.location.search).get('tenant')?.trim().toLowerCase();
-    if (querySlug && /^[a-z0-9-]{2,64}$/.test(querySlug)) {
-      sessionStorage.setItem('edusphere_tenant_slug', querySlug);
-      return querySlug;
-    }
-    const hostname = window.location.hostname.toLowerCase();
-    if (
-      hostname &&
-      hostname !== 'localhost' &&
-      hostname !== '127.0.0.1' &&
-      !hostname.endsWith('.pages.dev') &&
-      !hostname.endsWith('.workers.dev') &&
-      !hostname.endsWith('.onrender.com')
-    ) {
-      const parts = hostname.split('.');
-      const sub = parts.length >= 3 ? parts[0] : '';
-      if (sub && !['www', 'api', 'app', 'stream'].includes(sub) && /^[a-z0-9-]{2,64}$/.test(sub)) {
-        return sub;
-      }
-    }
-    const stored = sessionStorage.getItem('edusphere_tenant_slug');
-    return stored && /^[a-z0-9-]{2,64}$/.test(stored) ? stored : null;
-  } catch {
-    return null;
-  }
 }
 
 function getRequestTimeoutMs() {
@@ -325,7 +298,6 @@ async function getCsrfToken(): Promise<string | null> {
 }
 
 async function request<T>(endpoint: string, options: RequestInit = {}, hasRetriedCsrf = false): Promise<T> {
-  const tenantSlug = getActiveTenantSlug();
   const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const cleanEndpoint = normalizedEndpoint.startsWith('/api/')
     ? normalizedEndpoint.slice(4)
@@ -347,7 +319,6 @@ async function request<T>(endpoint: string, options: RequestInit = {}, hasRetrie
     'Content-Type': 'application/json',
     ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
     ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
-    ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
     ...(options.headers as Record<string, string> | undefined),
   };
 
@@ -477,10 +448,10 @@ export const api = {
     }
     return res;
   },
-  async register(fullName: string, email: string, password: string, role?: string): Promise<{ user: IUser; token?: string; csrfToken?: string | null }> {
+  async register(fullName: string, email: string, password: string): Promise<{ user: IUser; token?: string; csrfToken?: string | null }> {
     const res = await request<{ user: IUser; token?: string; csrfToken?: string | null }>('/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ fullName, email, password, role }),
+      body: JSON.stringify({ fullName, email, password }),
     });
     if (typeof res.token === 'string' && res.token.trim()) {
       setSessionToken(res.token);
@@ -546,13 +517,72 @@ export const api = {
     }
   },
 
-  // Courses
-  async getCourses(params?: { category?: string; search?: string; level?: string }): Promise<{ courses: ICourse[] }> {
+  // Courses & Marketplace Discovery
+  async getCategories(): Promise<{ categories: Array<ICategory & { courseCount?: number }>; total: number }> {
+    return request('/categories');
+  },
+  async getCourses(params?: {
+    category?: string;
+    search?: string;
+    level?: string;
+    instructorId?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    minRating?: number;
+    sort?: CatalogSortOption;
+    page?: number;
+    limit?: number;
+  }): Promise<{
+    courses: ICourse[];
+    total?: number;
+    facets?: ICatalogFacets;
+    pagination?: ICatalogPagination;
+  }> {
     const query = new URLSearchParams();
     if (params?.category) query.append('category', params.category);
     if (params?.search) query.append('search', params.search);
     if (params?.level) query.append('level', params.level);
-    return request(`/courses?${query.toString()}`);
+    if (params?.instructorId) query.append('instructorId', params.instructorId);
+    if (typeof params?.minPrice === 'number') query.append('minPrice', String(params.minPrice));
+    if (typeof params?.maxPrice === 'number') query.append('maxPrice', String(params.maxPrice));
+    if (typeof params?.minRating === 'number') query.append('minRating', String(params.minRating));
+    if (params?.sort) query.append('sort', params.sort);
+    if (typeof params?.page === 'number') query.append('page', String(params.page));
+    if (typeof params?.limit === 'number') query.append('limit', String(params.limit));
+    const qs = query.toString();
+    return request(`/courses${qs ? `?${qs}` : ''}`);
+  },
+  async searchCourses(params?: {
+    q?: string;
+    category?: string;
+    level?: string;
+    instructorId?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    minRating?: number;
+    sort?: 'relevance' | CatalogSortOption;
+    page?: number;
+    limit?: number;
+  }): Promise<{
+    hits: ICourse[];
+    totalHits: number;
+    page: number;
+    totalPages: number;
+    facets: ICatalogFacets;
+  }> {
+    const query = new URLSearchParams();
+    if (params?.q) query.append('q', params.q);
+    if (params?.category) query.append('category', params.category);
+    if (params?.level) query.append('level', params.level);
+    if (params?.instructorId) query.append('instructorId', params.instructorId);
+    if (typeof params?.minPrice === 'number') query.append('minPrice', String(params.minPrice));
+    if (typeof params?.maxPrice === 'number') query.append('maxPrice', String(params.maxPrice));
+    if (typeof params?.minRating === 'number') query.append('minRating', String(params.minRating));
+    if (params?.sort) query.append('sort', params.sort);
+    if (typeof params?.page === 'number') query.append('page', String(params.page));
+    if (typeof params?.limit === 'number') query.append('limit', String(params.limit));
+    const qs = query.toString();
+    return request(`/search/courses${qs ? `?${qs}` : ''}`);
   },
   async getCourse(id: string): Promise<{ course: ICourse; assessmentPreview?: any }> {
     return request(`/courses/${id}`);
@@ -578,6 +608,12 @@ export const api = {
   async deleteCourse(id: string): Promise<{ message: string; courseId: string }> {
     return request(`/courses/${id}`, {
       method: 'DELETE',
+    });
+  },
+  async submitCourseForReview(id: string): Promise<{ message: string; course: ICourse }> {
+    return request(`/courses/${encodeURIComponent(id)}/submit-review`, {
+      method: 'POST',
+      body: JSON.stringify({}),
     });
   },
   async enroll(courseId: string): Promise<{ enrollment: IEnrollment }> {
@@ -678,7 +714,7 @@ export const api = {
   async getAssessmentReviewQueue(): Promise<{ assessments: IAssessment[] }> {
     return request('/assessments/review-queue');
   },
-  async getCourseProtectedLearn(courseId: string): Promise<{ course: ICourse; enrollment: IEnrollment | null }> {
+  async getCourseProtectedLearn(courseId: string): Promise<{ course: ICourse; enrollment: IEnrollment | null; studioPreview?: boolean }> {
     return request(`/courses/${encodeURIComponent(courseId)}/learn`);
   },
   async getChaptersQuizProgress(courseId: string): Promise<{ chapters: any[] }> {
@@ -706,13 +742,11 @@ export const api = {
     return `${API_BASE}/assessments/import/template.xlsx`;
   },
   async downloadSampleExamTemplateXlsx(): Promise<Blob> {
-    const tenantSlug = getActiveTenantSlug();
     const bearerToken = getSessionToken();
     const res = await fetch(`${API_BASE}/assessments/import/template.xlsx`, {
       method: 'GET',
       headers: {
         ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
-        ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
       },
       credentials: 'include',
     });
@@ -740,7 +774,6 @@ export const api = {
       formData.append('courseId', courseId);
     }
 
-    const tenantSlug = getActiveTenantSlug();
     const bearerToken = getSessionToken();
     const csrfToken = !bearerToken ? await getCsrfToken() : null;
     const res = await fetch(`${API_BASE}/assessments/import/parse`, {
@@ -748,7 +781,6 @@ export const api = {
       headers: {
         ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
         ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
-        ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
       },
       body: formData,
       credentials: 'include',
@@ -832,46 +864,57 @@ export const api = {
     });
   },
 
-  // Tenants & Admin
-  async getTenants(): Promise<{ tenants: ITenant[] }> {
-    return request('/tenants');
-  },
-  async registerTenant(data: any): Promise<{ tenant: ITenant }> {
-    return request('/tenants/register', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  },
-  async updateTenantStatus(id: string, status: string, remarks?: string): Promise<{ tenant: ITenant }> {
-    return request(`/tenants/${id}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status, remarks }),
-    });
-  },
+  // Unified Marketplace Administration (Phase 9)
   async getAdminMetrics(): Promise<{
-    metrics: {
-      totalInstitutions: number;
-      pendingInstitutions: number;
-      totalUsers: number;
-      totalCourses: number;
-      activeLearners: number;
-    };
-    allInstitutions?: ITenant[];
-    recentInstitutions: ITenant[];
+    metrics: IAdminMarketplaceMetrics;
     recentActivities: IAuditLog[];
   }> {
     return request('/admin/metrics');
   },
 
+  async getAdminCourses(params?: {
+    approvalStatus?: string;
+    category?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{ courses: ICourse[]; pagination: { total: number; page: number; limit: number; totalPages: number } }> {
+    const query = new URLSearchParams();
+    if (params?.approvalStatus && params.approvalStatus !== 'ALL') query.set('approvalStatus', params.approvalStatus);
+    if (params?.category) query.set('category', params.category);
+    if (params?.search) query.set('search', params.search);
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.limit) query.set('limit', String(params.limit));
+    const qs = query.toString();
+    return request(`/admin/courses${qs ? `?${qs}` : ''}`);
+  },
+
+  async moderateAdminCourse(
+    courseId: string,
+    status: 'PUBLISHED' | 'REJECTED' | 'SUSPENDED',
+    remarks?: string
+  ): Promise<{ message: string; course: ICourse }> {
+    return request(`/admin/courses/${encodeURIComponent(courseId)}/moderate`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, ...(remarks ? { remarks } : {}) }),
+    });
+  },
+
   async getAdminUsers(params?: {
     role?: string;
-    tenantId?: string;
+    accountStatus?: string;
+    migratedOnly?: boolean;
     search?: string;
-  }): Promise<{ users: IUser[] }> {
+    page?: number;
+    limit?: number;
+  }): Promise<{ users: IUser[]; pagination?: { total: number; page: number; limit: number; totalPages: number } }> {
     const query = new URLSearchParams();
     if (params?.role) query.set('role', params.role);
-    if (params?.tenantId) query.set('institutionId', params.tenantId);
+    if (params?.accountStatus) query.set('accountStatus', params.accountStatus);
+    if (params?.migratedOnly) query.set('migratedOnly', 'true');
     if (params?.search) query.set('search', params.search);
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.limit) query.set('limit', String(params.limit));
     const qs = query.toString();
     return request(`/admin/users${qs ? `?${qs}` : ''}`);
   },
@@ -880,8 +923,7 @@ export const api = {
     name: string;
     email: string;
     password?: string;
-    role: 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'INDEPENDENT_LEARNER';
-    tenantId?: string;
+    role: 'LEARNER' | 'INSTRUCTOR' | 'STUDENT';
   }): Promise<{ user: IUser }> {
     return request('/admin/users', {
       method: 'POST',
@@ -889,21 +931,29 @@ export const api = {
         fullName: payload.name,
         email: payload.email,
         ...(payload.password ? { password: payload.password } : {}),
-        role: payload.role === 'INDEPENDENT_LEARNER' ? 'STUDENT' : payload.role,
-        ...(payload.tenantId ? { institutionId: payload.tenantId } : {}),
+        role: payload.role === 'INSTRUCTOR' ? 'INSTRUCTOR' : 'LEARNER',
       }),
+    });
+  },
+
+  async updateAdminUserStatus(
+    userId: string,
+    accountStatus: 'ACTIVE' | 'SUSPENDED' | 'DISABLED',
+    remarks?: string
+  ): Promise<{ message: string; user: IUser }> {
+    return request(`/admin/users/${encodeURIComponent(userId)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ accountStatus, ...(remarks ? { remarks } : {}) }),
     });
   },
 
   async getAdminEnrollments(params?: {
     courseId?: string;
     status?: string;
-    tenantId?: string;
   }): Promise<{ enrollments: Array<IEnrollment & { student?: { id: string; name: string; email: string } | null; course?: { id: string; title: string } | null }> }> {
     const query = new URLSearchParams();
     if (params?.courseId) query.set('courseId', params.courseId);
     if (params?.status) query.set('status', params.status);
-    if (params?.tenantId) query.set('institutionId', params.tenantId);
     const qs = query.toString();
     return request(`/admin/enrollments${qs ? `?${qs}` : ''}`);
   },
@@ -913,7 +963,6 @@ export const api = {
     studentEmail?: string;
     courseId: string;
     status?: IEnrollment['status'];
-    expiresAt?: string;
   }): Promise<{ enrollment: IEnrollment }> {
     return request('/admin/enrollments', {
       method: 'POST',
@@ -935,22 +984,63 @@ export const api = {
       body: JSON.stringify({ status }),
     });
   },
-  async getAdmissions(params?: { institutionId?: string; status?: string }): Promise<{ admissions: any[] }> {
+
+  async getAdminSupportTickets(params?: { status?: string; category?: string }): Promise<{ tickets: ISupportTicket[] }> {
     const query = new URLSearchParams();
-    if (params?.institutionId) query.append('institutionId', params.institutionId);
-    if (params?.status) query.append('status', params.status);
-    return request(`/admin/admissions?${query.toString()}`);
+    if (params?.status && params.status !== 'ALL') query.set('status', params.status);
+    if (params?.category && params.category !== 'ALL') query.set('category', params.category);
+    const qs = query.toString();
+    return request(`/admin/support-tickets${qs ? `?${qs}` : ''}`);
   },
-  async updateAdmissionStatus(id: string, status: 'ACCEPTED' | 'REJECTED' | 'PENDING', remarks?: string): Promise<{ admission: any; message: string }> {
-    return request(`/admin/admissions/${id}/status`, {
+
+  async updateAdminSupportTicket(
+    ticketId: string,
+    status: 'OPEN' | 'IN_REVIEW' | 'RESOLVED',
+    remarks?: string
+  ): Promise<{ message: string; ticket: ISupportTicket }> {
+    return request(`/admin/support-tickets/${encodeURIComponent(ticketId)}`, {
       method: 'PATCH',
-      body: JSON.stringify({ status, remarks }),
+      body: JSON.stringify({ status, ...(remarks ? { remarks } : {}) }),
     });
   },
 
+  async getAdminAuditLogs(): Promise<{ auditLogs: IAuditLog[] }> {
+    return request('/admin/audit-logs');
+  },
+
   // Live Classrooms
-  async getLiveSessions(): Promise<{ sessions: ILiveSession[] }> {
-    return request('/live-sessions');
+  async getLiveSessions(params?: { courseId?: string; status?: string }): Promise<{ sessions: ILiveSession[] }> {
+    const query = new URLSearchParams();
+    if (params?.courseId) query.append('courseId', params.courseId);
+    if (params?.status) query.append('status', params.status);
+    const qs = query.toString();
+    return request(`/live-sessions${qs ? `?${qs}` : ''}`);
+  },
+  async createLiveSession(data: {
+    courseId: string;
+    title: string;
+    scheduledStartTime: string;
+    durationMinutes: number;
+    status?: 'SCHEDULED' | 'LIVE';
+  }): Promise<{ message: string; session: ILiveSession }> {
+    return request('/live-sessions', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+  async updateLiveSession(
+    id: string,
+    data: {
+      title?: string;
+      scheduledStartTime?: string;
+      durationMinutes?: number;
+      status?: 'SCHEDULED' | 'LIVE' | 'CONCLUDED';
+    }
+  ): Promise<{ message: string; session: ILiveSession }> {
+    return request(`/live-sessions/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
   },
   async joinLiveSession(id: string): Promise<{ session: ILiveSession; token: string; participant: any }> {
     return request(`/live-sessions/${id}/join`, {
@@ -964,18 +1054,9 @@ export const api = {
     });
   },
 
-  // Certificates
+  // Certificates (direct PDF download of earned diplomas)
   async getCertificates(): Promise<{ certificates: ICertificate[] }> {
     return request('/certificates');
-  },
-  async verifyCertificate(code: string): Promise<{
-    valid: boolean;
-    status?: 'VALID' | 'REVOKED';
-    certificate?: ICertificate;
-    branding?: ICertificateBrandingSnapshot | null;
-    message: string;
-  }> {
-    return request(`/certificates/verify/${code}`);
   },
 
   // Payments (Stripe Checkout)
@@ -1034,7 +1115,6 @@ export const api = {
       const sessionEpochAtStart = authSessionEpoch;
       const bearerToken = getSessionToken();
       const csrfToken = !bearerToken ? await getCsrfToken() : null;
-      const tenantSlug = getActiveTenantSlug();
       const formData = new FormData();
       formData.append('category', category);
       formData.append('isPublic', String(Boolean(isPublic)));
@@ -1043,7 +1123,6 @@ export const api = {
       const uploadHeaders: Record<string, string> = {
         ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
         ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
-        ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
       };
 
       const controller = new AbortController();
@@ -1231,99 +1310,17 @@ export const api = {
   },
 
   // ============================================================================
-  // INSTITUTIONAL PRINCIPAL MODULE API
-  // ============================================================================
-  async getPrincipalOverview(): Promise<{ overview: any }> {
-    return request('/principal/overview');
-  },
-  async getCurriculumReviewQueue(): Promise<{ courses: ICourse[] }> {
-    return request('/principal/curriculum/review-queue');
-  },
-  async reviewCurriculum(courseId: string, action: 'APPROVE' | 'REJECT', remarks?: string): Promise<{ message: string; course: ICourse }> {
-    return request(`/principal/curriculum/${courseId}/approval`, {
-      method: 'PATCH',
-      body: JSON.stringify({ action, remarks }),
-    });
-  },
-  async getTeacherSupervision(): Promise<{ teachers: any[] }> {
-    return request('/principal/teachers/supervision');
-  },
-  async getAtRiskStudents(): Promise<{ atRiskStudents: any[] }> {
-    return request('/principal/students/at-risk');
-  },
-  async getInterventions(): Promise<{ interventions: IStudentIntervention[] }> {
-    return request('/principal/students/interventions');
-  },
-  async createIntervention(payload: {
-    studentId: string;
-    reason: string;
-    interventionType?: string;
-    notes?: string;
-  }): Promise<{ intervention: IStudentIntervention; message: string }> {
-    return request('/principal/students/interventions', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-  async resolveIntervention(id: string): Promise<{ message: string; intervention: IStudentIntervention }> {
-    return request(`/principal/students/interventions/${id}/resolve`, {
-      method: 'PATCH',
-    });
-  },
-  async postPrincipalAnnouncement(payload: {
-    title: string;
-    content: string;
-    priority?: string;
-    targetAudience?: string;
-  }): Promise<{ message: string; announcement: IInstitutionalAnnouncement }> {
-    return request('/principal/announcements', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-
-  // ============================================================================
-  // MULTI-TENANT PORTAL BRANDING & SUBDOMAIN RESOLUTION
-  // ============================================================================
-  async resolveTenantPortal(params?: {
-    slug?: string;
-    host?: string;
-  }): Promise<{ tenant: ITenant | null; resolvedBy: string }> {
-    const query = new URLSearchParams();
-    if (params?.slug) query.set('slug', params.slug);
-    if (params?.host) query.set('host', params.host);
-    const suffix = query.toString() ? `?${query.toString()}` : '';
-    return request(`/tenants/resolve${suffix}`);
-  },
-  async updateTenantCustomization(
-    tenantId: string,
-    payload: {
-      name?: string;
-      domains?: string[];
-      branding?: Partial<ITenant['branding']>;
-      settings?: Partial<ITenant['settings']>;
-    }
-  ): Promise<{ message: string; tenant: ITenant }> {
-    return request(`/tenants/${encodeURIComponent(tenantId)}/customization`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    });
-  },
-
-  // ============================================================================
   // PDF CERTIFICATE DOWNLOAD & TIMED EXAM SESSIONS
   // ============================================================================
   getCertificatePdfUrl(code: string): string {
     return `${API_BASE}/certificates/${encodeURIComponent(code)}/pdf`;
   },
   async downloadCertificatePdf(code: string): Promise<Blob> {
-    const tenantSlug = getActiveTenantSlug();
     const bearerToken = getSessionToken();
     const res = await fetch(`${API_BASE}/certificates/${encodeURIComponent(code)}/pdf`, {
       method: 'GET',
       headers: {
         ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
-        ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
       },
       credentials: 'include',
     });
@@ -1425,5 +1422,194 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({}),
     });
+  },
+
+  // ============================================================================
+  // PHASE 2: INSTRUCTOR APPLICATIONS & ADMIN APPROVAL
+  // ============================================================================
+  async applyAsInstructor(payload: {
+    headline: string;
+    bio: string;
+    expertiseCategories: string[];
+    portfolioUrl?: string;
+    motivation?: string;
+    verificationAssetIds?: string[];
+  }): Promise<{ message: string; application: IInstructorApplication }> {
+    return request('/instructors/apply', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  async getMyInstructorApplication(): Promise<{
+    application: IInstructorApplication | null;
+    isInstructor: boolean;
+  }> {
+    return request('/instructors/me/application');
+  },
+  async getInstructorAnalytics(courseId?: string): Promise<import('../types').IInstructorAnalyticsResponse> {
+    const qs = courseId ? `?courseId=${encodeURIComponent(courseId)}` : '';
+    return request(`/instructors/me/analytics${qs}`);
+  },
+  async getAdminInstructorApplications(status?: string): Promise<{
+    applications: IInstructorApplication[];
+  }> {
+    const qs = status && status !== 'ALL' ? `?status=${encodeURIComponent(status)}` : '';
+    return request(`/admin/instructor-applications${qs}`);
+  },
+  async reviewInstructorApplication(
+    id: string,
+    decision: 'APPROVE' | 'REJECT',
+    remarks?: string
+  ): Promise<{ message: string; application: IInstructorApplication }> {
+    return request(`/admin/instructor-applications/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ decision, ...(remarks ? { remarks } : {}) }),
+    });
+  },
+
+  // ============================================================================
+  // PHASE 7: COMMERCE, ORDERS, REFUNDS, EARNINGS & PAYOUT TREASURY
+  // ============================================================================
+  async getPaymentCapabilities(): Promise<import('../types').IPaymentRailCapabilities> {
+    return request('/payments/capabilities');
+  },
+  async getMyOrders(): Promise<{ orders: import('../types').IOrder[]; totalOrders: number }> {
+    return request('/orders/my-orders');
+  },
+  async getOrderDetail(id: string): Promise<{
+    order: import('../types').IOrder;
+    items: import('../types').IOrderItem[];
+    transactions: any[];
+    refunds: import('../types').IRefund[];
+  }> {
+    return request(`/orders/${encodeURIComponent(id)}`);
+  },
+  async requestRefund(payload: {
+    orderItemId: string;
+    orderId?: string;
+    reason: string;
+  }): Promise<{ message: string; refund: import('../types').IRefund }> {
+    return request('/refunds', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  async getMyRefundRequests(): Promise<{ refunds: import('../types').IRefund[] }> {
+    return request('/refunds/my-requests');
+  },
+  async getInstructorEarnings(): Promise<import('../types').IInstructorEarningsResponse> {
+    return request('/instructors/me/earnings');
+  },
+  async getInstructorPayoutProfile(): Promise<{
+    profile: import('../types').IInstructorPayoutProfile | null;
+    capabilities: import('../types').IPaymentRailCapabilities;
+  }> {
+    return request('/instructors/me/payout-profile');
+  },
+  async updateInstructorPayoutProfile(payload: {
+    countryCode: string;
+    payoutMethod: 'BANK_TRANSFER_MANUAL' | 'STRIPE_CONNECT';
+    accountHolderName: string;
+    bankName: string;
+    accountNumberOrIban: string;
+    routingOrSwift?: string;
+  }): Promise<{ message: string; profile: import('../types').IInstructorPayoutProfile }> {
+    return request('/instructors/me/payout-profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+  async getInstructorPayouts(): Promise<{ payouts: import('../types').IPayout[] }> {
+    return request('/instructors/me/payouts');
+  },
+  async requestInstructorPayout(payload: {
+    currency: string;
+    amountMinor: number;
+    method: 'BANK_TRANSFER_MANUAL' | 'STRIPE_CONNECT';
+  }): Promise<{ message: string; payout: import('../types').IPayout }> {
+    return request('/instructors/me/payouts', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  async getAdminOrders(params?: { status?: string; page?: number; limit?: number }): Promise<{
+    orders: import('../types').IOrder[];
+    total: number;
+  }> {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set('status', params.status);
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/admin/orders${suffix}`);
+  },
+  async getAdminRefunds(status?: string): Promise<{ refunds: import('../types').IRefund[]; total: number }> {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+    return request(`/admin/refunds${qs}`);
+  },
+  async approveAdminRefund(id: string, remarks?: string): Promise<{ message: string; refund: import('../types').IRefund }> {
+    return request(`/admin/refunds/${encodeURIComponent(id)}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(remarks ? { remarks } : {}),
+    });
+  },
+  async rejectAdminRefund(id: string, remarks: string): Promise<{ message: string; refund: import('../types').IRefund }> {
+    return request(`/admin/refunds/${encodeURIComponent(id)}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ remarks }),
+    });
+  },
+  async getAdminPayouts(status?: string): Promise<{
+    payouts: import('../types').IPayout[];
+    profiles: import('../types').IInstructorPayoutProfile[];
+    capabilities: import('../types').IPaymentRailCapabilities;
+    total: number;
+  }> {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+    return request(`/admin/payouts${qs}`);
+  },
+  async approveAdminPayout(id: string, remarks?: string): Promise<{ message: string; payout: import('../types').IPayout }> {
+    return request(`/admin/payouts/${encodeURIComponent(id)}/approve`, {
+      method: 'PATCH',
+      body: JSON.stringify(remarks ? { remarks } : {}),
+    });
+  },
+  async rejectAdminPayout(id: string, remarks: string): Promise<{ message: string; payout: import('../types').IPayout }> {
+    return request(`/admin/payouts/${encodeURIComponent(id)}/reject`, {
+      method: 'PATCH',
+      body: JSON.stringify({ remarks }),
+    });
+  },
+  async settleAdminPayout(
+    id: string,
+    payload: { settlementReference: string; providerTransferId?: string; remarks?: string }
+  ): Promise<{ message: string; payout: import('../types').IPayout }> {
+    return request(`/admin/payouts/${encodeURIComponent(id)}/settle`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  async failAdminPayout(id: string, reason: string): Promise<{ message: string; payout: import('../types').IPayout }> {
+    return request(`/admin/payouts/${encodeURIComponent(id)}/fail`, {
+      method: 'PATCH',
+      body: JSON.stringify({ reason }),
+    });
+  },
+  async updateAdminInstructorKyc(
+    instructorId: string,
+    kycStatus: 'VERIFIED' | 'REJECTED',
+    remarks?: string
+  ): Promise<{ message: string; profile: import('../types').IInstructorPayoutProfile }> {
+    return request(`/admin/instructors/${encodeURIComponent(instructorId)}/kyc`, {
+      method: 'PATCH',
+      body: JSON.stringify({ kycStatus, ...(remarks ? { remarks } : {}) }),
+    });
+  },
+  async getAdminReconciliation(): Promise<import('../types').IReconciliationReport> {
+    return request('/admin/reconciliation');
+  },
+  async getAdminJournal(currency?: string): Promise<{ journalTransactions: any[]; total: number }> {
+    const qs = currency ? `?currency=${encodeURIComponent(currency)}` : '';
+    return request(`/admin/journal${qs}`);
   },
 };

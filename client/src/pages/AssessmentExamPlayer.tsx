@@ -37,7 +37,7 @@ interface ExamDraftStorage {
 
 export const AssessmentExamPlayer: React.FC = () => {
   const { assessmentId: routeAssessmentId } = useParams<{ assessmentId?: string }>();
-  const { selectedAssessmentId, setCurrentPage, openVerification, currentUser, setCurrentUser } = useApp();
+  const { selectedAssessmentId, setCurrentPage, currentUser, setCurrentUser } = useApp();
   const effectiveAssessmentId = routeAssessmentId || selectedAssessmentId;
   const { toast, showToast, dismissToast } = useToast();
   const [assessment, setAssessment] = useState<IAssessment | null>(null);
@@ -614,13 +614,13 @@ export const AssessmentExamPlayer: React.FC = () => {
                 <div className="bg-gradient-to-br from-emerald-50/80 via-card to-blue-50/70 dark:from-emerald-500/15 dark:via-card dark:to-blue-500/15 border border-emerald-200 dark:border-emerald-500/30 rounded-2xl p-5 mb-7 text-left flex items-center justify-between flex-wrap gap-4 shadow-xs">
                   <div>
                     <div className="text-xs text-emerald-700 dark:text-emerald-300 font-bold uppercase tracking-wider">
-                      Official Institutional Certificate Issued
+                      Official Course Certificate Issued
                     </div>
                     <div className="text-base font-extrabold text-foreground mt-0.5">
                       {result.certificate.achievementTitle || assessment.certificateTitle || assessment.title}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1">
-                      Issued by <strong className="text-foreground">{result.certificate.institutionName || 'Institutional Partner'}</strong>
+                      Issued by <strong className="text-foreground">{result.certificate.institutionName || 'EduSphere Marketplace'}</strong>
                     </div>
                     <div className="text-[11px] font-semibold text-muted-foreground mt-1 font-mono">
                       Ref: {result.certificate.certificateNumber}
@@ -653,14 +653,6 @@ export const AssessmentExamPlayer: React.FC = () => {
                       }}
                     >
                       Download Certificate PDF
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      onClick={() => openVerification(result.certificate!.certificateNumber)}
-                      icon={<QrCode size={15} />}
-                    >
-                      View &amp; Verify
                     </Button>
                   </div>
                 </div>

@@ -41,7 +41,7 @@ export const LessonPlayerPage: React.FC = () => {
     setSelectedLessonId,
     setCurrentPage,
     startExam,
-    activeTenant,
+    currentUser,
   } = useApp();
 
   const resolvedCourseId = useMemo(() => {
@@ -63,7 +63,9 @@ export const LessonPlayerPage: React.FC = () => {
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [completedLessons, setCompletedLessons] = useState<Record<string, boolean>>({});
   const [isTheaterMode, setIsTheaterMode] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'notes' | 'resources'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'notes' | 'resources' | 'announcements'>('overview');
+  const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [isStudioPreview, setIsStudioPreview] = useState<boolean>(false);
   const [personalNote, setPersonalNote] = useState<string>('');
   const [noteSavedAt, setNoteSavedAt] = useState<string | null>(null);
   const [accessDeniedMessage, setAccessDeniedMessage] = useState<string | null>(null);
@@ -97,6 +99,11 @@ export const LessonPlayerPage: React.FC = () => {
             setAccessDeniedMessage('This course is no longer offered on EduSphere.');
             return null;
           }
+          const previewMode = Boolean(
+            learnRes.studioPreview ||
+            (currentUser?.id && learnRes.course?.instructorId === currentUser.id && !learnRes.enrollment)
+          );
+          setIsStudioPreview(previewMode);
           if (Array.isArray(learnRes.enrollment?.completedLessonIds)) {
             const hydratedMap: Record<string, boolean> = {};
             learnRes.enrollment.completedLessonIds.forEach((lid) => {
@@ -111,6 +118,7 @@ export const LessonPlayerPage: React.FC = () => {
           setAccessDeniedMessage('This course is no longer offered on EduSphere.');
           return null;
         }
+        setIsStudioPreview(Boolean(currentUser?.id && res.course?.instructorId === currentUser.id));
         return res.course;
       } catch (err: any) {
         const msg = err?.message || 'Active course enrollment required.';
@@ -131,6 +139,11 @@ export const LessonPlayerPage: React.FC = () => {
 
   useEffect(() => {
     if (!resolvedCourseId || !course) return;
+    if (typeof api.getCourseAnnouncements === 'function') {
+      api.getCourseAnnouncements(resolvedCourseId)
+        .then((res) => setAnnouncements(res?.announcements || []))
+        .catch(() => setAnnouncements([]));
+    }
     if (typeof api.getChaptersQuizProgress !== 'function') return;
     api
       .getChaptersQuizProgress(resolvedCourseId)
@@ -224,7 +237,7 @@ export const LessonPlayerPage: React.FC = () => {
 
   // Auto-mark reading (DOCUMENT) lessons once viewed; VIDEO completes onEnded or explicit button, QUIZ on assessment completion
   useEffect(() => {
-    if (!resolvedCourseId || !lesson || accessDeniedMessage) return;
+    if (!resolvedCourseId || !lesson || accessDeniedMessage || isStudioPreview) return;
     if (lesson.contentType !== 'DOCUMENT') return;
     if (completedLessons[lesson.id]) return;
 
@@ -239,7 +252,7 @@ export const LessonPlayerPage: React.FC = () => {
       .catch(() => {
         // Keep locked or denied lessons unmarked on backend failure
       });
-  }, [resolvedCourseId, lesson?.id, lesson?.contentType, accessDeniedMessage]);
+  }, [resolvedCourseId, lesson?.id, lesson?.contentType, accessDeniedMessage, isStudioPreview]);
 
   const lessonIndex = Math.max(0, lessons.findIndex(item => item.id === lesson?.id));
   const completedCount = lessons.filter(item => completedLessons[item.id]).length;
@@ -268,13 +281,24 @@ export const LessonPlayerPage: React.FC = () => {
   };
 
   const handleVideoEnded = () => {
-    if (resolvedCourseId && lesson) {
+    if (isStudioPreview) {
+      toast.info('Instructor Studio Preview: progress and certificates are not recorded.');
+      return;
+    }
+    if (resolvedCourseId && lesson && !completedLessons[lesson.id]) {
       api.updateProgress(resolvedCourseId, lesson.id)
-        .then(() => {
+        .then((res) => {
           setCompletedLessons(prev => ({ ...prev, [lesson.id]: true }));
-          toast.success('Lesson marked complete! Ready for next topic.', {
-            description: lesson.title,
-          });
+          const pct = Number(res?.enrollment?.progressPercentage || 0);
+          if (pct >= 100 || res?.enrollment?.status === 'COMPLETED') {
+            toast.success('Course lessons completed! Final examination is unlocked.', {
+              description: `${course?.title || 'Course'} reached 100% lesson progress.`,
+            });
+          } else {
+            toast.success('Lesson marked complete! Ready for next topic.', {
+              description: lesson.title,
+            });
+          }
         })
         .catch((err: any) => {
           toast.error(err?.message || 'Unable to mark lesson complete.');
@@ -489,6 +513,23 @@ export const LessonPlayerPage: React.FC = () => {
 
       {/* Main Workspace Stage */}
       <main className="flex-1 w-full max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-8">
+        {isStudioPreview && (
+          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5 text-amber-200 font-semibold">
+              <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                Instructor Studio Preview Mode — Viewing as course author without order, enrollment, progress, or certificate generation.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCurrentPage('teacher-studio')}
+              className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 font-bold border border-amber-400/40 cursor-pointer"
+            >
+              Return to Studio
+            </button>
+          </div>
+        )}
         <div
           className={cn(
             'grid gap-8 items-start transition-all duration-300',
@@ -695,20 +736,27 @@ export const LessonPlayerPage: React.FC = () => {
 
               {/* Navigation Pagination Buttons */}
               <div className="flex items-center gap-2.5 self-end sm:self-auto flex-wrap">
-                <button
-                  type="button"
-                  onClick={handleVideoEnded}
-                  disabled={Boolean(completedLessons[lesson.id])}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all border',
-                    completedLessons[lesson.id]
-                      ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 cursor-default'
-                      : 'bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white cursor-pointer active:scale-95'
-                  )}
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  {completedLessons[lesson.id] ? 'Completed ✓' : 'Mark Complete'}
-                </button>
+                {isStudioPreview ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 border border-amber-500/35 text-amber-300">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Studio Preview (No Progress)
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleVideoEnded}
+                    disabled={Boolean(completedLessons[lesson.id])}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all border',
+                      completedLessons[lesson.id]
+                        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 cursor-default'
+                        : 'bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white cursor-pointer active:scale-95'
+                    )}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {completedLessons[lesson.id] ? 'Completed ✓' : 'Mark Complete'}
+                  </button>
+                )}
                 <button
                   disabled={!previousLesson}
                   onClick={() => handleNavigateLesson(previousLesson)}
@@ -792,6 +840,23 @@ export const LessonPlayerPage: React.FC = () => {
                     />
                   )}
                 </button>
+                <button
+                  onClick={() => setActiveTab('announcements')}
+                  className={cn(
+                    'text-sm font-bold pb-2 transition-all relative',
+                    activeTab === 'announcements'
+                      ? 'text-white'
+                      : 'text-slate-400 hover:text-slate-200'
+                  )}
+                >
+                  Announcements{announcements.length > 0 ? ` (${announcements.length})` : ''}
+                  {activeTab === 'announcements' && (
+                    <motion.div
+                      layoutId="tab-underline"
+                      className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-500"
+                    />
+                  )}
+                </button>
               </div>
 
               {activeTab === 'overview' ? (
@@ -804,7 +869,7 @@ export const LessonPlayerPage: React.FC = () => {
                   </p>
                   <div className="pt-4 border-t border-slate-800/60 flex items-center justify-between text-xs text-slate-500">
                     <span>Instructor: <strong className="text-slate-300">{course.instructorName}</strong></span>
-                    <span>Institution: <strong className="text-slate-300">{course.institutionName || 'EduSphere Academy'}</strong></span>
+                    <span>Platform: <strong className="text-slate-300">{course.institutionName || 'EduSphere Marketplace'}</strong></span>
                   </div>
                 </div>
               ) : activeTab === 'notes' ? (
@@ -868,6 +933,33 @@ export const LessonPlayerPage: React.FC = () => {
                     <p className="text-xs text-slate-400 m-0">
                       No downloadable files are attached to this lesson.
                     </p>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'announcements' && (
+                <div className="space-y-3 text-sm text-slate-300">
+                  {announcements.length === 0 ? (
+                    <p className="text-xs text-slate-400 m-0">
+                      No instructor announcements posted for this course yet.
+                    </p>
+                  ) : (
+                    announcements.map((ann: any) => (
+                      <div key={ann.id} className="p-4 rounded-xl bg-slate-950/75 border border-slate-800 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-white text-sm">{ann.title}</span>
+                          {ann.createdAt && (
+                            <span className="text-[11px] text-slate-500">
+                              {new Date(ann.createdAt).toLocaleDateString()}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed m-0">{ann.content}</p>
+                        {ann.authorName && (
+                          <div className="text-[11px] text-slate-500">Posted by {ann.authorName}</div>
+                        )}
+                      </div>
+                    ))
                   )}
                 </div>
               )}
@@ -995,27 +1087,30 @@ export const LessonPlayerPage: React.FC = () => {
 
               {/* Assessment Gate Banner */}
               <div className="pt-4 border-t border-slate-800">
-                <button
-                  onClick={handleStartExam}
-                  className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold text-xs shadow-soft flex items-center justify-center gap-2 transition-all active:scale-95"
-                >
-                  <Award className="w-4 h-4" />
-                  Take Proctored Exam & Certify
-                </button>
+                {isStudioPreview ? (
+                  <div className="w-full py-2.5 px-3.5 rounded-2xl bg-slate-900 border border-slate-700 text-slate-300 font-semibold text-xs text-center">
+                    Studio Preview Active — Exam attempts &amp; certificates are disabled for authors.
+                  </div>
+                ) : (
+                  <button
+                    onClick={handleStartExam}
+                    className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold text-xs shadow-soft flex items-center justify-center gap-2 transition-all active:scale-95"
+                  >
+                    <Award className="w-4 h-4" />
+                    Take Proctored Exam &amp; Certify
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* Context-Aware Socratic Gemini AI Study Tutor (strictly excluded from exam views and respects tenant policy) */}
-            {(!activeTenant?.settings?.enabledFeatures?.length ||
-              activeTenant.settings.enabledFeatures.includes('AI_TUTOR')) && (
-              <AiTutorPanel
-                courseId={course.id}
-                courseTitle={course.title}
-                lessonId={lesson.id}
-                lessonTitle={lesson.title}
-                lessonContext={lesson.body || course.description}
-              />
-            )}
+            {/* Context-Aware Socratic Gemini AI Study Tutor */}
+            <AiTutorPanel
+              courseId={course.id}
+              courseTitle={course.title}
+              lessonId={lesson.id}
+              lessonTitle={lesson.title}
+              lessonContext={lesson.body || course.description}
+            />
           </aside>
         </div>
       </main>

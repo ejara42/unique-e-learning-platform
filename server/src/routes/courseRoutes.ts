@@ -2,9 +2,10 @@ import { Router, Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
 import { repo } from '../data/dbRepository';
+import { config } from '../config';
 import { cacheService } from '../cache/cacheService';
-import { requireAuth, requireRole, optionalAuth, AuthRequest } from '../middleware/auth';
-import { ICourse, IEnrollment } from '../types';
+import { requireAuth, requireRole, optionalAuth, isAdminRole, AuthRequest } from '../middleware/auth';
+import { CatalogSortOption, ICourse, IEnrollment, resolveCoursePricing } from '../types';
 import { CourseReviewModel, CourseAnnouncementModel, CourseModel, EnrollmentModel, CertificateModel, SubmissionModel, AssessmentModel, AssessmentAttemptModel, LiveSessionModel } from '../models';
 import { eventBus } from '../events/eventBus';
 import { searchService } from '../search/searchService';
@@ -24,19 +25,26 @@ import {
 
 const router = Router();
 
-// GET /api/courses - Catalog listing with search & tenant filtering
+// GET /api/courses - Marketplace catalog listing with MongoDB indexed pagination, facets & sorting
 router.get('/', optionalAuth, validateQuery(courseCatalogQuerySchema), async (req: AuthRequest, res: Response, next) => {
   try {
-    const { category, search, level } = req.query;
+    const { category, search, q, level, instructorId, minPrice, maxPrice, minRating, sort, page, limit } = req.query;
     const effectiveTenant = req.user?.institutionId || null;
     const filters = {
       category: typeof category === 'string' ? category : undefined,
-      search: typeof search === 'string' ? search : undefined,
+      search: typeof search === 'string' ? search : (typeof q === 'string' ? q : undefined),
       level: typeof level === 'string' ? level : undefined,
+      instructorId: typeof instructorId === 'string' ? instructorId : undefined,
+      minPrice: minPrice !== undefined ? Number(minPrice) : undefined,
+      maxPrice: maxPrice !== undefined ? Number(maxPrice) : undefined,
+      minRating: minRating !== undefined ? Number(minRating) : undefined,
+      sort: (typeof sort === 'string' ? sort : 'popular') as CatalogSortOption,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 100,
     };
     const queryHash = cacheService.hashQuery({ ...filters, tenantId: effectiveTenant });
     const cacheKey = `courses:catalog:${effectiveTenant || 'public'}:${queryHash}`;
-    const cached = await cacheService.get<{ courses: ICourse[]; total: number }>(cacheKey);
+    const cached = await cacheService.get<{ courses: ICourse[]; total: number; facets?: any; pagination?: any }>(cacheKey);
 
     if (cached) {
       res.setHeader('X-Cache-Status', 'HIT');
@@ -44,9 +52,14 @@ router.get('/', optionalAuth, validateQuery(courseCatalogQuerySchema), async (re
       return;
     }
 
-    const courses = await repo.getCourses(filters, effectiveTenant);
+    const catalogResult = await repo.queryCatalogCourses(filters, effectiveTenant);
 
-    const payload = { courses, total: courses.length };
+    const payload = {
+      courses: catalogResult.courses,
+      total: catalogResult.total,
+      facets: catalogResult.facets,
+      pagination: catalogResult.pagination,
+    };
     await cacheService.set(cacheKey, payload, { ttlSeconds: 300, tags: ['courses:catalog'] });
 
     res.setHeader('X-Cache-Status', 'MISS');
@@ -141,7 +154,7 @@ router.get('/my-courses', requireAuth, validateQuery(emptyQuerySchema), async (r
 router.get('/my-authored', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
   try {
     const isPlatformAdmin =
-      req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
+      isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
     const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN';
 
     const docs = await repo.getCourses({
@@ -179,14 +192,15 @@ router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), validat
       return;
     }
 
-    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' &&
-      req.user.globalRole === 'PLATFORM_SUPERADMIN';
+    const isPlatformAdmin =
+      isAdminRole(req.user?.activeRole) &&
+      req.user?.globalRole === 'PLATFORM_SUPERADMIN';
     const isCourseManager =
       isPlatformAdmin ||
       (req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId)) ||
       (req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id));
 
-    if (!course.isPublished && !isCourseManager) {
+    if ((!course.isPublished || course.quarantined) && !isCourseManager) {
       res.status(404).json({ message: 'Course not found' });
       return;
     }
@@ -196,7 +210,7 @@ router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), validat
       course.tenantId &&
       req.user.institutionId === course.tenantId
     );
-    if (course.visibility !== 'PUBLIC' && !isOfferingTenantMember && !isPlatformAdmin && !isCourseManager) {
+    if (course.visibility === 'INSTITUTION_RESTRICTED' && !isOfferingTenantMember && !isPlatformAdmin && !isCourseManager) {
       res.status(req.user ? 403 : 401).json({ message: 'This course is restricted to its offering institution.' });
       return;
     }
@@ -272,12 +286,12 @@ router.get('/:id/learn', requireAuth, validateParams(identifierParamsSchema), va
       return;
     }
 
-    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
+    const isPlatformAdmin = isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
     const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
     const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
     const isCourseManager = isPlatformAdmin || isInstitutionAdmin || isOwnerInstructor;
 
-    if (!course.isPublished && !isCourseManager) {
+    if ((!course.isPublished || course.quarantined) && !isCourseManager) {
       res.status(404).json({ message: 'Course not found' });
       return;
     }
@@ -306,6 +320,7 @@ router.get('/:id/learn', requireAuth, validateParams(identifierParamsSchema), va
     res.json({
       course,
       enrollment: activeEnrollment || null,
+      studioPreview: isCourseManager && !activeEnrollment,
     });
   } catch (err: any) {
     res.status(500).json({ message: 'Error retrieving protected course content', error: err.message });
@@ -327,16 +342,22 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
   try {
     const {
       title,
+      subtitle,
       description,
       category,
+      categorySlug,
       level,
+      language,
+      requirements,
+      targetAudience,
       price,
+      priceMinor,
+      currency,
+      currencyMinorUnit,
       thumbnailUrl,
       visibility,
-      approvalStatus,
       modules,
       completionCriteria,
-      isPublished,
     } = req.body;
 
     if (!title || !category) {
@@ -344,7 +365,24 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
       return;
     }
 
-    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    let resolvedPricing;
+    try {
+      resolvedPricing = resolveCoursePricing({
+        priceMinor,
+        price,
+        currency,
+        currencyMinorUnit,
+      });
+    } catch (pricingErr: any) {
+      res.status(400).json({ message: pricingErr?.message || 'Invalid course pricing configuration' });
+      return;
+    }
+
+    const baseSlug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'course';
+    const uniqueSlug =
+      typeof (repo as any).generateUniqueCourseSlug === 'function' && repo.isMongoActive()
+        ? await repo.generateUniqueCourseSlug(baseSlug)
+        : `${baseSlug}-${uuidv4().slice(0, 8)}`;
     const institutionId = req.user?.institutionId || null;
     let institutionName = '';
     if (institutionId) {
@@ -352,27 +390,48 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
       if (tenant) institutionName = tenant.name;
     }
 
+    const derivedCategorySlug =
+      typeof categorySlug === 'string' && categorySlug.trim()
+        ? categorySlug.trim().toLowerCase()
+        : category
+            .toLowerCase()
+            .trim()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, '') || undefined;
+
+    // Newly created courses ALWAYS start as unpublished DRAFT (cannot self-approve/publish on creation)
     const newCourse: ICourse = {
       id: `course-${uuidv4().slice(0, 8)}`,
       tenantId: institutionId,
       institutionName,
       title,
-      slug: `${slug}-${Date.now().toString().slice(-4)}`,
+      slug: uniqueSlug,
+      legacySlugs: [],
       tagline: description ? description.slice(0, 100) : '',
+      subtitle: typeof subtitle === 'string' ? subtitle : undefined,
       description: description || '',
       category,
+      categorySlug: derivedCategorySlug,
       level: level || 'All Levels',
+      language: typeof language === 'string' ? language : 'en',
+      requirements: Array.isArray(requirements) ? requirements : [],
+      targetAudience: Array.isArray(targetAudience) ? targetAudience : [],
       durationHours: computeCourseDurationHours(modules),
       instructorId: req.user?.id || '',
       instructorName: req.user?.fullName || '',
       thumbnailUrl: typeof thumbnailUrl === 'string' ? thumbnailUrl : '',
-      visibility: visibility || 'PUBLIC',
-      price: price || 0,
+      visibility: visibility === 'UNLISTED' ? 'UNLISTED' : 'PUBLIC',
+      price: resolvedPricing.price,
+      priceMinor: resolvedPricing.priceMinor,
+      currency: resolvedPricing.currency,
+      currencyMinorUnit: resolvedPricing.currencyMinorUnit,
       rating: 0,
       ratingCount: 0,
       enrolledCount: 0,
-      isPublished: isPublished === true,
-      approvalStatus: approvalStatus || (isPublished === true ? 'APPROVED' : 'DRAFT'),
+      isPublished: false,
+      approvalStatus: 'DRAFT',
+      quarantined: false,
+      quarantineReason: null,
       learningOutcomes: [],
       modules: modules || [],
       completionCriteria: completionCriteria || {
@@ -383,17 +442,13 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
 
     await repo.createCourse(newCourse);
     await cacheService.invalidateByTag('courses:catalog');
+    await cacheService.invalidateByTag('categories:public');
 
     // Async event dispatch to decoupled event bus
     eventBus.publish('COURSE_CREATED', newCourse.id, newCourse);
 
     res.status(201).json({
-      message:
-        isPublished === true
-          ? 'Course created and published to academy curriculum!'
-          : approvalStatus === 'UNDER_PRINCIPAL_REVIEW'
-            ? 'Course created and submitted for administrative review!'
-            : 'Course saved as draft!',
+      message: 'Course saved as draft!',
       course: newCourse,
     });
   } catch (err: any) {
@@ -410,7 +465,7 @@ router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', '
       return;
     }
 
-    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
+    const isPlatformAdmin = isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
     const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
     const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
 
@@ -420,6 +475,68 @@ router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', '
     }
 
     const updates: Record<string, any> = { ...req.body };
+    // Never allow client updates to assign or overwrite moderation/publication/quarantine/ownership fields
+    for (const forbiddenKey of [
+      'approvalStatus',
+      'isPublished',
+      'quarantined',
+      'quarantineReason',
+      'approvedBy',
+      'approvalRemarks',
+      'reviewedAt',
+      'tenantId',
+      'instructorId',
+      'instructorName',
+      'legacySlugs',
+      'rating',
+      'ratingCount',
+      'enrolledCount',
+    ]) {
+      delete updates[forbiddenKey];
+    }
+
+    const pricingTouched =
+      updates.price !== undefined ||
+      updates.priceMinor !== undefined ||
+      updates.currency !== undefined ||
+      updates.currencyMinorUnit !== undefined;
+    if (pricingTouched) {
+      try {
+        const effectiveCurrency = updates.currency ?? course.currency ?? 'USD';
+        const resolvedPricing = resolveCoursePricing({
+          priceMinor:
+            updates.priceMinor !== undefined
+              ? updates.priceMinor
+              : updates.price === undefined
+                ? course.priceMinor
+                : undefined,
+          price:
+            updates.price !== undefined
+              ? updates.price
+              : updates.priceMinor === undefined && course.priceMinor === undefined
+                ? course.price
+                : undefined,
+          currency: effectiveCurrency,
+          currencyMinorUnit: updates.currencyMinorUnit,
+        });
+        updates.price = resolvedPricing.price;
+        updates.priceMinor = resolvedPricing.priceMinor;
+        updates.currency = resolvedPricing.currency;
+        updates.currencyMinorUnit = resolvedPricing.currencyMinorUnit;
+      } catch (pricingErr: any) {
+        res.status(400).json({ message: pricingErr?.message || 'Invalid course pricing update' });
+        return;
+      }
+    }
+
+    if (typeof updates.category === 'string' && updates.categorySlug === undefined) {
+      const autoSlug = updates.category
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
+      if (autoSlug) updates.categorySlug = autoSlug;
+    }
     if (typeof updates.description === 'string' && !updates.tagline) {
       updates.tagline = updates.description.slice(0, 100);
     }
@@ -429,6 +546,7 @@ router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', '
 
     const updatedCourse = await repo.updateCourse(course.id, updates);
     await cacheService.invalidateByTag('courses:catalog');
+    await cacheService.invalidateByTag('categories:public');
     await cacheService.invalidateByTag(`course:${course.id}`);
     eventBus.publish('COURSE_UPDATED', course.id, {
       courseId: course.id,
@@ -445,6 +563,138 @@ router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', '
   }
 });
 
+// POST /api/courses/:id/submit-review - Submit DRAFT or REJECTED course for ADMIN moderation
+router.post(
+  '/:id/submit-review',
+  requireAuth,
+  requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'),
+  validateParams(identifierParamsSchema),
+  validateBody(emptyBodySchema),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const course = await repo.getCourseById(req.params.id as string);
+      if (!course || isDisallowedPrimaryCourse(course)) {
+        res.status(404).json({ message: 'Course not found' });
+        return;
+      }
+
+      const isPlatformAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN' &&
+        (req.user.activeRole === 'ADMIN' || req.user.activeRole === 'PLATFORM_ADMIN');
+      const isInstitutionAdmin =
+        req.user?.activeRole === 'INSTITUTION_ADMIN' &&
+        Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
+      const isOwnerInstructor =
+        req.user?.activeRole === 'INSTRUCTOR' &&
+        Boolean(req.user.id && course.instructorId === req.user.id);
+
+      if (!isPlatformAdmin && !isInstitutionAdmin && !isOwnerInstructor) {
+        res.status(403).json({ message: 'Forbidden: Only the course author or platform administrator can submit this course for review.' });
+        return;
+      }
+
+      if (!req.user?.id || !req.user?.fullName) {
+        res.status(401).json({ message: 'Unauthorized: Verified actor identity required.' });
+        return;
+      }
+
+      if (course.quarantined) {
+        res.status(409).json({ message: 'Quarantined courses cannot be submitted for marketplace review.' });
+        return;
+      }
+
+      const currentStatus = course.approvalStatus || (course.isPublished ? 'PUBLISHED' : 'DRAFT');
+      if (currentStatus === 'PENDING_REVIEW' || currentStatus === 'UNDER_PRINCIPAL_REVIEW') {
+        res.status(409).json({ message: 'Course is already pending moderation review.' });
+        return;
+      }
+      if (!['DRAFT', 'REJECTED'].includes(currentStatus)) {
+        res.status(409).json({
+          message: `Courses in status '${currentStatus}' cannot be submitted for review.`,
+        });
+        return;
+      }
+
+      const requireReview = config.marketplaceRequireCourseReview !== false;
+      const now = new Date().toISOString();
+      const targetUpdates: Partial<ICourse> = requireReview
+        ? {
+            approvalStatus: 'PENDING_REVIEW',
+            isPublished: false,
+          }
+        : {
+            approvalStatus: 'PUBLISHED',
+            isPublished: true,
+            reviewedAt: now,
+          };
+
+      const priorSnapshot: Partial<ICourse> = {
+        approvalStatus: course.approvalStatus,
+        isPublished: course.isPublished,
+        reviewedAt: course.reviewedAt,
+      };
+
+      const updatedCourse = await repo.runWithOptionalTransaction(async (session) => {
+        let updatedInStep = false;
+        try {
+          const saved = await repo.updateCourse(course.id, targetUpdates, session);
+          if (!saved) {
+            throw new Error('Course not found during submission update.');
+          }
+          updatedInStep = true;
+
+          await repo.createAuditLog(
+            {
+              id: `log-${uuidv4().slice(0, 8)}`,
+              tenantId: course.tenantId || null,
+              actorId: req.user!.id,
+              actorName: req.user!.fullName,
+              actorRole: req.user!.activeRole,
+              action: requireReview ? 'COURSE_SUBMITTED_FOR_REVIEW' : 'COURSE_PUBLISHED_REVIEW_BYPASSED_BY_CONFIG',
+              resourceType: 'COURSE',
+              resourceId: course.id,
+              details: requireReview
+                ? `Course "${course.title}" submitted from ${currentStatus} to PENDING_REVIEW.`
+                : `Course "${course.title}" published (MARKETPLACE_REQUIRE_COURSE_REVIEW=false).`,
+              ipAddress: req.ip || '127.0.0.1',
+              timestamp: now,
+            },
+            session
+          );
+
+          return saved;
+        } catch (stepErr) {
+          if (!session && updatedInStep) {
+            await repo.updateCourse(course.id, priorSnapshot).catch(() => undefined);
+          }
+          throw stepErr;
+        }
+      });
+
+      try {
+        await cacheService.invalidateByTag('courses:catalog');
+        await cacheService.invalidateByTag('categories:public');
+        await cacheService.invalidateByTag(`course:${course.id}`);
+        eventBus.publish('COURSE_UPDATED', course.id, {
+          courseId: course.id,
+          updates: targetUpdates,
+          course: updatedCourse,
+        });
+      } catch {
+        // Non-fatal post-commit cache/search notification
+      }
+
+      res.json({
+        message: requireReview
+          ? 'Course submitted for marketplace administrator moderation review.'
+          : 'Course published (mandatory review disabled by server config).',
+        course: updatedCourse,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: 'Failed to submit course for review', error: err.message });
+    }
+  }
+);
+
 // DELETE /api/courses/:id - Delete course before or after publish/review (Instructor/Admin only)
 router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), async (req: AuthRequest, res: Response) => {
   try {
@@ -454,7 +704,7 @@ router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN'
       return;
     }
 
-    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
+    const isPlatformAdmin = isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
     const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
     const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
 
@@ -478,6 +728,7 @@ router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN'
       // Non-fatal in offline/unit test mocks
     }
     await cacheService.invalidateByTag('courses:catalog');
+    await cacheService.invalidateByTag('categories:public');
     await cacheService.invalidateByTag(`course:${course.id}`);
     await searchService.deleteCourse(course.id);
     eventBus.publish('COURSE_DELETED', course.id, { courseId: course.id });
@@ -494,24 +745,35 @@ router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN'
 // POST /api/courses/:id/enroll - Enroll active learner
 router.post('/:id/enroll', requireAuth, validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
   try {
-    const allowedEnrollRoles = ['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'];
+    const allowedEnrollRoles = ['LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'ADMIN', 'PLATFORM_ADMIN'];
     if (!allowedEnrollRoles.includes(req.user?.activeRole || '')) {
       res.status(403).json({ message: 'Forbidden: Current role is not authorized to enroll in courses.' });
       return;
     }
 
     const course = await repo.getCourseById(req.params.id as string);
-    if (!course) {
+    if (!course || isDisallowedPrimaryCourse(course)) {
       res.status(404).json({ message: 'Course not found' });
       return;
     }
 
-    if (!course.isPublished) {
+    if (course.instructorId && course.instructorId === req.user?.id) {
+      res.status(403).json({
+        error: 'SELF_ENROLLMENT_FORBIDDEN',
+        message: 'Forbidden: Course authors cannot enroll in their own courses. Use Studio preview instead.',
+      });
+      return;
+    }
+
+    if (!course.isPublished || course.quarantined) {
       res.status(404).json({ message: 'Course is not available for enrollment' });
       return;
     }
 
-    if (course.price > 0) {
+    const effectivePriceMinor = typeof course.priceMinor === 'number'
+      ? course.priceMinor
+      : Math.round((Number(course.price) || 0) * 100);
+    if (effectivePriceMinor > 0 || (course.price || 0) > 0) {
       res.status(402).json({ message: 'Payment is required. Complete checkout before enrollment.' });
       return;
     }
@@ -604,7 +866,7 @@ router.post('/:id/enroll', requireAuth, validateParams(identifierParamsSchema), 
 // PATCH /api/courses/:id/progress - Mark lesson complete (verifies active enrollment & mandatory chapter quiz locks)
 router.patch('/:id/progress', requireAuth, validateParams(identifierParamsSchema), validateBody(courseProgressSchema), async (req: AuthRequest, res: Response) => {
   try {
-    const allowedProgressRoles = ['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'];
+    const allowedProgressRoles = ['LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'ADMIN', 'PLATFORM_ADMIN'];
     if (!allowedProgressRoles.includes(req.user?.activeRole || '')) {
       res.status(403).json({ message: 'Forbidden: Current role cannot modify course progress.' });
       return;
@@ -613,22 +875,34 @@ router.patch('/:id/progress', requireAuth, validateParams(identifierParamsSchema
     const { lessonId } = req.body;
     const learnerId = req.user?.id || '';
 
+    const course = await repo.getCourseById(courseId);
+    if (!course || isDisallowedPrimaryCourse(course)) {
+      res.status(404).json({ error: 'COURSE_NOT_FOUND', message: 'Course not found.' });
+      return;
+    }
+
+    if (course.isPublished === false || course.quarantined) {
+      res.status(404).json({ error: 'COURSE_UNAVAILABLE', message: 'Course is not available for learning progress.' });
+      return;
+    }
+
+    if (course.instructorId && course.instructorId === learnerId) {
+      res.status(403).json({
+        error: 'SELF_PROGRESS_FORBIDDEN',
+        message: 'Forbidden: Course authors cannot record learner progress on their own courses.',
+      });
+      return;
+    }
+
     const enrollments = await repo.getEnrollmentsByLearner(learnerId);
     const activeEnrollment = enrollments.find(
-      e => e.courseId === courseId && ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status)
+      e => e.courseId === course.id && ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status)
     );
     if (!activeEnrollment) {
       res.status(403).json({
         error: 'ENROLLMENT_REQUIRED',
         message: 'Active enrollment is required to record course learning progress.',
       });
-      return;
-    }
-
-    // Verify the lesson belongs to this course before recording its completion.
-    const course = await repo.getCourseById(courseId);
-    if (!course) {
-      res.status(404).json({ error: 'COURSE_NOT_FOUND', message: 'Course not found.' });
       return;
     }
 
@@ -643,7 +917,7 @@ router.patch('/:id/progress', requireAuth, validateParams(identifierParamsSchema
 
     // Check mandatory chapter quiz gates before unlocking lessons in later chapters.
     if (targetModuleIdx > 0) {
-      const assessments = await repo.getAssessmentsByCourseId(courseId, false);
+      const assessments = await repo.getAssessmentsByCourseId(course.id, false);
       const priorMandatory = sortedModules
         .slice(0, targetModuleIdx)
         .map(module => assessments.find(assessment => assessment.moduleId === module.id && assessment.quizMode === 'MANDATORY'))
@@ -665,7 +939,7 @@ router.patch('/:id/progress', requireAuth, validateParams(identifierParamsSchema
       }
     }
 
-    const enrollment = await repo.updateProgress(courseId, learnerId, lessonId);
+    const enrollment = await repo.updateProgress(course.id, learnerId, lessonId);
 
     if (!enrollment) {
       res.status(404).json({ message: 'Enrollment record not found' });
@@ -708,6 +982,16 @@ router.post('/:id/reviews', requireAuth, validateParams(identifierParamsSchema),
       return;
     }
 
+    // Block course authors from reviewing their own authored courses
+    const reviewedCourse = await repo.getCourseById(courseId).catch(() => null);
+    if (reviewedCourse && reviewedCourse.instructorId === userId) {
+      res.status(403).json({
+        error: 'SELF_REVIEW_FORBIDDEN',
+        message: 'Forbidden: Course authors cannot submit reviews on their own courses.',
+      });
+      return;
+    }
+
     // Verify student holds an active or completed enrollment in the course
     const eligibleReviewStatuses = ['ENROLLED', 'ACTIVE', 'COMPLETED'];
     let isEnrolled: any = null;
@@ -723,7 +1007,7 @@ router.post('/:id/reviews', requireAuth, validateParams(identifierParamsSchema),
         e => e.courseId === courseId && eligibleReviewStatuses.includes(e.status)
       );
     }
-    if (!isEnrolled && req.user?.activeRole !== 'PLATFORM_ADMIN') {
+    if (!isEnrolled && !isAdminRole(req.user?.activeRole)) {
       res.status(403).json({ message: 'Only enrolled scholars can submit course reviews' });
       return;
     }
@@ -771,9 +1055,31 @@ router.post('/:id/reviews', requireAuth, validateParams(identifierParamsSchema),
 });
 
 // GET /api/courses/:id/announcements - Retrieve course announcements (LRN-07)
-router.get('/:id/announcements', validateParams(identifierParamsSchema), validateQuery(emptyQuerySchema), async (req: Request, res: Response) => {
+router.get('/:id/announcements', optionalAuth, validateParams(identifierParamsSchema), validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
   try {
-    const announcements = await CourseAnnouncementModel.find({ courseId: req.params.id as string })
+    const course = await repo.getCourseById(req.params.id as string).catch(() => null);
+    if (course && (!course.isPublished || course.quarantined)) {
+      const isPlatformAdmin =
+        isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
+      const isAuthor = Boolean(req.user?.id && course.instructorId === req.user.id);
+      let isEnrolled = false;
+      if (req.user?.id && !isPlatformAdmin && !isAuthor) {
+        const enrollments = await repo.getEnrollmentsByLearner(req.user.id).catch(() => []);
+        isEnrolled = enrollments.some(
+          (e) => e.courseId === course.id && ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status)
+        );
+      }
+      if (!isPlatformAdmin && !isAuthor && !isEnrolled) {
+        res.status(req.user ? 403 : 404).json({
+          message: req.user ? 'Forbidden: Announcements are restricted to course participants.' : 'Course not found',
+        });
+        return;
+      }
+    }
+
+    const announcements = await CourseAnnouncementModel.find({
+      courseId: course?.id || (req.params.id as string),
+    })
       .sort({ createdAt: -1 })
       .limit(20)
       .lean();
@@ -783,10 +1089,10 @@ router.get('/:id/announcements', validateParams(identifierParamsSchema), validat
   }
 });
 
-// POST /api/courses/:id/announcements - Publish faculty course announcement (LRN-07)
-router.post('/:id/announcements', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(courseAnnouncementSchema), async (req: AuthRequest, res: Response) => {
+// POST /api/courses/:id/announcements - Publish instructor course announcement (strictly course.instructorId === req.user.id)
+router.post('/:id/announcements', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(courseAnnouncementSchema), async (req: AuthRequest, res: Response) => {
   try {
-    const courseId = req.params.id as string;
+    const courseIdParam = req.params.id as string;
     const authorId = req.user?.id || '';
     const authorName = req.user?.fullName || 'Faculty Instructor';
     const { title, content } = req.body;
@@ -796,25 +1102,22 @@ router.post('/:id/announcements', requireAuth, requireRole('INSTRUCTOR', 'INSTIT
       return;
     }
 
-    const course = await repo.getCourseById(courseId);
-    if (!course) {
+    const course = await repo.getCourseById(courseIdParam);
+    if (!course || isDisallowedPrimaryCourse(course)) {
       res.status(404).json({ message: 'Course not found' });
       return;
     }
 
-    // Authorization: Instructors can only post to their own courses, Institution Admin to their institution's courses
-    if (req.user?.activeRole === 'INSTRUCTOR' && course.instructorId !== req.user.id && req.user.globalRole !== 'PLATFORM_SUPERADMIN') {
+    const isPlatformAdmin =
+      isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
+    if (!isPlatformAdmin && course.instructorId !== req.user?.id) {
       res.status(403).json({ message: 'Forbidden: You can only publish announcements for courses you instruct.' });
-      return;
-    }
-    if (req.user?.activeRole === 'INSTITUTION_ADMIN' && course.tenantId !== req.user.institutionId && req.user.globalRole !== 'PLATFORM_SUPERADMIN') {
-      res.status(403).json({ message: 'Forbidden: You cannot post announcements for another institution.' });
       return;
     }
 
     const announcement = await CourseAnnouncementModel.create({
       id: `ann-${uuidv4().slice(0, 8)}`,
-      courseId,
+      courseId: course.id,
       authorId,
       authorName,
       title: title.trim(),

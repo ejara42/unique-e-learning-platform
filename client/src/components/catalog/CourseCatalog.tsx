@@ -25,7 +25,7 @@ import { ICourse } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { CourseCardSkeleton } from '../ui/Skeleton';
 import { Button, Modal, TextReveal, FloatSlot } from '../ui';
-import { cn } from '../../lib/utils';
+import { cn, formatCoursePrice } from '../../lib/utils';
 import { isDisallowedPrimaryCourse } from '../../lib/courseScope';
 
 export interface CourseCatalogProps {
@@ -83,8 +83,8 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
   onClearAudienceFilter,
   onSelectCourse,
   className,
-  title = 'World-Class Curricula & Accredited Programs',
-  subtitle = 'Explore university-standard courses, vocational certifications, and interactive masterclasses verified by leading academic faculties.',
+  title = 'Explore Marketplace Courses & Programs',
+  subtitle = 'Discover expert-led courses, technical certifications, and interactive masterclasses reviewed for quality.',
 }) => {
   const { openCourse } = useApp();
   const shouldReduceMotion = useSafeReducedMotion();
@@ -92,7 +92,9 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
   const [selectedLevel, setSelectedLevel] = useState<string>('All');
   const [selectedTier, setSelectedTier] = useState<string>('All');
+  const [minRating, setMinRating] = useState<number>(0);
   const [sortBy, setSortBy] = useState<SortOption>('POPULAR');
+  const [page, setPage] = useState<number>(1);
   const [isDenseGrid, setIsDenseGrid] = useState(false);
   const [previewCourse, setPreviewCourse] = useState<ICourse | null>(null);
   const categoryLayoutGroupId = useId();
@@ -100,34 +102,59 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
   useEffect(() => {
     if (typeof externalSearch === 'string') {
       setSearchTerm(externalSearch);
+      setPage(1);
     }
   }, [externalSearch]);
 
-  // TanStack Query for high-performance cached data fetching
+  const { data: categoriesData } = useQuery({
+    queryKey: ['categories-public'],
+    queryFn: async () => {
+      if (typeof api.getCategories !== 'function') return [];
+      const res = await api.getCategories();
+      return res?.categories || [];
+    },
+    staleTime: 300_000,
+    retry: false,
+  });
+
+  // TanStack Query for high-performance cached data fetching with server pagination
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['courses-catalog', { category: selectedCategory }],
+    queryKey: ['courses-catalog', { category: selectedCategory, page }],
     queryFn: async () => {
       const response = await api.getCourses({
         category: selectedCategory !== 'All' ? selectedCategory : undefined,
+        ...(page > 1 ? { page, limit: 24 } : {}),
       });
-      return (response.courses || []).filter((course) => !isDisallowedPrimaryCourse(course));
+      return {
+        courses: (response.courses || []).filter((course) => !isDisallowedPrimaryCourse(course)),
+        pagination: response.pagination,
+      };
     },
     staleTime: 60_000,
   });
 
   const allCourses: ICourse[] = useMemo(
-    () => (data || []).filter((course) => !isDisallowedPrimaryCourse(course)),
+    () => (data?.courses || []).filter((course) => !isDisallowedPrimaryCourse(course)),
     [data]
   );
 
-  // Dynamic Categories derived from dataset + defaults
-  const categories = useMemo(() => {
+  // Dynamic Categories merged from GET /api/categories + loaded courses
+  const { categories, categoryCounts } = useMemo(() => {
+    const counts = new Map<string, number>();
     const set = new Set<string>(['All']);
+    for (const c of categoriesData || []) {
+      if (c?.name && c.isActive !== false) {
+        set.add(c.name);
+        if (typeof c.courseCount === 'number' && c.courseCount > 0) {
+          counts.set(c.name, c.courseCount);
+        }
+      }
+    }
     for (const c of allCourses) {
       if (c.category) set.add(c.category);
     }
-    return Array.from(set);
-  }, [allCourses]);
+    return { categories: Array.from(set), categoryCounts: counts };
+  }, [allCourses, categoriesData]);
 
   // Client-side filtering & sorting
   const filteredCourses = useMemo(() => {
@@ -168,11 +195,15 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
     // Education / Audience Tier Filter
     if (selectedTier !== 'All') {
       result = result.filter(c => {
-        if (selectedTier === 'FREE') return c.price === 0;
-        if (selectedTier === 'PAID') return c.price > 0;
-        if (selectedTier === 'ACCREDITED') return Boolean(c.tenantId || c.institutionName);
+        if (selectedTier === 'FREE') return (c.price || 0) === 0 && (c.priceMinor || 0) === 0;
+        if (selectedTier === 'PAID') return (c.price || 0) > 0 || (c.priceMinor || 0) > 0;
         return true;
       });
+    }
+
+    // Minimum Rating Filter
+    if (minRating > 0) {
+      result = result.filter(c => (Number(c.rating) || 0) >= minRating);
     }
 
     // Sorting
@@ -193,7 +224,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
     });
 
     return result;
-  }, [allCourses, searchTerm, selectedLevel, selectedTier, sortBy, audienceFilter]);
+  }, [allCourses, searchTerm, selectedLevel, selectedTier, minRating, sortBy, audienceFilter]);
 
   const handleCardClick = (courseId: string) => {
     if (onSelectCourse) {
@@ -208,6 +239,8 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
     setSelectedCategory('All');
     setSelectedLevel('All');
     setSelectedTier('All');
+    setMinRating(0);
+    setPage(1);
     setSortBy('POPULAR');
     onClearAudienceFilter?.();
   };
@@ -217,6 +250,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
     selectedCategory !== 'All' ||
     selectedLevel !== 'All' ||
     selectedTier !== 'All' ||
+    minRating > 0 ||
     audienceFilter !== 'All';
 
   return (
@@ -328,9 +362,19 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
               className="h-11 px-3.5 rounded-xl border border-input bg-surface text-xs font-semibold text-foreground focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-600 dark:focus:border-sky-400 cursor-pointer shadow-xs"
             >
               <option value="All">All Pricing Tiers</option>
-              <option value="FREE">Free & Open Syllabi</option>
-              <option value="PAID">Certified / Premium</option>
-              <option value="ACCREDITED">Institutional Partner</option>
+              <option value="FREE">Free &amp; Open Courses</option>
+              <option value="PAID">Paid Courses</option>
+            </select>
+
+            <select
+              aria-label="Filter by minimum rating"
+              value={minRating}
+              onChange={e => setMinRating(Number(e.target.value))}
+              className="h-11 px-3.5 rounded-xl border border-input bg-surface text-xs font-semibold text-foreground focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-600 dark:focus:border-sky-400 cursor-pointer shadow-xs"
+            >
+              <option value={0}>All Ratings</option>
+              <option value={4.5}>4.5★ &amp; up</option>
+              <option value={4}>4.0★ &amp; up</option>
             </select>
 
             <select
@@ -355,11 +399,15 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
           </span>
           {categories.map(cat => {
             const isSelected = selectedCategory === cat;
+            const catCount = categoryCounts.get(cat);
             return (
               <button
                 key={cat}
                 type="button"
-                onClick={() => setSelectedCategory(cat)}
+                onClick={() => {
+                  setSelectedCategory(cat);
+                  setPage(1);
+                }}
                 className={cn(
                   'relative px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors duration-200 cursor-pointer border',
                   isSelected
@@ -375,7 +423,14 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                     aria-hidden="true"
                   />
                 )}
-                <span className="relative z-10">{cat}</span>
+                <span className="relative z-10 inline-flex items-center gap-1.5">
+                  <span>{cat}</span>
+                  {cat !== 'All' && typeof catCount === 'number' && catCount > 0 && (
+                    <span className={cn('text-[10px] tabular-nums', isSelected ? 'opacity-80' : 'text-slate-400')}>
+                      ({catCount})
+                    </span>
+                  )}
+                </span>
               </button>
             );
           })}
@@ -564,18 +619,18 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                               <span className="truncate">{course.institutionName}</span>
                             </div>
                           ) : (
-                            <div className="text-[11px] text-[#475569] dark:text-muted-foreground truncate">Accredited Syllabus</div>
+                            <div className="text-[11px] text-[#475569] dark:text-muted-foreground truncate">Marketplace Instructor</div>
                           )}
                         </div>
                       </div>
 
-                      {course.price === 0 ? (
+                      {formatCoursePrice(course) === 'Free' ? (
                         <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold text-xs shrink-0">
                           Free
                         </span>
                       ) : (
                         <span className="px-2.5 py-1 rounded-lg bg-[#102B50] dark:bg-slate-800 text-white font-bold text-xs shrink-0 tabular-nums border border-transparent dark:border-slate-700">
-                          ${course.price}
+                          {formatCoursePrice(course)}
                         </span>
                       )}
                     </div>
@@ -613,6 +668,31 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
         </div>
       )}
 
+      {/* Server Pagination Controls (rendered when backend returns multi-page results) */}
+      {data?.pagination && data.pagination.totalPages > 1 && (
+        <div className="mt-8 flex items-center justify-center gap-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            Previous
+          </Button>
+          <span className="text-xs font-semibold text-muted-foreground tabular-nums">
+            Page {page} of {data.pagination.totalPages}
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={page >= data.pagination.totalPages}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            Next
+          </Button>
+        </div>
+      )}
+
       {/* Quick Syllabus Preview Dialog */}
       <Modal
         isOpen={Boolean(previewCourse)}
@@ -642,7 +722,7 @@ export const CourseCatalog: React.FC<CourseCatalogProps> = ({
                 {previewCourse.instructorName}
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-500/30">
-                {previewCourse.price === 0 ? 'Free Access' : `$${previewCourse.price}`}
+                {formatCoursePrice(previewCourse) === 'Free' ? 'Free Access' : formatCoursePrice(previewCourse)}
               </span>
             </div>
 

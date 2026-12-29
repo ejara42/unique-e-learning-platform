@@ -3,24 +3,80 @@ import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
-import { IEnrollment } from '../types';
+import { IEnrollment, IOrder, IRefund } from '../types';
 import { cn } from '../lib/utils';
-import { EmptyState, Button, Badge, LoadingState, ErrorState, Breadcrumbs, ProgressBar, Tabs, TextReveal, StaggerReveal, StaggerItem } from '../components/ui';
-import { BookOpen, Play, Award, Compass, Search, LayoutGrid, List } from 'lucide-react';
+import { EmptyState, Button, Badge, LoadingState, ErrorState, Breadcrumbs, ProgressBar, Tabs, TextReveal, StaggerReveal, StaggerItem, Modal } from '../components/ui';
+import { BookOpen, Play, Award, Compass, Search, LayoutGrid, List, Download, Receipt, RotateCcw } from 'lucide-react';
 import { isDisallowedPrimaryCourse } from '../lib/courseScope';
+import { getNextIncompleteLessonId } from '../lib/utils';
+import { toast } from 'sonner';
 
 export const MyCoursesPage: React.FC = () => {
-  const { currentUser, openCourse, openVerification, setCurrentPage } = useApp();
+  const { currentUser, openCourse, openLesson, setCurrentPage } = useApp();
   const [enrollments, setEnrollments] = useState<IEnrollment[]>([]);
+  const [orders, setOrders] = useState<IOrder[]>([]);
+  const [refunds, setRefunds] = useState<IRefund[]>([]);
   const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'in-progress'>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isAuthError, setIsAuthError] = useState(false);
+  const [refundTarget, setRefundTarget] = useState<{ orderId: string; orderItemId: string; courseTitle: string; amountMinor: number; currency: string; minorUnit: number } | null>(null);
+  const [refundReason, setRefundReason] = useState('');
+  const [submittingRefund, setSubmittingRefund] = useState(false);
 
-  const loadEnrollments = async () => {
-    setIsLoading(true);
+  const loadOrderHistory = async () => {
+    try {
+      const [ordRes, refRes] = await Promise.all([
+        typeof api.getMyOrders === 'function' ? api.getMyOrders() : Promise.resolve({ orders: [], totalOrders: 0 }),
+        typeof api.getMyRefundRequests === 'function' ? api.getMyRefundRequests() : Promise.resolve({ refunds: [] }),
+      ]);
+      setOrders(ordRes?.orders || []);
+      setRefunds(refRes?.refunds || []);
+    } catch {
+      // Optional order ledger gracefully degrades if unavailable
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const paymentStatus = params.get('payment');
+      if (paymentStatus === 'success') {
+        toast.success('Checkout completed! Your course enrollment and receipt are being finalized.');
+      } else if (paymentStatus === 'cancel') {
+        toast.info('Checkout was cancelled. You can resume enrollment anytime.');
+      }
+    }
+  }, []);
+
+  const handleSubmitRefund = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!refundTarget || refundReason.trim().length < 5) {
+      toast.error('Please enter a refund reason (at least 5 characters).');
+      return;
+    }
+    setSubmittingRefund(true);
+    try {
+      const res = await api.requestRefund({
+        orderId: refundTarget.orderId,
+        orderItemId: refundTarget.orderItemId,
+        reason: refundReason.trim(),
+      });
+      toast.success(res.message || 'Refund request submitted.');
+      setRefundTarget(null);
+      setRefundReason('');
+      await loadOrderHistory();
+    } catch (err: any) {
+      toast.error(err?.message || 'Unable to submit refund request.');
+    } finally {
+      setSubmittingRefund(false);
+    }
+  };
+
+  const loadEnrollments = async (showLoader = true) => {
+    if (showLoader) setIsLoading(true);
     setLoadError(null);
     setIsAuthError(false);
 
@@ -54,7 +110,8 @@ export const MyCoursesPage: React.FC = () => {
       setCurrentPage('teacher-studio');
       return;
     }
-    loadEnrollments();
+    loadEnrollments(enrollments.length === 0);
+    void loadOrderHistory();
   }, [currentUser, setCurrentPage]);
 
   const completedList = enrollments.filter((e) => e.status === 'COMPLETED' || e.progressPercentage === 100);
@@ -184,7 +241,7 @@ export const MyCoursesPage: React.FC = () => {
             <ErrorState
               title={isAuthError ? 'Session Expired' : 'Unable to load your courses'}
               message={loadError}
-              onRetry={!currentUser || isAuthError ? () => setCurrentPage('login') : loadEnrollments}
+              onRetry={!currentUser || isAuthError ? () => setCurrentPage('login') : () => void loadEnrollments(true)}
               retryLabel={!currentUser || isAuthError ? 'Sign In Again' : 'Refresh courses'}
             />
           ) : filteredList.length === 0 ? (
@@ -194,7 +251,7 @@ export const MyCoursesPage: React.FC = () => {
               description={
                 searchQuery
                   ? `No enrolled courses match "${searchQuery}". Try a different keyword.`
-                  : 'Browse our catalog to enroll in foundational or accredited courses.'
+                  : 'Browse our marketplace catalog to enroll in your next course.'
               }
               actionText="Browse Course Catalog"
               onAction={() => setCurrentPage('landing')}
@@ -206,7 +263,9 @@ export const MyCoursesPage: React.FC = () => {
                 const course = enr.course;
                 if (!course) return null;
                 const isCompleted = enr.status === 'COMPLETED' || enr.progressPercentage === 100;
+                const isRefunded = enr.status === 'REFUNDED';
                 const pct = Math.min(100, Math.max(0, enr.progressPercentage || 0));
+                const nextLessonId = !isRefunded ? getNextIncompleteLessonId(course, enr.completedLessonIds) : null;
 
                 return (
                   <StaggerItem key={enr.id} index={idx} className="h-full">
@@ -221,8 +280,8 @@ export const MyCoursesPage: React.FC = () => {
                             </div>
                           )}
                           <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                            <Badge variant={isCompleted ? 'verified' : 'primary'} size="sm">
-                              {isCompleted ? 'Completed' : `${pct}% Complete`}
+                            <Badge variant={isRefunded ? 'neutral' : isCompleted ? 'verified' : 'primary'} size="sm">
+                              {isRefunded ? 'Refunded' : isCompleted ? 'Completed' : `${pct}% Complete`}
                             </Badge>
                           </div>
                         </div>
@@ -249,17 +308,35 @@ export const MyCoursesPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="px-5 py-3.5 bg-surface-subtle/60 border-t border-border flex items-center justify-end gap-2">
-                        {isCompleted ? (
+                      <div className="px-5 py-3.5 bg-surface-subtle/60 border-t border-border flex items-center justify-end gap-2 flex-wrap">
+                        {isRefunded ? (
+                          <span className="text-xs text-muted-foreground font-medium mr-auto">
+                            Refunded — course access ended
+                          </span>
+                        ) : isCompleted ? (
                           <>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => openVerification(enr.certificateId || '')}
-                              icon={<Award size={14} />}
-                            >
-                              Certificate
-                            </Button>
+                            {enr.certificateId && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={async () => {
+                                  try {
+                                    const blob = await api.downloadCertificatePdf(enr.certificateId!);
+                                    const url = URL.createObjectURL(blob);
+                                    const a = document.createElement('a');
+                                    a.href = url;
+                                    a.download = `${enr.certificateId}.pdf`;
+                                    a.click();
+                                    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                                  } catch (err: any) {
+                                    toast.error(err?.message || 'Unable to download PDF certificate.');
+                                  }
+                                }}
+                                icon={<Download size={14} />}
+                              >
+                                PDF
+                              </Button>
+                            )}
                             <Button
                               variant="primary"
                               size="sm"
@@ -272,7 +349,11 @@ export const MyCoursesPage: React.FC = () => {
                           <Button
                             variant="primary"
                             size="sm"
-                            onClick={() => openCourse(course.id)}
+                            onClick={() =>
+                              nextLessonId
+                                ? (openLesson as (lessonId: string, courseId?: string) => void)(nextLessonId, course.id)
+                                : openCourse(course.id)
+                            }
                             icon={<Play size={14} />}
                             className="w-full"
                           >
@@ -291,7 +372,9 @@ export const MyCoursesPage: React.FC = () => {
                 const course = enr.course;
                 if (!course) return null;
                 const isCompleted = enr.status === 'COMPLETED' || enr.progressPercentage === 100;
+                const isRefunded = enr.status === 'REFUNDED';
                 const pct = Math.min(100, Math.max(0, enr.progressPercentage || 0));
+                const nextLessonId = !isRefunded ? getNextIncompleteLessonId(course, enr.completedLessonIds) : null;
 
                 return (
                   <StaggerItem key={enr.id} index={idx}>
@@ -336,14 +419,28 @@ export const MyCoursesPage: React.FC = () => {
                     <div className="flex items-center gap-2 ml-auto">
                       {isCompleted ? (
                         <>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => openVerification(enr.certificateId || '')}
-                            icon={<Award size={14} />}
-                          >
-                            Certificate
-                          </Button>
+                          {enr.certificateId && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={async () => {
+                                try {
+                                  const blob = await api.downloadCertificatePdf(enr.certificateId!);
+                                  const url = URL.createObjectURL(blob);
+                                  const a = document.createElement('a');
+                                  a.href = url;
+                                  a.download = `${enr.certificateId}.pdf`;
+                                  a.click();
+                                  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                                } catch (err: any) {
+                                  toast.error(err?.message || 'Unable to download PDF certificate.');
+                                }
+                              }}
+                              icon={<Download size={14} />}
+                            >
+                              Download PDF
+                            </Button>
+                          )}
                           <Button
                             variant="secondary"
                             size="sm"
@@ -370,6 +467,126 @@ export const MyCoursesPage: React.FC = () => {
             </StaggerReveal>
           )}
         </div>
+
+        {/* Purchase Receipts & Refund Requests Section */}
+        {orders.length > 0 && (
+          <section className="mt-8 bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Receipt size={18} className="text-blue-600 dark:text-sky-400" />
+                <h2 className="text-lg font-extrabold text-foreground m-0">
+                  Purchase Receipts &amp; Refund Requests ({orders.length})
+                </h2>
+              </div>
+              <Badge variant="neutral" size="sm">30-Day / &lt;50% Progress Policy</Badge>
+            </div>
+
+            <div className="space-y-3">
+              {orders.map((order) => {
+                const firstItem = order.items?.[0];
+                const existingRefund = refunds.find((r) => r.orderId === order.id);
+                const canRequestRefund =
+                  order.status === 'PAID' &&
+                  Boolean(firstItem) &&
+                  firstItem?.status === 'ACTIVE' &&
+                  !existingRefund;
+                const factor = Math.pow(10, order.currencyMinorUnit ?? 2);
+                const formattedTotal = `${order.currency} ${((order.totalAmountMinor || 0) / factor).toFixed(order.currencyMinorUnit ?? 2)}`;
+
+                return (
+                  <div
+                    key={order.id}
+                    className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-border bg-surface-subtle"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span className="font-mono text-xs font-bold text-foreground">{order.orderNumber}</span>
+                        <Badge
+                          variant={
+                            order.status === 'PAID'
+                              ? 'verified'
+                              : order.status === 'REFUNDED' || order.status === 'DISPUTED'
+                                ? 'danger'
+                                : 'pending'
+                          }
+                          size="sm"
+                        >
+                          {order.status}
+                        </Badge>
+                        {existingRefund && (
+                          <Badge variant={existingRefund.status === 'SUCCEEDED' ? 'verified' : existingRefund.status === 'REJECTED' ? 'danger' : 'pending'} size="sm">
+                            Refund: {existingRefund.status}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="text-sm font-bold text-foreground">
+                        {firstItem?.courseTitleSnapshot || 'Course Enrollment'}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Paid {formattedTotal} · {new Date(order.paidAt || order.createdAt).toLocaleDateString()}
+                      </div>
+                    </div>
+
+                    {canRequestRefund && firstItem && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        icon={<RotateCcw size={13} />}
+                        onClick={() =>
+                          setRefundTarget({
+                            orderId: order.id,
+                            orderItemId: firstItem.id,
+                            courseTitle: firstItem.courseTitleSnapshot,
+                            amountMinor: order.totalAmountMinor,
+                            currency: order.currency,
+                            minorUnit: order.currencyMinorUnit ?? 2,
+                          })
+                        }
+                      >
+                        Request Refund
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        <Modal
+          isOpen={Boolean(refundTarget)}
+          onClose={() => setRefundTarget(null)}
+          title={refundTarget ? `Request Refund — ${refundTarget.courseTitle}` : 'Request Refund'}
+          maxWidth={480}
+        >
+          {refundTarget && (
+            <form onSubmit={handleSubmitRefund} className="space-y-4">
+              <p className="text-sm text-muted-foreground m-0">
+                Refund requests are reviewed by our administration team. Once approved, your course access will be revoked immediately.
+              </p>
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1">Reason for Refund *</label>
+                <textarea
+                  rows={3}
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-input bg-card text-sm text-foreground"
+                  placeholder="Describe why you are requesting a refund..."
+                  required
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="secondary" size="sm" onClick={() => setRefundTarget(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="sm" isLoading={submittingRefund}>
+                  Submit Refund Request
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
       </main>
     </div>
   );

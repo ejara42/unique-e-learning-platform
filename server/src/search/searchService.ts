@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import {
   CourseSearchDocument,
   SearchQueryOptions,
@@ -6,7 +7,8 @@ import {
 } from './searchInterface';
 import { CourseModel } from '../models';
 import { repo } from '../data/dbRepository';
-import { isDisallowedPrimaryCourse } from '../services/primaryScopeCleanup';
+import { connectionState } from '../data/mongoConnection';
+import { DISALLOWED_PRIMARY_COURSE_REGEX, isDisallowedPrimaryCourse } from '../services/primaryScopeCleanup';
 
 function levenshteinDistance(a: string, b: string): number {
   const m = a.length;
@@ -33,6 +35,23 @@ function levenshteinDistance(a: string, b: string): number {
   return dp[m][n];
 }
 
+const HIDDEN_SEARCH_APPROVAL_STATUSES = new Set([
+  'DRAFT',
+  'PENDING_REVIEW',
+  'UNDER_PRINCIPAL_REVIEW',
+  'REJECTED',
+  'SUSPENDED',
+]);
+
+function isCourseSearchDiscoverable(course: Partial<CourseSearchDocument>): boolean {
+  if (!course.isPublished) return false;
+  if (course.quarantined) return false;
+  if (course.visibility === 'UNLISTED') return false;
+  if (course.approvalStatus && HIDDEN_SEARCH_APPROVAL_STATUSES.has(course.approvalStatus)) return false;
+  if (isDisallowedPrimaryCourse(course as any)) return false;
+  return true;
+}
+
 export class EnterpriseSearchService implements ISearchProvider {
   private indexedCourses: Map<string, CourseSearchDocument> = new Map();
   private isInitialized = false;
@@ -45,24 +64,32 @@ export class EnterpriseSearchService implements ISearchProvider {
     try {
       const allCourses = await repo.getCourses();
       for (const c of allCourses) {
-        if (c.isPublished && !isDisallowedPrimaryCourse(c)) {
-          this.indexedCourses.set(c.id, {
-            id: c.id,
-            title: c.title,
-            slug: c.slug,
-            category: c.category,
-            level: c.level,
-            instructorName: c.instructorName,
-            institutionName: c.institutionName || 'EduSphere Academy',
-            price: c.price,
-            rating: c.rating,
-            ratingCount: c.ratingCount,
-            durationHours: c.durationHours,
-            tags: c.learningOutcomes || [],
-            isPublished: c.isPublished,
-            tenantId: c.tenantId || null,
-            visibility: (c as any).visibility || 'PUBLIC',
-          });
+        const doc: CourseSearchDocument = {
+          id: c.id,
+          title: c.title,
+          slug: c.slug,
+          category: c.category,
+          categorySlug: (c as any).categorySlug,
+          level: c.level,
+          instructorName: c.instructorName,
+          institutionName: c.institutionName || 'EduSphere Academy',
+          price: c.price,
+          priceMinor: (c as any).priceMinor,
+          currency: (c as any).currency,
+          enrolledCount: c.enrolledCount,
+          createdAt: c.createdAt,
+          rating: c.rating,
+          ratingCount: c.ratingCount,
+          durationHours: c.durationHours,
+          tags: c.learningOutcomes || [],
+          isPublished: c.isPublished,
+          approvalStatus: (c as any).approvalStatus,
+          quarantined: Boolean((c as any).quarantined),
+          tenantId: c.tenantId || null,
+          visibility: (c as any).visibility || 'PUBLIC',
+        };
+        if (isCourseSearchDiscoverable(doc)) {
+          this.indexedCourses.set(c.id, doc);
         }
       }
       this.isInitialized = true;
@@ -73,7 +100,7 @@ export class EnterpriseSearchService implements ISearchProvider {
   }
 
   async indexCourse(course: CourseSearchDocument): Promise<void> {
-    if (course.isPublished && !isDisallowedPrimaryCourse(course)) {
+    if (isCourseSearchDiscoverable(course)) {
       this.indexedCourses.set(course.id, { ...course });
     } else {
       this.indexedCourses.delete(course.id);
@@ -84,7 +111,7 @@ export class EnterpriseSearchService implements ISearchProvider {
     const existing = this.indexedCourses.get(courseId);
     if (existing) {
       const merged = { ...existing, ...updates };
-      if (merged.isPublished) {
+      if (isCourseSearchDiscoverable(merged)) {
         this.indexedCourses.set(courseId, merged);
       } else {
         this.indexedCourses.delete(courseId);
@@ -97,6 +124,184 @@ export class EnterpriseSearchService implements ISearchProvider {
   }
 
   async searchCourses(options: SearchQueryOptions): Promise<SearchResult<CourseSearchDocument>> {
+    const page = Math.max(1, options.page || 1);
+    const limit = Math.max(1, Math.min(100, options.limit || 20));
+    const sortBy = options.sort || 'relevance';
+
+    // When connected to live MongoDB and in-memory index has not been explicitly populated by offline tests,
+    // execute indexed MongoDB $match + $facet aggregation directly so scaling/pagination never load the full catalog.
+    const useLiveMongoFacet =
+      connectionState.isConnected &&
+      mongoose.connection.readyState === 1 &&
+      typeof CourseModel.aggregate === 'function' &&
+      this.indexedCourses.size === 0;
+
+    if (useLiveMongoFacet) {
+      const skip = (page - 1) * limit;
+      const baseMatch: Record<string, any> = {
+        isPublished: true,
+        quarantined: { $ne: true },
+        approvalStatus: {
+          $nin: ['DRAFT', 'PENDING_REVIEW', 'UNDER_PRINCIPAL_REVIEW', 'REJECTED', 'SUSPENDED'],
+        },
+        $nor: [
+          { title: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
+          { category: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
+          { level: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
+          { slug: { $regex: DISALLOWED_PRIMARY_COURSE_REGEX } },
+        ],
+      };
+
+      if (options.tenantId) {
+        baseMatch.$or = [
+          { visibility: 'PUBLIC' },
+          { tenantId: options.tenantId, visibility: 'INSTITUTION_RESTRICTED' },
+        ];
+      } else {
+        baseMatch.visibility = 'PUBLIC';
+      }
+      if (options.instructorId) {
+        baseMatch.instructorId = options.instructorId;
+      }
+      if (options.category) {
+        const escapedCat = options.category.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const slugCat = options.category.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+        baseMatch.$and = [
+          ...(baseMatch.$and || []),
+          {
+            $or: [
+              { category: new RegExp(escapedCat, 'i') },
+              ...(slugCat ? [{ categorySlug: slugCat }] : []),
+            ],
+          },
+        ];
+      }
+      if (options.level) {
+        baseMatch.level = new RegExp(`^${options.level.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+      }
+      if (typeof options.minPrice === 'number' || typeof options.maxPrice === 'number') {
+        const priceRange: Record<string, number> = {};
+        if (typeof options.minPrice === 'number') priceRange.$gte = options.minPrice;
+        if (typeof options.maxPrice === 'number') priceRange.$lte = options.maxPrice;
+        baseMatch.price = priceRange;
+      }
+      if (typeof options.minRating === 'number') {
+        baseMatch.rating = { $gte: options.minRating };
+      }
+
+      const rawQuery = (options.query || '').trim();
+      const queryMatch = { ...baseMatch };
+      if (rawQuery) {
+        const escapedQ = rawQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        queryMatch.$and = [
+          ...(baseMatch.$and || []),
+          {
+            $or: [
+              { title: new RegExp(escapedQ, 'i') },
+              { tagline: new RegExp(escapedQ, 'i') },
+              { description: new RegExp(escapedQ, 'i') },
+              { category: new RegExp(escapedQ, 'i') },
+              { instructorName: new RegExp(escapedQ, 'i') },
+            ],
+          },
+        ];
+      }
+
+      const mongoSort: Record<string, 1 | -1> =
+        sortBy === 'rating'
+          ? { rating: -1, ratingCount: -1 }
+          : sortBy === 'price_asc'
+            ? { priceMinor: 1, price: 1 }
+            : sortBy === 'price_desc'
+              ? { priceMinor: -1, price: -1 }
+              : sortBy === 'newest'
+                ? { createdAt: -1 }
+                : { enrolledCount: -1, rating: -1 };
+
+      const [agg] = (await CourseModel.aggregate([
+        { $match: queryMatch },
+        {
+          $facet: {
+            items: [{ $sort: mongoSort }, { $skip: skip }, { $limit: limit }],
+            totalCount: [{ $count: 'count' }],
+            categories: [{ $group: { _id: '$category', count: { $sum: 1 } } }],
+            levels: [{ $group: { _id: '$level', count: { $sum: 1 } } }],
+            priceRanges: [
+              {
+                $group: {
+                  _id: {
+                    $switch: {
+                      branches: [
+                        { case: { $eq: [{ $ifNull: ['$price', 0] }, 0] }, then: 'Free (0)' },
+                        { case: { $lt: [{ $ifNull: ['$price', 0] }, 50] }, then: 'Under $50' },
+                        { case: { $lte: [{ $ifNull: ['$price', 0] }, 100] }, then: '$50 - $100' },
+                      ],
+                      default: 'Over $100',
+                    },
+                  },
+                  count: { $sum: 1 },
+                },
+              },
+            ],
+          },
+        },
+      ])) as any[];
+
+      const toSearchDoc = (c: any): CourseSearchDocument => ({
+        id: c.id,
+        title: c.title,
+        slug: c.slug,
+        category: c.category,
+        categorySlug: c.categorySlug,
+        level: c.level,
+        instructorName: c.instructorName,
+        institutionName: c.institutionName || 'EduSphere Academy',
+        price: c.price,
+        priceMinor: c.priceMinor,
+        currency: c.currency,
+        enrolledCount: c.enrolledCount,
+        createdAt: c.createdAt,
+        rating: c.rating,
+        ratingCount: c.ratingCount,
+        durationHours: c.durationHours,
+        tags: c.learningOutcomes || [],
+        isPublished: Boolean(c.isPublished),
+        approvalStatus: c.approvalStatus,
+        quarantined: Boolean(c.quarantined),
+        tenantId: c.tenantId || null,
+        visibility: c.visibility || 'PUBLIC',
+      });
+
+      const hits = ((agg?.items || []) as any[]).filter((c) => !isDisallowedPrimaryCourse(c)).map(toSearchDoc);
+      const totalHits = Number(agg?.totalCount?.[0]?.count || 0);
+      const totalPages = Math.max(1, Math.ceil(totalHits / limit));
+      const facets = {
+        categories: {} as Record<string, number>,
+        levels: {} as Record<string, number>,
+        priceRanges: {
+          'Free (0)': 0,
+          'Under $50': 0,
+          '$50 - $100': 0,
+          'Over $100': 0,
+        } as Record<string, number>,
+      };
+      for (const row of agg?.categories || []) {
+        if (row?._id) facets.categories[String(row._id)] = Number(row.count || 0);
+      }
+      for (const row of agg?.levels || []) {
+        if (row?._id) facets.levels[String(row._id)] = Number(row.count || 0);
+      }
+      for (const row of agg?.priceRanges || []) {
+        if (row?._id && Object.prototype.hasOwnProperty.call(facets.priceRanges, row._id)) {
+          facets.priceRanges[row._id] = Number(row.count || 0);
+        }
+      }
+
+      if (hits.length > 0 || !rawQuery) {
+        return { hits, totalHits, page, totalPages, facets };
+      }
+    }
+
     if (!this.isInitialized) {
       await this.initialize();
     }
@@ -106,9 +311,10 @@ export class EnterpriseSearchService implements ISearchProvider {
 
     let candidates = Array.from(this.indexedCourses.values());
 
-    // 0. Tenant Visibility Isolation
+    // 0. Moderation, Quarantine & Visibility Isolation
     const requestingTenantId = options.tenantId || null;
     candidates = candidates.filter(c => {
+      if (!isCourseSearchDiscoverable(c)) return false;
       const visibility = c.visibility || 'PUBLIC';
       if (visibility === 'PUBLIC') return true;
       if (visibility === 'INSTITUTION_RESTRICTED') {
@@ -120,7 +326,9 @@ export class EnterpriseSearchService implements ISearchProvider {
     // 1. Facet Filtering
     if (options.category) {
       const catLower = options.category.toLowerCase();
-      candidates = candidates.filter(c => c.category.toLowerCase() === catLower);
+      candidates = candidates.filter(
+        c => c.category.toLowerCase() === catLower || (c.categorySlug || '').toLowerCase() === catLower
+      );
     }
     if (options.level) {
       const lvlLower = options.level.toLowerCase();
@@ -202,12 +410,21 @@ export class EnterpriseSearchService implements ISearchProvider {
       }
     }
 
-    // Sort by computed relevance score descending
-    scoredHits.sort((a, b) => b.score - a.score);
+    if (sortBy === 'popular') {
+      scoredHits.sort((a, b) => (b.doc.enrolledCount || 0) - (a.doc.enrolledCount || 0) || b.score - a.score);
+    } else if (sortBy === 'rating') {
+      scoredHits.sort((a, b) => (b.doc.rating || 0) - (a.doc.rating || 0) || (b.doc.ratingCount || 0) - (a.doc.ratingCount || 0));
+    } else if (sortBy === 'price_asc') {
+      scoredHits.sort((a, b) => (a.doc.price || 0) - (b.doc.price || 0));
+    } else if (sortBy === 'price_desc') {
+      scoredHits.sort((a, b) => (b.doc.price || 0) - (a.doc.price || 0));
+    } else if (sortBy === 'newest') {
+      scoredHits.sort((a, b) => (Date.parse(b.doc.createdAt || '') || 0) - (Date.parse(a.doc.createdAt || '') || 0));
+    } else {
+      scoredHits.sort((a, b) => b.score - a.score);
+    }
 
     // 3. Pagination
-    const page = Math.max(1, options.page || 1);
-    const limit = Math.max(1, Math.min(100, options.limit || 20));
     const totalHits = scoredHits.length;
     const totalPages = Math.ceil(totalHits / limit) || 1;
     const offset = (page - 1) * limit;

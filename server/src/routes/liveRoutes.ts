@@ -2,21 +2,30 @@ import { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { repo } from '../data/dbRepository';
 import { livekitService } from '../services/livekitService';
-import { optionalAuth, requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { optionalAuth, requireAuth, requireRole, isAdminRole, AuthRequest } from '../middleware/auth';
 import { ILiveSession } from '../types';
+import { isDisallowedPrimaryCourse } from '../services/primaryScopeCleanup';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
-import { emptyBodySchema, identifierParamsSchema, liveRecordingSchema, liveSessionQuerySchema } from '../validation/schemas';
+import {
+  createLiveSessionSchema,
+  emptyBodySchema,
+  identifierParamsSchema,
+  liveRecordingSchema,
+  liveSessionQuerySchema,
+  updateLiveSessionSchema,
+} from '../validation/schemas';
 
 const router = Router();
 
 async function mayManageSession(session: ILiveSession, req: AuthRequest): Promise<boolean> {
   const user = req.user;
   if (!user) return false;
-  if (user.activeRole === 'PLATFORM_ADMIN' && user.globalRole === 'PLATFORM_SUPERADMIN') return true;
-  if (user.activeRole === 'INSTRUCTOR') return session.instructorId === user.id;
-  if (user.activeRole === 'INSTITUTION_ADMIN' && user.institutionId) {
-    const course = await repo.getCourseById(session.courseId);
-    return course?.tenantId === user.institutionId;
+  if (isAdminRole(user.activeRole) && user.globalRole === 'PLATFORM_SUPERADMIN') return true;
+  if (user.activeRole === 'INSTRUCTOR') {
+    if (session.instructorId !== user.id) return false;
+    const course = await repo.getCourseById(session.courseId).catch(() => null);
+    if (course && course.instructorId && course.instructorId !== user.id) return false;
+    return true;
   }
   return false;
 }
@@ -24,12 +33,13 @@ async function mayManageSession(session: ILiveSession, req: AuthRequest): Promis
 async function mayJoinSession(session: ILiveSession, req: AuthRequest): Promise<boolean> {
   if (await mayManageSession(session, req)) return true;
   if (!req.user?.id) return false;
-  const allowedParticipantRoles = ['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'];
+  const allowedParticipantRoles = ['LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'];
   if (!allowedParticipantRoles.includes(req.user.activeRole)) return false;
   const enrollments = await repo.getEnrollmentsByLearner(req.user.id);
   return enrollments.some(enrollment =>
     enrollment.courseId === session.courseId &&
-    ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(enrollment.status)
+    ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(enrollment.status) &&
+    !enrollment.refundedAt
   );
 }
 
@@ -37,17 +47,17 @@ async function mayViewSession(session: ILiveSession, req: AuthRequest): Promise<
   const course = await repo.getCourseById(session.courseId);
   if (!course) return false;
 
-  if (course.visibility === 'PUBLIC' && course.isPublished) return true;
+  if (course.visibility === 'PUBLIC' && course.isPublished && !course.quarantined) return true;
   if (!req.user) return false;
-  if (req.user.globalRole === 'PLATFORM_SUPERADMIN') return true;
-  if (session.instructorId === req.user.id) return true;
-  if (req.user.activeRole === 'INSTITUTION_ADMIN' && req.user.institutionId === course.tenantId) return true;
+  if (isAdminRole(req.user.activeRole) && req.user.globalRole === 'PLATFORM_SUPERADMIN') return true;
+  if (session.instructorId === req.user.id || course.instructorId === req.user.id) return true;
 
   if (req.user.id) {
     const enrollments = await repo.getEnrollmentsByLearner(req.user.id);
     return enrollments.some(enrollment =>
       enrollment.courseId === session.courseId &&
-      ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(enrollment.status)
+      ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(enrollment.status) &&
+      !enrollment.refundedAt
     );
   }
 
@@ -100,17 +110,109 @@ router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), async (
   }
 });
 
-async function assertLiveClassFeatureAllowed(session: ILiveSession): Promise<boolean> {
-  const course = await repo.getCourseById(session.courseId);
-  const resolvedTenantId = (session as any).tenantId ?? course?.tenantId ?? null;
-  if (!resolvedTenantId) return true;
-  const tenant = await repo.getTenantById(resolvedTenantId).catch(() => null);
-  const features = tenant?.settings?.enabledFeatures;
-  if (Array.isArray(features) && features.length > 0 && !features.includes('LIVE_CLASSES')) {
-    return false;
+// POST /api/live-sessions - Schedule live classroom session strictly scoped to course instructor or platform admin
+router.post(
+  '/',
+  requireAuth,
+  requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'),
+  validateBody(createLiveSessionSchema),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const { courseId, title, scheduledStartTime, durationMinutes, status } = req.body;
+      const course = await repo.getCourseById(courseId);
+      if (!course || isDisallowedPrimaryCourse(course)) {
+        res.status(404).json({ message: 'Target course not found.' });
+        return;
+      }
+
+      const isPlatformAdmin =
+        isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
+      const isCourseAuthor = Boolean(req.user?.id && course.instructorId === req.user.id);
+
+      if (!isPlatformAdmin && !isCourseAuthor) {
+        res.status(403).json({
+          message: 'Forbidden: You can only schedule live classroom sessions for courses you instruct.',
+        });
+        return;
+      }
+
+      const newSession: ILiveSession = {
+        id: `live-${uuidv4().slice(0, 8)}`,
+        courseId: course.id,
+        tenantId: null,
+        courseTitle: course.title,
+        instructorId: course.instructorId || req.user?.id || '',
+        instructorName: course.instructorName || req.user?.fullName || 'Faculty Instructor',
+        title,
+        scheduledStartTime,
+        durationMinutes: Number(durationMinutes) || 60,
+        status: status || 'SCHEDULED',
+        attendanceCount: 0,
+      };
+
+      const created = await repo.createLiveSession(newSession);
+
+      if (repo.isMongoActive() || Object.prototype.hasOwnProperty.call(repo, 'createAuditLog')) {
+        await repo.createAuditLog({
+          id: `log-${uuidv4().slice(0, 8)}`,
+          tenantId: course.tenantId ?? null,
+          actorId: req.user?.id || 'instructor',
+          actorName: req.user?.fullName || 'Instructor',
+          actorRole: req.user?.activeRole || 'INSTRUCTOR',
+          action: 'LIVE_SESSION_CREATED',
+          resourceType: 'LIVE_SESSION',
+          resourceId: created.id,
+          details: `Scheduled live classroom "${created.title}" for course "${course.title}".`,
+          ipAddress: req.ip || '127.0.0.1',
+          timestamp: new Date().toISOString(),
+        }).catch(() => undefined);
+      }
+
+      res.status(201).json({
+        message: 'Live classroom session scheduled successfully.',
+        session: created,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: 'Failed to schedule live session', error: err.message });
+    }
   }
-  return true;
-}
+);
+
+// PATCH /api/live-sessions/:id - Update scheduled live session state or timing (Owner Instructor / Admin only)
+router.patch(
+  '/:id',
+  requireAuth,
+  requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'),
+  validateParams(identifierParamsSchema),
+  validateBody(updateLiveSessionSchema),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const session = await repo.getLiveSessionById(req.params.id as string);
+      if (!session) {
+        res.status(404).json({ message: 'Live session not found' });
+        return;
+      }
+
+      if (!(await mayManageSession(session, req))) {
+        res.status(403).json({ message: 'Forbidden: Only the course instructor or platform admin may update this session.' });
+        return;
+      }
+
+      const updated = await repo.updateLiveSession(session.id, req.body);
+      if (!updated) {
+        res.status(404).json({ message: 'Live session not found' });
+        return;
+      }
+
+      res.json({
+        message: 'Live classroom session updated.',
+        session: updated,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: 'Failed to update live session', error: err.message });
+    }
+  }
+);
 
 // POST /api/live-sessions/:id/token - Request real-time LiveKit WebRTC access token
 router.post('/:id/token', requireAuth, validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
@@ -131,15 +233,10 @@ router.post('/:id/token', requireAuth, validateParams(identifierParamsSchema), v
       return;
     }
 
-    if (!(await assertLiveClassFeatureAllowed(session))) {
-      res.status(403).json({ message: 'Live classrooms are disabled by your institution feature settings.' });
-      return;
-    }
-
     const userId = req.user.id;
     const userName = req.user.fullName || 'Participant';
     const role = req.user?.activeRole || 'STUDENT';
-    const isHost = req.user?.id === session.instructorId || role === 'PLATFORM_ADMIN';
+    const isHost = req.user?.id === session.instructorId || (isAdminRole(role) && req.user?.globalRole === 'PLATFORM_SUPERADMIN');
 
     const roomToken = livekitService.generateToken({
       roomName: `room-${session.id}`,
@@ -188,11 +285,6 @@ router.post('/:id/join', requireAuth, validateParams(identifierParamsSchema), va
       return;
     }
 
-    if (!(await assertLiveClassFeatureAllowed(session))) {
-      res.status(403).json({ message: 'Live classrooms are disabled by your institution feature settings.' });
-      return;
-    }
-
     await repo.updateLiveSession(session.id, {
       attendanceCount: (session.attendanceCount || 0) + 1
     });
@@ -200,7 +292,7 @@ router.post('/:id/join', requireAuth, validateParams(identifierParamsSchema), va
     const userId = req.user.id;
     const userName = req.user.fullName || 'Participant';
     const role = req.user?.activeRole || 'STUDENT';
-    const isHost = req.user?.id === session.instructorId || role === 'PLATFORM_ADMIN';
+    const isHost = req.user?.id === session.instructorId || (isAdminRole(role) && req.user?.globalRole === 'PLATFORM_SUPERADMIN');
 
     const livekitAuth = livekitService.generateToken({
       roomName: `room-${session.id}`,
@@ -245,7 +337,7 @@ router.post('/:id/join', requireAuth, validateParams(identifierParamsSchema), va
 });
 
 // POST /api/live-sessions/:id/recording - Toggle recording state (Instructor/Admin only)
-router.post('/:id/recording', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(liveRecordingSchema), async (req: AuthRequest, res: Response) => {
+router.post('/:id/recording', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(liveRecordingSchema), async (req: AuthRequest, res: Response) => {
   try {
     const { action } = req.body; // 'START' | 'STOP'
     const session = await repo.getLiveSessionById(req.params.id as string);

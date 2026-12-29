@@ -1,37 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ITenant, IUser, UserRole } from '../types';
+import { IUser, UserRole } from '../types';
 import { api } from '../api';
 import { LanguageCode, translations, TranslationDict } from '../i18n';
 
-function readTenantSlugFromLocation(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const q = new URLSearchParams(window.location.search).get('tenant')?.trim().toLowerCase();
-    if (q && /^[a-z0-9-]{2,64}$/.test(q)) return q;
-    const host = window.location.hostname.toLowerCase();
-    if (
-      host &&
-      host !== 'localhost' &&
-      host !== '127.0.0.1' &&
-      !host.endsWith('.pages.dev') &&
-      !host.endsWith('.workers.dev') &&
-      !host.endsWith('.onrender.com')
-    ) {
-      const parts = host.split('.');
-      const sub = parts.length >= 3 ? parts[0] : '';
-      if (sub && !['www', 'api', 'app', 'stream'].includes(sub) && /^[a-z0-9-]{2,64}$/.test(sub)) {
-        return sub;
-      }
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 export type AppPage =
   | 'landing'
+  | 'catalog'
   | 'about'
   | 'contact'
   | 'login'
@@ -40,14 +15,10 @@ export type AppPage =
   | 'course-detail'
   | 'my-courses'
   | 'teacher-studio'
-  | 'institution-register'
   | 'admin-dashboard'
-  | 'institution-admin'
   | 'live-classroom'
   | 'lesson-player'
-  | 'exam-player'
-  | 'certificate-verify'
-  | 'principal-console';
+  | 'exam-player';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
@@ -62,23 +33,20 @@ interface AppContextType {
   setSelectedLessonId: (id: string | null) => void;
   selectedAssessmentId: string | null;
   setSelectedAssessmentId: (id: string | null) => void;
-  verificationCode: string;
-  setVerificationCode: (code: string) => void;
   activeLiveSessionId: string | null;
   setActiveLiveSessionId: (id: string | null) => void;
 
-  // Dynamic Authentication
+  // Unified Marketplace Authentication
   loginUser: (email: string, pass: string) => Promise<void>;
-  registerUser: (fullName: string, email: string, pass: string, role: UserRole, institutionName?: string) => Promise<void>;
+  registerUser: (fullName: string, email: string, pass: string) => Promise<void>;
   switchUserRole: (role: UserRole) => Promise<void>;
   logoutUser: () => void;
 
   // Navigation shortcuts
   openCourse: (courseId: string) => void;
-  openLesson: (lessonId: string) => void;
+  openLesson: (lessonId: string, courseId?: string) => void;
   startExam: (assessmentId: string) => void;
   openLiveClass: (sessionId: string) => void;
-  openVerification: (certCode: string) => void;
 
   // Responsive Navigation State
   sidebarOpen: boolean;
@@ -97,18 +65,20 @@ interface AppContextType {
   setTheme: (theme: ThemePreference) => void;
   toggleTheme: () => void;
 
-  // Multi-Tenant Portal Branding & Router helper
-  activeTenant: ITenant | null;
-  refreshTenantPortal: (slug?: string) => Promise<void>;
   navigate: (path: string) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const pageToPath = (page: AppPage, context: { selectedCourseId: string | null; selectedLessonId: string | null; selectedAssessmentId: string | null; verificationCode: string | null }): string => {
+const pageToPath = (
+  page: AppPage,
+  context: { selectedCourseId: string | null; selectedLessonId: string | null; selectedAssessmentId: string | null }
+): string => {
   switch (page) {
     case 'landing':
       return '/';
+    case 'catalog':
+      return '/courses';
     case 'about':
       return '/about';
     case 'contact':
@@ -125,22 +95,14 @@ const pageToPath = (page: AppPage, context: { selectedCourseId: string | null; s
       return '/my-courses';
     case 'teacher-studio':
       return '/teacher-studio';
-    case 'institution-register':
-      return '/institution/register';
     case 'admin-dashboard':
       return '/admin';
-    case 'institution-admin':
-      return '/institution-admin';
     case 'live-classroom':
       return '/live-classroom';
     case 'lesson-player':
       return context.selectedLessonId ? `/lessons/${context.selectedLessonId}` : '/lessons';
     case 'exam-player':
       return context.selectedAssessmentId ? `/exams/${context.selectedAssessmentId}` : '/exams';
-    case 'certificate-verify':
-      return context.verificationCode ? `/verify-certificate?code=${encodeURIComponent(context.verificationCode)}` : '/verify-certificate';
-    case 'principal-console':
-      return '/principal';
     default:
       return '/';
   }
@@ -152,17 +114,14 @@ const pathToPage = (pathname: string): AppPage => {
   if (pathname === '/login') return 'login';
   if (pathname === '/register') return 'register';
   if (pathname === '/dashboard') return 'learner-dashboard';
+  if (pathname === '/courses') return 'catalog';
   if (pathname.startsWith('/courses/')) return 'course-detail';
   if (pathname === '/my-courses') return 'my-courses';
   if (pathname === '/teacher-studio') return 'teacher-studio';
-  if (pathname === '/institution/register') return 'institution-register';
   if (pathname === '/admin') return 'admin-dashboard';
-  if (pathname === '/institution-admin') return 'institution-admin';
   if (pathname === '/live-classroom') return 'live-classroom';
   if (pathname.startsWith('/lessons/')) return 'lesson-player';
   if (pathname.startsWith('/exams/')) return 'exam-player';
-  if (pathname === '/verify-certificate' || pathname.startsWith('/verify-certificate') || pathname === '/get-certificate' || pathname.startsWith('/get-certificate') || pathname.startsWith('/verify/')) return 'certificate-verify';
-  if (pathname === '/principal' || pathname.startsWith('/principal/')) return 'principal-console';
   return 'landing';
 };
 
@@ -174,58 +133,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [selectedAssessmentId, setSelectedAssessmentId] = useState<string | null>(null);
-  const [verificationCode, setVerificationCode] = useState<string>('');
   const [activeLiveSessionId, setActiveLiveSessionId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
-  const [activeTenant, setActiveTenant] = useState<ITenant | null>(null);
   const sessionEpochRef = useRef<number>(0);
   const toggleSidebar = () => setSidebarOpen(prev => !prev);
 
-  const applyTenantTheme = useCallback((tenant: ITenant | null) => {
-    if (typeof document === 'undefined') return;
-    const rootStyle = document.documentElement.style;
-    if (tenant?.branding?.primaryColor) {
-      rootStyle.setProperty('--tenant-primary', tenant.branding.primaryColor);
-    } else {
-      rootStyle.removeProperty('--tenant-primary');
-    }
-    if (tenant?.branding?.secondaryColor) {
-      rootStyle.setProperty('--tenant-secondary', tenant.branding.secondaryColor);
-    } else {
-      rootStyle.removeProperty('--tenant-secondary');
-    }
-    if (tenant?.name) {
-      document.title = `${tenant.name} | EduSphere Portal`;
-    } else {
-      document.title = 'EduSphere — Accredited Academic Learning Platform';
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.removeProperty('--tenant-primary');
+      document.documentElement.style.removeProperty('--tenant-secondary');
+      document.title = 'EduSphere — Online Learning Marketplace';
     }
   }, []);
-
-  const refreshTenantPortal = useCallback(async (slugOverride?: string) => {
-    if (typeof api.resolveTenantPortal !== 'function') return;
-    try {
-      const requestedSlug = slugOverride || readTenantSlugFromLocation() || undefined;
-      const host = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : undefined;
-      const isSharedPlatformHost =
-        !host ||
-        host === 'localhost' ||
-        host === '127.0.0.1' ||
-        host.endsWith('.pages.dev') ||
-        host.endsWith('.workers.dev') ||
-        host.endsWith('.onrender.com');
-      const isResolveMocked = Boolean((api.resolveTenantPortal as any)?.mock);
-      if (!requestedSlug && isSharedPlatformHost && !isResolveMocked) {
-        return;
-      }
-      const res = await api.resolveTenantPortal({ slug: requestedSlug, host });
-      if (res?.tenant) {
-        setActiveTenant(res.tenant);
-        applyTenantTheme(res.tenant);
-      }
-    } catch {
-      // keep default platform branding
-    }
-  }, [applyTenantTheme]);
 
   useEffect(() => {
     const nextPage = pathToPage(location.pathname);
@@ -233,10 +152,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSidebarOpen(false);
   }, [location.pathname]);
 
-  // Multi-Lingual State
   const [language, setLanguageState] = useState<LanguageCode>('en');
 
-  // Theme State (light | dark | system) persisted in localStorage
   const [theme, setThemeState] = useState<ThemePreference>(() => {
     try {
       const saved = localStorage.getItem('edusphere_theme') as ThemePreference | null;
@@ -297,7 +214,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [resolvedTheme, setTheme]);
 
   useEffect(() => {
-    // Ensure standard normal typography and contrast settings
     document.documentElement.style.fontSize = '';
     document.documentElement.classList.remove('high-contrast-mode', 'low-bandwidth-mode');
     try {
@@ -309,7 +225,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // ignore
     }
 
-    // Check saved language and apply RTL/LTR directionality
     const savedLang = localStorage.getItem('edusphere_lang') as LanguageCode;
     if (savedLang && translations[savedLang]) {
       setLanguageState(savedLang);
@@ -317,13 +232,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       document.documentElement.lang = savedLang;
     }
 
-    // Listen for unauthorized session expiration events across components
     const handleUnauthorized = () => {
       setCurrentUser(null);
     };
     window.addEventListener('edusphere:unauthorized', handleUnauthorized);
 
-    // Restore session silently via non-failing /auth/session when available (falls back to mocked getMe in unit suites).
     const mountEpoch = sessionEpochRef.current;
     const isGetMeMocked = Boolean((api.getMe as any)?.mock);
     const restoreSessionPromise =
@@ -342,20 +255,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentUser(null);
       });
 
-    void refreshTenantPortal();
-
     return () => {
       window.removeEventListener('edusphere:unauthorized', handleUnauthorized);
     };
-  }, [refreshTenantPortal]);
-
-  useEffect(() => {
-    if (currentUser?.institutionId && (!activeTenant || activeTenant.id !== currentUser.institutionId)) {
-      if (!readTenantSlugFromLocation()) {
-        void refreshTenantPortal(currentUser.institutionId);
-      }
-    }
-  }, [currentUser?.institutionId, activeTenant, refreshTenantPortal]);
+  }, []);
 
   const setLanguage = (lang: LanguageCode) => {
     setLanguageState(lang);
@@ -366,38 +269,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const isRTL = language === 'ar';
 
-  // Dynamic Login
-  const loginUser = async (email: string, pass: string) => {
-    const res = await api.login(email, pass);
-    sessionEpochRef.current += 1;
-    setCurrentUser(res.user);
-    if (res.user.activeRole === 'PLATFORM_ADMIN') {
+  const routeByUserRole = (role: UserRole) => {
+    if (role === 'ADMIN' || role === 'PLATFORM_ADMIN') {
       setCurrentPage('admin-dashboard');
-    } else if (res.user.activeRole === 'INSTITUTION_ADMIN') {
-      setCurrentPage(res.user.institutionalRole === 'PRINCIPAL' ? 'principal-console' : 'institution-admin');
-    } else if (res.user.activeRole === 'INSTRUCTOR') {
+    } else if (role === 'INSTRUCTOR') {
       setCurrentPage('teacher-studio');
     } else {
       setCurrentPage('learner-dashboard');
     }
   };
 
-  // Dynamic Registration
-  const registerUser = async (
-    fullName: string,
-    email: string,
-    pass: string,
-    role: UserRole,
-    institutionName?: string
-  ) => {
-    const res = await api.register(fullName, email, pass, role);
+  const loginUser = async (email: string, pass: string) => {
+    const res = await api.login(email, pass);
     sessionEpochRef.current += 1;
     setCurrentUser(res.user);
-    if (res.user.activeRole === 'INSTRUCTOR') {
-      setCurrentPage('teacher-studio');
-    } else {
-      setCurrentPage('learner-dashboard');
-    }
+    routeByUserRole(res.user.activeRole);
+  };
+
+  const registerUser = async (fullName: string, email: string, pass: string) => {
+    const res = await api.register(fullName, email, pass);
+    sessionEpochRef.current += 1;
+    setCurrentUser(res.user);
+    setCurrentPage('learner-dashboard');
   };
 
   const switchUserRole = async (role: UserRole) => {
@@ -406,15 +299,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const res = await api.switchRole(role);
       sessionEpochRef.current += 1;
       setCurrentUser(res.user);
-      if (role === 'PLATFORM_ADMIN') {
-        setCurrentPage('admin-dashboard');
-      } else if (role === 'INSTITUTION_ADMIN') {
-        setCurrentPage(res.user.institutionalRole === 'PRINCIPAL' ? 'principal-console' : 'institution-admin');
-      } else if (role === 'INSTRUCTOR') {
-        setCurrentPage('teacher-studio');
-      } else {
-        setCurrentPage('learner-dashboard');
-      }
+      routeByUserRole(res.user.activeRole);
     } catch (err) {
       console.error('Failed to switch role:', err);
     }
@@ -426,7 +311,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       selectedCourseId,
       selectedLessonId,
       selectedAssessmentId,
-      verificationCode,
     });
 
     if (location.pathname !== targetPath) {
@@ -438,10 +322,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     sessionEpochRef.current += 1;
     void api.logout().catch(error => console.error('Failed to invalidate the server session during logout:', error));
     setCurrentUser(null);
-    if (!readTenantSlugFromLocation()) {
-      setActiveTenant(null);
-      applyTenantTheme(null);
-    }
     setCurrentPage('landing');
   };
 
@@ -503,15 +383,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const openVerification = (certCode: string) => {
-    setVerificationCode(certCode);
-    setCurrentPageState('certificate-verify');
-    const targetPath = `/verify-certificate?code=${encodeURIComponent(certCode)}`;
-    if (location.pathname !== '/verify-certificate' || new URLSearchParams(location.search).get('code') !== certCode) {
-      navigate(targetPath);
-    }
-  };
-
   const t = translations[language] || translations.en;
 
   return (
@@ -527,8 +398,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSelectedLessonId,
         selectedAssessmentId,
         setSelectedAssessmentId,
-        verificationCode,
-        setVerificationCode,
         activeLiveSessionId,
         setActiveLiveSessionId,
         loginUser,
@@ -539,7 +408,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         openLesson,
         startExam,
         openLiveClass,
-        openVerification,
         sidebarOpen,
         setSidebarOpen,
         toggleSidebar,
@@ -551,8 +419,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resolvedTheme,
         setTheme,
         toggleTheme,
-        activeTenant,
-        refreshTenantPortal,
         navigate,
       }}
     >

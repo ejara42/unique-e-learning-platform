@@ -14,11 +14,9 @@ vi.mock('../api', () => ({
   api: {
     getMe: vi.fn(),
     getCourses: vi.fn(),
-    getTenants: vi.fn(),
     getMyCourses: vi.fn(),
     getLiveSessions: vi.fn(),
     getCertificates: vi.fn(),
-    resolveTenantPortal: vi.fn(),
   },
 }));
 
@@ -55,20 +53,6 @@ describe('Modern UI & Smart UX Upgrade Suite', () => {
         },
       ] as any,
     });
-    vi.mocked(api.getTenants).mockResolvedValue({
-      tenants: [
-        {
-          id: 't-1',
-          name: 'Addis Institute of Technology',
-          slug: 'ait',
-          domains: ['ait.edusphere.io'],
-          type: 'UNIVERSITY',
-          status: 'VERIFIED',
-          contactEmail: 'registrar@ait.edu.et',
-        },
-      ] as any,
-    });
-    vi.mocked(api.resolveTenantPortal).mockResolvedValue({ tenant: null, resolvedBy: 'none' });
   });
 
   const wrap = (ui: React.ReactElement, initialRoute = '/') =>
@@ -84,7 +68,7 @@ describe('Modern UI & Smart UX Upgrade Suite', () => {
     wrap(<CommandPalette />, '/');
 
     openCommandPalette();
-    const input = await screen.findByPlaceholderText(/Search courses, institutions, certificates, or workspaces/i);
+    const input = await screen.findByPlaceholderText(/Search courses or jump to workspace/i);
     expect(input).toBeInTheDocument();
 
     expect(await screen.findByText('Distributed Systems Architecture')).toBeInTheDocument();
@@ -93,7 +77,7 @@ describe('Modern UI & Smart UX Upgrade Suite', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => {
-      expect(screen.queryByPlaceholderText(/Search courses, institutions, certificates/i)).not.toBeInTheDocument();
+      expect(screen.queryByPlaceholderText(/Search courses or jump to workspace/i)).not.toBeInTheDocument();
     });
   });
 
@@ -109,16 +93,11 @@ describe('Modern UI & Smart UX Upgrade Suite', () => {
     expect(screen.getByText('Replication & Consistency')).toBeInTheDocument();
   });
 
-  it('LandingPage interactive architecture spotlight switches capability details across steps', async () => {
+  it('LandingPage renders unified marketplace catalog and instructor CTA cleanly', async () => {
     wrap(<LandingPage />, '/');
 
-    expect(await screen.findByText(/Stage 01 • Accreditation & Isolation/i)).toBeInTheDocument();
-    expect(screen.getByText('Document Dossier Review')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Cryptographic Certificates/i }));
-    expect(await screen.findByText(/Stage 04 • Cryptographic Certificates/i)).toBeInTheDocument();
-    expect(screen.getByText('Instant PDF Diploma Export')).toBeInTheDocument();
-    expect(screen.getByText(/1 Active Portals/i)).toBeInTheDocument();
+    expect(await screen.findByText('Distributed Systems Architecture')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Start Learning Free/i })).toBeInTheDocument();
   });
 
   it('LearnerDashboard displays Up Next focus spotlight when learner has multiple enrolled courses', async () => {

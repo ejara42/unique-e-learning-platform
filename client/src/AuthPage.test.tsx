@@ -66,7 +66,7 @@ describe('AuthPage', () => {
     expect(screen.queryByText(/student@edusphere.com/i)).not.toBeInTheDocument();
 
     // Verifies production fields exist
-    expect(screen.getByPlaceholderText(/e\.g\. yourname@domain\.edu/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/e\.g\. yourname@domain\.com/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/At least 8 characters with upper\/lowercase, number & symbol/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sign In to Account/i })).toBeInTheDocument();
   });
@@ -81,7 +81,7 @@ describe('AuthPage', () => {
 
     renderAuth('signin');
 
-    const emailInput = screen.getByPlaceholderText(/e\.g\. yourname@domain\.edu/i);
+    const emailInput = screen.getByPlaceholderText(/e\.g\. yourname@domain\.com/i);
     const passwordInput = screen.getByPlaceholderText(/At least 8 characters with upper\/lowercase, number & symbol/i);
     const form = emailInput.closest('form')!;
 
@@ -107,7 +107,7 @@ describe('AuthPage', () => {
 
     renderAuth('signin');
 
-    const emailInput = screen.getByPlaceholderText(/e\.g\. yourname@domain\.edu/i);
+    const emailInput = screen.getByPlaceholderText(/e\.g\. yourname@domain\.com/i);
     const passwordInput = screen.getByPlaceholderText(/At least 8 characters with upper\/lowercase, number & symbol/i);
     const submitBtn = screen.getByRole('button', { name: /Sign In to Account/i });
 
@@ -130,12 +130,12 @@ describe('AuthPage', () => {
     renderAuth('signup');
 
     expect(screen.getByPlaceholderText(/Enter your first and last name/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Complete Registration & Enter/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create Free Account/i })).toBeInTheDocument();
 
     const nameInput = screen.getByPlaceholderText(/Enter your first and last name/i);
-    const emailInput = screen.getByPlaceholderText(/e\.g\. yourname@domain\.edu/i);
+    const emailInput = screen.getByPlaceholderText(/e\.g\. yourname@domain\.com/i);
     const passwordInput = screen.getByPlaceholderText(/At least 8 characters with upper\/lowercase, number & symbol/i);
-    const submitBtn = screen.getByRole('button', { name: /Complete Registration & Enter/i });
+    const submitBtn = screen.getByRole('button', { name: /Create Free Account/i });
 
     fireEvent.change(nameInput, { target: { value: 'A' } });
     fireEvent.change(emailInput, { target: { value: 'jane@example.com' } });
@@ -149,9 +149,9 @@ describe('AuthPage', () => {
     renderAuth('signup');
 
     const nameInput = screen.getByPlaceholderText(/Enter your first and last name/i);
-    const emailInput = screen.getByPlaceholderText(/e\.g\. yourname@domain\.edu/i);
+    const emailInput = screen.getByPlaceholderText(/e\.g\. yourname@domain\.com/i);
     const passwordInput = screen.getByPlaceholderText(/At least 8 characters with upper\/lowercase, number & symbol/i);
-    const submitBtn = screen.getByRole('button', { name: /Complete Registration & Enter/i });
+    const submitBtn = screen.getByRole('button', { name: /Create Free Account/i });
 
     fireEvent.change(nameInput, { target: { value: 'John123' } });
     fireEvent.change(emailInput, { target: { value: 'john@example.com' } });
@@ -187,31 +187,30 @@ describe('AuthPage', () => {
     expect(screen.queryByText(/^Verified$/i)).not.toBeInTheDocument();
   });
 
-  it('excludes removed Parent / Guardian role from sign-up role options and supports valid learner registration', async () => {
+  it('enforces LEARNER-only public sign-up without role picker or Guardian option', async () => {
     vi.mocked(api.register).mockResolvedValueOnce({
       user: {
         id: 'u-stu-1',
         fullName: 'Hanna Tesfaye',
         email: 'hanna@university.edu',
-        activeRole: 'STUDENT',
-        authorizedRoles: ['STUDENT'],
+        activeRole: 'LEARNER',
+        authorizedRoles: ['LEARNER'],
       } as any,
     });
 
     renderAuth('signup');
 
     expect(screen.queryByRole('option', { name: /Guardian|Parent/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Student \/ Learner/i })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Teacher \/ Faculty Instructor/i })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Independent Continuing Learner/i })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Teacher \/ Faculty Instructor/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Learner Account Registration/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText(/Enter your first and last name/i), { target: { value: 'Hanna Tesfaye' } });
-    fireEvent.change(screen.getByPlaceholderText(/e\.g\. yourname@domain\.edu/i), { target: { value: 'hanna@university.edu' } });
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. yourname@domain\.com/i), { target: { value: 'hanna@university.edu' } });
     fireEvent.change(screen.getByPlaceholderText(/At least 8 characters with upper\/lowercase, number & symbol/i), { target: { value: 'SecurePass#2026' } });
-    fireEvent.click(screen.getByRole('button', { name: /Complete Registration & Enter/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Create Free Account/i }));
 
     await waitFor(() => {
-      expect(api.register).toHaveBeenCalledWith('Hanna Tesfaye', 'hanna@university.edu', 'SecurePass#2026', 'STUDENT');
+      expect(api.register).toHaveBeenCalledWith('Hanna Tesfaye', 'hanna@university.edu', 'SecurePass#2026');
     });
   });
 
@@ -240,13 +239,13 @@ describe('AuthPage', () => {
     );
 
     expect(await screen.findByPlaceholderText(/Enter your first and last name/i)).toBeVisible();
-    expect(screen.getByRole('button', { name: /Complete Registration & Enter/i })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Create Free Account/i })).toBeVisible();
   });
 
   it('preserves left and right icon padding classes on auth inputs so icons do not overlap typed text', () => {
     renderAuth('signin');
 
-    const emailInput = screen.getByPlaceholderText(/e\.g\. yourname@domain\.edu/i);
+    const emailInput = screen.getByPlaceholderText(/e\.g\. yourname@domain\.com/i);
     const passwordInput = screen.getByPlaceholderText(/At least 8 characters with upper\/lowercase, number & symbol/i);
 
     expect(emailInput.className).toContain('pl-11');

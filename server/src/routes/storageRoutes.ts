@@ -1,7 +1,7 @@
 import { Router, Response, NextFunction } from 'express';
 import multer from 'multer';
-import { optionalAuth, requireAuth, AuthRequest } from '../middleware/auth';
-import { storageService, FileCategory } from '../services/storageService';
+import { optionalAuth, requireAuth, isAdminRole, AuthRequest } from '../middleware/auth';
+import { storageService, FileCategory, resolveAssetPublicFlag } from '../services/storageService';
 import { validateBody, validateParams } from '../middleware/validate';
 import { assetIdParamsSchema, storageConfirmSchema, storageUploadSchema } from '../validation/schemas';
 
@@ -16,26 +16,56 @@ const uploadMiddleware = multer({
   },
 });
 
-function authorizeUploadRequest(req: AuthRequest, res: Response, next: NextFunction): void {
-  const requestedCategory = String(req.query.category || req.headers['x-upload-category'] || '').toUpperCase();
-  if (req.user) {
-    next();
-    return;
+const ALL_UPLOAD_CATEGORIES: FileCategory[] = [
+  'COURSE_THUMBNAIL',
+  'IMAGE',
+  'VIDEO_SOURCE',
+  'TRANSCODED_HLS',
+  'COURSE_MATERIAL',
+  'INSTRUCTOR_VERIFICATION_DOC',
+  'VERIFICATION_DOC',
+  'BANK_VERIFICATION_DOC',
+  'LEGACY_CERTIFICATE_ASSET',
+];
+
+function isUploadRoleAllowed(req: AuthRequest, category: FileCategory): { allowed: boolean; message?: string } {
+  const user = req.user;
+  if (!user) {
+    return { allowed: false, message: 'Unauthorized: Authentication is required.' };
   }
-  if (requestedCategory === 'VERIFICATION_DOC') {
-    next();
-    return;
+  const isPlatformAdmin = isAdminRole(user.activeRole) && user.globalRole === 'PLATFORM_SUPERADMIN';
+  if (isPlatformAdmin) return { allowed: true };
+
+  if (category === 'LEGACY_CERTIFICATE_ASSET') {
+    return {
+      allowed: false,
+      message: 'Forbidden: Historical certificate branding assets can only be managed by platform administrators.',
+    };
   }
-  res.status(401).json({
-    message: 'Unauthorized: Bearer token required or session cookie required.',
-  });
+  if (category === 'INSTRUCTOR_VERIFICATION_DOC' || category === 'VERIFICATION_DOC') {
+    return { allowed: true };
+  }
+  if (category === 'BANK_VERIFICATION_DOC') {
+    if (user.activeRole === 'INSTRUCTOR') return { allowed: true };
+    return {
+      allowed: false,
+      message: 'Forbidden: Bank/tax KYC verification documents require Instructor authorization.',
+    };
+  }
+  // COURSE_THUMBNAIL, IMAGE, VIDEO_SOURCE, TRANSCODED_HLS, COURSE_MATERIAL
+  if (user.activeRole === 'INSTRUCTOR') {
+    return { allowed: true };
+  }
+  return {
+    allowed: false,
+    message: `Forbidden: Uploading '${category}' assets requires Instructor or Platform Admin authorization.`,
+  };
 }
 
-// POST /api/storage/upload - Direct multipart file upload with R2 or managed backend storage
+// POST /api/storage/upload - Direct multipart file upload with strict 6-class authentication & ACLs
 router.post(
   '/upload',
-  optionalAuth,
-  authorizeUploadRequest,
+  requireAuth,
   (req: AuthRequest, res: Response, next: NextFunction) => {
     uploadMiddleware.single('file')(req, res, (err: any) => {
       if (err) {
@@ -61,33 +91,40 @@ router.post(
         req.body?.category || req.query.category || req.headers['x-upload-category'] || 'COURSE_MATERIAL'
       ).toUpperCase() as FileCategory;
 
-      if (!req.user && category !== 'VERIFICATION_DOC') {
-        res.status(401).json({
-          message: 'Unauthorized: Authentication is required to upload files in this category.',
-        });
-        return;
-      }
-
-      const allowedCategories: FileCategory[] = ['COURSE_MATERIAL', 'IMAGE', 'VIDEO_SOURCE', 'VERIFICATION_DOC'];
-      if (!allowedCategories.includes(category)) {
+      if (!ALL_UPLOAD_CATEGORIES.includes(category)) {
         res.status(400).json({ message: `Unsupported upload category '${category}'.` });
         return;
       }
 
-      const isPublic =
-        req.body?.isPublic === true ||
-        req.body?.isPublic === 'true' ||
-        category === 'IMAGE' ||
-        category === 'VERIFICATION_DOC';
-      const tenantId = req.user?.institutionId || (req as any).tenant?.tenantId || null;
-      const ownerId = req.user?.id || 'guest-applicant';
+      const roleCheck = isUploadRoleAllowed(req, category);
+      if (!roleCheck.allowed) {
+        res.status(403).json({ message: roleCheck.message || 'Forbidden' });
+        return;
+      }
+
+      const rawCourseId = req.body?.courseId ?? req.query.courseId;
+      let courseId: string | null = null;
+      if (typeof rawCourseId === 'string' && rawCourseId.trim()) {
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(rawCourseId.trim())) {
+          res.status(400).json({ message: 'Invalid courseId identifier.' });
+          return;
+        }
+        courseId = rawCourseId.trim();
+      }
+
+      const requestedPublic = req.body?.isPublic === undefined
+        ? undefined
+        : req.body?.isPublic === true || req.body?.isPublic === 'true';
+      const isPublic = resolveAssetPublicFlag(category, requestedPublic);
+      const ownerId = req.user?.id || '';
 
       const saved = await storageService.saveManagedAsset({
         fileName: file.originalname,
         fileType: file.mimetype,
         buffer: file.buffer,
         category,
-        tenantId,
+        tenantId: null,
+        courseId,
         ownerId,
         isPublic,
       });
@@ -111,17 +148,17 @@ router.post(
   }
 );
 
-// GET /api/storage/files/:assetId - Serve uploaded public or authorized tenant/owner files
+// GET /api/storage/files/:assetId - Serve uploaded public thumbnails or authorized class-scoped files
 router.get('/files/:assetId', optionalAuth, validateParams(assetIdParamsSchema), async (req: AuthRequest, res: Response) => {
   try {
     const assetId = String(req.params.assetId);
-    const tenantId = req.user?.institutionId || (req as any).tenant?.tenantId || null;
 
     const result = await storageService.getManagedAssetContent({
       assetId,
-      requestingTenantId: tenantId,
+      requestingTenantId: null,
       requestingUserId: req.user?.id || '',
       requestingUserRole: req.user?.activeRole || 'GUEST',
+      requestingUserGlobalRole: req.user?.globalRole,
     });
 
     if (result.redirectUrl) {
@@ -145,7 +182,7 @@ router.get('/files/:assetId', optionalAuth, validateParams(assetIdParamsSchema),
 // POST /api/storage/presigned-upload - Request secure presigned upload URL
 router.post('/presigned-upload', requireAuth, validateBody(storageUploadSchema), async (req: AuthRequest, res: Response) => {
   try {
-    const { fileName, fileType, fileSize, category, isPublic } = req.body;
+    const { fileName, fileType, fileSize, category, courseId, isPublic } = req.body;
 
     if (!fileName || !fileType || typeof fileSize !== 'number' || !category) {
       res.status(400).json({
@@ -154,17 +191,22 @@ router.post('/presigned-upload', requireAuth, validateBody(storageUploadSchema),
       return;
     }
 
-    const tenantId = req.user?.institutionId || (req as any).tenant?.tenantId || null;
-    const ownerId = req.user?.id || 'anonymous';
+    const roleCheck = isUploadRoleAllowed(req, category as FileCategory);
+    if (!roleCheck.allowed) {
+      res.status(403).json({ message: roleCheck.message || 'Forbidden' });
+      return;
+    }
 
+    const ownerId = req.user?.id || '';
     const presigned = await storageService.getPresignedUploadUrl({
       fileName,
       fileType,
       fileSize,
       category: category as FileCategory,
-      tenantId,
+      tenantId: null,
+      courseId: courseId || null,
       ownerId,
-      isPublic: Boolean(isPublic),
+      isPublic: resolveAssetPublicFlag(category as FileCategory, isPublic),
     });
 
     res.status(200).json({
@@ -196,17 +238,17 @@ router.post('/confirm-upload', requireAuth, validateBody(storageConfirmSchema), 
   }
 });
 
-// GET /api/storage/download/:assetId - Get presigned download URL with tenant isolation
+// GET /api/storage/download/:assetId - Get presigned download URL with 6-class ACL enforcement
 router.get('/download/:assetId', requireAuth, validateParams(assetIdParamsSchema), async (req: AuthRequest, res: Response) => {
   try {
     const assetId = String(req.params.assetId);
-    const tenantId = req.user?.institutionId || (req as any).tenant?.tenantId || null;
 
     const downloadInfo = await storageService.getPresignedDownloadUrl({
       assetId,
-      requestingTenantId: tenantId,
+      requestingTenantId: null,
       requestingUserId: req.user?.id || '',
-      requestingUserRole: req.user?.activeRole || 'STUDENT',
+      requestingUserRole: req.user?.activeRole || 'LEARNER',
+      requestingUserGlobalRole: req.user?.globalRole,
     });
 
     res.status(200).json({
@@ -219,17 +261,17 @@ router.get('/download/:assetId', requireAuth, validateParams(assetIdParamsSchema
   }
 });
 
-// DELETE /api/storage/:assetId - Delete file asset
+// DELETE /api/storage/:assetId - Delete file asset with per-class retention rules
 router.delete('/:assetId', requireAuth, validateParams(assetIdParamsSchema), async (req: AuthRequest, res: Response) => {
   try {
     const assetId = String(req.params.assetId);
-    const tenantId = req.user?.institutionId || (req as any).tenant?.tenantId || null;
 
     const success = await storageService.deleteAsset(
       assetId,
-      tenantId,
+      null,
       req.user?.id,
-      req.user?.activeRole
+      req.user?.activeRole,
+      req.user?.globalRole
     );
 
     if (!success) {

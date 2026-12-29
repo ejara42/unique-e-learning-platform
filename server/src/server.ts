@@ -6,25 +6,27 @@ import { config } from './config';
 import { tenantMiddleware } from './middleware/tenant';
 import { connectMongoDB, disconnectMongoDB, connectionState } from './data/mongoConnection';
 import { DatabaseUnavailableError } from './errors';
-import { csrfProtection, requireAuth, requireRole, AuthRequest } from './middleware/auth';
+import { csrfProtection, requireAuth, requireRole, requireAdmin, AuthRequest } from './middleware/auth';
 import authRoutes from './routes/authRoutes';
-import tenantRoutes from './routes/tenantRoutes';
 import notificationRoutes from './routes/notificationRoutes';
 import aiRoutes from './routes/aiRoutes';
 import googleClassroomRoutes from './routes/googleClassroomRoutes';
 import { socketService } from './services/socketService';
 import courseRoutes from './routes/courseRoutes';
+import categoryRoutes from './routes/categoryRoutes';
 import assessmentRoutes from './routes/assessmentRoutes';
 import liveRoutes from './routes/liveRoutes';
 import certificateRoutes from './routes/certificateRoutes';
 import adminRoutes from './routes/adminRoutes';
 import paymentRoutes from './routes/paymentRoutes';
+import orderRoutes from './routes/orderRoutes';
+import refundRoutes from './routes/refundRoutes';
 import interoperabilityRoutes from './routes/interoperabilityRoutes';
 import storageRoutes from './routes/storageRoutes';
 import supportRoutes from './routes/supportRoutes';
 import mediaRoutes from './routes/mediaRoutes';
 import searchRoutes from './routes/searchRoutes';
-import principalRoutes from './routes/principalRoutes';
+import instructorRoutes from './routes/instructorRoutes';
 import { transcodingService } from './services/transcodingService';
 import { livekitService } from './services/livekitService';
 import { storageService } from './services/storageService';
@@ -249,7 +251,7 @@ app.get('/api/health/ready', (_req, res) => {
 });
 
 // 3. Granular Component Probes
-app.get('/api/health/database', requireAuth, requireRole('PLATFORM_ADMIN'), (_req, res) => {
+app.get('/api/health/database', requireAuth, requireAdmin, (_req, res) => {
   if (connectionState.isConnected) {
     res.status(200).json({ status: 'READY', connected: true, database: connectionState.databaseName || 'edusphere' });
   } else {
@@ -257,7 +259,7 @@ app.get('/api/health/database', requireAuth, requireRole('PLATFORM_ADMIN'), (_re
   }
 });
 
-app.get('/api/health/queue', requireAuth, requireRole('PLATFORM_ADMIN'), (_req, res) => {
+app.get('/api/health/queue', requireAuth, requireAdmin, (_req, res) => {
   if (connectionState.isConnected) {
     res.status(200).json({ status: 'READY', provider: 'MongoDB Persistent FIFO Queue', ready: true });
   } else {
@@ -265,7 +267,7 @@ app.get('/api/health/queue', requireAuth, requireRole('PLATFORM_ADMIN'), (_req, 
   }
 });
 
-app.get('/api/health/storage', requireAuth, requireRole('PLATFORM_ADMIN'), (_req, res) => {
+app.get('/api/health/storage', requireAuth, requireAdmin, (_req, res) => {
   const storageTel = storageService.getTelemetry();
   res.status(storageTel.configured ? 200 : 200).json({
     status: storageTel.configured ? 'CONFIGURED' : 'UNCONFIGURED',
@@ -273,7 +275,7 @@ app.get('/api/health/storage', requireAuth, requireRole('PLATFORM_ADMIN'), (_req
   });
 });
 
-app.get('/api/health/integrations', requireAuth, requireRole('PLATFORM_ADMIN'), async (_req, res) => {
+app.get('/api/health/integrations', requireAuth, requireAdmin, async (_req, res) => {
   const livekitTelemetry = await livekitService.getTelemetry();
   const emailTelemetry = emailService.getTelemetry();
   res.status(200).json({
@@ -287,7 +289,7 @@ app.get('/api/health/integrations', requireAuth, requireRole('PLATFORM_ADMIN'), 
 });
 
 // 4. Comprehensive Telemetry Endpoint
-app.get('/api/health', requireAuth, requireRole('PLATFORM_ADMIN'), async (req, res) => {
+app.get('/api/health', requireAuth, requireAdmin, async (req, res) => {
   const livekitTelemetry = await livekitService.getTelemetry();
   const transcodingTelemetry = await transcodingService.getTelemetry();
   const storageTelemetry = storageService.getTelemetry();
@@ -338,22 +340,24 @@ app.get('/api/health', requireAuth, requireRole('PLATFORM_ADMIN'), async (req, r
 
 // Mount Routes
 app.use('/api/auth', authRoutes);
-app.use('/api/tenants', tenantRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/integrations/google', googleClassroomRoutes);
 app.use('/api/courses', courseRoutes);
+app.use('/api/categories', categoryRoutes);
 app.use('/api/assessments', assessmentRoutes);
 app.use('/api/live-sessions', liveRoutes);
 app.use('/api/certificates', certificateRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/refunds', refundRoutes);
 app.use('/api/interoperability', interoperabilityRoutes);
 app.use('/api/storage', storageRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/media', mediaRoutes);
 app.use('/api/search', searchRoutes);
-app.use('/api/principal', principalRoutes);
+app.use('/api/instructors', instructorRoutes);
 
 // Transcoding & HLS Streaming endpoints
 app.post('/api/transcode/enqueue', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateBody(transcodeRequestSchema), async (req: AuthRequest, res) => {

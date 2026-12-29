@@ -24,7 +24,10 @@ const router = Router();
 
 function requirePrincipalLeadership(req: AuthRequest, res: Response, next: Function) {
   const isSuperAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN';
-  const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN';
+  const isInstitutionAdmin =
+    req.user?.activeRole === 'INSTITUTION_ADMIN' &&
+    Boolean(req.user?.institutionId) &&
+    (!Array.isArray(req.user?.authorizedRoles) || req.user.authorizedRoles.includes('INSTITUTION_ADMIN'));
 
   if (!isSuperAdmin && !isInstitutionAdmin) {
     res.status(403).json({ message: 'Forbidden: Requires Institutional Principal or Administrative Authority' });

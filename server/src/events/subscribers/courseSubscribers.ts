@@ -31,21 +31,27 @@ export function registerCourseSubscribers(): void {
       const course = event.payload;
       await cacheService.invalidateByTag('courses:catalog');
 
-      if (course.isPublished) {
+      if (course.isPublished && !course.quarantined && course.visibility !== 'UNLISTED') {
         await searchService.indexCourse({
           id: course.id,
           title: course.title,
           slug: course.slug,
           category: course.category,
+          categorySlug: course.categorySlug,
           level: course.level,
           instructorName: course.instructorName,
           institutionName: course.institutionName || 'EduSphere Academy',
           price: course.price,
+          priceMinor: course.priceMinor,
+          currency: course.currency,
           rating: course.rating,
           ratingCount: course.ratingCount,
           durationHours: course.durationHours,
           tags: course.learningOutcomes || [],
           isPublished: course.isPublished,
+          approvalStatus: course.approvalStatus,
+          quarantined: Boolean(course.quarantined),
+          visibility: course.visibility,
           tenantId: course.tenantId || null,
         });
       }
@@ -62,21 +68,26 @@ export function registerCourseSubscribers(): void {
       await cacheService.invalidateByTag('courses:catalog');
       await cacheService.invalidateByTag(`course:${courseId}`);
 
-      if (updates.isPublished === true && course) {
+      if (updates.isPublished === true && course && !course.quarantined) {
         await searchService.indexCourse({
           id: course.id,
           title: course.title,
           slug: course.slug,
           category: course.category,
+          categorySlug: course.categorySlug,
           level: course.level,
           instructorName: course.instructorName,
           institutionName: course.institutionName || 'EduSphere Academy',
           price: course.price,
+          priceMinor: course.priceMinor,
+          currency: course.currency,
           rating: course.rating,
           ratingCount: course.ratingCount,
           durationHours: course.durationHours,
           tags: course.learningOutcomes || [],
           isPublished: true,
+          approvalStatus: course.approvalStatus,
+          quarantined: Boolean(course.quarantined),
           visibility: course.visibility,
           tenantId: course.tenantId || null,
         });
@@ -86,10 +97,15 @@ export function registerCourseSubscribers(): void {
       await searchService.updateCourse(courseId, {
         ...(updates.title && { title: updates.title }),
         ...(updates.category && { category: updates.category }),
+        ...(updates.categorySlug !== undefined && { categorySlug: updates.categorySlug }),
         ...(updates.level && { level: updates.level }),
         ...(updates.visibility && { visibility: updates.visibility }),
+        ...(updates.approvalStatus && { approvalStatus: updates.approvalStatus }),
+        ...(typeof updates.quarantined === 'boolean' && { quarantined: updates.quarantined }),
         ...(typeof updates.durationHours === 'number' && { durationHours: updates.durationHours }),
         ...(typeof updates.price === 'number' && { price: updates.price }),
+        ...(typeof updates.priceMinor === 'number' && { priceMinor: updates.priceMinor }),
+        ...(updates.currency && { currency: updates.currency }),
         ...(typeof updates.rating === 'number' && { rating: updates.rating }),
         ...(typeof updates.ratingCount === 'number' && { ratingCount: updates.ratingCount }),
         ...(typeof updates.isPublished === 'boolean' && { isPublished: updates.isPublished }),

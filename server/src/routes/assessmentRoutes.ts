@@ -4,14 +4,13 @@ import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
 import { config } from '../config';
 import { repo } from '../data/dbRepository';
-import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { requireAuth, requireRole, requireAdmin, isAdminRole, AuthRequest } from '../middleware/auth';
 import {
   ISubmission,
   ICertificate,
   ICertificateBrandingSnapshot,
   IAssessment,
   ICourse,
-  ITenant,
   IAssessmentStatusHistoryEntry,
   AssessmentWorkflowStatus,
 } from '../types';
@@ -40,10 +39,11 @@ import {
 const router = Router();
 
 function canUserManageCourse(req: AuthRequest, course: { tenantId?: string | null; instructorId?: string }): boolean {
-  const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
-  const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
-  const isCourseInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId && course.instructorId === req.user.id);
-  return isPlatformAdmin || isInstitutionAdmin || isCourseInstructor;
+  const isPlatformAdmin = isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
+  const isCourseInstructor =
+    req.user?.activeRole === 'INSTRUCTOR' &&
+    Boolean(req.user.id && course.instructorId && course.instructorId === req.user.id);
+  return isPlatformAdmin || isCourseInstructor;
 }
 
 function hasActiveEnrollment(enrollments: Array<{ courseId: string; status: string }>, courseId: string): boolean {
@@ -73,21 +73,18 @@ async function markAttemptSubmitted(attemptId: string, submittedAt: string): Pro
   }
 }
 
-function buildBrandingSnapshot(
-  course: ICourse | null,
-  tenant: ITenant | null
+function buildMarketplaceBrandingSnapshot(
+  course: ICourse | null
 ): { institutionName: string; brandingSnapshot: ICertificateBrandingSnapshot } {
   const institutionName =
-    tenant?.name?.trim() || course?.institutionName?.trim() || 'Accredited Institution';
+    course?.institutionName?.trim() || course?.instructorName?.trim() || 'EduSphere Academy';
   const brandingSnapshot: ICertificateBrandingSnapshot = {
     institutionName,
-    logoUrl: tenant?.branding?.logoUrl || undefined,
-    sealImageUrl: tenant?.branding?.sealImageUrl || undefined,
-    primaryColor: tenant?.branding?.primaryColor || '#1D4ED8',
-    secondaryColor: tenant?.branding?.secondaryColor || '#0F172A',
-    portalTagline: tenant?.branding?.portalTagline || undefined,
-    signatoryName: tenant?.branding?.signatoryName || undefined,
-    signatoryTitle: tenant?.branding?.signatoryTitle || undefined,
+    primaryColor: '#2563EB',
+    secondaryColor: '#0F172A',
+    portalTagline: 'Verified Online Course Completion Credential',
+    signatoryName: course?.instructorName?.trim() || 'Lead Course Instructor',
+    signatoryTitle: 'Marketplace Course Instructor',
   };
   return { institutionName, brandingSnapshot };
 }
@@ -188,6 +185,9 @@ async function evaluateCertificateEligibility(
   if (!course) {
     return { eligible: false, reason: 'Associated course could not be resolved.' };
   }
+  if (course.instructorId && course.instructorId === submission.learnerId) {
+    return { eligible: false, reason: 'Course instructors cannot earn certificates on courses they authored.' };
+  }
 
   const requiredPassingPct = Math.max(
     Number(assessment.passingScorePct || 0),
@@ -197,7 +197,7 @@ async function evaluateCertificateEligibility(
     return { eligible: false, reason: `Final score below required threshold (${requiredPassingPct}%).` };
   }
 
-  // Verify valid enrollment belonging to the right course and institution
+  // Verify valid enrollment belonging to the target marketplace course
   const directEnrollment = await repo.getEnrollment(course.id, submission.learnerId).catch(() => null);
   const enrollment =
     directEnrollment ||
@@ -208,18 +208,6 @@ async function evaluateCertificateEligibility(
 
   if (!enrollment || !['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(enrollment.status)) {
     return { eligible: false, reason: 'Learner does not hold an active enrollment in this course.' };
-  }
-
-  if (course.tenantId) {
-    if (enrollment.tenantId && enrollment.tenantId !== course.tenantId) {
-      return { eligible: false, reason: 'Enrollment institution does not match course institution.' };
-    }
-    if (assessment.tenantId && assessment.tenantId !== course.tenantId) {
-      return { eligible: false, reason: 'Assessment institution does not match course institution.' };
-    }
-    if (submission.tenantId && submission.tenantId !== course.tenantId) {
-      return { eligible: false, reason: 'Submission institution does not match course institution.' };
-    }
   }
 
   return evaluateFinalExamPrerequisites(course, enrollment, submission.learnerId, assessment.id);
@@ -234,13 +222,7 @@ async function ensureCertificateForSubmission(
   const eligibility = await evaluateCertificateEligibility(submission, assessment, course);
   if (!eligibility.eligible || !course) return undefined;
 
-  const tenant = course.tenantId
-    ? await repo.getTenantById(course.tenantId).catch(() => null)
-    : null;
-  const { institutionName, brandingSnapshot } = buildBrandingSnapshot(course, tenant);
-  const tenantVerifyOrigin = tenant?.domains?.[0]
-    ? `https://${tenant.domains[0]}`
-    : config.frontendUrl;
+  const { institutionName, brandingSnapshot } = buildMarketplaceBrandingSnapshot(course);
 
   const isDistinction = submission.percentageScore >= 90;
   const customCertTitle = assessment.certificateTitle?.trim();
@@ -253,7 +235,7 @@ async function ensureCertificateForSubmission(
     id: `cert-${uuidv4().slice(0, 8)}`,
     certificateNumber: certNumber,
     verificationHash,
-    tenantId: course.tenantId || null,
+    tenantId: null,
     learnerId: submission.learnerId,
     learnerName,
     courseId: submission.courseId,
@@ -264,7 +246,7 @@ async function ensureCertificateForSubmission(
     brandingSnapshot,
     issueDate: new Date().toISOString(),
     gradePercentage: submission.percentageScore,
-    qrCodeData: `${tenantVerifyOrigin}/verify/${certNumber}`,
+    qrCodeData: `${config.frontendUrl}/verify/${certNumber}`,
     status: 'VALID',
     type: isDistinction || customCertTitle ? 'ACHIEVEMENT' : 'COMPLETION',
     achievementTitle:
@@ -453,7 +435,7 @@ router.get('/import/template.xlsx', async (_req: Request, res: Response) => {
 router.post(
   '/import/parse',
   requireAuth,
-  requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'),
+  requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'),
   handleExamUploadMultipart,
   async (req: AuthRequest, res: Response) => {
     try {
@@ -500,19 +482,16 @@ router.post(
   }
 );
 
-// GET /api/assessments/review-queue - Academic Reviewer / Admin queue of exams pending approval
+// GET /api/assessments/review-queue - Marketplace Platform Admin queue of exams pending approval
 router.get(
   '/review-queue',
   requireAuth,
-  requireRole('INSTITUTION_ADMIN', 'PLATFORM_ADMIN'),
-  async (req: AuthRequest, res: Response) => {
+  requireAdmin,
+  async (_req: AuthRequest, res: Response) => {
     try {
-      const isPlatformAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN';
-      const filter: Record<string, unknown> = { status: 'PENDING_REVIEW' };
-      if (!isPlatformAdmin && req.user?.institutionId) {
-        filter.tenantId = req.user.institutionId;
-      }
-      const pending = await AssessmentModel.find(filter).sort({ submittedForReviewAt: -1, updatedAt: -1 }).lean();
+      const pending = await AssessmentModel.find({ status: 'PENDING_REVIEW' })
+        .sort({ submittedForReviewAt: -1, updatedAt: -1 })
+        .lean();
       res.json({ assessments: pending });
     } catch (err: any) {
       res.status(500).json({ message: 'Failed to load examination review queue', error: err.message });
@@ -521,7 +500,7 @@ router.get(
 );
 
 // POST /api/assessments - Instructor or Admin creates an assessment/exam (always initialized in DRAFT status)
-router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateBody(createAssessmentSchema), async (req: AuthRequest, res: Response) => {
+router.post('/', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateBody(createAssessmentSchema), async (req: AuthRequest, res: Response) => {
   try {
     const {
       courseId,
@@ -580,8 +559,8 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
 
     const newAssessment: IAssessment = {
       id: `assessment-${uuidv4().slice(0, 8)}`,
-      courseId,
-      tenantId: course.tenantId || req.user?.institutionId || null,
+      courseId: course.id,
+      tenantId: null,
       moduleId: moduleId?.trim() || undefined,
       chapterTitle: matchedModule?.title || chapterTitle?.trim() || undefined,
       status: initialStatus,
@@ -614,7 +593,7 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
 });
 
 // PATCH /api/assessments/:id - Update DRAFT or REJECTED assessment (locked when APPROVED/PUBLISHED with active exams)
-router.patch('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(updateAssessmentSchema), async (req: AuthRequest, res: Response) => {
+router.patch('/:id', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(updateAssessmentSchema), async (req: AuthRequest, res: Response) => {
   try {
     const existing = await repo.getAssessmentById(req.params.id as string);
     if (!existing) {
@@ -701,7 +680,7 @@ router.patch('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN',
 });
 
 // POST /api/assessments/:id/submit-review - Instructor submits Draft or Rejected exam for review
-router.post('/:id/submit-review', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
+router.post('/:id/submit-review', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
   try {
     const existing = await repo.getAssessmentById(req.params.id as string);
     if (!existing) {
@@ -737,21 +716,12 @@ router.post('/:id/submit-review', requireAuth, requireRole('INSTRUCTOR', 'INSTIT
   }
 });
 
-// POST /api/assessments/:id/review - Admin / Academic Reviewer approves or rejects submitted exam
-router.post('/:id/review', requireAuth, requireRole('INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(assessmentReviewDecisionSchema), async (req: AuthRequest, res: Response) => {
+// POST /api/assessments/:id/review - Marketplace Admin approves or rejects submitted exam
+router.post('/:id/review', requireAuth, requireAdmin, validateParams(identifierParamsSchema), validateBody(assessmentReviewDecisionSchema), async (req: AuthRequest, res: Response) => {
   try {
     const existing = await repo.getAssessmentById(req.params.id as string);
     if (!existing) {
       res.status(404).json({ message: 'Assessment not found' });
-      return;
-    }
-    const course = await repo.getCourseById(existing.courseId);
-    if (
-      req.user?.globalRole !== 'PLATFORM_SUPERADMIN' &&
-      course?.tenantId &&
-      req.user?.institutionId !== course.tenantId
-    ) {
-      res.status(403).json({ message: 'Forbidden: Cannot review examinations belonging to another organization.' });
       return;
     }
 
@@ -773,7 +743,7 @@ router.post('/:id/review', requireAuth, requireRole('INSTITUTION_ADMIN', 'PLATFO
         const { dispatchPersistentNotification } = await import('./notificationRoutes');
         await dispatchPersistentNotification({
           userId: existing.createdBy,
-          tenantId: course?.tenantId || null,
+          tenantId: null,
           type: decision === 'APPROVE' ? 'COURSE_APPROVED' : 'COURSE_REJECTED',
           title: decision === 'APPROVE' ? 'Examination Approved' : 'Examination Revision Requested',
           message:
@@ -797,7 +767,7 @@ router.post('/:id/review', requireAuth, requireRole('INSTITUTION_ADMIN', 'PLATFO
 });
 
 // POST /api/assessments/:id/publish - Publish an APPROVED examination to enrolled students
-router.post('/:id/publish', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
+router.post('/:id/publish', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
   try {
     const existing = await repo.getAssessmentById(req.params.id as string);
     if (!existing) {
@@ -832,7 +802,7 @@ router.post('/:id/publish', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_
 });
 
 // POST /api/assessments/:id/archive - Archive an examination
-router.post('/:id/archive', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
+router.post('/:id/archive', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
   try {
     const existing = await repo.getAssessmentById(req.params.id as string);
     if (!existing) {
@@ -856,7 +826,7 @@ router.post('/:id/archive', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_
 });
 
 // DELETE /api/assessments/:id - Remove an authored draft or assessment (Instructor/Admin only)
-router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), async (req: AuthRequest, res: Response) => {
+router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), async (req: AuthRequest, res: Response) => {
   try {
     const existing = await repo.getAssessmentById(req.params.id as string);
     if (!existing) {
@@ -1012,6 +982,14 @@ router.get('/:id', requireAuth, validateParams(identifierParamsSchema), async (r
       return;
     }
 
+    if (course.instructorId && course.instructorId === req.user?.id) {
+      res.status(403).json({
+        code: 'SELF_ASSESSMENT_FORBIDDEN',
+        message: 'Course authors should preview exams in Instructor Studio rather than submitting learner attempts on their own course.',
+      });
+      return;
+    }
+
     const userId = req.user?.id || '';
     const isManager = canUserManageCourse(req, course);
     const currentStatus = assessment.status || 'PUBLISHED';
@@ -1024,15 +1002,6 @@ router.get('/:id', requireAuth, validateParams(identifierParamsSchema), async (r
     if (!isManager && !hasActiveEnrollment(enrollments, course.id)) {
       res.status(403).json({ message: 'Active course enrollment is required to access this assessment.' });
       return;
-    }
-
-    if (course.visibility === 'INSTITUTION_RESTRICTED' && course.tenantId) {
-      const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN';
-      const isAuthorizedTenant = req.user?.institutionId === course.tenantId;
-      if (!isPlatformAdmin && !isAuthorizedTenant) {
-        res.status(403).json({ message: 'Forbidden: This assessment is restricted to members of the offering institution.' });
-        return;
-      }
     }
 
     res.json({ assessment: serializeAssessmentForCaller(assessment, isManager) });
@@ -1079,6 +1048,14 @@ router.post('/:id/start', requireAuth, validateParams(identifierParamsSchema), v
       return;
     }
 
+    if (course.instructorId && course.instructorId === req.user?.id) {
+      res.status(403).json({
+        code: 'SELF_ASSESSMENT_FORBIDDEN',
+        message: 'Course authors should preview exams in Instructor Studio rather than submitting learner attempts on their own course.',
+      });
+      return;
+    }
+
     const enrollments = await repo.getEnrollmentsByLearner(learnerId);
     const activeEnrollment = enrollments.find(
       (e) => e.courseId === course.id && ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status)
@@ -1108,11 +1085,6 @@ router.post('/:id/start', requireAuth, validateParams(identifierParamsSchema), v
     let maxAttempts = assessment.maxAttempts ?? 5;
     if (assessment.quizMode === 'PRACTICE' && assessment.maxAttempts === 0) {
       maxAttempts = 9999;
-    } else if (course.tenantId && !assessment.maxAttempts) {
-      const tenant = await repo.getTenantById(course.tenantId);
-      if (tenant?.settings?.maxExamAttempts) {
-        maxAttempts = tenant.settings.maxExamAttempts;
-      }
     }
 
     const existingActive = await AssessmentAttemptModel.findOne({
@@ -1211,7 +1183,7 @@ router.put('/:id/attempt/save', requireAuth, validateParams(identifierParamsSche
 // POST /api/assessments/:id/submit - Submit answers and auto-grade
 router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), validateBody(assessmentSubmissionSchema), async (req: AuthRequest, res: Response) => {
   try {
-    const allowedSubmitRoles = ['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'];
+    const allowedSubmitRoles = ['LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'ADMIN', 'PLATFORM_ADMIN'];
     if (!allowedSubmitRoles.includes(req.user?.activeRole || '')) {
       res.status(403).json({ message: 'Forbidden: Current role is not authorized to submit assessments or examinations.' });
       return;
@@ -1232,19 +1204,18 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
       return;
     }
 
+    if (course.instructorId && course.instructorId === req.user?.id) {
+      res.status(403).json({
+        code: 'SELF_ASSESSMENT_FORBIDDEN',
+        message: 'Course authors should preview exams in Instructor Studio rather than submitting learner attempts on their own course.',
+      });
+      return;
+    }
+
     const enrollments = await repo.getEnrollmentsByLearner(req.user?.id || '');
     if (!hasActiveEnrollment(enrollments, course.id)) {
       res.status(403).json({ message: 'Active course enrollment is required to submit this assessment.' });
       return;
-    }
-
-    if (course.visibility === 'INSTITUTION_RESTRICTED' && course.tenantId) {
-      const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN';
-      const isAuthorizedTenant = req.user?.institutionId === course.tenantId;
-      if (!isPlatformAdmin && !isAuthorizedTenant) {
-        res.status(403).json({ message: 'Forbidden: Cannot submit assessment for an institution you do not belong to.' });
-        return;
-      }
     }
 
     if (!req.user?.id) {
@@ -1396,7 +1367,7 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
       courseId: assessment.courseId,
       learnerId,
       attemptId: activeAttempt.id,
-      tenantId: course.tenantId || null,
+      tenantId: null,
       startedAt: activeAttempt?.startedAt || startedAt || new Date(Date.now() - 1800000).toISOString(),
       submittedAt: new Date().toISOString(),
       answers: gradedAnswers,
@@ -1455,8 +1426,8 @@ router.post('/:id/submit', requireAuth, validateParams(identifierParamsSchema), 
   }
 });
 
-// GET /api/assessments/:id/submissions - Retrieve submissions for grading (Instructor/Admin only)
-router.get('/:id/submissions', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), async (req: AuthRequest, res: Response) => {
+// GET /api/assessments/:id/submissions - Retrieve submissions for grading (Course Owner Instructor / Admin only)
+router.get('/:id/submissions', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), async (req: AuthRequest, res: Response) => {
   try {
     const assessment = await repo.getAssessmentById(req.params.id as string);
     if (!assessment) {
@@ -1468,11 +1439,7 @@ router.get('/:id/submissions', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTI
       res.status(404).json({ message: 'Assessment course not found' });
       return;
     }
-    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
-    const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
-    const isInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
-
-    if (!isPlatformAdmin && !isInstitutionAdmin && !isInstructor) {
+    if (!canUserManageCourse(req, course)) {
       res.status(403).json({ message: 'Forbidden: You do not have permission to review submissions for this course.' });
       return;
     }
@@ -1485,7 +1452,7 @@ router.get('/:id/submissions', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTI
 });
 
 // PATCH /api/assessments/submissions/:id/grade - Instructor manual evaluation & grading
-router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(manualGradingSchema), async (req: AuthRequest, res: Response) => {
+router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(manualGradingSchema), async (req: AuthRequest, res: Response) => {
   try {
     const submission = await SubmissionModel.findOne({ id: req.params.id as string });
     if (!submission) {
@@ -1498,11 +1465,7 @@ router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'I
       return;
     }
     const course = await repo.getCourseById(submission.courseId);
-    const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN' && req.user.globalRole === 'PLATFORM_SUPERADMIN';
-    const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course?.tenantId);
-    const isInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course?.instructorId === req.user?.id);
-
-    if (!isPlatformAdmin && !isInstitutionAdmin && !isInstructor) {
+    if (!course || !canUserManageCourse(req, course)) {
       res.status(403).json({ message: 'Forbidden: You do not have permission to grade this submission.' });
       return;
     }
@@ -1538,13 +1501,17 @@ router.patch('/submissions/:id/grade', requireAuth, requireRole('INSTRUCTOR', 'I
     await submission.save();
 
     let certificate: ICertificate | undefined;
-    if (submission.passed && assessment.issueCertificate !== false) {
+    if (
+      submission.passed &&
+      assessment.issueCertificate !== false &&
+      course.instructorId !== submission.learnerId
+    ) {
       const learner = await repo.getUserById(submission.learnerId);
       certificate = await ensureCertificateForSubmission(
         submission.toObject() as ISubmission,
         assessment,
         course,
-        learner?.fullName || 'Academic Scholar'
+        learner?.fullName || 'Marketplace Scholar'
       );
     }
 

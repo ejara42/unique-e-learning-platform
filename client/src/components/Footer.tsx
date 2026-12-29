@@ -17,7 +17,7 @@ import {
 import { Modal, Button } from './ui';
 
 export const Footer: React.FC = () => {
-  const { openVerification, t, setCurrentPage } = useApp();
+  const { t, setCurrentPage } = useApp();
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
   const [isTermsOpen, setIsTermsOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
@@ -114,27 +114,27 @@ export const Footer: React.FC = () => {
               </div>
 
               <p className="text-xs sm:text-sm text-sky-100/80 leading-relaxed m-0">
-                The unified national learning infrastructure bridging high schools, universities, vocational training colleges, and independent scholars with verified digital credentials and low-latency virtual classrooms.
+                The unified online learning marketplace empowering independent learners and expert instructors with structured courses, live classrooms, assessments, and verified digital certificates.
               </p>
 
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs font-semibold text-sky-200 backdrop-blur-sm">
                 <ShieldCheck size={14} className="text-cyan-300 shrink-0" />
-                <span>National Accreditation Standard v2.4</span>
+                <span>Unified Marketplace Standard v2.4</span>
               </div>
             </div>
 
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-white mb-3.5">
-                Academic Ecosystem
+                Learning Tracks
               </h4>
               <ul className="space-y-2.5 text-sm list-none p-0 m-0">
                 <li>
                   <button
                     type="button"
                     className="text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
-                    onClick={() => setCurrentPage('landing')}
+                    onClick={() => setCurrentPage('catalog')}
                   >
-                    Secondary & High School
+                    Browse Marketplace Courses
                   </button>
                 </li>
                 <li>
@@ -143,7 +143,7 @@ export const Footer: React.FC = () => {
                     className="text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setCurrentPage('landing')}
                   >
-                    TVET & Skills
+                    Skills &amp; Career Tracks
                   </button>
                 </li>
                 <li>
@@ -152,16 +152,16 @@ export const Footer: React.FC = () => {
                     className="text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setCurrentPage('landing')}
                   >
-                    University Programs
+                    University-Level Programs
                   </button>
                 </li>
                 <li>
                   <button
                     type="button"
                     className="text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
-                    onClick={() => setCurrentPage('institution-register')}
+                    onClick={() => setCurrentPage('register')}
                   >
-                    Institutional Accreditation
+                    Teach on EduSphere
                   </button>
                 </li>
               </ul>
@@ -174,11 +174,11 @@ export const Footer: React.FC = () => {
               <ul className="space-y-2.5 text-sm text-sky-100/85 list-none p-0 m-0">
                 <li className="flex items-center gap-2">
                   <Check size={14} className="text-cyan-300 shrink-0" />
-                  <span>Tenant Isolation Architecture</span>
+                  <span>Unified Marketplace Governance</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check size={14} className="text-cyan-300 shrink-0" />
-                  <span>Cryptographic SHA-256 Ledger</span>
+                  <span>Balanced Double-Entry Ledger</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check size={14} className="text-cyan-300 shrink-0" />
@@ -197,17 +197,17 @@ export const Footer: React.FC = () => {
 
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-white mb-3.5">
-                Trust & Assistance
+                Trust &amp; Assistance
               </h4>
               <ul className="space-y-2.5 text-sm list-none p-0 m-0">
                 <li>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 text-cyan-200 hover:text-cyan-300 font-semibold transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left"
-                    onClick={() => openVerification('')}
+                    className="inline-flex items-center gap-2 text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    onClick={() => setCurrentPage('contact')}
                   >
                     <ShieldCheck size={14} />
-                    <span>{t.verifyCertificate}</span>
+                    <span>Contact Support Desk</span>
                   </button>
                 </li>
                 <li>
@@ -256,7 +256,7 @@ export const Footer: React.FC = () => {
 
           <div className="mt-10 pt-6 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-sky-100/80">
             <div>
-              © {currentYear} EduSphere Unified E-Learning Platform. Built for sovereign multi-tenant education.
+              © {currentYear} EduSphere Online Learning Marketplace. All rights reserved.
             </div>
 
             <button
@@ -282,22 +282,22 @@ export const Footer: React.FC = () => {
       >
         <div className="flex flex-col gap-4 text-sm text-muted-foreground leading-relaxed">
           <p className="m-0 text-foreground">
-            EduSphere is dedicated to upholding the highest standards of data security, student record confidentiality, and multi-tenant organizational privacy.
+            EduSphere is dedicated to upholding high standards of data security, learner privacy, and transparent marketplace governance.
           </p>
           <div className="bg-surface-subtle p-4 rounded-xl border border-border">
             <h4 className="font-extrabold text-foreground mb-1.5 text-sm">
-              1. Institutional Tenant Isolation
+              1. Account &amp; Data Protection
             </h4>
             <p className="text-xs sm:text-sm text-muted-foreground m-0">
-              All courseware, scholar submissions, and academic grades are strictly isolated at the database level using scoped multi-tenant barriers. Institutions maintain full administrative ownership of their records.
+              All courseware, learner submissions, grades, and purchase records are protected by strict role-based ownership controls and encrypted transport.
             </p>
           </div>
           <div className="bg-surface-subtle p-4 rounded-xl border border-border">
             <h4 className="font-extrabold text-foreground mb-1.5 text-sm">
-              2. Assessment Telemetry & Anti-Cheating
+              2. Assessment Telemetry &amp; Anti-Cheating
             </h4>
             <p className="text-xs sm:text-sm text-muted-foreground m-0">
-              Proctoring flags and window-focus events recorded during examinations are securely encrypted and accessible solely by verified institution faculty directors for academic integrity evaluations.
+              Proctoring flags and window-focus events recorded during examinations are securely stored and accessible only to the course instructor and platform administrators for academic integrity reviews.
             </p>
           </div>
           <div className="bg-surface-subtle p-4 rounded-xl border border-border">
@@ -305,7 +305,7 @@ export const Footer: React.FC = () => {
               3. Verifiable Digital Credentials
             </h4>
             <p className="text-xs sm:text-sm text-muted-foreground m-0">
-              Issued digital certificates incorporate cryptographic SHA-256 hashes for authenticity verification. Public verification lookups confirm credential validity without exposing private scholar profile records.
+              Issued PDF certificates incorporate cryptographic SHA-256 hashes for tamper-evident authenticity without exposing private learner account records.
             </p>
           </div>
           <div className="flex justify-end mt-2">
@@ -316,31 +316,31 @@ export const Footer: React.FC = () => {
         </div>
       </Modal>
 
-      {/* Verified Terms of Academic Service Dialog */}
+      {/* Terms of Service Dialog */}
       <Modal
         isOpen={isTermsOpen}
         onClose={() => setIsTermsOpen(false)}
-        title="Terms of Academic Service"
+        title="Terms of Service"
         maxWidth={580}
       >
         <div className="flex flex-col gap-4 text-sm text-muted-foreground leading-relaxed">
           <p className="m-0 text-foreground">
-            By accessing the EduSphere e-learning platform, participating learners, instructors, and partner institutions agree to the following operational terms:
+            By accessing the EduSphere online learning marketplace, learners, instructors, and administrators agree to the following operational terms:
           </p>
           <div className="bg-surface-subtle p-4 rounded-xl border border-border">
             <h4 className="font-extrabold text-foreground mb-1.5 text-sm">
-              1. Academic Honesty & Code of Conduct
+              1. Academic Honesty &amp; Code of Conduct
             </h4>
             <p className="text-xs sm:text-sm text-muted-foreground m-0">
-              Scholars agree to complete proctored exams independently. Unauthorized collaboration, window switching during anti-cheating sessions, or plagiarism may result in grade revocation.
+              Learners agree to complete proctored exams independently. Unauthorized collaboration, window switching during anti-cheating sessions, or plagiarism may result in grade revocation.
             </p>
           </div>
           <div className="bg-surface-subtle p-4 rounded-xl border border-border">
             <h4 className="font-extrabold text-foreground mb-1.5 text-sm">
-              2. Course Access & Certification
+              2. Course Access &amp; Certification
             </h4>
             <p className="text-xs sm:text-sm text-muted-foreground m-0">
-              Official verifiable certificates are granted exclusively upon meeting or exceeding the minimum passing percentage specified in the accredited syllabus.
+              Downloadable PDF certificates are granted upon completing required coursework and achieving the passing percentage defined for each course.
             </p>
           </div>
           <div className="bg-surface-subtle p-4 rounded-xl border border-border">
@@ -348,7 +348,7 @@ export const Footer: React.FC = () => {
               3. Platform Governance
             </h4>
             <p className="text-xs sm:text-sm text-muted-foreground m-0">
-              Platform Superadministrators and accredited institution directors reserve the right to review accreditation dossiers and audit activity trails to protect platform integrity.
+              Platform administrators reserve the right to review published courses, instructor applications, and audit activity trails to protect marketplace quality and integrity.
             </p>
           </div>
           <div className="flex justify-end mt-2">
@@ -359,28 +359,28 @@ export const Footer: React.FC = () => {
         </div>
       </Modal>
 
-      {/* About EduSphere Information Modal (WEB-02) */}
+      {/* About EduSphere Information Modal */}
       <Modal
         isOpen={isAboutOpen}
         onClose={() => setIsAboutOpen(false)}
-        title="About EduSphere Unified E-Learning Platform"
+        title="About EduSphere Online Learning Marketplace"
         maxWidth={640}
       >
         <div className="flex flex-col gap-4 text-sm text-muted-foreground leading-relaxed">
           <p className="m-0 text-foreground">
-            <strong>EduSphere</strong> is a unified, national-grade web-based learning management ecosystem engineered to bridge secondary schools, private academies, universities, vocational training centers, and independent learners across Ethiopia and beyond.
+            <strong>EduSphere</strong> is a unified online learning marketplace engineered for independent learners, career upskillers, and expert instructors with interactive courses, live sessions, assessments, and downloadable PDF certificates.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="bg-surface-subtle p-3.5 rounded-xl border border-border">
-              <h5 className="font-extrabold text-foreground mb-1 text-sm">Multi-Tenant Architecture</h5>
+              <h5 className="font-extrabold text-foreground mb-1 text-sm">Unified Marketplace</h5>
               <p className="text-xs text-muted-foreground m-0">
-                Strict database-level isolation guarantees institutional autonomy, brand customization, and localized student management.
+                One seamless platform connecting learners directly with quality-reviewed courses, ratings, and instructor studios.
               </p>
             </div>
             <div className="bg-surface-subtle p-3.5 rounded-xl border border-border">
-              <h5 className="font-extrabold text-foreground mb-1 text-sm">Cryptographic Credentials</h5>
+              <h5 className="font-extrabold text-foreground mb-1 text-sm">Tamper-Evident PDF Certificates</h5>
               <p className="text-xs text-muted-foreground m-0">
-                Course completion and achievement certificates are stamped with unique SHA-256 verification codes accessible publicly without authentication.
+                Completed courses issue signed PDF certificates stamped with SHA-256 verification hashes downloadable right from your dashboard.
               </p>
             </div>
             <div className="bg-surface-subtle p-3.5 rounded-xl border border-border">
@@ -420,18 +420,18 @@ export const Footer: React.FC = () => {
             <div className="flex flex-col gap-2.5">
               <div className="bg-surface-subtle border border-border rounded-xl p-3.5">
                 <div className="font-bold text-foreground text-sm">
-                  How do I enroll in public or institutional courses?
+                  How do I enroll in marketplace courses?
                 </div>
                 <div className="text-xs sm:text-sm text-muted-foreground mt-1">
-                  Browse our course catalog. Free courses enroll instantly. Paid courses require credit or debit processing via Stripe. Institutional restricted courses verify your student affiliation.
+                  Browse the course catalog. Free courses enroll immediately. Paid courses use secure checkout via Stripe with instant enrollment upon confirmation.
                 </div>
               </div>
               <div className="bg-surface-subtle border border-border rounded-xl p-3.5">
                 <div className="font-bold text-foreground text-sm">
-                  How do employers verify my certificate?
+                  How do I access my earned certificate?
                 </div>
                 <div className="text-xs sm:text-sm text-muted-foreground mt-1">
-                  Each certificate issued displays a unique credential code (e.g., EDU-XXXX-XXXX-XXXX). Anyone can enter this code at the public Verification Portal to verify issuer, date, and passing grade without needing an account.
+                  Once you complete required lessons and pass the final examination, download your signed PDF certificate directly from My Courses or your Learner Dashboard.
                 </div>
               </div>
               <div className="bg-surface-subtle border border-border rounded-xl p-3.5">
@@ -444,10 +444,10 @@ export const Footer: React.FC = () => {
               </div>
               <div className="bg-surface-subtle border border-border rounded-xl p-3.5">
                 <div className="font-bold text-foreground text-sm">
-                  How can my educational institution apply for onboarding?
+                  How can I become an instructor on EduSphere?
                 </div>
                 <div className="text-xs sm:text-sm text-muted-foreground mt-1">
-                  Authorized school and university deans can visit the "Institutions" portal, upload official Ministry accreditation permits, and submit their dossier for Platform Administrator approval.
+                  Create a learner account, open your Learner Dashboard, and submit an Instructor Application. Once approved by platform administrators, Instructor Studio unlocks on your same account.
                 </div>
               </div>
             </div>
@@ -489,7 +489,7 @@ export const Footer: React.FC = () => {
                     required
                     value={ticketEmail}
                     onChange={(e) => setTicketEmail(e.target.value)}
-                    placeholder="you@institution.edu"
+                    placeholder="you@domain.com"
                     className="w-full h-9 px-3 rounded-lg border border-input bg-surface text-sm text-foreground outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 placeholder:text-muted-foreground"
                   />
                 </div>
@@ -505,9 +505,9 @@ export const Footer: React.FC = () => {
                   >
                     <option value="GENERAL">General Inquiries</option>
                     <option value="TECHNICAL">Technical / Live Classroom</option>
-                    <option value="ACADEMIC">Curriculum & Exams</option>
-                    <option value="BILLING">Tuition & Payments</option>
-                    <option value="ACCREDITATION">Institution Accreditation</option>
+                    <option value="ACADEMIC">Curriculum &amp; Exams</option>
+                    <option value="BILLING">Orders &amp; Payments</option>
+                    <option value="ACCREDITATION">Instructor Onboarding</option>
                   </select>
                 </div>
                 <div>

@@ -1,6 +1,6 @@
 # EduSphere — Database Schema, Relationships & Critical Migration Design
 
-**Phase:** Phase 1 — Database & Critical Migration Plan  
+**Phase:** Phase 1 — Database & Critical Migration Design (Revised — Awaiting Phase 2 Approval)  
 **Status:** Design Specification Only (No schemas modified or migrations executed in Phase 1)
 
 ---
@@ -11,13 +11,14 @@
 erDiagram
   User ||--o{ Course : "authors (instructorId)"
   User ||--o{ Enrollment : "enrolls (learnerId)"
+  User ||--o| InstructorApplication : "applies (userId)"
   User ||--o{ Order : "places (learnerId)"
   User ||--o{ Certificate : "earns (learnerId)"
   User ||--o{ Submission : "submits (learnerId)"
   User ||--o{ AssessmentAttempt : "takes (learnerId)"
   User ||--o{ Notification : "receives (userId)"
   User ||--o{ FileAsset : "owns (ownerId)"
-  User ||--o| InstructorBalance : "holds (instructorId)"
+  User ||--o{ InstructorBalance : "holds per currency (instructorId)"
   User ||--o| InstructorPayoutProfile : "configures (instructorId)"
   User ||--o{ Payout : "requests (instructorId)"
   User ||--o{ LedgerEntry : "tracks (instructorId)"
@@ -39,11 +40,13 @@ erDiagram
   Order ||--|{ OrderItem : "contains (orderId)"
   Order ||--o{ Transaction : "settled by (orderId)"
   OrderItem ||--o{ Refund : "refunded via (orderItemId)"
-  Order ||--o{ LedgerEntry : "generates (orderId)"
-  Refund ||--o{ LedgerEntry : "reverses (refundId)"
-  Payout ||--o{ LedgerEntry : "debits (payoutId)"
+  JournalTransaction ||--|{ LedgerEntry : "balances postings (journalTransactionId)"
+  Order ||--o{ JournalTransaction : "posts via (referenceId)"
+  Refund ||--o{ JournalTransaction : "reverses via (referenceId)"
+  Payout ||--o{ JournalTransaction : "debits via (referenceId)"
 
   LegacyTenantArchive["Tenant (Read-Only Archive Post-Phase 11)"] ||..o{ Certificate : "historical brandingSnapshot"
+  MigrationRun ||--o{ MigrationException : "quarantines anomalies (runId)"
 ```
 
 ---
@@ -52,86 +55,92 @@ erDiagram
 
 ### A. Preserved & Upgraded Collections
 1. **`users` (`UserModel`)**:
-   - **Target Role Fields**: `globalRole` (`PLATFORM_SUPERADMIN | STANDARD_USER`), `activeRole` (`ADMIN | INSTRUCTOR | LEARNER`), `authorizedRoles` (`['ADMIN'|'INSTRUCTOR'|'LEARNER']`), `instructorProfile` (`headline`, `expertise`, `payoutVerified`, `approvedAt`).
-   - **Migration Metadata (Retained Safely)**: `institutionId` (optional archival null/string during transition), `migratedFromRole`, `migratedAt`, `needsAdminReview` (boolean for demoted `INSTITUTION_ADMIN` accounts).
-   - **Retire**: `institutionalRole`, `institutionalTitle`.
+   - **Target Auth & Role Fields**: `globalRole` (`PLATFORM_SUPERADMIN | STANDARD_USER`), `activeRole` (`ADMIN | INSTRUCTOR | LEARNER`), `authorizedRoles` (`['ADMIN' | 'INSTRUCTOR' | 'LEARNER']`), `accountStatus` (`ACTIVE | SUSPENDED | DISABLED`, replacing untyped/mixed suspension flags), `tokenVersion`, `instructorProfile` (`headline`, `expertise`, `kycVerified`, `approvedAt`).
+   - **Migration Metadata (Retained Safely)**: `institutionId` (non-authoritative archival during transition), `migratedFromRole`, `migratedAt`, `needsAdminReview`.
+   - **Retire in Phase 11**: `institutionalRole`, `institutionalTitle`.
 2. **`courses` (`CourseModel`)**:
-   - **Upgraded Fields**: `category` + `categorySlug`, `priceCents` (canonical integer cents synced with `price` during transition), `currency` (`'usd'`), `visibility` (`'PUBLIC' | 'UNLISTED'`), `approvalStatus` (`'DRAFT' | 'PENDING_REVIEW' | 'PUBLISHED' | 'REJECTED' | 'SUSPENDED'`), `language`, `requirements`, `targetAudience`, `subtitle`.
+   - **Upgraded Fields**: `category` + `categorySlug`, `priceMinor` (integer minor units) + `currency` (ISO 4217 e.g. `'USD'`) + `currencyMinorUnit` (plus transitional `price` synced during Expand-and-Contract), `visibility` (`'PUBLIC' | 'UNLISTED'`), `approvalStatus` (`'DRAFT' | 'PENDING_REVIEW' | 'PUBLISHED' | 'REJECTED' | 'SUSPENDED'`), `language`, `requirements`, `targetAudience`, `subtitle`, `legacySlugs` (`string[]`), `quarantined` (`boolean`), `quarantineReason` (`string?`).
    - **Indexes**: Text index on `{ title: 'text', tagline: 'text', description: 'text', category: 'text', instructorName: 'text' }`; compound indexes `{ isPublished: 1, visibility: 1, category: 1, rating: -1 }`, `{ instructorId: 1, approvalStatus: 1 }`, `{ slug: 1 }` unique.
-   - **Retire**: `tenantId`, `institutionName`, `INSTITUTION_RESTRICTED`, `UNDER_PRINCIPAL_REVIEW` (converted during migration).
+   - **Retire in Phase 11**: `tenantId`, `institutionName`, `INSTITUTION_RESTRICTED`, `UNDER_PRINCIPAL_REVIEW`.
 3. **`enrollments` (`EnrollmentModel`)**:
    - Preserves `{ courseId: 1, learnerId: 1 }` unique compound index, `completedLessonIds`, `progressPercentage`, `finalGrade`, `certificateId`.
    - Adds `orderId?`, `orderItemId?`, `source` (`'FREE' | 'PAID' | 'ADMIN_GRANT' | 'LEGACY_MIGRATION'`), `refundedAt?`; expands `status` with `'REFUNDED'`.
-   - Retires `tenantId` scoping (retained only as nullable archival field during Phase 2–10 transition).
 4. **`assessments`, `assessmentattempts`, `submissions`**:
-   - Preserves all grading, question marks, timed attempts, proctoring flags, and review histories; removes tenant filtering and `INSTITUTION_ADMIN` dependencies (`reviewedBy` becomes Marketplace `ADMIN` when moderation applies).
+   - Preserves all grading, question marks, timed attempts, proctoring flags, and review histories; removes tenant filtering and `INSTITUTION_ADMIN` dependencies (`reviewedBy` becomes Marketplace `ADMIN`).
 5. **`certificates` (`CertificateModel`)**:
-   - Preserves `certificateNumber`, `verificationHash`, `issuanceKey` unique partial index, `qrCodeData`, `status` (`VALID | REVOKED`), `type`, `achievementTitle`.
-   - **Preservation Rule**: Retains `tenantId`, `institutionName`, and `brandingSnapshot` on **already issued institutional records** so historical verification never loses logo/seal/signatory authenticity; new marketplace certificates set `tenantId: null` and populate `brandingSnapshot` from course instructor + EduSphere marketplace metadata.
-6. **`livesessions`, `coursereviews`, `courseannouncements`, `fileassets`, `drmkeys`, `transcodejobs`, `processedwebhookevents`, `outboxevents`, `securitytokens`, `scormsessions`, `ltistates`, `lticonsumednonces`, `externalintegrations`, `supporttickets`, `auditlogs`, `notifications`**:
-   - Preserved with tenant scoping removed from queries/indexes (`AuditLog`, `Notification`, `LiveSession`, `FileAsset`, `ExternalIntegration` stop filtering by `tenantId`).
-   - `SupportTicket.category` evolves `'ACCREDITATION'` -> `'INSTRUCTOR_ONBOARDING' | 'REFUND' | 'PAYOUT'` (keeping `'ACCREDITATION'` readable for legacy tickets).
-7. **`aitokenusages` (`AiTokenUsageModel`)**:
-   - Replaces unique index `{ tenantId: 1, monthKey: 1 }` with `{ userId: 1, monthKey: 1 }`.
+   - Preserves `certificateNumber`, `verificationHash`, `issuanceKey` unique partial index, `qrCodeData`, `status` (`VALID | REVOKED`), `type`, `achievementTitle`, `brandingSnapshot`.
+   - **Historical Preservation**: Retains backfilled `brandingSnapshot` (and nullable archival `tenantId`/`institutionName`) on previously issued institutional certificates; adds `brandingNeedsVerification?: boolean` when historical tenant/asset was missing.
+6. **`fileassets` (`FileAssetModel`)**:
+   - Adds `courseId?: string` (required for `COURSE_MATERIAL`, `VIDEO_SOURCE`, `TRANSCODED_HLS`), expands `category` enum explicitly (`COURSE_THUMBNAIL | IMAGE | COURSE_MATERIAL | VIDEO_SOURCE | TRANSCODED_HLS | INSTRUCTOR_VERIFICATION_DOC | BANK_VERIFICATION_DOC | VERIFICATION_DOC | LEGACY_CERTIFICATE_ASSET`), preserves existing R2 `key` verbatim.
+7. **`livesessions`, `coursereviews`, `courseannouncements`, `drmkeys`, `transcodejobs`, `processedwebhookevents`, `outboxevents`, `securitytokens`, `scormsessions`, `ltistates`, `lticonsumednonces`, `externalintegrations`, `supporttickets`, `auditlogs`, `notifications`**:
+   - Preserved with tenant scoping removed from runtime queries and new writes.
+8. **`aitokenusages` (`AiTokenUsageModel`)**:
+   - Replaces `{ tenantId: 1, monthKey: 1 }` with `{ userId: 1, monthKey: 1 }` for marketplace quotas; historical tenant-keyed documents move to `aitokenusages_archive`.
 
-### B. Net-New Marketplace Collections (Phase 4 & Phase 7)
-1. **`categories` (`CategoryModel`)**: Marketplace taxonomy (`id`, `name`, `slug` unique, `description`, `icon`, `displayOrder`, `isActive`).
-2. **`instructorapplications` (`InstructorApplicationModel`)**: Tracks learner-to-instructor onboarding requests (`id`, `userId`, `headline`, `bio`, `expertiseCategories`, `portfolioUrl`, `status: 'PENDING' | 'APPROVED' | 'REJECTED'`, `reviewedBy`, `remarks`, `createdAt`).
-3. **`orders` (`OrderModel`)** & **`orderitems` (`OrderItemModel`)**: Multi-currency-ready integer minor-unit order headers and line items.
-4. **`transactions` (`TransactionModel`)**: Immutable payment gateway & settlement transactions.
-5. **`refunds` (`RefundModel`)**: Learner refund lifecycle & reversal splits.
-6. **`instructorbalances` (`InstructorBalanceModel`)**: Per-instructor pending/available/reserved/lifetime totals.
-7. **`ledgerentries` (`LedgerEntryModel`)**: Append-only financial ledger with unique `idempotencyKey`.
-8. **`payouts` (`PayoutModel`)** & **`instructorpayoutprofiles` (`InstructorPayoutProfileModel`)**: Payout requests, bank/Connect destination profiles, and admin settlement audit.
+### B. Net-New Marketplace Collections (Mapped to Target Phases)
+1. **`instructorapplications` (`InstructorApplicationModel`) — Phase 2**: Learner-to-instructor requests (`id`, `userId`, `headline`, `bio`, `expertiseCategories`, `portfolioUrl`, `verificationAssetIds`, `status`: `'PENDING' | 'APPROVED' | 'REJECTED'`, `reviewedBy`, `remarks`, `createdAt`, `reviewedAt`).
+2. **`categories` (`CategoryModel`) — Phase 3/4**: Marketplace taxonomy (`id`, `name`, `slug` unique, `description`, `icon`, `displayOrder`, `isActive`).
+3. **`orders`, `orderitems`, `transactions`, `journaltransactions`, `ledgerentries`, `refunds`, `instructorbalances`, `payouts`, `instructorpayoutprofiles` — Phase 7**: Balanced financial ledger and payout lifecycle models (minor-unit integer precision + ISO 4217 `currency`).
+4. **`migrationruns`, `migrationexceptions` — Phase 11**: Auditable migration execution logs and quarantined exception records.
 
-### C. Retired Institutional Collections (Phases 2–11 Lifecycle)
-1. **`tenants` (`TenantModel`)**: Deprecated after Phase 10; archived to read-only collection or JSON snapshot after verifying all legacy certificate `brandingSnapshot` fields are hydrated.
-2. **`admissions` (`AdmissionModel`)**: Archived and retired in Phase 11 (marketplace uses instant/paid enrollment).
-3. **`studentinterventions` (`StudentInterventionModel`)**: Archived and retired in Phase 11 (institutional K-12/college pastoral workflow removed).
-4. **`institutionalannouncements` (`InstitutionalAnnouncementModel`)**: Archived and retired in Phase 11 (replaced by `CourseAnnouncement` and platform-wide `Notification`).
+### C. Retired Institutional Collections (Phase 11 Archive & Contract)
+- **`tenants`**, **`admissions`**, **`studentinterventions`**, **`institutionalannouncements`**: Frozen, exported to immutable backup/archive collections (`_archive_*`), and decommissioned only after Phase 11 `--verify` passes.
 
 ---
 
-## 3. Critical Migration Analysis (11 Mandatory Legacy Dependencies)
+## 3. Critical Migration Analysis (11 Legacy Dependencies)
 
-Based on code inspection across `server/src/` (`tenant.ts`, `auth.ts`, `models/index.ts`, `dbRepository.ts`, `routes/*.ts`, `services/*.ts`, `cache/mongoChangeStreamWatcher.ts`, `events/subscribers/notificationSubscribers.ts`, `client/src/`):
-
-| # | Legacy Component / Field | Exact Current Footprint | Target Disposition & Why It Cannot Just Be Deleted | Preservation & Migration Procedure |
-|---|---|---|---|---|
-| 1 | **`TenantModel` & `tenantMiddleware`** | `server/src/middleware/tenant.ts` runs globally in `server.ts`, reads `x-tenant-slug`, `x-tenant-id`, subdomain host, and JWT `institutionId`, storing in `tenantStorage` (`AsyncLocalStorage`). `tenantRoutes.ts` serves `/api/tenants/*`. `AppContext.tsx` calls `resolveTenantPortal`. | Deleting `TenantModel` blindly breaks `courseRoutes.ts` (`getTenantById`), `certificateRoutes.ts` (`resolveEffectiveBranding`, PDF logos/seals), `aiRoutes.ts`, `liveRoutes.ts`, `interoperabilityRoutes.ts`, and `multi_tenant_http.test.ts`. | **Step 1 (Phases 2–9):** Remove `tenantMiddleware` from request scoping while keeping `TenantModel` readable for certificate fallback. **Step 2 (Phase 11):** Run backfill script ensuring every historical `Certificate` has a complete self-contained `brandingSnapshot` copied from `Tenant`, retire `/api/tenants/*` & `tenant.ts`, archive `tenants` collection rather than hard-dropping immediately. |
-| 2 | **`tenantId` & `institutionId`** | Referenced in 22+ backend files (`User.institutionId`, `Course.tenantId`, `Enrollment.tenantId`, `Assessment.tenantId`, `Submission.tenantId`, `Certificate.tenantId`, `AuditLog.tenantId`, `FileAsset.tenantId`, `TranscodeJob.tenantId`, `LiveSession.tenantId`, `Notification.tenantId`, `ExternalIntegration.tenantId`). | Queries in `dbRepository.ts`, `adminRoutes.ts`, `assessmentRoutes.ts`, and `storageService.ts` filter or fail authorization when `tenantId !== user.institutionId`. Deleting fields prematurely breaks old records and historical audit attribution. | Stop requiring or writing `tenantId`/`institutionId` for new records (`null` / omitted). Remove `tenantId` equality checks from catalog, learning, assessment, storage, and live-room ACLs (replace with `course.instructorId === user.id`, active `Enrollment`, or `ADMIN`). Keep `legacyTenantId` / `institutionId` only as non-authoritative historical metadata during rollback window. |
-| 3 | **Institutional User Roles** (`INSTITUTION_ADMIN`, `STUDENT`, `INDEPENDENT_LEARNER`, `institutionalRole`) | `UserSchema` (`models/index.ts:104-142`), `auth.ts` role barriers, `authRoutes.ts` signup/role-switch, `principalRoutes.ts`, `adminRoutes.ts`, `App.tsx`, `RoleGuard.tsx`. | Deleting old role enum values before updating `users` documents causes Mongoose validation failures on `user.save()` and locks out existing users mid-session. | **Migration Script:** (a) `PLATFORM_ADMIN` (only where `globalRole === 'PLATFORM_SUPERADMIN'`) -> `activeRole: 'ADMIN', authorizedRoles: ['ADMIN']`; (b) `STUDENT` / `INDEPENDENT_LEARNER` -> `activeRole: 'LEARNER', authorizedRoles: ['LEARNER']`; (c) `INSTRUCTOR` -> `activeRole: 'INSTRUCTOR', authorizedRoles: ['INSTRUCTOR', 'LEARNER']`; (d) **`INSTITUTION_ADMIN` -> NEVER promoted to `ADMIN`!** Set `activeRole: 'LEARNER'`, `authorizedRoles: authoredCourseCount > 0 ? ['INSTRUCTOR', 'LEARNER'] : ['LEARNER']`, `migratedFromRole: 'INSTITUTION_ADMIN'`, `needsAdminReview: true`, and **increment `tokenVersion += 1`** so stale JWTs force re-issue cleanly. |
-| 4 | **`INSTITUTION_RESTRICTED` Courses** | `Course.visibility` (`PUBLIC | INSTITUTION_RESTRICTED`), checked in `dbRepository.ts:148-190`, `courseRoutes.ts:198-300, 520`, `searchService.ts:108-115`. | Simply deleting the visibility filter could accidentally expose private draft institutional exams/courses if `isPublished` wasn't checked, or conversely leave `INSTITUTION_RESTRICTED` courses invisible forever once `user.institutionId` is unused! | **Migration Decision (Explicit Review Rule):** During migration script: convert published `INSTITUTION_RESTRICTED` courses to `visibility: 'UNLISTED'` (accessible via direct link / existing enrolled learners) OR `PUBLIC` only upon instructor/admin review; keep `isPublished: false` courses in `DRAFT`. Existing enrolled learners retain uninterrupted access via `Enrollment`. |
-| 5 | **Principal Approval Workflows** | `principalRoutes.ts` (`/api/principal/*`), `Course.approvalStatus: 'UNDER_PRINCIPAL_REVIEW'`, `Assessment.status: 'PENDING_REVIEW'`, `PrincipalConsolePage.tsx`. | Courses currently stuck in `UNDER_PRINCIPAL_REVIEW` or exams in `PENDING_REVIEW` would become orphaned without a reviewer once `INSTITUTION_ADMIN` and `principalRoutes.ts` are removed. | Migrate `Course.approvalStatus === 'UNDER_PRINCIPAL_REVIEW'` -> `'PENDING_REVIEW'` (routed to Marketplace `ADMIN` Moderation Queue); convert `'APPROVED'` -> `'PUBLISHED'` (when `isPublished: true`) or `'DRAFT'`. For `Assessment`, preserve `'PUBLISHED'` and `'DRAFT'`/`'ARCHIVED'`; allow instructor direct publish or `ADMIN` review. Retire `principalRoutes.ts` & `PrincipalConsolePage.tsx` in Phase 11. |
-| 6 | **Institutional Admission & Announcement Models** | `AdmissionModel` (`adminRoutes.ts:73-160`), `StudentInterventionModel` (`principalRoutes.ts:288-385`), `InstitutionalAnnouncementModel` (`principalRoutes.ts:390-425`, `notificationSubscribers.ts:54-78`). | Deleting models outright without backup removes historical admissions and warning logs. | Stop exposing APIs/UI in Phases 9–11; archive collections with timestamped export (`edusphere_archive_*` or cold JSON backup); route instructor-to-learner course updates exclusively through `CourseAnnouncementModel` + `NotificationModel`. |
-| 7 | **Tenant-Specific Storage Prefixes (`tenants/${tenantId}/`)** | `storageService.ts:238, 309` writes S3 keys `${tenantPrefix}/${category}/${ownerId}/${assetId}-${fileName}` and enforces `isSameTenant` ACL on `getManagedAssetContent`, `getPresignedDownloadUrl`, `deleteAsset`. | Changing prefix logic naively or renaming S3/R2 keys breaks every existing course thumbnail, PDF material, HLS playlist, and verification document URL stored in `Course.modules` and `Certificate.brandingSnapshot`. | **Keep existing R2 objects in place!** `FileAsset.key` already stores the full object key. New uploads use `marketplace/courses/...` or `marketplace/users/...`. Remove `isSameTenant` bypass & `INSTITUTION_ADMIN` delete privilege in `storageService.ts`; authorize private `COURSE_MATERIAL` downloads by `ownerId === userId`, `ADMIN`, or active `Enrollment` in the associated course. |
-| 8 | **Tenant-Specific Socket.IO Rooms** | `socketService.ts:154-159, 444-451` joins `tenant:${user.institutionId}` and `role:${institutionId}:${activeRole}`; `notificationSubscribers.ts:21, 56` emits to `INSTITUTION_ADMIN` / tenant rooms. | Removing `tenant:*` joins silently drops notifications if emitters still target `tenant:*` or `INSTITUTION_ADMIN`. | Migrate all emitters (`notificationSubscribers.ts`, `courseRoutes.ts`, `adminRoutes.ts`) to `user:${userId}` and `role:ADMIN` / `classroom:${sessionId}`, then remove `tenant:*` room joins in `socketService.ts`. |
-| 9 | **AI Token Quotas & Feature Flags** | `aiRoutes.ts:22-75` (`checkTenantAiPolicy`), `AiTokenUsageModel(tenantId, monthKey)`, `liveRoutes.ts:103-112` (`LIVE_CLASSES`), `interoperabilityRoutes.ts:101-111` (`SCORM`), `certificateRoutes.ts:241-246` (`PDF_CERTIFICATES`). | Deleting `Tenant` breaks `aiRoutes.ts`, `liveRoutes.ts`, `interoperabilityRoutes.ts`, and `certificateRoutes.ts` if those policy checks still call `repo.getTenantById(tenantId)`. | Remove `enabledFeatures` tenant checks from `liveRoutes`, `interoperabilityRoutes`, `certificateRoutes`, and `aiRoutes` (all marketplace learners/instructors receive uniform platform capabilities). Migrate `AiTokenUsage` from `tenantId` key to `userId + monthKey` with global per-role platform quotas. |
-| 10 | **Certificate Historical Branding Snapshots** | `Certificate.brandingSnapshot` + `certificateRoutes.ts:169-218` (`resolveEffectiveBranding` falls back to `repo.getTenantById(cert.tenantId)` when snapshot fields are missing). | Deleting `TenantModel` before backfilling `brandingSnapshot` would wipe logos, seals, colors, and signatory titles off older issued institutional certificates! | **Mandatory Backfill Before Tenant Retirement:** Run idempotent migration script over `certificates` where `tenantId != null`: resolve `Tenant`, materialize missing `institutionName`, `logoUrl`, `sealImageUrl`, `primaryColor`, `secondaryColor`, `portalTagline`, `signatoryName`, `signatoryTitle` directly onto `Certificate.brandingSnapshot`, verify image `FileAsset` records stay readable (`isPublic: true` or via certificate endpoint), and update `certificateRoutes.ts` to read strictly from `certificate.brandingSnapshot` without calling `TenantModel`. |
-| 11 | **Tenant-Based Indexes & Aggregations** | Compound indexes in `models/index.ts` (`User{institutionId, activeRole}`, `Course{tenantId, isPublished}`, `Course{slug, tenantId}`, `Assessment{tenantId, status}`, `AuditLog{tenantId, timestamp}`, `LiveSession{tenantId, status}`, `FileAsset{tenantId, category}`, `AiTokenUsage{tenantId, monthKey}`). | Creating global `slug` unique index on `courses` can fail (`E11000`) if two legacy tenants created the same `slug` (since old index was `{slug: 1, tenantId: 1}`). Similarly `{tenantId: 1, monthKey: 1}` on `AiTokenUsage` fails when `tenantId` becomes `null`. | Pre-index deduplication check in migration script: append short course `id` suffix if duplicate `Course.slug` exists across tenants; migrate `AiTokenUsage` documents to `userId`; create new marketplace indexes cleanly (`{ isPublished: 1, visibility: 1, category: 1 }`, `{ instructorId: 1, approvalStatus: 1 }`, `{ userId: 1, monthKey: 1 }`, plus commerce indexes) before dropping legacy tenant indexes. |
+1. **`TenantModel` & `tenantMiddleware`**: Keep readable during Phases 2–10 while stripping `tenantMiddleware` from authorization decisions. Backfill all `Certificate.brandingSnapshot` rows before archiving `tenants` and removing `/api/tenants/*` in Phase 11.
+2. **`tenantId` & `institutionId`**: Stop requiring or populating on new marketplace records. Replace `tenantId` equality ACLs in `dbRepository`, `courseRoutes`, `assessmentRoutes`, `storageService`, `liveRoutes`, and `aiRoutes` with ownership (`course.instructorId === user.id`), active `Enrollment`, or `ADMIN` (`requireAdmin`).
+3. **Institutional User Roles (`INSTITUTION_ADMIN`, `STUDENT`, `INDEPENDENT_LEARNER`, `institutionalRole`)**: Map `PLATFORM_ADMIN` (only where `globalRole === 'PLATFORM_SUPERADMIN'`) -> `ADMIN`; `STUDENT | INDEPENDENT_LEARNER` -> `LEARNER`; `INSTRUCTOR` -> `INSTRUCTOR` + `LEARNER`; **`INSTITUTION_ADMIN` -> `LEARNER` (plus `'INSTRUCTOR'` only if owning courses, NEVER `ADMIN`)**, increment `tokenVersion += 1` across migrated accounts.
+4. **`INSTITUTION_RESTRICTED` Courses**: Convert published `INSTITUTION_RESTRICTED` courses to `UNLISTED` (accessible via link + existing enrollees, reviewed before promoting to `PUBLIC`); keep unpublished courses as `DRAFT`. Preserve all existing active `Enrollment` records.
+5. **Principal Approval Workflows (`principalRoutes.ts`, `UNDER_PRINCIPAL_REVIEW`)**: Convert `UNDER_PRINCIPAL_REVIEW` -> `PENDING_REVIEW` (routed to `ADMIN` Moderation Queue); convert `APPROVED` -> `PUBLISHED` (if `isPublished: true`) or `DRAFT`. Retire `/api/principal/*` in Phase 11.
+6. **Institutional Admission & Announcement Models**: Archive `Admission`, `StudentIntervention`, and `InstitutionalAnnouncement` in Phase 11; retain `CourseAnnouncement` and user/admin `Notification`.
+7. **Tenant-Specific Storage Prefixes (`tenants/${tenantId}/`)**: Keep pre-migration R2 object keys untouched via `FileAsset.key`; route new uploads to `marketplace/...` prefixes; eliminate `isSameTenant` and `INSTITUTION_ADMIN` ACL bypasses.
+8. **Tenant-Specific Socket.IO Rooms**: Migrate emitters (`notificationSubscribers.ts`) from `tenant:${id}` and `role:${id}:INSTITUTION_ADMIN` to `user:${userId}`, `role:ADMIN`, and `classroom:${sessionId}`, then drop `tenant:*` joins.
+9. **AI Token Quotas & Feature Flags**: Remove `tenant.settings.enabledFeatures` gates from AI, Live, SCORM, and PDF certificates; switch `AiTokenUsage` from `tenantId` to `userId + monthKey` and archive old tenant counters.
+10. **Certificate Historical Branding Snapshots**: Materialize missing `brandingSnapshot` fields from `Tenant` onto every institutional `Certificate` prior to Phase 11 cutover; handle missing tenants/assets via quarantine rather than failing `/verify/:code` or `/pdf`.
+11. **Tenant-Based Indexes & Aggregations**: Deduplicate `Course.slug` across tenants before enforcing global unique `{ slug: 1 }`; archive tenant `AiTokenUsage` before creating unique `{ userId: 1, monthKey: 1 }`; drop tenant compound indexes only in Stage D (Contract).
 
 ---
 
-## 4. Existing-to-Target Data Migration Matrix
+## 4. Migration Exception Handling & Quarantine Strategy
 
-| Source Entity / Scope | Migration Rule / Transformation | Data Preserved | Conflict / Edge-Case Resolution |
+Migration scripts **never silently drop or discard unresolved records**. Every anomaly writes a structured `MigrationException` document (`runId`, `exceptionCode`, `collection`, `recordId`, `severity`, `details`, `quarantined`, `resolutionStatus`: `'OPEN' | 'RESOLVED'`, `resolvedBy?`, `resolvedAt?`) for `ADMIN` review:
+
+| # | Anomaly Class | Exception Code | Quarantine & Non-Destructive Handling |
 |---|---|---|---|
-| `User` (`PLATFORM_ADMIN` + `PLATFORM_SUPERADMIN`) | `activeRole = 'ADMIN'`, `authorizedRoles = ['ADMIN']`, `globalRole = 'PLATFORM_SUPERADMIN'` | `id`, `email`, `passwordHash`, `fullName`, `avatarUrl`, `bio`, `security`, `createdAt` | If a corrupted user had `activeRole = 'PLATFORM_ADMIN'` without `PLATFORM_SUPERADMIN`, demote to `LEARNER` and audit-log. |
-| `User` (`INSTITUTION_ADMIN`) | `activeRole = 'LEARNER'`, `authorizedRoles = (hasAuthoredCourses ? ['INSTRUCTOR', 'LEARNER'] : ['LEARNER'])`, `migratedFromRole = 'INSTITUTION_ADMIN'`, `needsAdminReview = true`, `tokenVersion += 1` | Account profile, existing authored courses/enrollments/certificates | **Zero auto-promotion to `ADMIN`**. Must apply/be reviewed by `ADMIN` if requesting staff/admin duties. |
-| `User` (`INSTRUCTOR`) | `activeRole = 'INSTRUCTOR'`, `authorizedRoles = ['INSTRUCTOR', 'LEARNER']`, `tokenVersion += 1` | Authored courses, live sessions, assessments, Google Classroom OAuth link | Can switch freely between Instructor Studio and Learner view. |
-| `User` (`STUDENT`, `INDEPENDENT_LEARNER`) | `activeRole = 'LEARNER'`, `authorizedRoles = ['LEARNER']`, `tokenVersion += 1` | Enrollments, lesson progress, submissions, certificates, notifications | Unified learner experience; may apply via `InstructorApplication` to add `'INSTRUCTOR'`. |
-| `Course` (`visibility`, `approvalStatus`) | `UNDER_PRINCIPAL_REVIEW` -> `PENDING_REVIEW`; `APPROVED` & `isPublished` -> `PUBLISHED`; `DRAFT` -> `DRAFT`; `INSTITUTION_RESTRICTED` & `isPublished` -> `UNLISTED` (or `PUBLIC` per release signoff) | `id`, `title`, unique `slug`, `modules`, `lessons`, `completionCriteria`, `instructorId`, ratings, counts | Deduplicate any colliding `slug` across tenants by appending `-${course.id.slice(-4)}` before adding unique `slug` index. |
-| `Enrollment`, `Submission`, `Assessment`, `AssessmentAttempt` | Preserve 100% of records; leave `tenantId` ignored / optional archival field | All active/completed enrollments, lesson completions, grades, attempts, proctoring logs | Active `INSTITUTION_RESTRICTED` enrollments remain valid for enrolled learners even when course becomes `UNLISTED`/`PUBLIC`. |
-| `Certificate` | Hydrate missing `brandingSnapshot` from `Tenant`; preserve `certificateNumber`, `verificationHash`, `qrCodeData`, `status` | Historical seals, logos, signatories, grades, PDF/verify validity | Run snapshot completeness check (100% of tenant certs populated) prior to retiring `TenantModel`. |
-| `FileAsset`, `DrmKey`, `TranscodeJob` | Keep existing `key`, `storageProvider`, `inlineData`, `localPath`, AES-128 `DrmKey` untouched | All existing uploaded thumbnails, PDFs, videos, HLS playlists | ACL updated to course-enrollment / owner / `ADMIN` rather than `tenantId` match. |
-| `ProcessedWebhookEvent` | Preserve all completed webhook records; create zero synthetic `Order` rows without verified amount, or backfill verified historical Stripe payments if needed | Idempotency history | Prevents replay of past Stripe events post-migration. |
-| `Tenant`, `Admission`, `StudentIntervention`, `InstitutionalAnnouncement` | Mark read-only archive; export immutable JSON/MongoDB archive backup in Phase 11 | Full compliance/audit archive | Rollbackable by restoring archived collections if migration aborts pre-cutover. |
+| 1 | **Missing historical tenant** (e.g., `Certificate.tenantId` or `Course.tenantId` points to missing `Tenant` doc) | `MISSING_HISTORICAL_TENANT` | Do **not** delete certificate or course. On `Certificate`, preserve `certificate.institutionName` if present (else set `'Archived Institution'`), populate fallback `brandingSnapshot`, set `brandingNeedsVerification: true`, log `MigrationException`. |
+| 2 | **Missing certificate branding assets** (`logoUrl`/`sealImageUrl` `FileAsset` missing, `DELETED`, or broken external URL) | `MISSING_CERT_ASSET` | Clear the broken image reference from runtime rendering into `legacyUnresolvedLogoUrl` / `legacyUnresolvedSealUrl`, keep `status: 'VALID'` / `verificationHash` intact, render clean institutional monogram in `certificatePdfService`, and log `MigrationException`. |
+| 3 | **Orphaned courses** (`Course.instructorId` missing or references deleted/nonexistent `User`) | `ORPHANED_COURSE` | Set `quarantined: true`, `quarantineReason: 'ORPHANED_INSTRUCTOR'`, `approvalStatus: 'SUSPENDED'`, `isPublished: false` (blocks **new** purchases/enrollments), while keeping read access for already-enrolled active learners until `ADMIN` reassigns `instructorId` or archives. |
+| 4 | **Duplicate slugs** (two legacy tenants share identical `Course.slug`) | `SLUG_DEDUPLICATED` | Keep earliest published course's canonical `slug`; rename subsequent duplicates to `${slug}-${course.id.slice(-4)}`, push old slug to `course.legacySlugs`, and log `MigrationException` (`severity: 'INFO'`). |
+| 5 | **Incomplete instructor profiles** (legacy `INSTRUCTOR` missing bio, headline, or payout KYC) | `INCOMPLETE_INSTRUCTOR_PROFILE` | Preserve `INSTRUCTOR` role & existing authored courses cleanly; set `instructorProfile.kycVerified = false`, allow draft/edit, **block paid payout approval** until `InstructorPayoutProfile` + KYC are completed, and log `MigrationException`. |
+| 6 | **Unverified historical payments** (`ProcessedWebhookEvent` lacking an `Order`, or ambiguous legacy checkout/audit log lacking verified currency/minor amount) | `UNVERIFIED_HISTORICAL_PAYMENT` | **Never mint synthetic `JournalTransaction`, `LedgerEntry`, or withdrawable `InstructorBalance` credits** without verified Stripe payment records! Preserve existing `Enrollment` cleanly (`source: 'LEGACY_MIGRATION'`) and quarantine payment metadata to `MigrationException` for manual financial audit. |
+| 7 | **Unmappable tenant AI quotas** (`AiTokenUsage` rows keyed strictly by `tenantId`, impossible to attribute retroactively to individual learners/instructors) | `UNMAPPABLE_TENANT_AI_QUOTA` | Copy tenant usage docs unchanged to `aitokenusages_archive`, log `MigrationException`, and initialize per-`userId` monthly quotas from `0` at cutover cleanly without corrupting `{ userId, monthKey }` unique index. |
 
 ---
 
-## 5. Rollback & Idempotency Rules for Migration Scripts
+## 5. Expand-and-Contract Deployment, Backup Verification & Rollback Plan
 
-1. **Idempotent Script Execution**: Every migration script (`server/src/scripts/migrateToMarketplace.ts`) must support `--dry-run`, `--apply`, and `--verify` modes, writing a `MigrationRunLog` and using idempotent `$set` checks (`migratedAt` markers) so re-running never corrupts already-migrated records.
-2. **Pre-Cutover Backup**: Mandatory MongoDB Atlas snapshot (`mongodump` / Atlas Cloud Backup checkpoint) before Phase 11 write execution.
-3. **Dual-Read Transition Window (Phases 2–10)**: New backend code reads both legacy role aliases (`PLATFORM_ADMIN -> ADMIN`, `STUDENT|INDEPENDENT_LEARNER -> LEARNER`) and dual-writes compatible fields until Phase 11 cutover cleans up legacy UI/routes.
-4. **Rollback Trigger**: If `--verify` detects any missing certificate snapshot, duplicate `Course.slug`, orphaned active enrollment, or >0% failed smoke tests on staging, abort cutover and restore from the pre-migration snapshot.
+### 5.1 Four-Stage Expand-and-Contract Rollout
+1. **Stage A — Expand (Code + Additive Schema, Zero Breaking Changes)**:
+   - Deploy dual-compatible models (`ADMIN/LEARNER/INSTRUCTOR` + legacy aliases, `priceMinor`/`currency` synced with `price`, commerce collections, `MigrationException`).
+   - Old and new application instances can coexist cleanly against the expanded schema.
+2. **Stage B — Write-Freeze, Snapshot & Data Migration**:
+   - Place API in controlled **mutation write-freeze** (`503` on state-changing routes & pause Stripe webhook processing cleanly via Stripe retry window) while keeping read/verification/playback safe or brief maintenance window.
+   - Take full **MongoDB Atlas Backup Snapshot** (`mongodump` secondary verification) and **verify restore integrity** on an isolated staging database (`verifyBackupRestore` + schema count assertions).
+   - Run `migrateToMarketplace.ts --dry-run` -> inspect report -> `--apply` -> `--verify` -> inspect `MigrationException` report.
+   - Execute **Post-Migration Financial & Data Reconciliation** (assert 100% certificate snapshot coverage, zero duplicate slugs, balanced ledger check `SUM(DEBITS) === SUM(CREDITS)`).
+3. **Stage C — Switchover**:
+   - Lift write-freeze, deploy Marketplace runtime (`ADMIN`, `INSTRUCTOR`, `LEARNER`, commerce checkout/webhooks), invalidate pre-migration sessions via incremented `tokenVersion`, and monitor error rates & webhook reconciliation.
+4. **Stage D — Contract (Delayed Cleanup After Soak)**:
+   - After 7–14 days stable operation with zero rollback triggers: retire legacy `/api/tenants`, `/api/principal`, `/api/admin/admissions`, institutional frontend routes, and drop legacy tenant indexes/collections (retaining immutable backup archives).
+
+### 5.2 Recovery Objectives & Rollback Triggers
+- **RPO (Recovery Point Objective)**: `0` during planned Stage B write-freeze cutover snapshot; `<= 5 minutes` post-cutover via MongoDB Atlas continuous oplog backup.
+- **RTO (Recovery Time Objective)**: `<= 30 minutes` to restore pre-cutover snapshot + revert Render/Cloudflare Worker deployment tags to Stage A release.
+- **Mandatory Rollback Triggers**:
+  - Any `Certificate` missing `brandingSnapshot` or failing `/verify/:code` / PDF rendering after `--verify`.
+  - Any `UnbalancedJournalError` or mismatch between `LedgerEntry` totals and `InstructorBalance`.
+  - Unexplained loss of active `Enrollment` access or failed login/auth regression in post-cutover smoke suite.
+  - Any critical privilege escalation check failing (`INSTITUTION_ADMIN` holding `ADMIN` privileges).

@@ -11,7 +11,18 @@ const router = Router();
 export async function dispatchPersistentNotification(input: {
   userId: string;
   tenantId?: string | null;
-  type: 'COURSE_APPROVED' | 'COURSE_REJECTED' | 'ASSESSMENT_GRADED' | 'CERTIFICATE_ISSUED' | 'ANNOUNCEMENT' | 'INTERVENTION' | 'ENROLLMENT' | 'SYSTEM';
+  type:
+    | 'COURSE_APPROVED'
+    | 'COURSE_REJECTED'
+    | 'ASSESSMENT_GRADED'
+    | 'CERTIFICATE_ISSUED'
+    | 'ANNOUNCEMENT'
+    | 'INTERVENTION'
+    | 'ENROLLMENT'
+    | 'INSTRUCTOR_APPLICATION'
+    | 'INSTRUCTOR_APPROVED'
+    | 'INSTRUCTOR_REJECTED'
+    | 'SYSTEM';
   title: string;
   message: string;
   actionUrl?: string;

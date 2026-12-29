@@ -5,12 +5,15 @@ import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
 import { OnboardingGuide } from '../components/common/OnboardingGuide';
 import { AccountSettingsModal } from '../components/common/AccountSettingsModal';
-import { ICourse, IAssessment, IAssessmentSubmission } from '../types';
-import { cn } from '../lib/utils';
+import { IAssessment, IAssessmentSubmission, ICategory, ICourse } from '../types';
+import { cn, formatCoursePrice } from '../lib/utils';
 import { isDisallowedPrimaryCourse } from '../lib/courseScope';
 import { ExamQuestionBuilder, EditableQuestion } from '../components/exam/ExamQuestionBuilder';
 import { ExamImportModal } from '../components/exam/ExamImportModal';
 import { ExamReviewPreviewModal } from '../components/exam/ExamReviewPreviewModal';
+import { LiveAndAnnouncementsPanel } from '../components/instructor/LiveAndAnnouncementsPanel';
+import { InstructorAnalyticsPanel } from '../components/instructor/InstructorAnalyticsPanel';
+import { EarningsPayoutPanel } from '../components/instructor/EarningsPayoutPanel';
 import {
   Check,
   ArrowRight,
@@ -41,26 +44,40 @@ import {
   ChevronDown,
   X,
   Settings,
+  Megaphone,
+  BarChart3,
+  PlayCircle,
+  Globe,
 } from 'lucide-react';
 import { Button, Badge, StatCard, ToastViewport, useToast, Breadcrumbs, TextReveal, StaggerReveal, StaggerItem } from '../components/ui';
 
 export const TeacherCourseStudio: React.FC = () => {
-  const { setCurrentPage, openCourse, activeTenant } = useApp();
+  const { setCurrentPage, openCourse, openLesson } = useApp();
   const { toast, showToast, dismissToast } = useToast();
-  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
-  const [activeTab, setActiveTab] = useState<'creator' | 'my-courses' | 'exams'>('creator');
+  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [activeTab, setActiveTab] = useState<'creator' | 'my-courses' | 'exams' | 'live' | 'analytics' | 'earnings'>('creator');
   const [existingCourses, setExistingCourses] = useState<ICourse[]>([]);
+  const [marketplaceCategories, setMarketplaceCategories] = useState<ICategory[]>([]);
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
+  const [editingCourseStatus, setEditingCourseStatus] = useState<ICourse['approvalStatus'] | undefined>(undefined);
+  const [editingApprovalRemarks, setEditingApprovalRemarks] = useState<string | undefined>(undefined);
   const [courseToDelete, setCourseToDelete] = useState<ICourse | null>(null);
   const [isDeletingCourse, setIsDeletingCourse] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [submittingReviewCourseId, setSubmittingReviewCourseId] = useState<string | null>(null);
 
-  // Step 1: Basic Info
+  // Step 1: Basic Info & Marketplace Metadata
   const [title, setTitle] = useState('');
+  const [subtitle, setSubtitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Computer Science');
   const [level, setLevel] = useState<string>('University Undergraduate');
+  const [language, setLanguage] = useState<string>('en');
+  const [visibility, setVisibility] = useState<'PUBLIC' | 'UNLISTED'>('PUBLIC');
+  const [currency, setCurrency] = useState<'USD' | 'ETB' | 'EUR' | 'GBP'>('USD');
   const [price, setPrice] = useState(0);
+  const [requirements, setRequirements] = useState<string[]>(['']);
+  const [targetAudience, setTargetAudience] = useState<string[]>(['']);
   const [thumbnailUrl, setThumbnailUrl] = useState('');
   const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
 
@@ -77,6 +94,7 @@ export const TeacherCourseStudio: React.FC = () => {
       type: 'VIDEO' | 'DOCUMENT' | 'QUIZ';
       duration: number;
       videoUrl?: string;
+      isFreePreview?: boolean;
       uploading?: boolean;
     }>;
   }>>([
@@ -85,7 +103,7 @@ export const TeacherCourseStudio: React.FC = () => {
       description: '',
       learningObjectives: [''],
       estimatedMinutes: 30,
-      lessons: [{ title: '', type: 'VIDEO', duration: 15 }],
+      lessons: [{ title: '', type: 'VIDEO', duration: 15, isFreePreview: true }],
     },
   ]);
   const [previewingModuleIdx, setPreviewingModuleIdx] = useState<number | null>(null);
@@ -161,20 +179,12 @@ export const TeacherCourseStudio: React.FC = () => {
 
   useEffect(() => {
     void loadStudioCourses();
-  }, []);
-
-  useEffect(() => {
-    if (!activeTenant?.settings) return;
-    if (!editingCourseId && !editingDraftId) {
-      if (typeof activeTenant.settings.defaultPassingPct === 'number') {
-        setPassingGrade(activeTenant.settings.defaultPassingPct);
-        setStandalonePassing(activeTenant.settings.defaultPassingPct);
-      }
-      if (typeof activeTenant.settings.maxExamAttempts === 'number') {
-        setStandaloneMaxAttempts(activeTenant.settings.maxExamAttempts);
-      }
+    if (typeof api.getCategories === 'function') {
+      api.getCategories()
+        .then((res) => setMarketplaceCategories(res?.categories || []))
+        .catch(() => undefined);
     }
-  }, [activeTenant?.id, activeTenant?.settings?.defaultPassingPct, activeTenant?.settings?.maxExamAttempts, editingCourseId, editingDraftId]);
+  }, []);
 
   const handleAddModule = () => {
     setModules([
@@ -475,11 +485,19 @@ export const TeacherCourseStudio: React.FC = () => {
 
   const resetCourseBuilder = () => {
     setEditingCourseId(null);
+    setEditingCourseStatus(undefined);
+    setEditingApprovalRemarks(undefined);
     setTitle('');
+    setSubtitle('');
     setDescription('');
     setCategory('Computer Science');
     setLevel('University Undergraduate');
+    setLanguage('en');
+    setVisibility('PUBLIC');
+    setCurrency('USD');
     setPrice(0);
+    setRequirements(['']);
+    setTargetAudience(['']);
     setThumbnailUrl('');
     setModules([
       {
@@ -487,7 +505,7 @@ export const TeacherCourseStudio: React.FC = () => {
         description: '',
         learningObjectives: [''],
         estimatedMinutes: 30,
-        lessons: [{ title: '', type: 'VIDEO', duration: 15 }],
+        lessons: [{ title: '', type: 'VIDEO', duration: 15, isFreePreview: true }],
       },
     ]);
     setPassingGrade(75);
@@ -498,11 +516,27 @@ export const TeacherCourseStudio: React.FC = () => {
 
   const handleStartEditCourse = (course: ICourse) => {
     setEditingCourseId(course.id);
+    setEditingCourseStatus(course.approvalStatus || (course.isPublished ? 'PUBLISHED' : 'DRAFT'));
+    setEditingApprovalRemarks(course.approvalRemarks);
     setTitle(course.title || '');
+    setSubtitle(course.subtitle || '');
     setDescription(course.description || course.tagline || '');
     setCategory(course.category || 'Computer Science');
     setLevel(course.level || 'University Undergraduate');
+    setLanguage(course.language || 'en');
+    setVisibility(course.visibility === 'UNLISTED' ? 'UNLISTED' : 'PUBLIC');
+    setCurrency(((course.currency || 'USD').toUpperCase() as any));
     setPrice(course.price || 0);
+    setRequirements(
+      Array.isArray(course.requirements) && course.requirements.length > 0
+        ? course.requirements
+        : ['']
+    );
+    setTargetAudience(
+      Array.isArray(course.targetAudience) && course.targetAudience.length > 0
+        ? course.targetAudience
+        : ['']
+    );
     setThumbnailUrl(course.thumbnailUrl || '');
     setPassingGrade(course.completionCriteria?.minimumPassingGradePct ?? 75);
     const loadedModules = (course.modules || []).map((m) => ({
@@ -522,8 +556,9 @@ export const TeacherCourseStudio: React.FC = () => {
               type: (l.contentType as any) || 'VIDEO',
               duration: l.durationMinutes || 15,
               videoUrl: l.videoUrl || l.contentUrl || undefined,
+              isFreePreview: Boolean(l.isFreePreview),
             }))
-          : [{ title: '', type: 'VIDEO' as const, duration: 15 }],
+          : [{ title: '', type: 'VIDEO' as const, duration: 15, isFreePreview: true }],
     }));
     setModules(
       loadedModules.length > 0
@@ -534,7 +569,7 @@ export const TeacherCourseStudio: React.FC = () => {
               description: '',
               learningObjectives: [''],
               estimatedMinutes: 30,
-              lessons: [{ title: '', type: 'VIDEO', duration: 15 }],
+              lessons: [{ title: '', type: 'VIDEO', duration: 15, isFreePreview: true }],
             },
           ]
     );
@@ -546,6 +581,48 @@ export const TeacherCourseStudio: React.FC = () => {
       description: `Loaded "${course.title}" into Studio. Update any field and save.`,
       tone: 'info',
     });
+  };
+
+  const handleLaunchStudioPreview = (course?: ICourse) => {
+    const targetCourse = course || existingCourses.find((c) => c.id === editingCourseId);
+    if (!targetCourse) {
+      showToast({
+        title: 'Save course draft first',
+        description: 'Save your course as a draft first to preview the interactive Lesson Player.',
+        tone: 'info',
+      });
+      return;
+    }
+    const firstLessonId = targetCourse.modules?.[0]?.lessons?.[0]?.id;
+    if (firstLessonId && typeof openLesson === 'function') {
+      openLesson(firstLessonId, targetCourse.id);
+      return;
+    }
+    openCourse(targetCourse.id);
+  };
+
+  const handleSubmitExistingCourseForReview = async (course: ICourse) => {
+    if (typeof api.submitCourseForReview !== 'function') return;
+    setSubmittingReviewCourseId(course.id);
+    try {
+      const res = await api.submitCourseForReview(course.id);
+      setExistingCourses((prev) =>
+        prev.map((c) => (c.id === course.id ? (res.course || { ...c, approvalStatus: 'PENDING_REVIEW', isPublished: false }) : c))
+      );
+      showToast({
+        title: 'Submitted for Marketplace Review',
+        description: res.message || `"${course.title}" queued for administrator approval.`,
+        tone: 'success',
+      });
+    } catch (err: any) {
+      showToast({
+        title: 'Submission failed',
+        description: err?.message || 'Unable to submit course for moderation review.',
+        tone: 'error',
+      });
+    } finally {
+      setSubmittingReviewCourseId(null);
+    }
   };
 
   const handleConfirmDeleteCourse = async () => {
@@ -572,8 +649,8 @@ export const TeacherCourseStudio: React.FC = () => {
   };
 
   const handleSaveOrPublishCourse = async (
-    publishNow = true,
-    targetApprovalStatus?: 'DRAFT' | 'UNDER_PRINCIPAL_REVIEW' | 'APPROVED'
+    submitForReview = false,
+    options?: { stayOnStep4?: boolean }
   ) => {
     if (!title.trim()) {
       showToast({ title: 'Course title missing', description: 'Add a course title in Step 1 before saving.', tone: 'error' });
@@ -599,7 +676,7 @@ export const TeacherCourseStudio: React.FC = () => {
             durationMinutes: l.duration || 15,
             contentUrl: l.videoUrl || undefined,
             videoUrl: l.videoUrl || undefined,
-            isFreePreview: lIdx === 0,
+            isFreePreview: typeof l.isFreePreview === 'boolean' ? l.isFreePreview : lIdx === 0,
           })),
       }))
       .filter((m) => m.lessons.length > 0);
@@ -617,35 +694,63 @@ export const TeacherCourseStudio: React.FC = () => {
     if (isSubmitting) return;
 
     setIsSubmitting(true);
-    const resolvedApproval =
-      targetApprovalStatus || (publishNow ? 'APPROVED' : 'DRAFT');
+    const cleanedRequirements = requirements.map((r) => r.trim()).filter((r) => r.length >= 2);
+    const cleanedAudience = targetAudience.map((t) => t.trim()).filter((t) => t.length >= 2);
+    const resolvedPriceMinor = Math.max(0, Math.round(Number(price || 0) * 100));
+    const derivedCategorySlug = category
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+
+    const coursePayload: Record<string, any> = {
+      title: title.trim(),
+      ...(subtitle.trim() ? { subtitle: subtitle.trim() } : {}),
+      description: description.trim(),
+      category,
+      ...(derivedCategorySlug ? { categorySlug: derivedCategorySlug } : {}),
+      level,
+      language,
+      visibility,
+      price: Number(price) || 0,
+      priceMinor: resolvedPriceMinor,
+      currency,
+      currencyMinorUnit: 2,
+      ...(cleanedRequirements.length > 0 ? { requirements: cleanedRequirements } : {}),
+      ...(cleanedAudience.length > 0 ? { targetAudience: cleanedAudience } : {}),
+      ...(thumbnailUrl ? { thumbnailUrl } : {}),
+      modules: validModules as any,
+      completionCriteria: { minimumPassingGradePct: passingGrade },
+    };
+
     try {
       if (editingCourseId && typeof api.updateCourse === 'function') {
-        const updatedRes = await api.updateCourse(editingCourseId, {
-          title,
-          description,
-          category,
-          level,
-          price,
-          thumbnailUrl: thumbnailUrl || undefined,
-          modules: validModules as any,
-          completionCriteria: { minimumPassingGradePct: passingGrade },
-          isPublished: publishNow,
-          approvalStatus: resolvedApproval,
-        });
+        const updatedRes = await api.updateCourse(editingCourseId, coursePayload as any);
+        let finalCourse = updatedRes.course;
+        if (submitForReview && typeof api.submitCourseForReview === 'function') {
+          const reviewRes = await api.submitCourseForReview(editingCourseId);
+          finalCourse = reviewRes.course || finalCourse;
+        }
         await loadStudioCourses();
+        if (options?.stayOnStep4) {
+          setStudioCourseId(editingCourseId);
+          showToast({
+            title: 'Draft Updated',
+            description: 'You can now configure Live Classrooms and Announcements for this course.',
+            tone: 'success',
+          });
+          return;
+        }
         setSuccessMsg(
-          `Course "${updatedRes.course?.title || title}" updated (${
-            publishNow ? 'Published' : resolvedApproval === 'UNDER_PRINCIPAL_REVIEW' ? 'Submitted for Review' : 'Draft'
-          })!`
+          `Course "${finalCourse?.title || title}" ${
+            submitForReview ? 'saved and submitted for Marketplace review' : 'updated cleanly'
+          }!`
         );
         showToast({
-          title: 'Course Updated',
-          description: publishNow
-            ? 'Your course updates are saved and published.'
-            : resolvedApproval === 'UNDER_PRINCIPAL_REVIEW'
-              ? 'Course updates submitted for administrative review.'
-              : 'Your course changes have been saved as a draft.',
+          title: submitForReview ? 'Submitted for Review' : 'Course Updated',
+          description: submitForReview
+            ? 'Your course updates are saved and queued for marketplace administrator review.'
+            : 'Your course changes have been saved.',
           tone: 'success',
         });
         resetCourseBuilder();
@@ -653,23 +758,13 @@ export const TeacherCourseStudio: React.FC = () => {
         return;
       }
 
-      const res = await api.createCourse({
-        title,
-        description,
-        category,
-        level,
-        price,
-        thumbnailUrl: thumbnailUrl || undefined,
-        modules: validModules as any,
-        completionCriteria: { minimumPassingGradePct: passingGrade },
-        isPublished: publishNow,
-        approvalStatus: resolvedApproval as any,
-      });
+      const res = await api.createCourse(coursePayload as any);
+      const createdId = res.course.id;
 
       const validQuestions = questions.filter((q) => q.prompt.trim().length > 0);
       if (validQuestions.length > 0) {
         await api.createAssessment({
-          courseId: res.course.id,
+          courseId: createdId,
           title: examTitle.trim() || `${title} - Official Certification Examination`,
           type: examType,
           instructions: examInstructions,
@@ -683,33 +778,37 @@ export const TeacherCourseStudio: React.FC = () => {
         });
       }
 
+      if (submitForReview && typeof api.submitCourseForReview === 'function') {
+        await api.submitCourseForReview(createdId);
+      }
+
       await loadStudioCourses();
+      if (options?.stayOnStep4) {
+        setEditingCourseId(createdId);
+        setEditingCourseStatus('DRAFT');
+        setStudioCourseId(createdId);
+        showToast({
+          title: 'Course Draft Saved',
+          description: 'Schedule your Live Classroom sessions and Course Announcements below.',
+          tone: 'success',
+        });
+        return;
+      }
+
       setSuccessMsg(
-        publishNow
-          ? `Course "${title}" and official certification examination successfully published!`
-          : resolvedApproval === 'UNDER_PRINCIPAL_REVIEW'
-            ? `Course "${title}" submitted for review.`
-            : `Course "${title}" saved as Draft.`
+        submitForReview
+          ? `Course "${title}" saved and submitted for marketplace review!`
+          : `Course "${title}" saved as Draft.`
       );
       showToast({
-        title: publishNow
-          ? 'Course & Exam Published'
-          : resolvedApproval === 'UNDER_PRINCIPAL_REVIEW'
-            ? 'Course Submitted for Review'
-            : 'Course Saved as Draft',
-        description: publishNow
-          ? 'Your curriculum and proctored examination are live in the academic catalog.'
+        title: submitForReview ? 'Submitted for Review' : 'Course Saved as Draft',
+        description: submitForReview
+          ? 'Your curriculum has been queued for platform review (PENDING REVIEW).'
           : 'Saved to My Authored Courses so you can continue editing, preview, or delete anytime.',
         tone: 'success',
       });
-      if (publishNow) {
-        setTimeout(() => {
-          openCourse(res.course.id);
-        }, 1500);
-      } else {
-        resetCourseBuilder();
-        setActiveTab('my-courses');
-      }
+      resetCourseBuilder();
+      setActiveTab('my-courses');
     } catch (err: any) {
       showToast({ title: 'Save failed', description: err.message || 'Failed to save course', tone: 'error' });
     } finally {
@@ -717,13 +816,14 @@ export const TeacherCourseStudio: React.FC = () => {
     }
   };
 
-  const handlePublish = () => handleSaveOrPublishCourse(true);
+  const handleSubmitForReview = () => handleSaveOrPublishCourse(true);
 
   const steps = [
     { number: 1, label: 'Course Metadata' },
     { number: 2, label: 'Curriculum & Modules' },
     { number: 3, label: 'Grading & Integrity' },
-    { number: 4, label: 'Review & Publish' },
+    { number: 4, label: 'Live & Announcements' },
+    { number: 5, label: 'Review & Publish' },
   ];
 
   const inputCls =
@@ -769,7 +869,7 @@ export const TeacherCourseStudio: React.FC = () => {
               duration={1.05}
               className="text-muted-foreground text-sm mt-1.5 mb-0"
             >
-              Design accredited multi-tier courses, upload media lessons, and set proctored examination benchmarks.
+              Design quality-reviewed courses, upload media lessons, and configure proctored examinations.
             </TextReveal>
           </div>
           <Button
@@ -810,8 +910,8 @@ export const TeacherCourseStudio: React.FC = () => {
           </StaggerItem>
           <StaggerItem index={2}>
             <StatCard
-              label="Faculty Accreditation"
-              value="Verified Faculty"
+              label="Instructor Status"
+              value="Verified Instructor"
               subtext="Approved for course publishing"
               icon={<ShieldCheck size={20} />}
               color="teal"
@@ -825,6 +925,9 @@ export const TeacherCourseStudio: React.FC = () => {
             { id: 'creator' as const, label: 'Course Creator Studio', icon: <Plus size={16} /> },
             { id: 'my-courses' as const, label: 'My Authored Courses', icon: <Layers size={16} />, count: existingCourses.length },
             { id: 'exams' as const, label: 'Exams, Quizzes & Certificates', icon: <ClipboardCheck size={16} /> },
+            { id: 'live' as const, label: 'Live & Announcements', icon: <Megaphone size={16} /> },
+            { id: 'analytics' as const, label: 'Learners & Analytics', icon: <BarChart3 size={16} /> },
+            { id: 'earnings' as const, label: 'Earnings & Payouts', icon: <DollarSign size={16} /> },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -891,7 +994,7 @@ export const TeacherCourseStudio: React.FC = () => {
                   No Courses Authored Yet
                 </h3>
                 <p className="text-muted-foreground text-sm max-w-md mx-auto mb-5">
-                  You have not created any courses yet. Launch the Course Creator Studio to design your first accredited curriculum.
+                  You have not created any courses yet. Launch the Course Creator Studio to publish your first marketplace course.
                 </p>
                 <Button
                   variant="primary"
@@ -924,11 +1027,13 @@ export const TeacherCourseStudio: React.FC = () => {
                           {course.approvalStatus && (
                             <Badge
                               variant={
-                                course.approvalStatus === 'APPROVED'
+                                course.approvalStatus === 'PUBLISHED' || course.approvalStatus === 'APPROVED'
                                   ? 'verified'
-                                  : course.approvalStatus === 'REJECTED'
+                                  : course.approvalStatus === 'REJECTED' || course.approvalStatus === 'SUSPENDED'
                                     ? 'danger'
-                                    : 'neutral'
+                                    : course.approvalStatus === 'PENDING_REVIEW'
+                                      ? 'primary'
+                                      : 'neutral'
                               }
                               size="sm"
                             >
@@ -939,18 +1044,23 @@ export const TeacherCourseStudio: React.FC = () => {
                         <span
                           className={cn(
                             'text-xs font-bold',
-                            course.price && course.price > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'
+                            (course.priceMinor ?? course.price ?? 0) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'
                           )}
                         >
-                          {course.price && course.price > 0 ? `$${course.price.toFixed(2)}` : 'FREE'}
+                          {formatCoursePrice(course)}
                         </span>
                       </div>
                       <h3 className="text-base font-extrabold text-foreground mb-2 leading-snug">
                         {course.title}
                       </h3>
-                      <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mb-4 line-clamp-2">
-                        {course.description || 'No description provided.'}
+                      <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mb-3 line-clamp-2">
+                        {course.subtitle || course.description || 'No description provided.'}
                       </p>
+                      {course.approvalStatus === 'REJECTED' && course.approvalRemarks && (
+                        <div className="mb-3 rounded-lg border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/15 px-2.5 py-1.5 text-xs text-red-800 dark:text-red-300">
+                          <strong>Moderation feedback:</strong> {course.approvalRemarks}
+                        </div>
+                      )}
                       <div className="flex gap-3.5 text-xs text-muted-foreground mb-4">
                         <span className="flex items-center gap-1">
                           <Layers size={14} />
@@ -976,11 +1086,35 @@ export const TeacherCourseStudio: React.FC = () => {
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => openCourse(course.id)}
-                        icon={<ExternalLink size={14} />}
+                        onClick={() => handleLaunchStudioPreview(course)}
+                        icon={<PlayCircle size={14} />}
                         className="text-xs"
                       >
-                        Preview
+                        Studio Preview
+                      </Button>
+                      {(course.approvalStatus === 'DRAFT' || course.approvalStatus === 'REJECTED' || !course.approvalStatus) && !course.isPublished && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          isLoading={submittingReviewCourseId === course.id}
+                          onClick={() => void handleSubmitExistingCourseForReview(course)}
+                          icon={<Send size={14} />}
+                          className="text-xs"
+                        >
+                          Submit for Review
+                        </Button>
+                      )}
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setStudioCourseId(course.id);
+                          setActiveTab('live');
+                        }}
+                        icon={<Megaphone size={14} />}
+                        className="text-xs"
+                      >
+                        Live &amp; News
                       </Button>
                       <Button
                         variant="primary"
@@ -1523,9 +1657,29 @@ export const TeacherCourseStudio: React.FC = () => {
               }}
             />
           </div>
+        ) : activeTab === 'live' ? (
+          <div className="max-w-5xl">
+            <LiveAndAnnouncementsPanel
+              courses={existingCourses}
+              selectedCourseId={studioCourseId || existingCourses[0]?.id}
+              onSelectCourse={setStudioCourseId}
+              onNotify={(opts) => showToast(opts)}
+            />
+          </div>
+        ) : activeTab === 'analytics' ? (
+          <div className="max-w-6xl">
+            <InstructorAnalyticsPanel
+              courses={existingCourses}
+              onNotify={(opts) => showToast(opts)}
+            />
+          </div>
+        ) : activeTab === 'earnings' ? (
+          <div className="max-w-6xl">
+            <EarningsPayoutPanel />
+          </div>
         ) : (
           <>
-            {/* 4-Stage Stepper Header */}
+            {/* 5-Stage Stepper Header */}
             <div className="bg-card px-5 py-4 rounded-2xl border border-border flex justify-between items-center mb-7 shadow-soft overflow-x-auto gap-4">
               {steps.map((s, idx) => {
                 const isCompleted = currentStep > s.number;
@@ -1596,7 +1750,7 @@ export const TeacherCourseStudio: React.FC = () => {
                   1. Course Information & Scope
                 </h2>
                 <p className="text-sm text-muted-foreground mb-6 mt-0">
-                  Provide clear academic identifiers, accreditation tiers, and enrollment pricing.
+                  Provide clear course identifiers, skill levels, and enrollment pricing.
                 </p>
 
                 <div className="flex flex-col gap-5">
@@ -1615,7 +1769,20 @@ export const TeacherCourseStudio: React.FC = () => {
 
                   <div>
                     <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
-                      Course Syllabus & Learning Objectives *
+                      Marketplace Subtitle
+                    </label>
+                    <input
+                      type="text"
+                      value={subtitle}
+                      onChange={(e) => setSubtitle(e.target.value)}
+                      placeholder="e.g. Master kernel scheduling, virtual memory, and production systems debugging"
+                      className={cn(inputCls, 'h-10')}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
+                      Course Syllabus &amp; Learning Objectives *
                     </label>
                     <textarea
                       rows={4}
@@ -1629,23 +1796,31 @@ export const TeacherCourseStudio: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                       <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
-                        Academic Category
+                        Marketplace Category
                       </label>
                       <select
                         value={category}
                         onChange={(e) => setCategory(e.target.value)}
                         className={cn(inputCls, 'h-11')}
                       >
-                        <option value="Secondary High School (Grades 9-12)">Secondary High School (Grades 9-12)</option>
-                        <option value="Computer Science">Computer Science</option>
-                        <option value="Information Technology">Information Technology</option>
-                        <option value="Mathematics & Natural Sciences">Mathematics & Natural Sciences</option>
-                        <option value="Data Science">Data Science</option>
-                        <option value="Languages">Languages</option>
-                        <option value="Business & Management">Business & Management</option>
-                        <option value="TVET & Vocational Trades">TVET & Vocational Trades</option>
-                        <option value="Engineering">Engineering</option>
-                        <option value="Health & Medical Sciences">Health & Medical Sciences</option>
+                        {Array.from(new Set([
+                          'Computer Science',
+                          'Data Science',
+                          'Software Engineering',
+                          'Business & Management',
+                          'Mathematics & Natural Sciences',
+                          'Information Technology',
+                          'Languages',
+                          'TVET & Vocational Trades',
+                          'Engineering',
+                          'Health & Medical Sciences',
+                          'Secondary High School (Grades 9-12)',
+                          ...marketplaceCategories.map((cat) => cat.name),
+                        ])).map((catName) => (
+                          <option key={catName} value={catName}>
+                            {catName}
+                          </option>
+                        ))}
                       </select>
                     </div>
 
@@ -1669,18 +1844,153 @@ export const TeacherCourseStudio: React.FC = () => {
 
                     <div>
                       <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
-                        Tuition Price ($ USD)
+                        Instruction Language &amp; Visibility
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          aria-label="Course Language"
+                          value={language}
+                          onChange={(e) => setLanguage(e.target.value)}
+                          className={cn(inputCls, 'h-11')}
+                        >
+                          <option value="en">English</option>
+                          <option value="am">Amharic</option>
+                          <option value="om">Afaan Oromo</option>
+                          <option value="fr">French</option>
+                          <option value="ar">Arabic</option>
+                        </select>
+                        <select
+                          aria-label="Course Visibility"
+                          value={visibility}
+                          onChange={(e) => setVisibility(e.target.value as 'PUBLIC' | 'UNLISTED')}
+                          className={cn(inputCls, 'h-11')}
+                        >
+                          <option value="PUBLIC">Public</option>
+                          <option value="UNLISTED">Unlisted</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
+                        Currency
+                      </label>
+                      <select
+                        aria-label="Course Currency"
+                        value={currency}
+                        onChange={(e) => setCurrency(e.target.value as any)}
+                        className={cn(inputCls, 'h-11')}
+                      >
+                        <option value="USD">USD ($) — US Dollar</option>
+                        <option value="ETB">ETB — Ethiopian Birr</option>
+                        <option value="EUR">EUR (€) — Euro</option>
+                        <option value="GBP">GBP (£) — British Pound</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs sm:text-sm font-bold text-foreground mb-1.5">
+                        Tuition Price ({currency})
                       </label>
                       <div className="relative">
                         <DollarSign size={15} className="text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="number"
                           min={0}
+                          step="0.01"
                           value={price}
-                          onChange={(e) => setPrice(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                          onChange={(e) => setPrice(Math.max(0, parseFloat(e.target.value) || 0))}
                           placeholder="0 for Free"
                           className={cn(inputCls, 'h-11 pl-8')}
                         />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-xs sm:text-sm font-bold text-foreground">
+                          Prerequisites / Requirements
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setRequirements((prev) => [...prev, ''])}
+                          className="text-xs font-bold text-blue-700 dark:text-sky-300 bg-transparent border-0 cursor-pointer"
+                        >
+                          + Add
+                        </button>
+                      </div>
+                      <div className="space-y-1.5">
+                        {requirements.map((reqText, idx) => (
+                          <div key={idx} className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={reqText}
+                              placeholder="e.g. Basic C or Python programming"
+                              onChange={(e) => {
+                                const next = [...requirements];
+                                next[idx] = e.target.value;
+                                setRequirements(next);
+                              }}
+                              className="flex-1 h-9 px-2.5 rounded-lg border border-input bg-card text-xs text-foreground outline-none focus:border-blue-600"
+                            />
+                            {requirements.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setRequirements(requirements.filter((_, i) => i !== idx))}
+                                className="p-1 text-red-500 bg-transparent border-0 cursor-pointer"
+                                title="Remove requirement"
+                              >
+                                <X size={13} />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-xs sm:text-sm font-bold text-foreground">
+                          Target Audience
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setTargetAudience((prev) => [...prev, ''])}
+                          className="text-xs font-bold text-blue-700 dark:text-sky-300 bg-transparent border-0 cursor-pointer"
+                        >
+                          + Add
+                        </button>
+                      </div>
+                      <div className="space-y-1.5">
+                        {targetAudience.map((audText, idx) => (
+                          <div key={idx} className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={audText}
+                              placeholder="e.g. Systems engineers & CS graduates"
+                              onChange={(e) => {
+                                const next = [...targetAudience];
+                                next[idx] = e.target.value;
+                                setTargetAudience(next);
+                              }}
+                              className="flex-1 h-9 px-2.5 rounded-lg border border-input bg-card text-xs text-foreground outline-none focus:border-blue-600"
+                            />
+                            {targetAudience.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setTargetAudience(targetAudience.filter((_, i) => i !== idx))}
+                                className="p-1 text-red-500 bg-transparent border-0 cursor-pointer"
+                                title="Remove target audience item"
+                              >
+                                <X size={13} />
+                              </button>
+                            )}
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -2008,6 +2318,33 @@ export const TeacherCourseStudio: React.FC = () => {
                               }}
                               className="flex-1 min-w-[160px] h-8 px-2.5 rounded-lg border border-input bg-surface text-xs sm:text-sm text-foreground outline-none focus:border-blue-600 placeholder:text-muted-foreground"
                             />
+                            <select
+                              aria-label={`Lesson ${lIdx + 1} Format`}
+                              value={lesson.type}
+                              onChange={(e) => {
+                                const updated = [...modules];
+                                updated[mIdx].lessons[lIdx].type = e.target.value as any;
+                                setModules(updated);
+                              }}
+                              className="h-8 px-2 rounded-lg border border-input bg-surface text-xs font-semibold text-foreground outline-none focus:border-blue-600"
+                            >
+                              <option value="VIDEO">Video</option>
+                              <option value="DOCUMENT">Reading / Doc</option>
+                              <option value="QUIZ">Quiz</option>
+                            </select>
+                            <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground cursor-pointer whitespace-nowrap">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(lesson.isFreePreview)}
+                                onChange={(e) => {
+                                  const updated = [...modules];
+                                  updated[mIdx].lessons[lIdx].isFreePreview = e.target.checked;
+                                  setModules(updated);
+                                }}
+                                className="rounded border-input accent-blue-600"
+                              />
+                              Preview
+                            </label>
                             <div className="flex items-center gap-1">
                               <input
                                 type="number"
@@ -2185,33 +2522,124 @@ export const TeacherCourseStudio: React.FC = () => {
                     onClick={() => setCurrentStep(4)}
                     icon={<ArrowRight size={15} />}
                   >
+                    Next: Live &amp; Announcements
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 4: Live Classrooms & Announcements */}
+            {currentStep === 4 && (
+              <div className="bg-card border border-border rounded-2xl p-6 sm:p-7 shadow-xs max-w-5xl space-y-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-extrabold text-foreground mb-1.5 mt-0">
+                      4. Live Classrooms &amp; Learner Announcements
+                    </h2>
+                    <p className="text-muted-foreground text-sm m-0">
+                      Optionally schedule interactive WebRTC office hours or post an orientation announcement for enrolled students.
+                    </p>
+                  </div>
+                  {!editingCourseId && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      isLoading={isSubmitting}
+                      onClick={() => void handleSaveOrPublishCourse(false, { stayOnStep4: true })}
+                      icon={<Save size={14} />}
+                    >
+                      Save Draft Now to Schedule
+                    </Button>
+                  )}
+                </div>
+
+                <LiveAndAnnouncementsPanel
+                  courses={
+                    editingCourseId
+                      ? existingCourses.filter((c) => c.id === editingCourseId)
+                      : existingCourses
+                  }
+                  selectedCourseId={editingCourseId || existingCourses[0]?.id}
+                  onNotify={(opts) => showToast(opts)}
+                />
+
+                <div className="flex justify-between items-center flex-wrap gap-3 pt-4 border-t border-border">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    onClick={() => setCurrentStep(3)}
+                    icon={<ArrowLeft size={15} />}
+                  >
+                    Back: Grading
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    onClick={() => setCurrentStep(5)}
+                    icon={<ArrowRight size={15} />}
+                  >
                     Next: Review &amp; Publish
                   </Button>
                 </div>
               </div>
             )}
 
-            {/* Step 4: Publish & Review */}
-            {currentStep === 4 && (
+            {/* Step 5: Review & Submit */}
+            {currentStep === 5 && (
               <div className="bg-card border border-border rounded-2xl p-6 sm:p-7 shadow-xs max-w-4xl">
-                <h2 className="text-xl font-extrabold text-foreground mb-1.5 mt-0">
-                  4. Review Curriculum &amp; Examination Dossier
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <h2 className="text-xl font-extrabold text-foreground m-0">
+                    5. Review Dossier &amp; Submit for Moderation
+                  </h2>
+                  <Badge
+                    variant={
+                      editingCourseStatus === 'PUBLISHED' || editingCourseStatus === 'APPROVED'
+                        ? 'verified'
+                        : editingCourseStatus === 'REJECTED'
+                          ? 'danger'
+                          : editingCourseStatus === 'PENDING_REVIEW'
+                            ? 'primary'
+                            : 'pending'
+                    }
+                    size="sm"
+                  >
+                    {(editingCourseStatus || 'DRAFT').replace(/_/g, ' ')}
+                  </Badge>
+                </div>
                 <p className="text-muted-foreground mb-5 text-sm mt-0">
-                  Verify syllabus structure, assessment passing benchmark, and catalog discovery before publishing.
+                  Verify curriculum structure, marketplace pricing, preview mode, and assessment criteria before saving or submitting for marketplace review.
                 </p>
+
+                {editingCourseStatus === 'REJECTED' && editingApprovalRemarks && (
+                  <div className="mb-5 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/15 px-4 py-3 text-xs sm:text-sm text-red-800 dark:text-red-300">
+                    <strong>Moderation Revision Requested:</strong> {editingApprovalRemarks}
+                  </div>
+                )}
 
                 <div className="bg-surface-subtle p-5 sm:p-6 rounded-xl border border-border mb-6">
                   <div className="flex items-center gap-2 mb-2.5 flex-wrap">
                     <Badge variant="neutral" size="sm">{category}</Badge>
                     <Badge variant="neutral" size="sm">{level}</Badge>
-                    <Badge variant="verified" size="sm">{price === 0 ? 'Free Tuition' : `$${price} USD`}</Badge>
+                    <Badge variant="neutral" size="sm">
+                      <Globe size={11} className="mr-1" /> {language.toUpperCase()} • {visibility}
+                    </Badge>
+                    <Badge variant="verified" size="sm">
+                      {formatCoursePrice({ price, priceMinor: Math.round((price || 0) * 100), currency })}
+                    </Badge>
                     <Badge variant="primary" size="sm">{examType.replace('_', ' ')}</Badge>
                   </div>
 
-                  <div className="font-extrabold text-xl text-foreground mb-2">
+                  <div className="font-extrabold text-xl text-foreground mb-1">
                     {title || 'Untitled Course'}
                   </div>
+                  {subtitle.trim() && (
+                    <div className="text-xs sm:text-sm font-semibold text-blue-700 dark:text-sky-300 mb-2">
+                      {subtitle}
+                    </div>
+                  )}
 
                   <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
                     {description || 'No description provided.'}
@@ -2267,56 +2695,58 @@ export const TeacherCourseStudio: React.FC = () => {
                     type="button"
                     variant="secondary"
                     size="md"
-                    onClick={() => setCurrentStep(3)}
+                    onClick={() => setCurrentStep(4)}
                     icon={<ArrowLeft size={15} />}
                   >
-                    Back: Examination
+                    Back: Live &amp; Announcements
                   </Button>
                   <div className="flex flex-wrap items-center gap-2.5">
                     {editingCourseId && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="md"
-                        onClick={resetCourseBuilder}
-                      >
-                        Cancel Edit
-                      </Button>
+                      <>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="md"
+                          onClick={() => handleLaunchStudioPreview()}
+                          icon={<PlayCircle size={15} />}
+                        >
+                          Studio Preview (No Certificate)
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="md"
+                          onClick={resetCourseBuilder}
+                        >
+                          Cancel Edit
+                        </Button>
+                      </>
                     )}
                     <Button
                       type="button"
                       variant="secondary"
                       size="md"
-                      onClick={() => handleSaveOrPublishCourse(false, 'DRAFT')}
+                      onClick={() => handleSaveOrPublishCourse(false)}
                       isLoading={isSubmitting}
                       icon={<Save size={15} />}
                     >
-                      Save as Draft
+                      {editingCourseId ? 'Save Course Updates' : 'Save as Draft'}
                     </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="md"
-                      onClick={() => handleSaveOrPublishCourse(false, 'UNDER_PRINCIPAL_REVIEW')}
-                      isLoading={isSubmitting}
-                      icon={<Send size={15} />}
-                    >
-                      Submit for Review
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="md"
-                      onClick={handlePublish}
-                      isLoading={isSubmitting}
-                      className="px-7"
-                    >
-                      {isSubmitting
-                        ? 'Saving Course...'
-                        : editingCourseId
-                          ? 'Save & Publish Updates'
-                          : 'Publish Course & Examination'}
-                    </Button>
+                    {(!editingCourseId ||
+                      editingCourseStatus === 'DRAFT' ||
+                      editingCourseStatus === 'REJECTED') && (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="md"
+                        onClick={handleSubmitForReview}
+                        isLoading={isSubmitting}
+                        icon={<Send size={15} />}
+                        className="px-6"
+                      >
+                        {isSubmitting ? 'Submitting...' : 'Submit for Review'}
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>

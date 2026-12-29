@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../context/AppContext';
 import { useSafeReducedMotion } from '../lib/motion';
 import { api } from '../api';
-import { ITenant } from '../types';
 import { isDisallowedPrimaryCourse } from '../lib/courseScope';
 import {
   Search,
@@ -16,8 +15,6 @@ import {
   ShieldCheck,
   CheckCircle2,
   Video,
-  Building2,
-  ExternalLink,
   ChevronRight,
   Layers,
   Award,
@@ -37,9 +34,8 @@ import {
 import { cn } from '../lib/utils';
 
 export const LandingPage: React.FC = () => {
-  const { openCourse, setCurrentPage, t, activeTenant, refreshTenantPortal, currentUser } = useApp();
+  const { openCourse, setCurrentPage, t, currentUser } = useApp();
   const shouldReduceMotion = useSafeReducedMotion();
-  const [tenants, setTenants] = useState<ITenant[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [activeAudience, setActiveAudience] = useState<string>('All');
@@ -47,12 +43,6 @@ export const LandingPage: React.FC = () => {
   const [heroImageError, setHeroImageError] = useState(false);
 
   const heroEase = [0.22, 1, 0.36, 1] as const;
-
-  useEffect(() => {
-    api.getTenants()
-      .then((res) => setTenants(res.tenants || []))
-      .catch(() => setTenants([]));
-  }, []);
 
   // Share cached catalog query with CourseCatalog for authentic homepage statistics
   const { data: catalogCourses = [], isLoading: statsLoading } = useQuery({
@@ -70,10 +60,9 @@ export const LandingPage: React.FC = () => {
     const instructorCount = new Set(
       catalogCourses.map((c) => c.instructorName?.trim()).filter(Boolean)
     ).size;
-    const tenantCount = tenants.length;
 
-    return { courseCount, totalEnrolled, instructorCount, tenantCount };
-  }, [catalogCourses, tenants]);
+    return { courseCount, totalEnrolled, instructorCount };
+  }, [catalogCourses]);
 
   const scrollToCatalog = () => {
     document.getElementById('course-catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -85,11 +74,9 @@ export const LandingPage: React.FC = () => {
       return;
     }
     switch (currentUser.activeRole) {
+      case 'ADMIN':
       case 'PLATFORM_ADMIN':
         setCurrentPage('admin-dashboard');
-        break;
-      case 'INSTITUTION_ADMIN':
-        setCurrentPage('institution-admin');
         break;
       case 'INSTRUCTOR':
         setCurrentPage('teacher-studio');
@@ -150,13 +137,13 @@ export const LandingPage: React.FC = () => {
   const architectureSteps = [
     {
       step: '01',
-      title: 'Accreditation & Isolation',
+      title: 'Marketplace Quality Review',
       description:
-        'Institutions submit official accreditation dossiers to unlock branded, tenant-isolated portals.',
-      highlights: ['Document Dossier Review', 'Custom Branded Portals', 'Role & Tenant Scoping'],
-      ctaLabel: 'Onboard Your Institution',
-      onAction: () => setCurrentPage('institution-register'),
-      icon: <Building2 size={20} />,
+        'Instructors submit course curricula and expertise dossiers for structured marketplace review before publishing.',
+      highlights: ['Instructor Verification', 'Curated Public Catalog', 'Role-Based Security'],
+      ctaLabel: 'Explore Catalog',
+      onAction: scrollToCatalog,
+      icon: <ShieldCheck size={20} />,
       color: 'text-blue-600 dark:text-sky-300 bg-blue-50 dark:bg-blue-500/15 border-blue-200/80 dark:border-blue-500/30',
     },
     {
@@ -183,10 +170,10 @@ export const LandingPage: React.FC = () => {
     },
     {
       step: '04',
-      title: 'Cryptographic Certificates',
+      title: 'Verifiable PDF Certificates',
       description:
-        'Graduates earn institution-branded PDF diplomas stamped with QR codes for instant public verification.',
-      highlights: ['Instant PDF Diploma Export', 'Embedded Verification QR', 'Public Audit Ledger'],
+        'Learners who complete coursework and pass assessments download signed PDF certificates directly from their dashboard.',
+      highlights: ['Instant PDF Diploma Export', 'SHA-256 Tamper Protection', 'Direct Student Download'],
       ctaLabel: 'Browse Courses',
       onAction: scrollToCatalog,
       icon: <Award size={20} />,
@@ -230,24 +217,6 @@ export const LandingPage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* Left Column: Gradual Hero Typography & Primary Actions */}
             <div className="lg:col-span-7">
-              {activeTenant && (
-                <motion.div
-                  initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: shouldReduceMotion ? 0 : 0.9, ease: heroEase }}
-                  className="mb-4 inline-flex items-center gap-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 px-3.5 py-1.5 shadow-sm"
-                  style={{ borderLeftWidth: 3, borderLeftColor: activeTenant.branding?.primaryColor || '#38BDF8' }}
-                >
-                  <Building2 size={14} className="text-sky-300 shrink-0" />
-                  <span className="text-xs font-extrabold text-white">{activeTenant.name}</span>
-                  {(activeTenant.branding?.welcomeMessage || activeTenant.branding?.portalTagline) && (
-                    <span className="text-xs text-sky-100/85 border-l border-white/20 pl-2.5 truncate max-w-[260px]">
-                      {activeTenant.branding?.welcomeMessage || activeTenant.branding?.portalTagline}
-                    </span>
-                  )}
-                </motion.div>
-              )}
-
               <motion.div
                 initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -256,7 +225,7 @@ export const LandingPage: React.FC = () => {
               >
                 <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-sky-300/30 text-sky-100 text-[11px] sm:text-xs font-bold uppercase tracking-[0.12em]">
                   <ShieldCheck size={14} className="text-sky-300 shrink-0" />
-                  <span>Accredited Multi-Tenant Academic Platform</span>
+                  <span>Unified Online Learning Marketplace</span>
                 </span>
               </motion.div>
 
@@ -266,7 +235,7 @@ export const LandingPage: React.FC = () => {
                 transition={{ duration: shouldReduceMotion ? 0 : 0.5, delay: shouldReduceMotion ? 0 : 0.08, ease: heroEase }}
                 className="text-3xl sm:text-4xl md:text-5xl lg:text-[3.35rem] font-extrabold text-white leading-[1.09] tracking-[-0.025em] drop-shadow-sm"
               >
-                Unified Learning Infrastructure for{' '}
+                Master In-Demand Skills Across{' '}
                 <motion.span
                   initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -274,7 +243,7 @@ export const LandingPage: React.FC = () => {
                   className="relative inline-block"
                 >
                   <span className="font-serif italic font-bold bg-gradient-to-r from-sky-200 via-cyan-200 to-blue-200 bg-clip-text text-transparent pr-1">
-                    National Scale
+                    Every Discipline
                   </span>
                   <motion.span
                     aria-hidden="true"
@@ -292,7 +261,7 @@ export const LandingPage: React.FC = () => {
                 transition={{ duration: shouldReduceMotion ? 0 : 0.48, delay: shouldReduceMotion ? 0 : 0.24, ease: heroEase }}
                 className="mt-4 mb-7 text-sm sm:text-base md:text-[17px] text-sky-50/90 max-w-xl leading-relaxed"
               >
-                One connected academic workspace for high schools, TVET institutes, colleges, and national universities—complete with live classrooms, proctored assessments, and verifiable diplomas.
+                Discover expert-led courses across university subjects, technical trades, software engineering, and secondary studies—with live classrooms, proctored exams, and downloadable PDF certificates.
               </motion.p>
 
               <motion.div
@@ -351,10 +320,10 @@ export const LandingPage: React.FC = () => {
                     <div className="relative z-10 p-3.5 flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#07152E]/75 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-white truncate">
                         <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse" />
-                        <span className="truncate">{activeTenant?.domains?.[0] || 'national.edusphere.edu'}</span>
+                        <span className="truncate">marketplace.edusphere.io</span>
                       </span>
                       <span className="px-2.5 py-1 rounded-full bg-[#167D9A]/65 backdrop-blur-md border border-cyan-300/30 text-[10px] font-bold uppercase tracking-wider text-cyan-50 shrink-0">
-                        Live Platform
+                        Live Marketplace
                       </span>
                     </div>
 
@@ -362,12 +331,12 @@ export const LandingPage: React.FC = () => {
                     <div className="relative z-10 p-4 sm:p-5 flex items-end justify-between gap-3">
                       <div>
                         <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">
-                          {liveMetrics.courseCount > 0 ? `${liveMetrics.courseCount} Live Syllabi` : 'Multi-Tenant Academic Suite'}
+                          {liveMetrics.courseCount > 0 ? `${liveMetrics.courseCount} Published Courses` : 'Global Learning Catalog'}
                         </div>
                         <div className="text-sm sm:text-base font-bold text-white mt-0.5 leading-snug">
-                          {tenants.length > 0
-                            ? `${tenants.filter((t) => t.status === 'VERIFIED').length || tenants.length} Accredited Campuses`
-                            : 'Scoped Institutional Campuses'}
+                          {liveMetrics.instructorCount > 0
+                            ? `${liveMetrics.instructorCount} Expert Instructors`
+                            : 'Learn from Verified Experts'}
                         </div>
                       </div>
                       <div className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-cyan-200 shrink-0">
@@ -394,7 +363,7 @@ export const LandingPage: React.FC = () => {
             <StaggerReveal className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5" staggerDelay={0.14}>
               {[
                 {
-                  label: 'Active Student Seats',
+                  label: 'Active Learners',
                   numericValue: liveMetrics.totalEnrolled,
                   fallbackText: statsLoading ? 'Loading…' : 'Open Enrollment',
                   subtext: 'Live course enrollments',
@@ -404,22 +373,22 @@ export const LandingPage: React.FC = () => {
                   label: 'Published Courses',
                   numericValue: liveMetrics.courseCount,
                   fallbackText: statsLoading ? 'Loading…' : 'Multi-Tier Catalog',
-                  subtext: 'Verified curricula',
+                  subtext: 'Reviewed marketplace curricula',
                   icon: <BookOpen size={20} className="text-[#174A75] dark:text-sky-300" />,
                 },
                 {
-                  label: 'Course Instructors',
+                  label: 'Expert Instructors',
                   numericValue: liveMetrics.instructorCount,
-                  fallbackText: statsLoading ? 'Loading…' : 'Academic Faculty',
-                  subtext: 'Active course authors',
+                  fallbackText: statsLoading ? 'Loading…' : 'Approved Faculty',
+                  subtext: 'Active course creators',
                   icon: <GraduationCap size={20} className="text-[#167D9A] dark:text-cyan-300" />,
                 },
                 {
-                  label: 'Partner Institutions',
-                  numericValue: liveMetrics.tenantCount,
-                  fallbackText: 'Multi-Tenant Ready',
-                  subtext: 'Accredited portals',
-                  icon: <Building2 size={20} className="text-[#174A75] dark:text-sky-300" />,
+                  label: 'Live Virtual Rooms',
+                  numericValue: 0,
+                  fallbackText: 'LiveKit WebRTC',
+                  subtext: 'Interactive Q&A & broadcasts',
+                  icon: <Video size={20} className="text-[#174A75] dark:text-sky-300" />,
                 },
               ].map((stat, idx) => (
                 <StaggerItem key={stat.label} index={idx}>
@@ -500,13 +469,13 @@ export const LandingPage: React.FC = () => {
             </div>
 
             <Button
-              onClick={() => setCurrentPage('institution-register')}
+              onClick={() => setCurrentPage(currentUser ? 'learner-dashboard' : 'register')}
               variant="secondary"
               size="md"
-              leftIcon={<Building2 size={15} />}
+              leftIcon={<GraduationCap size={15} />}
               className="shrink-0 self-start lg:self-center"
             >
-              Register Institution
+              {currentUser ? 'My Learning' : 'Start Learning Free'}
             </Button>
           </div>
         </div>
@@ -651,11 +620,11 @@ export const LandingPage: React.FC = () => {
                   duration={1.0}
                   className="text-2xl sm:text-3xl font-extrabold text-[#102B50] dark:text-white tracking-[-0.025em] mt-1"
                 >
-                  From Campus Onboarding to Verified Graduation
+                  From Course Discovery to Verified Certification
                 </TextReveal>
               </div>
               <p className="text-[#475569] dark:text-slate-300 text-xs sm:text-sm m-0 max-w-md">
-                Inspect any stage below to preview how institutions, faculty, and learners operate together.
+                Inspect any stage below to see how learners and instructors move from enrollment to certification.
               </p>
             </div>
 
@@ -754,7 +723,7 @@ export const LandingPage: React.FC = () => {
                   duration={1.0}
                   className="text-2xl sm:text-3xl font-extrabold text-[#102B50] dark:text-white tracking-[-0.025em] mt-1"
                 >
-                  Built for Teaching, Assessment &amp; Accreditation
+                  Built for Learning, Assessment &amp; Certification
                 </TextReveal>
               </div>
             </div>
@@ -774,9 +743,9 @@ export const LandingPage: React.FC = () => {
                   icon: <FileSpreadsheet size={20} className="text-[#174A75] dark:text-sky-300" />,
                 },
                 {
-                  title: 'QR & Stamp Seal Diplomas',
+                  title: 'Signed PDF Certificates',
                   description:
-                    'Landscape A4 PDF certificates capturing each institution’s official logo, seal, and SHA-256 hash.',
+                    'Landscape A4 PDF certificates generated automatically upon passing assessments and downloadable from My Certificates.',
                   icon: <QrCode size={20} className="text-[#167D9A] dark:text-cyan-300" />,
                 },
                 {
@@ -813,149 +782,37 @@ export const LandingPage: React.FC = () => {
         onOpenCourses={scrollToCatalog}
         onNavigate={setCurrentPage}
         courseCount={liveMetrics.courseCount}
-        tenantCount={liveMetrics.tenantCount}
       />
 
-      {/* SECTION 6: Partner Institutions Showcase (Data-driven from api.getTenants — #F0F7FF) */}
+      {/* SECTION 6: Teach on EduSphere Marketplace Banner */}
       <section className="bg-[#F0F7FF] dark:bg-slate-900/45 py-14 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
-          <div className="max-w-[1240px] mx-auto">
-            <div className="flex justify-between items-end mb-8 flex-wrap gap-4">
+        <div className="max-w-[1240px] mx-auto">
+          <div className="bg-white dark:bg-card rounded-2xl border border-[#DCE8F8] dark:border-border p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-[#F0F7FF] dark:bg-blue-500/15 text-[#174A75] dark:text-sky-400 border border-[#DCE8F8] dark:border-blue-500/30 flex items-center justify-center shrink-0">
+                <GraduationCap size={22} />
+              </div>
               <div>
-                <div className="text-xs font-bold text-[#174A75] dark:text-sky-400 uppercase tracking-wider mb-1.5 flex items-center gap-2 flex-wrap">
-                  <span>Accredited Institutional Partners</span>
-                  {tenants.length > 0 && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold normal-case tracking-normal">
-                      {tenants.filter((tenant) => tenant.status === 'VERIFIED').length || tenants.length} Active Portals
-                    </span>
-                  )}
-                </div>
-                <TextReveal
-                  as="h2"
-                  delay={0.08}
-                  duration={1.0}
-                  className="text-2xl sm:text-3xl font-extrabold text-[#102B50] dark:text-white tracking-tight"
-                >
-                  Higher Education &amp; Certified Academies
-                </TextReveal>
+                <h3 className="text-base sm:text-lg font-extrabold text-[#102B50] dark:text-white">
+                  Teach on EduSphere — Share Your Expertise Globally
+                </h3>
+                <p className="text-xs sm:text-sm text-[#475569] dark:text-muted-foreground mt-0.5 m-0">
+                  Instructors create video courses, graded examinations, live classes, and earn transparently through our double-entry marketplace ledger.
+                </p>
               </div>
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={() => setCurrentPage('institution-register')}
-                rightIcon={<ExternalLink size={14} />}
-              >
-                Onboard Your Institution
-              </Button>
             </div>
-
-            {tenants.length > 0 ? (
-              <StaggerReveal
-                key={`partners-loaded-${tenants.length}`}
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
-                staggerDelay={0.14}
-              >
-                {tenants.slice(0, 8).map((tenant, idx) => (
-                  <StaggerItem key={tenant.id} index={idx} className="h-full">
-                    <FloatSlot duration={`${5.3 + (idx % 4) * 0.5}s`} delay={`${(idx % 4) * 0.3}s`} className="h-full">
-                    <div className="h-full bg-white dark:bg-card rounded-2xl border border-[#DCE8F8] dark:border-border p-5 flex flex-col justify-between shadow-[0_6px_22px_-12px_rgba(16,43,80,0.08)] card-hover-lift hover:border-blue-500/70 dark:hover:border-sky-400/70 group">
-                      <div>
-                        <div className="flex items-center justify-between mb-3.5">
-                          {tenant.branding?.logoUrl ? (
-                            <img
-                              src={tenant.branding.logoUrl}
-                              alt={`${tenant.name} logo`}
-                              className="w-11 h-11 rounded-xl object-contain bg-white border border-[#DCE8F8] p-1 shadow-xs"
-                            />
-                          ) : (
-                            <div
-                              className="w-11 h-11 rounded-xl flex items-center justify-center text-white font-extrabold text-sm shadow-xs"
-                              style={{
-                                background: tenant.branding?.primaryColor
-                                  ? `linear-gradient(135deg, ${tenant.branding.primaryColor}, ${tenant.branding.secondaryColor || '#102B50'})`
-                                  : 'linear-gradient(135deg, #102B50, #167D9A)',
-                              }}
-                            >
-                              {tenant.name.slice(0, 2).toUpperCase()}
-                            </div>
-                          )}
-                          <span
-                            className={cn(
-                              'px-2.5 py-0.5 rounded-full text-[11px] font-bold border',
-                              tenant.status === 'VERIFIED'
-                                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
-                                : 'bg-[#F5F9FF] dark:bg-muted text-[#475569] dark:text-muted-foreground border-[#DCE8F8] dark:border-border'
-                            )}
-                          >
-                            {tenant.status === 'VERIFIED' ? 'Accredited' : tenant.status}
-                          </span>
-                        </div>
-
-                        <h3 className="text-sm sm:text-base font-extrabold text-[#102B50] dark:text-white mb-1 line-clamp-1">
-                          {tenant.name}
-                        </h3>
-                        <div className="text-xs text-[#475569] dark:text-muted-foreground font-medium mb-3.5">
-                          {tenant.type || 'Higher Education Institution'}
-                        </div>
-
-                        <div className="text-xs text-[#475569] dark:text-muted-foreground flex flex-col gap-1.5 bg-[#F5F9FF] dark:bg-surface-subtle rounded-xl p-3 border border-[#DCE8F8] dark:border-border">
-                          <div className="truncate">
-                            <strong className="text-[#102B50] dark:text-foreground">Domain:</strong>{' '}
-                            {tenant.domains?.[0] || `${tenant.slug}.edusphere.io`}
-                          </div>
-                          <div className="truncate">
-                            <strong className="text-[#102B50] dark:text-foreground">Contact:</strong> {tenant.contactEmail}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="mt-4 pt-3 border-t border-[#DCE8F8]/80 dark:border-border flex items-center justify-between text-xs text-[#475569] dark:text-muted-foreground">
-                        <span className="font-medium">Dedicated Tenant</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (typeof refreshTenantPortal === 'function') {
-                              void refreshTenantPortal(tenant.slug || tenant.id);
-                            }
-                            scrollToCatalog();
-                          }}
-                          className="text-[#174A75] dark:text-sky-400 hover:text-blue-700 dark:hover:text-cyan-300 font-bold bg-transparent border-0 p-0 cursor-pointer transition-colors"
-                        >
-                          Open Portal →
-                        </button>
-                      </div>
-                    </div>
-                    </FloatSlot>
-                  </StaggerItem>
-                ))}
-              </StaggerReveal>
-            ) : (
-              <div className="bg-[#F5F9FF] dark:bg-card rounded-2xl border border-[#DCE8F8] dark:border-border p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-white dark:bg-blue-500/15 text-[#174A75] dark:text-sky-400 border border-[#DCE8F8] dark:border-blue-500/30 flex items-center justify-center shrink-0">
-                    <Building2 size={22} />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-extrabold text-[#102B50] dark:text-white">
-                      Institutional Onboarding Open for Accredited Campuses
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[#475569] dark:text-muted-foreground mt-0.5">
-                      Universities, polytechnics, and secondary schools can submit accreditation dossiers for isolated tenant provisioning.
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  variant="primary"
-                  size="md"
-                  onClick={() => setCurrentPage('institution-register')}
-                  rightIcon={<ArrowRight size={15} />}
-                  className="shrink-0"
-                >
-                  Submit Institution Dossier
-                </Button>
-              </div>
-            )}
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => setCurrentPage(currentUser ? 'learner-dashboard' : 'register')}
+              rightIcon={<ArrowRight size={15} />}
+              className="shrink-0"
+            >
+              {currentUser ? 'Open Instructor Application' : 'Start Learning or Teaching'}
+            </Button>
           </div>
-        </section>
+        </div>
+      </section>
 
       {/* Final Call to Action */}
       <HomepageFaqAndCta

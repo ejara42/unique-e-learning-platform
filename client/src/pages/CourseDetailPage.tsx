@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { ICourse, IAssessment } from '../types';
-import { cn } from '../lib/utils';
+import { cn, formatCoursePrice, getNextIncompleteLessonId } from '../lib/utils';
 import { isDisallowedPrimaryCourse } from '../lib/courseScope';
 import {
   Star,
@@ -46,8 +46,9 @@ export const CourseDetailPage: React.FC = () => {
   const [isEnrolling, setIsEnrolling] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Reviews & Assessments State
+  // Reviews, Announcements & Assessments State
   const [reviews, setReviews] = useState<any[]>([]);
+  const [announcements, setAnnouncements] = useState<any[]>([]);
   const [courseAssessments, setCourseAssessments] = useState<IAssessment[]>([]);
   const [newRating, setNewRating] = useState(5);
   const [newComment, setNewComment] = useState('');
@@ -79,15 +80,20 @@ export const CourseDetailPage: React.FC = () => {
       setEnrollMsg('');
 
       try {
-        const [courseRes, myCoursesRes, reviewsRes, assessmentsRes, chaptersRes] = await Promise.all([
+        const [courseRes, myCoursesRes, reviewsRes, announcementsRes, assessmentsRes, chaptersRes] = await Promise.all([
           api.getCourse(effectiveCourseId),
-          currentUser ? api.getMyCourses().catch(() => ({ enrollments: [] as any[] })) : Promise.resolve({ enrollments: [] as any[] }),
-          api.getCourseReviews(effectiveCourseId).catch(() => ({ reviews: [] })),
+          currentUser
+            ? Promise.resolve(api.getMyCourses()).catch(() => ({ enrollments: [] as any[] }))
+            : Promise.resolve({ enrollments: [] as any[] }),
+          Promise.resolve(api.getCourseReviews(effectiveCourseId)).catch(() => ({ reviews: [] })),
+          typeof api.getCourseAnnouncements === 'function'
+            ? Promise.resolve(api.getCourseAnnouncements(effectiveCourseId)).catch(() => ({ announcements: [] }))
+            : Promise.resolve({ announcements: [] }),
           api.getAssessmentsByCourse
-            ? api.getAssessmentsByCourse(effectiveCourseId).catch(() => ({ assessments: [] as IAssessment[] }))
+            ? Promise.resolve(api.getAssessmentsByCourse(effectiveCourseId)).catch(() => ({ assessments: [] as IAssessment[] }))
             : Promise.resolve({ assessments: [] as IAssessment[] }),
           currentUser && typeof api.getChaptersQuizProgress === 'function'
-            ? api.getChaptersQuizProgress(effectiveCourseId).catch(() => ({ chapters: [] }))
+            ? Promise.resolve(api.getChaptersQuizProgress(effectiveCourseId)).catch(() => ({ chapters: [] }))
             : Promise.resolve({ chapters: [] }),
         ]);
 
@@ -103,6 +109,7 @@ export const CourseDetailPage: React.FC = () => {
         setCourse(courseRes.course);
         setExpandedModule(courseRes.course?.modules?.[0]?.id ?? null);
         setReviews(reviewsRes.reviews || []);
+        setAnnouncements(announcementsRes?.announcements || []);
         setCourseAssessments(assessmentsRes.assessments || []);
         setChapterProgress(chaptersRes?.chapters || []);
 
@@ -322,6 +329,8 @@ export const CourseDetailPage: React.FC = () => {
   };
 
   const totalLessons = course.modules?.reduce((acc, m) => acc + (m.lessons?.length || 0), 0) || 0;
+  const isOwnCourse = Boolean(currentUser?.id && course.instructorId && course.instructorId === currentUser.id);
+  const nextIncompleteLessonId = getNextIncompleteLessonId(course, completedLessonIds);
 
   return (
     <>
@@ -352,7 +361,7 @@ export const CourseDetailPage: React.FC = () => {
 
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs font-bold">
                   <ShieldCheck size={13} className="text-emerald-300" />
-                  Accredited Curriculum
+                  Quality-Reviewed Course
                 </span>
               </div>
 
@@ -368,7 +377,7 @@ export const CourseDetailPage: React.FC = () => {
               </TextReveal>
 
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed mb-6 max-w-3xl">
-                {course.tagline}
+                {course.subtitle || course.tagline}
               </p>
 
               {/* Metrics Bar */}
@@ -506,6 +515,57 @@ export const CourseDetailPage: React.FC = () => {
                       ))}
                     </div>
                   </div>
+
+                  {/* Requirements & Target Audience (when provided on marketplace courses) */}
+                  {((course.requirements && course.requirements.length > 0) ||
+                    (course.targetAudience && course.targetAudience.length > 0)) && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {course.requirements && course.requirements.length > 0 && (
+                        <div className="bg-card border border-border rounded-2xl p-5 shadow-xs">
+                          <h4 className="text-sm font-extrabold text-foreground mb-2.5">Prerequisites &amp; Requirements</h4>
+                          <ul className="pl-4 m-0 space-y-1.5 text-xs sm:text-sm text-muted-foreground list-disc">
+                            {course.requirements.map((reqItem, rIdx) => (
+                              <li key={rIdx}>{reqItem}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {course.targetAudience && course.targetAudience.length > 0 && (
+                        <div className="bg-card border border-border rounded-2xl p-5 shadow-xs">
+                          <h4 className="text-sm font-extrabold text-foreground mb-2.5">Who This Course Is For</h4>
+                          <ul className="pl-4 m-0 space-y-1.5 text-xs sm:text-sm text-muted-foreground list-disc">
+                            {course.targetAudience.map((audItem, aIdx) => (
+                              <li key={aIdx}>{audItem}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Course Announcements Preview */}
+                  {announcements.length > 0 && (
+                    <div className="bg-card border border-border rounded-2xl p-6 shadow-xs">
+                      <h3 className="text-base font-extrabold text-foreground mb-3">
+                        Instructor Announcements
+                      </h3>
+                      <div className="space-y-3">
+                        {announcements.slice(0, 3).map((ann: any) => (
+                          <div key={ann.id} className="rounded-xl bg-surface-subtle border border-border p-3.5">
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span className="font-bold text-sm text-foreground">{ann.title}</span>
+                              {ann.createdAt && (
+                                <span className="text-[11px] text-muted-foreground">
+                                  {new Date(ann.createdAt).toLocaleDateString()}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs sm:text-sm text-muted-foreground m-0">{ann.content}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </motion.div>
               )}
 
@@ -910,16 +970,18 @@ export const CourseDetailPage: React.FC = () => {
               </div>
 
               <div className="mb-3.5">
-                <div className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Offered by</div>
+                <div className="text-xs text-muted-foreground font-bold uppercase tracking-wider">
+                  {course.institutionName ? 'Offered by' : 'Instructor'}
+                </div>
                 <div className="text-base font-bold text-foreground mt-0.5">
-                  {course.institutionName || 'Institutional Partner'}
+                  {course.institutionName || course.instructorName || 'EduSphere Instructor'}
                 </div>
               </div>
 
               <div className="flex justify-between items-baseline py-3 border-y border-border mb-3.5">
                 <span className="text-muted-foreground text-sm font-semibold">Tuition</span>
                 <span className="font-extrabold text-foreground text-2xl tracking-tight">
-                  {course.price === 0 ? 'Free' : `$${course.price}`}
+                  {formatCoursePrice(course)}
                 </span>
               </div>
 
@@ -946,15 +1008,64 @@ export const CourseDetailPage: React.FC = () => {
                 </div>
               )}
 
-              <Button
-                onClick={isEnrolled ? () => setCurrentPage('my-courses') : handleEnroll}
-                variant="primary"
-                size="md"
-                isLoading={isEnrolling}
-                className="w-full justify-center"
-              >
-                {isEnrolled ? 'Go to My Courses' : 'Enroll Now'}
-              </Button>
+              {isOwnCourse ? (
+                <div className="space-y-2">
+                  <div className="rounded-xl bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 px-3 py-2 text-xs text-blue-800 dark:text-sky-200 font-medium">
+                    You are the instructor of this course. Preview lessons in Studio rather than enrolling.
+                  </div>
+                  <Button
+                    onClick={() => setCurrentPage('teacher-studio')}
+                    variant="primary"
+                    size="md"
+                    className="w-full justify-center"
+                  >
+                    Open in Instructor Studio
+                  </Button>
+                </div>
+              ) : isEnrolled ? (
+                <div className="space-y-2">
+                  {nextIncompleteLessonId ? (
+                    <>
+                      <Button
+                        onClick={() => (openLesson as (lessonId: string, courseId?: string) => void)(nextIncompleteLessonId, course.id)}
+                        variant="primary"
+                        size="md"
+                        className="w-full justify-center"
+                        icon={<PlayCircle size={15} />}
+                      >
+                        Continue Learning
+                      </Button>
+                      <Button
+                        onClick={() => setCurrentPage('my-courses')}
+                        variant="secondary"
+                        size="sm"
+                        className="w-full justify-center"
+                      >
+                        Go to My Courses
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      onClick={() => setCurrentPage('my-courses')}
+                      variant="primary"
+                      size="md"
+                      className="w-full justify-center"
+                    >
+                      Go to My Courses
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <Button
+                  onClick={handleEnroll}
+                  variant="primary"
+                  size="md"
+                  isLoading={isEnrolling}
+                  className="w-full justify-center"
+                >
+                  Enroll Now
+                </Button>
+              )}
 
               <Button
                 onClick={handleLaunchCourseExam}
@@ -1025,7 +1136,7 @@ export const CourseDetailPage: React.FC = () => {
 
               <div className="flex items-center justify-center gap-1.5 mt-3.5 text-xs text-muted-foreground">
                 <Lock size={12} className="text-muted-foreground" />
-                <span>Verified accredited learning portal</span>
+                <span>EduSphere Marketplace verified checkout</span>
               </div>
             </div>
           </div>

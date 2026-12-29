@@ -146,6 +146,84 @@ if (isProduction) {
   }
 }
 
+export function resolveMarketplaceRequireCourseReview(rawValue = process.env.MARKETPLACE_REQUIRE_COURSE_REVIEW): boolean {
+  const normalized = rawValue?.trim().toLowerCase();
+  return normalized !== 'false';
+}
+
+function resolvePayoutKeyring(): { currentVersion: number; keys: Record<number, string> } {
+  const keys: Record<number, string> = {};
+  const keyringRaw = process.env.PAYOUT_DATA_ENCRYPTION_KEYS?.trim();
+  const singleKey = process.env.PAYOUT_DATA_ENCRYPTION_KEY?.trim();
+
+  if (keyringRaw) {
+    for (const pair of keyringRaw.split(',')) {
+      const idx = pair.indexOf(':');
+      if (idx <= 0) continue;
+      const versionNum = Number(pair.slice(0, idx).trim());
+      const keySecret = pair.slice(idx + 1).trim();
+      if (Number.isInteger(versionNum) && versionNum >= 1 && keySecret.length >= 32) {
+        keys[versionNum] = keySecret;
+      }
+    }
+  }
+
+  const configuredVersion = Number(process.env.PAYOUT_DATA_ENCRYPTION_KEY_CURRENT_VERSION || 1);
+  const currentVersion = Number.isInteger(configuredVersion) && configuredVersion >= 1 ? configuredVersion : 1;
+
+  if (singleKey) {
+    if (isProduction && singleKey.length < 32) {
+      throw new Error('[FATAL] PAYOUT_DATA_ENCRYPTION_KEY must be at least 32 characters in production mode.');
+    }
+    if (singleKey.length >= 32 && !keys[currentVersion]) {
+      keys[currentVersion] = singleKey;
+    }
+  }
+
+  if (isProduction && (!keys[currentVersion] || keys[currentVersion].length < 32)) {
+    throw new Error(
+      '[FATAL] In production mode, PAYOUT_DATA_ENCRYPTION_KEY (or PAYOUT_DATA_ENCRYPTION_KEYS with CURRENT_VERSION) must be explicitly configured and strictly separate from JWT_SECRET.'
+    );
+  }
+
+  if (!keys[currentVersion]) {
+    // Non-production test/dev-only isolated secret (never shares JWT_SECRET)
+    keys[currentVersion] = 'edusphere-dev-payout-aes256-key-32b!';
+  }
+
+  return { currentVersion, keys };
+}
+
+function resolveAiUserMonthlyTokenQuota(): number | null {
+  const raw = process.env.AI_USER_MONTHLY_TOKEN_QUOTA?.trim();
+  if (!raw) return null;
+  const parsed = Number(raw);
+  if (Number.isInteger(parsed) && parsed >= 0) {
+    return parsed;
+  }
+  return null;
+}
+
+const payoutKeyring = resolvePayoutKeyring();
+
+function resolvePlatformFeePctBps(): number {
+  const rawPct = process.env.STRIPE_COMMISSION_PCT;
+  if (rawPct !== undefined && rawPct.trim() !== '') {
+    const parsed = Number(rawPct);
+    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 50) {
+      return Math.round(parsed * 100);
+    }
+  }
+  const rawBps = process.env.MARKETPLACE_PLATFORM_FEE_BPS;
+  if (rawBps !== undefined && rawBps.trim() !== '') {
+    const parsed = Number(rawBps);
+    if (Number.isInteger(parsed) && parsed >= 100 && parsed <= 5000) {
+      return parsed;
+    }
+  }
+  return 1500; // Default 15%
+}
+
 export const config = {
   port: process.env.PORT ? parseInt(process.env.PORT, 10) : 5000,
   nodeEnv,
@@ -159,4 +237,11 @@ export const config = {
   csrfTrustedOrigins: resolveCsrfTrustedOrigins(),
   apiBaseUrl: resolveApiBaseUrl(),
   storagePublicUrl: resolveStoragePublicUrl(),
+  marketplaceRequireCourseReview: resolveMarketplaceRequireCourseReview(),
+  payoutDataEncryptionKeyVersion: payoutKeyring.currentVersion,
+  payoutDataEncryptionKeys: payoutKeyring.keys,
+  platformFeePctBps: resolvePlatformFeePctBps(),
+  clearanceHoldDays: Math.max(0, Number(process.env.MARKETPLACE_CLEARANCE_HOLD_DAYS || 14) || 14),
+  minPayoutThresholdMinor: Math.max(100, Number(process.env.MARKETPLACE_MIN_PAYOUT_MINOR || 5000) || 5000),
+  aiUserMonthlyTokenQuota: resolveAiUserMonthlyTokenQuota(),
 };

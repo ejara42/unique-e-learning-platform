@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useSafeReducedMotion } from '../../lib/motion';
 import {
   Award,
-  Building2,
   CheckCircle2,
   FileSpreadsheet,
   Layers,
@@ -12,6 +11,7 @@ import {
   ShieldCheck,
   Users,
   ArrowRight,
+  GraduationCap,
 } from 'lucide-react';
 import { Button, ScrollReveal, DirectionalReveal, TextReveal } from '../ui';
 import { cn } from '../../lib/utils';
@@ -97,7 +97,6 @@ interface ShowcaseProps {
   onOpenCourses: () => void;
   onNavigate: (page: any) => void;
   courseCount: number;
-  tenantCount: number;
 }
 
 type RoleView = 'student' | 'instructor' | 'admin';
@@ -106,7 +105,6 @@ export const PlatformDashboardShowcase: React.FC<ShowcaseProps> = ({
   onOpenCourses,
   onNavigate,
   courseCount,
-  tenantCount,
 }) => {
   const shouldReduceMotion = useSafeReducedMotion();
   const [activeRole, setActiveRole] = useState<RoleView>('student');
@@ -123,47 +121,47 @@ export const PlatformDashboardShowcase: React.FC<ShowcaseProps> = ({
   }> = [
     {
       id: 'student',
-      label: 'Student Experience',
+      label: 'Learner Experience',
       route: '/dashboard',
       title: 'Structured Learning Workspace & Exam Progression',
       summary:
-        'Learners track module completion progress, watch HLS lectures, launch scheduled LiveKit classrooms, take timed exams, and download verified PDF diplomas.',
-      ctaLabel: 'Browse Student Courses',
+        'Learners track module completion progress, watch HLS lectures, join scheduled LiveKit classrooms, take timed exams, and download PDF certificates.',
+      ctaLabel: 'Browse Courses',
       onCta: onOpenCourses,
       highlights: [
         'Resumable lesson progress tracking per enrollment',
         'Chapter quizzes, practice attempts, and timed final exams',
-        'Instant certificate generation with public verification QR',
+        'Direct PDF certificate download upon graduation',
       ],
     },
     {
       id: 'instructor',
       label: 'Instructor Studio',
-      route: '/teacher/studio',
-      title: 'Guided Course Authoring, Question Banks & Rubric Grading',
+      route: '/teacher-studio',
+      title: 'Course Authoring, Question Banks & Payout Treasury',
       summary:
-        'Faculty build multi-chapter curricula in four structured steps, bulk-import questions from Excel/CSV templates, run AI-assisted quiz drafting, and grade essay submissions.',
+        'Instructors build multi-chapter curricula, bulk-import questions from Excel/CSV templates, host live sessions, and manage payouts.',
       ctaLabel: 'Explore Instructor Workflow',
       onCta: () => onNavigate('register'),
       highlights: [
-        '4-step course studio for videos, readings, and prerequisites',
-        'Excel (.xlsx), CSV, and JSON exam question bank importer',
-        'Submission review drawer with per-question grading & feedback',
+        '5-step course studio for videos, readings, and prerequisites',
+        'Excel (.xlsx), CSV, and Aiken exam bank importer',
+        'Balanced double-entry earnings ledger & payout tracking',
       ],
     },
     {
       id: 'admin',
-      label: 'Institution & Principal Console',
-      route: '/institution-admin',
-      title: 'Tenant Governance, Branding & Accreditation Analytics',
+      label: 'Marketplace Admin Console',
+      route: '/admin',
+      title: 'Course Moderation, Instructor Approvals & Treasury Ops',
       summary:
-        'Institution Administrators and Principals customize portal logos, colors, and signatory seals, review faculty exams, manage admissions, and inspect cohort outcomes.',
-      ctaLabel: 'Register an Institution',
-      onCta: () => onNavigate('institution-register'),
+        'Platform Administrators moderate marketplace courses, review instructor applications, manage support tickets, and reconcile ledger payouts.',
+      ctaLabel: 'Explore Catalog',
+      onCta: onOpenCourses,
       highlights: [
-        'Scoped multi-tenant isolation per university, school, or TVET campus',
-        'Official seal, signatory title, and portal tagline customization',
-        'Enrollment rosters, exam approval queue, and audit records',
+        'Pre-publish course moderation queue with review feedback',
+        'Instructor onboarding verification & dual-role approvals',
+        'Balanced journal reconciliation & two-step treasury payouts',
       ],
     },
   ];
@@ -273,7 +271,7 @@ export const PlatformDashboardShowcase: React.FC<ShowcaseProps> = ({
                         <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/70" />
                       </div>
                       <div className="px-3 py-1 rounded-md bg-white dark:bg-slate-900 border border-[#DCE8F8] dark:border-slate-700 text-[11px] font-mono text-[#475569] dark:text-slate-300 truncate max-w-[260px]">
-                        campus.edusphere.edu{activeConfig.route}
+                        app.edusphere.io{activeConfig.route}
                       </div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#167D9A] dark:text-sky-400">
                         RBAC Scoped
@@ -375,27 +373,27 @@ export const PlatformDashboardShowcase: React.FC<ShowcaseProps> = ({
                         <>
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div className="rounded-xl bg-[#F0F7FF] dark:bg-slate-800/70 border border-[#DCE8F8] dark:border-slate-700 p-3">
-                              <div className="text-[11px] font-semibold text-[#475569] dark:text-slate-400">Tenant Isolation</div>
+                              <div className="text-[11px] font-semibold text-[#475569] dark:text-slate-400">Course Moderation</div>
                               <div className="text-sm font-extrabold text-[#102B50] dark:text-white mt-1">
-                                {tenantCount > 0 ? `${tenantCount} Portals` : 'AsyncLocalStorage'}
+                                Publish &amp; Quality Gate
                               </div>
                             </div>
                             <div className="rounded-xl bg-[#F0F7FF] dark:bg-slate-800/70 border border-[#DCE8F8] dark:border-slate-700 p-3">
-                              <div className="text-[11px] font-semibold text-[#475569] dark:text-slate-400">Portal Branding</div>
-                              <div className="text-sm font-extrabold text-[#174A75] dark:text-sky-300 mt-1">Logo, Seal &amp; Palette</div>
+                              <div className="text-[11px] font-semibold text-[#475569] dark:text-slate-400">Instructor Review</div>
+                              <div className="text-sm font-extrabold text-[#174A75] dark:text-sky-300 mt-1">Applications &amp; KYC</div>
                             </div>
                             <div className="rounded-xl bg-[#F0F7FF] dark:bg-slate-800/70 border border-[#DCE8F8] dark:border-slate-700 p-3">
-                              <div className="text-[11px] font-semibold text-[#475569] dark:text-slate-400">Admissions &amp; Exams</div>
-                              <div className="text-sm font-extrabold text-[#167D9A] dark:text-cyan-300 mt-1">Approval Workflows</div>
+                              <div className="text-[11px] font-semibold text-[#475569] dark:text-slate-400">Treasury Ledger</div>
+                              <div className="text-sm font-extrabold text-[#167D9A] dark:text-cyan-300 mt-1">Approve &amp; Settle</div>
                             </div>
                           </div>
                           <div className="rounded-xl border border-[#DCE8F8] dark:border-border bg-[#F5F9FF] dark:bg-slate-900/40 p-3.5 flex items-center justify-between gap-3">
                             <div>
                               <div className="text-xs font-bold text-[#102B50] dark:text-white">
-                                Principal Oversight &amp; Audit Trails
+                                Unified Marketplace Administration
                               </div>
                               <div className="text-[11px] text-[#475569] dark:text-slate-400 mt-0.5">
-                                Review user rosters, course publishing status, and certificate issuance logs within strict institutional boundaries.
+                                Moderate courses, review user roles, process refunds, and verify balanced ledger reconciliation.
                               </div>
                             </div>
                             <ShieldCheck size={20} className="text-[#167D9A] shrink-0" />
@@ -429,10 +427,10 @@ export const HomepageFaqAndCta: React.FC<{
                 duration={1.0}
                 className="text-2xl sm:text-3xl font-extrabold text-[#102B50] dark:text-white tracking-tight"
               >
-                Ready to Join or Launch a Campus Portal?
+                Ready to Start Learning or Teaching on EduSphere?
               </TextReveal>
               <p className="text-[#475569] dark:text-slate-300 text-sm sm:text-base mt-2 leading-relaxed m-0">
-                Start learning from accredited courses today or submit an institutional registration dossier.
+                Enroll in top-rated marketplace courses or apply to publish your own curricula as an approved instructor.
               </p>
             </div>
 
@@ -456,11 +454,11 @@ export const HomepageFaqAndCta: React.FC<{
               <Button
                 variant="outline"
                 size="lg"
-                onClick={() => onNavigate('institution-register')}
-                leftIcon={<Building2 size={16} />}
+                onClick={() => onNavigate('about')}
+                leftIcon={<GraduationCap size={16} />}
                 className="border-[#174A75]/25 text-[#102B50] dark:text-white hover:bg-[#F0F7FF]"
               >
-                Register Institution
+                About EduSphere
               </Button>
             </div>
           </div>

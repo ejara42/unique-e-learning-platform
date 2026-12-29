@@ -1,79 +1,84 @@
 # EduSphere — Marketplace Security, Privacy & Threat Model
 
-**Phase:** Phase 1 — Security & Governance Architecture  
+**Phase:** Phase 1 — Security & Governance Architecture (Revised — Awaiting Phase 2 Approval)  
 **Status:** Design Specification Only (Preserves existing verified AppSec controls)
 
 ---
 
 ## 1. Final Role & Permission Matrix
 
-| Capability / Resource | Unauthenticated Visitor | `LEARNER` | `INSTRUCTOR` | `ADMIN` |
+| Capability / Resource | Unauthenticated Visitor | `LEARNER` | `INSTRUCTOR` | `ADMIN` (`requireAdmin`) |
 |---|---|---|---|---|
 | Browse public catalog, course details, free preview lessons, verify certificates | Allow | Allow | Allow | Allow |
-| Register (`LEARNER` or `INSTRUCTOR`), login, reset password, verify email | Allow | Allow | Allow | Allow |
-| Enroll in free courses / Checkout paid courses (non-owned) | Deny (`401`) | Allow | Allow (except own course) | Allow |
-| Watch paid/enrolled lessons, HLS DRM key, AI Tutor, take exams, download own certificates | Deny (`401`) | Enrolled only | Enrolled / Own course | Allow |
-| Request refund on own paid `OrderItem` | Deny (`401`) | Own order | Own order | Override / Process |
-| Toggle active UI mode (`LEARNER` <-> `INSTRUCTOR`) | Deny (`401`) | If `INSTRUCTOR` granted | Allow | Optional (`ADMIN`) |
-| Author/edit/delete courses, assessments, grade essays, host live sessions, upload media | Deny (`401`) | Deny (`403`) | Own courses only | Any course |
-| View enrolled student roster & grades | Deny (`401`) | Deny (`403`) | Own courses only | Global |
-| View own earnings ledger, configure payout profile, request payout | Deny (`401`) | Deny (`403`) | Own balance only | Global |
-| Moderate courses, approve instructors, suspend users, process refunds/payouts, revoke certs, view audit logs | Deny (`401`) | Deny (`403`) | Deny (`403`) | Allow (`PLATFORM_SUPERADMIN`) |
+| Register (`LEARNER` only), login, reset password, verify email | Allow | Allow | Allow | Allow |
+| Apply to become `INSTRUCTOR` (`POST /api/instructors/apply`) | Deny (`401`) | Allow | N/A | N/A |
+| Free enrollment / Paid checkout (excluding own authored courses) | Deny (`401`) | Allow | Allow (not own course) | Allow |
+| Watch paid/enrolled lessons, HLS DRM key, AI Tutor, take exams, earn certificates | Deny (`401`) | Enrolled only | Enrolled (not own course) | Allow |
+| Preview own authored course in Studio (`course.instructorId === user.id`) | Deny (`401`) | Deny (`403`) | Own courses only (no cert/order) | Allow |
+| Request refund on own paid `OrderItem` | Deny (`401`) | Own order | Own order | Override / Execute |
+| Toggle active mode (`LEARNER` <-> `INSTRUCTOR`) | Deny (`401`) | Only if `INSTRUCTOR` approved | Allow | Optional |
+| Author/edit/delete courses, submit for review, assessments, grade essays, host live classes | Deny (`401`) | Deny (`403`) | Own courses only | Any course |
+| View enrolled learner roster & assessment submissions | Deny (`401`) | Deny (`403`) | Own courses only | Global |
+| View own ledger/earnings, upload private bank KYC doc, request payout | Deny (`401`) | Deny (`403`) | Own balance only | Global |
+| Approve instructor apps, moderate courses, suspend users, approve/settle payouts, resolve migration exceptions, revoke certs, view audits | Deny (`401`) | Deny (`403`) | Deny (`403`) | Allow (`requireAdmin`) |
 
 ---
 
-## 2. Preserved & Hardened AppSec Controls
+## 2. Authoritative `ADMIN` Authorization & Session Invariants
 
-Every existing security control verified by `server/tests/production_security_suite.test.ts` (34/34) and `multi_tenant_http.test.ts` remains mandatory:
+EduSphere defines a single authoritative server-side guard **`requireAdmin`** in `server/src/middleware/auth.ts` for every administrative and financial-ops endpoint. Every call evaluates **five interacting security conditions**:
 
-1. **Privilege Escalation Prevention (`auth.ts`, `authRoutes.ts`)**:
-   - `ADMIN` requires **both** `activeRole === 'ADMIN'` (or legacy `PLATFORM_ADMIN` during transition) **and** `globalRole === 'PLATFORM_SUPERADMIN'`.
-   - Public `/register`, `/switch-role`, and user creation disallow assigning `ADMIN` or `PLATFORM_SUPERADMIN`.
-   - **Migration Safeguard**: Existing `INSTITUTION_ADMIN` accounts are explicitly blocked from inheriting `ADMIN` and receive a deterministic demotion (`LEARNER`, plus `INSTRUCTOR` only if owning courses) with `tokenVersion` incremented to revoke old JWTs.
-2. **Cookie + CSRF + Origin Binding (`auth.ts`, `config/index.ts`)**:
-   - Cookie-authenticated mutations require **both** a trusted `Origin` in `csrfTrustedOrigins` (exact HTTPS origins in production) **and** an HMAC-SHA256 `X-CSRF-Token` tied to the session JWT (`crypto.timingSafeEqual`).
-3. **NoSQL Injection & Mass Assignment Defense (`mongoSanitize.ts`, `validation/schemas.ts`)**:
-   - Recursive stripping of `$`-prefixed operators and dotted keys on `req.body`, `req.query`, `req.params`.
-   - Strict Zod schemas (`.strict()`) on every endpoint reject unknown properties (preventing mass assignment of `globalRole`, `priceCents`, `approvalStatus`, `availableCents`, `status`).
-   - Regex metacharacter escaping on dynamic search patterns.
-4. **Rate Limiting (`server.ts`)**:
-   - Sensitive credential endpoints (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/change-password`): `30 requests / 15 min` keyed by CF/client IP + path + email.
-   - General API mutations & auth reads: `180 requests / min`.
-   - Multi-instance requirement: backed by Redis when scaling API replicas `> 1`.
-5. **HLS AES-128 DRM & Media Access Control (`mediaRoutes.ts`, `cdnSecurityService.ts`)**:
-   - Standard user JWTs in URL query strings (`?token=<jwt>`) are **strictly rejected**.
-   - Video players must fetch short-lived (`<= 300s`) HMAC-SHA256 playback tokens bound to `{ courseId, lessonId, userId, tokenVersion, exp }`.
-   - Key broker validates non-suspended DB user, current `tokenVersion`, and active non-refunded `Enrollment` (or course ownership / `ADMIN`), setting `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
-6. **File Storage Security (`storageService.ts`, `storageRoutes.ts`)**:
-   - Blocks dangerous extensions (`.exe`, `.bat`, `.sh`, `.php`, `.js`, `.svg`, `.html`, `.htm`, etc.), resolves MIME types safely, enforces category byte limits (`IMAGE <= 10MB`, `VERIFICATION_DOC <= 25MB`, `COURSE_MATERIAL <= 50MB`, `VIDEO_SOURCE <= 1GB`).
-   - Removing tenant ACLs eliminates the old `isSameTenant` lateral access surface; private `COURSE_MATERIAL` assets require ownership (`ownerId`), active course enrollment, or `ADMIN`.
-   - Sensitive `InstructorPayoutProfile` bank/tax numbers must be encrypted at rest with **AES-256-GCM** using a dedicated server secret (never serialized in plaintext API responses or logs; display masked last-4 digits only).
+1. **`accountStatus === 'ACTIVE'`**: Verified against the persisted `User` record (`SUSPENDED` / `DISABLED` users are rejected with `403`, even with a valid unexpired JWT).
+2. **`tokenVersion` Match**: `decoded.tokenVersion === user.tokenVersion` (password resets, suspensions, role revocations, and migration demotions increment `tokenVersion` to immediately invalidate old tokens with `401`).
+3. **`globalRole === 'PLATFORM_SUPERADMIN'`**: Server-side immutable superadmin claim; never writable via `/api/auth/register`, `/api/auth/profile`, or `/api/auth/switch-role`.
+4. **`authorizedRoles.includes('ADMIN')`**: Verified against persisted database state (`UserModel`).
+5. **`activeRole === 'ADMIN'`**: Prevents privilege leakage unless the authenticated session is explicitly operating in `ADMIN` mode.
+
+### Anti-Escalation Rules
+- Public `POST /api/auth/register` **exclusively** assigns `globalRole: 'STANDARD_USER'`, `activeRole: 'LEARNER'`, `authorizedRoles: ['LEARNER']`.
+- `INSTITUTION_ADMIN` accounts from legacy multi-tenant mode are **never** promoted to `ADMIN` during migration; they transition to `LEARNER` (plus `INSTRUCTOR` only when owning courses) and increment `tokenVersion`.
+- Client UI state (`AppContext`) never confers authority; all guards live on Express routes with `.strict()` Zod validation stripping unknown properties (`globalRole`, `authorizedRoles`, `accountStatus`, `approvalStatus`, `availableMinor`).
 
 ---
 
-## 3. Financial Integrity, Anti-Fraud & PII Minimization
+## 3. Storage & Media Authorization Matrix (6 Distinct Asset Classes)
 
-### Financial Controls
-1. **Server-Side Pricing Authority**: `POST /api/payments/create-checkout-session` derives price exclusively from `CourseModel` in minor units (`priceCents`). Clients never submit amounts, commission rates, or payout splits.
-2. **Self-Dealing Prevention**: Instructors cannot check out or purchase their own courses (`course.instructorId === req.user.id` -> `403`).
-3. **Webhook Cryptographic Verification & Idempotency**: Raw-body HMAC via `stripe.webhooks.constructEvent` + `ProcessedWebhookEvent` unique `eventId` prevents forged events and double-crediting.
-4. **Clearance Hold Window**: Credited instructor earnings sit in `pendingClearanceCents` for the refund clearance window (default 14 days) before moving to `availableCents`, protecting platform cashflow against rapid refund/chargeback fraud.
-5. **Immutable Audit Trail & Ledger**: Every balance transition requires a unique `LedgerEntry.idempotencyKey` and an `AuditLog` entry capturing `actorId`, `actorRole`, `action`, `resourceId`, and `ipAddress`.
-6. **Maker-Checker Payout Safety**: Payouts validate `amountCents <= availableCents`, deduct atomically via conditional update (`availableCents >= amountCents`), and require verified KYC/payout profile + `ADMIN` approval for `BANK_TRANSFER` settlements.
+All existing Cloudflare R2 keys (`tenants/${tenantId}/...`) are preserved verbatim in `FileAsset.key` without breaking historical links, while **closing the legacy `storageRoutes.ts:82` gap** that allowed unauthenticated uploads and `isPublic = true` on `VERIFICATION_DOC`:
 
-### Privacy & PII Minimization
-- **Public Certificate Verification (`/api/certificates/verify/:code`)**: Must continue omitting internal `learnerId`, learner email, and payment data (`sanitizeCertificateForPublic`), returning only verified credential display fields and `brandingSnapshot`.
-- **Instructor Roster Views**: Instructors see enrolled learner names, course progress, and assessment submissions **only** for courses they own (`course.instructorId === req.user.id`), never global user emails or other instructors' learners unless explicitly enrolled in their course.
-- **Support & Financial Logs**: Mask bank account/IBAN details, never log raw Stripe signatures, JWTs, password reset tokens, or Google OAuth tokens.
+| Asset Class (`FileAsset.category`) | Auth Required to Upload | `isPublic` | Read / Download Authorization | Delete Authorization |
+|---|---|---|---|---|
+| **1. Public Thumbnails** (`COURSE_THUMBNAIL` / `IMAGE`) | `requireAuth` (`INSTRUCTOR` / `ADMIN`) | `true` | Public GET (for catalog/landing display); immutable CDN-safe headers (`X-Content-Type-Options: nosniff`). | Owning `ownerId` or `ADMIN`. |
+| **2. Course Videos** (`VIDEO_SOURCE` & `TRANSCODED_HLS`) | `requireAuth` (`INSTRUCTOR` / `ADMIN`) | `false` | `VIDEO_SOURCE`: strictly `ownerId` or `ADMIN`. `TRANSCODED_HLS` & AES-128 keys: **ONLY** via `mediaRoutes` short-lived HMAC playback token (`<= 300s`) verifying active DB user, `tokenVersion`, and active non-refunded `Enrollment` (or `ownerId`/`ADMIN`). | Owning `ownerId` or `ADMIN`. |
+| **3. Course Materials** (`COURSE_MATERIAL`) | `requireAuth` (`INSTRUCTOR` / `ADMIN`) | `false` | Requires `courseId` binding: readable **only** by course `ownerId`, active non-refunded `Enrollment` learner in `courseId`, or `ADMIN` (never `isSameTenant`). | Owning `ownerId` or `ADMIN`. |
+| **4. Instructor Verification Docs** (`INSTRUCTOR_VERIFICATION_DOC`) | `requireAuth` (`LEARNER` applicant — **no guest upload**) | `false` | Readable **only** by uploading `ownerId` and `ADMIN` (`requireAdmin`); never public CDN URL. | `ownerId` (while `PENDING`) or `ADMIN`. |
+| **5. Bank / Tax KYC Verification Docs** (`BANK_VERIFICATION_DOC`) | `requireAuth` (`INSTRUCTOR`) | `false` | Readable **only** by uploading `ownerId` and Financial `ADMIN` (`requireAdmin`); every download writes an `AuditLog` entry (`BANK_KYC_DOC_VIEWED`). | `ADMIN` retention policy (never deleted silently during open payouts/disputes). |
+| **6. Historical Certificate Assets** (`LEGACY_CERTIFICATE_ASSET` / legacy logos & seals) | Read-only frozen post-Phase 11 | Scoped read-only | Allowlisted only when referenced in an existing `Certificate.brandingSnapshot` for `/verify/:code` and `/pdf` rendering; never writable/deletable by former tenant admins. | `ADMIN` only (audited). |
+
+*(No dangerous extensions `.exe`, `.bat`, `.sh`, `.php`, `.js`, `.svg`, `.html`, `.htm` permitted; category max sizes strictly enforced: `IMAGE <= 10MB`, `VERIFICATION_DOC <= 25MB`, `COURSE_MATERIAL <= 50MB`, `VIDEO_SOURCE <= 1GB`.)*
 
 ---
 
-## 4. Security Risk Mitigations During Migration
+## 4. Encryption Key Management & Bank Secret Rotation
 
-| Risk | Mitigation |
-|---|---|
-| Stale JWT carrying `INSTITUTION_ADMIN` after demotion | Increment `tokenVersion` on all migrated user accounts so `requireAuth` immediately rejects stale cookies/Bearer tokens (`401`). |
-| Legacy `tenants/${tenantId}/` files exposed publicly | Keep `FileAsset.isPublic` strict; replace `isSameTenant` rule with `ownerId` / enrolled-learner / `ADMIN` check so private institutional files never become world-readable. |
-| Orphaned `Certificate` branding after `Tenant` retirement | Backfill `brandingSnapshot` onto all issued certificates and strip `TenantModel` runtime lookups rather than dropping data. |
-| Automated Stripe Connect transfer crash for Ethiopian accounts | Enforce country-code gating on `STRIPE_CONNECT` (`countryCode in SUPPORTED_CONNECT_COUNTRIES`); route Ethiopia (`ET`) and unsupported regions strictly through Admin-verified `BANK_TRANSFER` settlements. |
-| In-memory rate limiter bypass under multi-replica Render scaling | Abstract `createWindowRateLimiter` behind a store interface backed by Redis (`REDIS_URL`) before scaling `WEB_CONCURRENCY > 1`. |
+Inspected `server/src/services/googleClassroomService.ts:36`: currently `process.env.INTEGRATION_ENCRYPTION_KEY || config.jwtSecret` silently falls back to `JWT_SECRET`, and ciphertext lacks a key-version identifier. For `InstructorPayoutProfile` bank/tax details and OAuth vaults, Phase 7 introduces strict cryptographic separation:
+
+1. **Dedicated Secret Isolation**:
+   - Bank/payout destinations use **`PAYOUT_DATA_ENCRYPTION_KEY`** (or KMS envelope key), **strictly separate from `JWT_SECRET`** (`NODE_ENV === 'production'` fails fast at boot if missing or `< 32` bytes).
+   - Authenticated encryption: **AES-256-GCM** with unique 12-byte random CSPRNG `iv`, 16-byte `authTag`, and Additional Authenticated Data (AAD) binding `{ instructorId, profileId, encKeyVersion }` so ciphertext cannot be transplanted across records.
+2. **Zero-Downtime Key Rotation Design**:
+   - Persist `encKeyVersion: number` alongside each encrypted payload (e.g., `PAYOUT_DATA_ENCRYPTION_KEY_CURRENT_VERSION=2` and keyring map `PAYOUT_DATA_ENCRYPTION_KEYS="1:<key1>,2:<key2>"`).
+   - Reads decrypt using the stored `encKeyVersion`; writes always use `CURRENT_VERSION`.
+   - Offline/background rotation script (`rotatePayoutKeys.ts`) re-encrypts legacy `encKeyVersion < CURRENT_VERSION` records atomically before retiring old key versions from environment config.
+3. **API Redaction**: Plaintext bank account/IBAN/routing fields are never returned after save or written to logs; API returns masked summaries only (`****5678`).
+
+---
+
+## 5. Preserved AppSec, Financial Integrity & Privacy Controls
+
+1. **CSRF & CORS (`auth.ts`, `config/index.ts`)**: Strict HTTPS `csrfTrustedOrigins` + HMAC `X-CSRF-Token` tied to session JWT (`timingSafeEqual`).
+2. **NoSQLi, XSS & Rate Limiting (`mongoSanitize.ts`, `schemas.ts`, `server.ts`)**: Operator stripping, `.strict()` Zod validation, `30 req / 15m` auth rate limit (`180 req / min` mutations); Redis rate-limit adapter required when scaling `WEB_CONCURRENCY > 1`.
+3. **Financial & Journal Integrity**:
+   - Server authoritative pricing (`CourseModel.priceMinor` + `currency`), self-purchase blocked (`403`), self-certification blocked (`403`).
+   - Raw-body Stripe HMAC verification + `ProcessedWebhookEvent` idempotency.
+   - Balanced `JournalTransaction` (`SUM(DEBITS) === SUM(CREDITS)` per currency) + unique `LedgerEntry.idempotencyKey` + 14-day clearance hold + separate `/approve` and `/settle` payout endpoints.
+4. **PII Minimization**: Public `/api/certificates/verify/:code` strips `learnerId` and emails; instructor rosters expose enrollments **only** for `course.instructorId === req.user.id`.

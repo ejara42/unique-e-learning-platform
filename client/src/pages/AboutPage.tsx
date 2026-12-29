@@ -4,33 +4,32 @@ import {
   ShieldCheck,
   Target,
   Compass,
-  Building2,
-  BookOpen,
   Award,
-  Video,
   CheckCircle2,
   ArrowRight,
   Globe2,
+  BookOpen,
   Lock,
+  Mail,
 } from 'lucide-react';
 import {
   Button,
   DirectionalReveal,
-  FloatSlot,
-  StaggerItem,
-  StaggerReveal,
   TextReveal,
+  StaggerReveal,
+  StaggerItem,
+  FloatSlot,
 } from '../components/ui';
 
 export const AboutPage: React.FC = () => {
-  const { setCurrentPage, activeTenant } = useApp();
+  const { setCurrentPage } = useApp();
 
   const pillars = [
     {
-      title: 'Purpose & Institutional Autonomy',
+      title: 'Open Knowledge Marketplace',
       description:
-        'Educational institutions retain full authority over their curricula, branding, faculty rosters, and academic credentials inside isolated tenant portals.',
-      icon: <Building2 size={20} className="text-[#167D9A] dark:text-sky-400" />,
+        'Independent learners discover high-impact courses curated across technology, engineering, sciences, and career trades in one unified platform.',
+      icon: <Compass size={20} className="text-[#167D9A] dark:text-sky-400" />,
     },
     {
       title: 'Competency-Gated Assessments',
@@ -39,9 +38,9 @@ export const AboutPage: React.FC = () => {
       icon: <ShieldCheck size={20} className="text-[#174A75] dark:text-sky-300" />,
     },
     {
-      title: 'Institution-Issued Credentials',
+      title: 'Downloadable Digital Certificates',
       description:
-        'When a student satisfies course requirements and passes the final exam, the platform generates an institution-branded PDF certificate with SHA-256 verification.',
+        'When a learner satisfies course requirements and passes the final exam, the platform automatically generates an official PDF certificate.',
       icon: <Award size={20} className="text-[#167D9A] dark:text-cyan-300" />,
     },
     {
@@ -53,10 +52,10 @@ export const AboutPage: React.FC = () => {
   ];
 
   const objectives = [
-    'Connect secondary schools, universities, TVET institutes, and independent learners in one coherent academic workspace.',
-    'Enforce strict multi-tenant data boundaries so institutional governance, approvals, and student records stay separated.',
-    'Preserve historical authenticity by capturing each issuing institution’s logo, official seal, and signatory at certificate issuance.',
-    'Provide frictionless public credential verification through direct verification links and embedded QR codes.',
+    'Connect ambitious learners and approved instructors inside one clean, high-trust online marketplace.',
+    'Review instructor applications and moderate published curricula before courses appear publicly.',
+    'Provide instructors transparent earnings analytics, balanced double-entry accounting, and secure payouts.',
+    'Give graduating learners instant downloadable PDF certificates for every completed program.',
   ];
 
   return (
@@ -77,7 +76,7 @@ export const AboutPage: React.FC = () => {
             duration={1.05}
             className="text-3xl sm:text-5xl font-extrabold text-white tracking-[-0.025em] max-w-3xl leading-[1.12]"
           >
-            Trusted Digital Infrastructure for Accredited Education
+            Trusted Digital Infrastructure for Modern Online Learning
           </TextReveal>
 
           <TextReveal
@@ -87,9 +86,7 @@ export const AboutPage: React.FC = () => {
             duration={0.95}
             className="mt-4 text-sm sm:text-lg text-sky-50/90 max-w-2xl leading-relaxed"
           >
-            {activeTenant
-              ? `Powering ${activeTenant.name} and partner campuses with unified curriculum authoring, live virtual classrooms, assessment oversight, and institution-branded certification.`
-              : 'EduSphere equips secondary schools, universities, technical institutes, and independent scholars with one reliable platform for structured learning and verified credentials.'}
+            EduSphere unites independent learners and expert instructors inside one modern platform for structured courses, live interactive classrooms, assessments, and downloadable PDF certificates.
           </TextReveal>
 
           <div className="mt-7 flex flex-wrap gap-3">
@@ -125,7 +122,7 @@ export const AboutPage: React.FC = () => {
                 Our Mission
               </h2>
               <p className="text-sm sm:text-base text-[#475569] dark:text-slate-300 leading-relaxed m-0">
-                To provide schools, colleges, and training institutes with an integrated, secure learning environment where educators publish rigorous curricula and students earn authentic, institution-issued credentials upon completing every requirement.
+                To empower independent learners and expert instructors with an integrated, secure marketplace where educators publish rigorous courses and learners earn verifiable, downloadable PDF certificates upon completing every requirement.
               </p>
             </div>
           </DirectionalReveal>
@@ -139,7 +136,7 @@ export const AboutPage: React.FC = () => {
                 Our Vision
               </h2>
               <p className="text-sm sm:text-base text-[#475569] dark:text-slate-300 leading-relaxed m-0">
-                To establish an interoperable national academic backbone where institutional identity is respected, academic standards remain transparent, and verified achievement travels reliably with every graduate.
+                To build an open, globally accessible learning marketplace where instructional quality is reviewed transparently, assessments uphold real rigor, and verified achievement travels reliably with every learner.
               </p>
             </div>
           </DirectionalReveal>
@@ -191,7 +188,7 @@ export const AboutPage: React.FC = () => {
                 <span>Educational Objectives</span>
               </div>
               <h3 className="text-xl font-extrabold text-[#102B50] dark:text-white mb-4">
-                How EduSphere Supports Institutions &amp; Learners
+                How EduSphere Supports Learners &amp; Instructors
               </h3>
               <ul className="space-y-3 list-none p-0 m-0">
                 {objectives.map((item) => (
@@ -210,10 +207,10 @@ export const AboutPage: React.FC = () => {
                   <span>Credential Governance</span>
                 </div>
                 <h3 className="text-xl font-extrabold text-[#102B50] dark:text-white mb-2.5">
-                  Institution-Issued Certification
+                  Tamper-Evident Digital Certificates
                 </h3>
                 <p className="text-sm text-[#475569] dark:text-slate-300 leading-relaxed m-0">
-                  Each educational institution is the official issuer of its certificates. EduSphere provides automated PDF generation, tamper-evident storage, institutional brand snapshots, and public QR verification once course requirements and final exams are passed.
+                  Graduates who complete required coursework and pass the final examination automatically receive a signed PDF certificate stamped with a unique SHA-256 verification hash, ready to download directly from their dashboard.
                 </p>
               </div>
 
@@ -221,16 +218,16 @@ export const AboutPage: React.FC = () => {
                 <Button
                   variant="primary"
                   size="md"
-                  onClick={() => setCurrentPage('institution-register')}
-                  leftIcon={<Building2 size={15} />}
+                  onClick={() => setCurrentPage('landing')}
+                  leftIcon={<BookOpen size={15} />}
                 >
-                  Register Institution
+                  Browse Courses
                 </Button>
                 <Button
                   variant="secondary"
                   size="md"
                   onClick={() => setCurrentPage('contact')}
-                  leftIcon={<Video size={15} />}
+                  leftIcon={<Mail size={15} />}
                 >
                   Contact Our Team
                 </Button>

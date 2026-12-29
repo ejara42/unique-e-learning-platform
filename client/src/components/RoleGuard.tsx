@@ -20,17 +20,33 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
 }) => {
   const { currentUser, setCurrentPage, switchUserRole } = useApp();
 
+  const isRoleAuthorized = (allowed: UserRole[], actual?: UserRole | null) => {
+    if (!actual) return false;
+    if (allowed.includes(actual)) return true;
+    if ((actual === 'ADMIN' || actual === 'PLATFORM_ADMIN') && (allowed.includes('ADMIN') || allowed.includes('PLATFORM_ADMIN'))) {
+      return true;
+    }
+    if (
+      (actual === 'LEARNER' || actual === 'STUDENT' || actual === 'INDEPENDENT_LEARNER') &&
+      (allowed.includes('LEARNER') || allowed.includes('STUDENT') || allowed.includes('INDEPENDENT_LEARNER'))
+    ) {
+      return true;
+    }
+    return false;
+  };
+
   // If user is authenticated and has an allowed activeRole, grant access
-  if (currentUser && allowedRoles.includes(currentUser.activeRole)) {
+  if (currentUser && isRoleAuthorized(allowedRoles, currentUser.activeRole)) {
     return <>{children}</>;
   }
 
   const roleLabels: Record<string, string> = {
-    STUDENT: 'Student / Learner',
-    INDEPENDENT_LEARNER: 'Self-Paced Learner',
-    INSTRUCTOR: 'Faculty Instructor',
-    INSTITUTION_ADMIN: 'Institution Administrator / Principal',
-    PLATFORM_ADMIN: 'Platform Superadmin',
+    LEARNER: 'Learner',
+    STUDENT: 'Learner',
+    INDEPENDENT_LEARNER: 'Independent Learner',
+    INSTRUCTOR: 'Instructor',
+    ADMIN: 'Marketplace Administrator',
+    PLATFORM_ADMIN: 'Marketplace Administrator',
   };
 
   // Case 1: Unauthenticated (No user session) -> Strict Authentication Wall
@@ -90,8 +106,8 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
   }
 
   // Case 2: Authenticated with Insufficient Role -> Access Denied Wall
-  const hasAlternativeAuthorizedRole = currentUser.authorizedRoles?.some((r) => allowedRoles.includes(r));
-  const availableRole = currentUser.authorizedRoles?.find((r) => allowedRoles.includes(r));
+  const availableRole = currentUser.authorizedRoles?.find((r) => isRoleAuthorized(allowedRoles, r));
+  const hasAlternativeAuthorizedRole = Boolean(availableRole);
 
   return (
     <div className="min-h-[82vh] flex items-center justify-center px-5 py-12 bg-mesh-hero relative overflow-hidden">
@@ -141,7 +157,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
             variant="secondary"
             size="md"
             onClick={() => {
-              if (currentUser.activeRole === 'PLATFORM_ADMIN' || currentUser.activeRole === 'INSTITUTION_ADMIN') {
+              if (currentUser.activeRole === 'ADMIN' || currentUser.activeRole === 'PLATFORM_ADMIN') {
                 setCurrentPage('admin-dashboard');
               } else if (currentUser.activeRole === 'INSTRUCTOR') {
                 setCurrentPage('teacher-studio');

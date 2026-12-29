@@ -185,13 +185,18 @@ router.post(
         instructorId: req.user!.id,
         instructorName: req.user!.fullName,
         thumbnailUrl: '',
-        visibility: tenantId ? 'INSTITUTION_RESTRICTED' : 'PUBLIC',
+        visibility: 'PUBLIC',
         price: 0,
+        priceMinor: 0,
+        currency: 'USD',
+        currencyMinorUnit: 2,
         rating: 0,
         ratingCount: 0,
         enrolledCount: 0,
         isPublished: false,
-        approvalStatus: tenantId ? 'UNDER_PRINCIPAL_REVIEW' : 'APPROVED',
+        approvalStatus: 'DRAFT',
+        quarantined: false,
+        quarantineReason: null,
         learningOutcomes: [`Master coursework imported from Google Classroom (${title})`],
         modules: [
           {
@@ -209,6 +214,7 @@ router.post(
 
       await repo.createCourse(newCourse);
       await cacheService.invalidateByTag('courses:catalog');
+      await cacheService.invalidateByTag('categories:public');
       eventBus.publish('COURSE_CREATED', newCourse.id, newCourse);
 
       res.status(201).json({

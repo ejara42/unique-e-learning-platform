@@ -10,7 +10,7 @@ import { redisClient } from '../src/queue/redisClient';
 import { jobQueue } from '../src/queue/jobQueue';
 import { transcodeWorker, RENDITIONS } from '../src/worker/transcodeWorker';
 import { connectMongoDB, disconnectMongoDB, connectionState } from '../src/data/mongoConnection';
-import { FileAssetModel, SecurityTokenModel, TranscodeJobModel } from '../src/models';
+import { FileAssetModel, SecurityTokenModel, TranscodeJobModel, EnrollmentModel } from '../src/models';
 
 console.log('========================================================================');
 console.log('🏗️  EDUSPHERE PHASE B: STORAGE, EMAIL, BULLMQ & FFMPEG TEST SUITE');
@@ -262,6 +262,7 @@ async function runSuite() {
       fileSize: 2 * 1024 * 1024,
       category: 'COURSE_MATERIAL',
       tenantId: 'tenant-alpha',
+      courseId: 'course-phase-b-1',
       ownerId: 'user-instructor-alpha',
       isPublic: false,
     });
@@ -274,30 +275,53 @@ async function runSuite() {
     // Confirm upload to READY
     await storageService.confirmUpload(uploadRes.assetId, 'user-instructor-alpha');
 
-    // Test 4: Cross-Tenant File Access Barrier
+    const { repo: phaseBRepo } = await import('../src/data/dbRepository');
+    const origGetEnrollment = phaseBRepo.getEnrollment.bind(phaseBRepo);
+    const origEnrFindOne = (EnrollmentModel as any).findOne;
+    phaseBRepo.getEnrollment = async (courseId: string, learnerId: string) =>
+      courseId === 'course-phase-b-1' && learnerId === 'user-learner-alpha'
+        ? ({ id: 'enr-pb-1', courseId, learnerId, status: 'ACTIVE', enrolledAt: new Date().toISOString(), progressPercentage: 0, completedLessonIds: [] } as any)
+        : null;
+    (EnrollmentModel as any).findOne = (query: any) => {
+      const doc =
+        query?.courseId === 'course-phase-b-1' && query?.learnerId === 'user-learner-alpha'
+          ? { id: 'enr-pb-1', courseId: 'course-phase-b-1', learnerId: 'user-learner-alpha', status: 'ACTIVE' }
+          : null;
+      return {
+        lean: async () => doc,
+        then: (resolve: any) => Promise.resolve(doc).then(resolve),
+      };
+    };
+
     try {
-      await storageService.getPresignedDownloadUrl({
+      // Test 4: Unenrolled Course Material Access Barrier (no isSameTenant bypass)
+      try {
+        await storageService.getPresignedDownloadUrl({
+          assetId: uploadRes.assetId,
+          requestingTenantId: 'tenant-alpha', // Same tenant MUST NOT bypass missing enrollment
+          requestingUserId: 'user-learner-beta',
+          requestingUserRole: 'STUDENT',
+        });
+        assert.fail('Expected unenrolled private course material download to be rejected');
+      } catch (err: any) {
+        assert(err.message.includes('Forbidden'), 'Unexpected error: ' + err.message);
+        pass('Course Material Isolation: Unenrolled user cannot access private course material even with matching tenant');
+      }
+
+      // Test 5: Authorized Enrolled Learner Download URL
+      const downloadRes = await storageService.getPresignedDownloadUrl({
         assetId: uploadRes.assetId,
-        requestingTenantId: 'tenant-beta', // Different tenant!
-        requestingUserId: 'user-learner-beta',
+        requestingTenantId: 'tenant-alpha',
+        requestingUserId: 'user-learner-alpha',
         requestingUserRole: 'STUDENT',
       });
-      assert.fail('Expected cross-tenant private file download to be rejected');
-    } catch (err: any) {
-      assert(err.message.includes('Forbidden: Cross-tenant file access blocked'), 'Unexpected error: ' + err.message);
-      pass('Tenant Isolation: Student from Tenant B cannot access private course material of Tenant A');
+      assert(downloadRes.downloadUrl.includes('X-Amz-Signature='), 'Missing download signature');
+      assert(downloadRes.expiresInSeconds === 3600, 'Expected 1 hour download expiry');
+      pass('Storage Engine: Active enrolled learner receives 1-hour presigned download URL');
+    } finally {
+      phaseBRepo.getEnrollment = origGetEnrollment;
+      (EnrollmentModel as any).findOne = origEnrFindOne;
     }
-
-    // Test 5: Authorized Same-Tenant Download URL
-    const downloadRes = await storageService.getPresignedDownloadUrl({
-      assetId: uploadRes.assetId,
-      requestingTenantId: 'tenant-alpha', // Same tenant
-      requestingUserId: 'user-learner-alpha',
-      requestingUserRole: 'STUDENT',
-    });
-    assert(downloadRes.downloadUrl.includes('X-Amz-Signature='), 'Missing download signature');
-    assert(downloadRes.expiresInSeconds === 3600, 'Expected 1 hour download expiry');
-    pass('Storage Engine: Permitted same-tenant user receives 1-hour presigned download URL');
 
     // Test 6: Unauthorized Asset Deletion Blocked
     try {

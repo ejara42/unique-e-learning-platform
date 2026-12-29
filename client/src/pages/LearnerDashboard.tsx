@@ -5,7 +5,9 @@ import { api } from '../api';
 import { Sidebar } from '../components/Sidebar';
 import { OnboardingGuide } from '../components/common/OnboardingGuide';
 import { AccountSettingsModal } from '../components/common/AccountSettingsModal';
-import { IEnrollment, ICourse, ILiveSession, ICertificate } from '../types';
+import { InstructorApplicationCard } from '../components/instructor/InstructorApplicationCard';
+import { IEnrollment, ICourse, ILiveSession, ICertificate, IAssessment } from '../types';
+import { formatCoursePrice, getNextIncompleteLessonId } from '../lib/utils';
 import { toast } from 'sonner';
 import {
   BookOpen,
@@ -28,11 +30,12 @@ import {
 import { Button, StatCard, Badge, Breadcrumbs, ProgressBar, TextReveal, StaggerReveal, StaggerItem } from '../components/ui';
 
 export const LearnerDashboard: React.FC = () => {
-  const { currentUser, openCourse, setCurrentPage, openVerification, openLiveClass, activeTenant } = useApp();
+  const { currentUser, openCourse, openLesson, setCurrentPage, openLiveClass, startExam } = useApp();
   const [enrollments, setEnrollments] = useState<IEnrollment[]>([]);
   const [liveSessions, setLiveSessions] = useState<ILiveSession[]>([]);
   const [certificates, setCertificates] = useState<ICertificate[]>([]);
   const [recommended, setRecommended] = useState<ICourse[]>([]);
+  const [pendingAssessments, setPendingAssessments] = useState<Array<IAssessment & { courseTitle?: string }>>([]);
   const [courseFilter, setCourseFilter] = useState<'all' | 'in-progress' | 'completed'>('all');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -61,17 +64,30 @@ export const LearnerDashboard: React.FC = () => {
       setCurrentPage('teacher-studio');
       return;
     }
-    if (currentUser?.activeRole === 'PLATFORM_ADMIN') {
+    if (currentUser?.activeRole === 'ADMIN' || currentUser?.activeRole === 'PLATFORM_ADMIN') {
       setCurrentPage('admin-dashboard');
-      return;
-    }
-    if (currentUser?.activeRole === 'INSTITUTION_ADMIN') {
-      setCurrentPage(currentUser.institutionalRole === 'PRINCIPAL' ? 'principal-console' : 'institution-admin');
       return;
     }
 
     Promise.all([
-      api.getMyCourses().then((res) => setEnrollments(res.enrollments || [])).catch(() => setEnrollments([])),
+      api.getMyCourses().then(async (res) => {
+        const rows = res.enrollments || [];
+        setEnrollments(rows);
+        if (typeof api.getAssessmentsByCourse === 'function') {
+          const activeRows = rows.filter(
+            (e) => e.courseId && ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status)
+          );
+          const assessmentResults = await Promise.all(
+            activeRows.slice(0, 6).map(async (enr) => {
+              const aRes = await api.getAssessmentsByCourse(enr.courseId).catch(() => ({ assessments: [] as IAssessment[] }));
+              return (aRes.assessments || [])
+                .filter((a) => !a.status || a.status === 'PUBLISHED')
+                .map((a) => ({ ...a, courseTitle: enr.course?.title }));
+            })
+          );
+          setPendingAssessments(assessmentResults.flat().slice(0, 6));
+        }
+      }).catch(() => setEnrollments([])),
       api.getLiveSessions().then((res) => setLiveSessions(res.sessions || [])).catch(() => setLiveSessions([])),
       api.getCertificates().then((res) => setCertificates(res.certificates || [])).catch(() => setCertificates([])),
       api.getCourses().then((res) => setRecommended((res.courses || []).slice(0, 3))).catch(() => setRecommended([])),
@@ -171,12 +187,11 @@ export const LearnerDashboard: React.FC = () => {
           initial={false}
           animate={{ opacity: 1, y: 0 }}
           className="relative overflow-hidden flex flex-wrap justify-between items-start gap-4 mb-7 p-6 sm:p-7 rounded-2xl border border-border border-l-4 border-l-blue-600 ring-1 ring-slate-900/[0.03] dark:ring-white/[0.04] bg-card shadow-xs"
-          style={activeTenant?.branding?.primaryColor ? { borderLeftColor: activeTenant.branding.primaryColor } : undefined}
         >
           <div className="relative z-10">
             <div className="inline-flex items-center gap-2 text-blue-700 dark:text-sky-300 bg-blue-50 dark:bg-blue-500/15 border border-blue-200/70 dark:border-blue-500/30 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2.5">
               <ShieldCheck size={14} />
-              <span>{activeTenant ? `${activeTenant.name} • Learner Workspace` : 'Learner Workspace'}</span>
+              <span>Learner Workspace</span>
             </div>
             <TextReveal
               as="h1"
@@ -194,8 +209,7 @@ export const LearnerDashboard: React.FC = () => {
               duration={1.05}
               className="text-muted-foreground text-sm mt-1.5 max-w-2xl leading-relaxed"
             >
-              {activeTenant?.branding?.welcomeMessage ||
-                'Track courseware progress, join scheduled live lectures, and review your cryptographically verified certificates.'}
+              Track courseware progress, join scheduled live lectures, and download your earned PDF certificates.
             </TextReveal>
           </div>
 
@@ -392,7 +406,7 @@ export const LearnerDashboard: React.FC = () => {
                   <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto mb-4">
                     {enrollments.length === 0
                       ? 'Browse our multi-tier course catalog to register for secondary high school, college, university, or vocational coursework.'
-                      : 'Try selecting All enrollments or enroll in another accredited course.'}
+                      : 'Try selecting All enrollments or browse the marketplace catalog for more courses.'}
                   </p>
                   {enrollments.length === 0 ? (
                     <Button
@@ -471,7 +485,7 @@ export const LearnerDashboard: React.FC = () => {
                           </div>
 
                           {/* Progress Meter & Action */}
-                          <div className="flex items-center gap-4 min-w-[220px] justify-end ml-auto">
+                          <div className="flex items-center gap-3 min-w-[220px] justify-end ml-auto flex-wrap">
                             <div className="w-32">
                               <ProgressBar
                                 value={pct}
@@ -481,6 +495,21 @@ export const LearnerDashboard: React.FC = () => {
                                 tone={isCompleted ? 'emerald' : 'gradient'}
                               />
                             </div>
+
+                            {!isCompleted && getNextIncompleteLessonId(course, enr.completedLessonIds) && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() =>
+                                  (openLesson as (lessonId: string, courseId?: string) => void)(
+                                    getNextIncompleteLessonId(course, enr.completedLessonIds)!,
+                                    course.id
+                                  )
+                                }
+                              >
+                                Resume Lesson
+                              </Button>
+                            )}
 
                             <Button
                               variant={isCompleted ? 'secondary' : 'primary'}
@@ -567,6 +596,47 @@ export const LearnerDashboard: React.FC = () => {
               )}
             </section>
 
+            {/* Pending Assessments & Examinations */}
+            {pendingAssessments.length > 0 && (
+              <section className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-xs">
+                <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
+                  <div>
+                    <h2 className="text-lg font-extrabold text-foreground m-0">
+                      Course Assessments &amp; Quizzes
+                    </h2>
+                    <p className="text-muted-foreground text-xs sm:text-sm mt-0.5 m-0">
+                      Quizzes, midterms, and certificate examinations linked to your enrolled courses.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2.5">
+                  {pendingAssessments.map((assess) => (
+                    <div
+                      key={assess.id}
+                      className="border border-border rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-surface-subtle"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-foreground truncate">{assess.title}</div>
+                        <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2 mt-0.5">
+                          {assess.courseTitle && <span>{assess.courseTitle}</span>}
+                          <span>• {assess.type.replace('_', ' ')}</span>
+                          <span>• {assess.durationMinutes} min</span>
+                          <span>• Pass: {assess.passingScorePct}%</span>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => startExam(assess.id)}
+                      >
+                        Open Exam
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {/* Recommended Programs */}
             {recommended.length > 0 && (
               <section className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-xs">
@@ -576,7 +646,7 @@ export const LearnerDashboard: React.FC = () => {
                       Recommended Curricula
                     </h2>
                     <p className="text-muted-foreground text-xs sm:text-sm mt-0.5 m-0">
-                      Accredited coursework relevant to your learning path.
+                      Quality-reviewed courses relevant to your learning path.
                     </p>
                   </div>
                   <button
@@ -624,11 +694,11 @@ export const LearnerDashboard: React.FC = () => {
                             </span>
                           ) : (
                             <span className="text-muted-foreground font-semibold">
-                              {course.level || 'Accredited'}
+                              {course.level || 'All Levels'}
                             </span>
                           )}
                           <span className="font-extrabold text-foreground">
-                            {course.price === 0 ? 'Free' : `$${course.price}`}
+                            {formatCoursePrice(course)}
                           </span>
                         </div>
                       </div>
@@ -658,12 +728,12 @@ export const LearnerDashboard: React.FC = () => {
                 )}
               </div>
               <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mb-4">
-                Official institutional certificates automatically issued when you complete course requirements and pass the final examination.
+                Downloadable PDF certificates are automatically issued when you complete course requirements and pass the final examination.
               </p>
 
               {certificates.length === 0 ? (
                 <div className="py-6 px-4 text-center bg-surface-subtle rounded-xl text-xs sm:text-sm text-muted-foreground border border-dashed border-border">
-                  Complete all required lessons and achieve a passing score in your final examination to unlock and download your official institutional certificate here.
+                  Complete all required lessons and achieve a passing score in your final examination to unlock and download your official EduSphere certificate here.
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">
@@ -681,7 +751,7 @@ export const LearnerDashboard: React.FC = () => {
                         </Badge>
                       </div>
                       <div className="text-xs text-muted-foreground mb-1">
-                        Issued by <span className="font-semibold text-foreground">{cert.institutionName || 'Accredited Institution'}</span>
+                        Issued by <span className="font-semibold text-foreground">{cert.institutionName || 'EduSphere Marketplace'}</span>
                       </div>
                       <div className="text-[11px] text-muted-foreground mb-3 flex flex-wrap items-center gap-2">
                         <span>Issued {new Date(cert.issueDate).toLocaleDateString()}</span>
@@ -697,14 +767,6 @@ export const LearnerDashboard: React.FC = () => {
                           icon={<Download size={13} />}
                         >
                           Download PDF
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => openVerification(cert.certificateNumber)}
-                          icon={<ShieldCheck size={12} />}
-                        >
-                          View Certificate
                         </Button>
                       </div>
                     </div>
@@ -740,7 +802,7 @@ export const LearnerDashboard: React.FC = () => {
                       key={item.id}
                       type="button"
                       onClick={() => {
-                        if (item.certCode) openVerification(item.certCode);
+                        if (item.certCode) void handleDownloadCertificate(item.certCode);
                         else if (item.courseId) openCourse(item.courseId);
                       }}
                       className="w-full text-left rounded-xl border border-border bg-surface-subtle hover:border-[#2563EB]/50 dark:hover:border-sky-400/50 px-3.5 py-2.5 transition-colors cursor-pointer"
@@ -758,6 +820,9 @@ export const LearnerDashboard: React.FC = () => {
               )}
             </div>
 
+            {/* Teach on EduSphere (Phase 2 Instructor Application) */}
+            <InstructorApplicationCard />
+
             {/* Academic Integrity & Proctoring Telemetry Card */}
             <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 shadow-xs">
               <div className="flex items-center gap-2 mb-3">
@@ -769,7 +834,7 @@ export const LearnerDashboard: React.FC = () => {
               <ul className="pl-4 m-0 text-xs sm:text-sm text-muted-foreground leading-relaxed flex flex-col gap-2 list-disc">
                 <li>Assessments monitor window focus and tab switches to ensure independent examination integrity.</li>
                 <li>Required course materials and minimum passing benchmarks must be met before taking the final exam and receiving your diploma.</li>
-                <li>Issued credentials retain your institution’s official branding and are backed by verifiable QR records.</li>
+                <li>Issued PDF certificates carry tamper-evident SHA-256 verification hashes and download directly from your dashboard.</li>
               </ul>
             </div>
           </div>

@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { config } from '../config';
-import { UserRole, GlobalRole } from '../types';
+import { UserRole, GlobalRole, AccountStatus } from '../types';
 import { repo } from '../data/dbRepository';
 
 export interface AuthenticatedUser {
@@ -12,8 +12,25 @@ export interface AuthenticatedUser {
   activeRole: UserRole;
   globalRole?: GlobalRole;
   authorizedRoles?: UserRole[];
+  accountStatus?: AccountStatus;
   institutionId?: string | null;
   tokenVersion?: number;
+}
+
+export function isAdminRole(role?: string | null): boolean {
+  return role === 'ADMIN' || role === 'PLATFORM_ADMIN';
+}
+
+export function isLearnerRole(role?: string | null): boolean {
+  return role === 'LEARNER' || role === 'STUDENT' || role === 'INDEPENDENT_LEARNER';
+}
+
+export function rolesMatchOrEquivalent(allowedRoles: UserRole[], actualRole?: UserRole | null): boolean {
+  if (!actualRole) return false;
+  if (allowedRoles.includes(actualRole)) return true;
+  if (isAdminRole(actualRole) && allowedRoles.some(r => isAdminRole(r))) return true;
+  if (isLearnerRole(actualRole) && allowedRoles.some(r => isLearnerRole(r))) return true;
+  return false;
 }
 
 export interface AuthRequest extends Request {
@@ -246,7 +263,30 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
       res.status(401).json({ message: 'Unauthorized: Session is no longer valid' });
       return;
     }
-    req.user = decoded;
+
+    if (repo.isMongoActive() || Object.prototype.hasOwnProperty.call(repo, 'getUserAuthState')) {
+      const authState = await repo.getUserAuthState(decoded.id);
+      if (authState) {
+        const effectiveStatus =
+          authState.accountStatus ||
+          (authState.isSuspended || authState.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE');
+        if (effectiveStatus !== 'ACTIVE') {
+          res.status(403).json({ message: 'Forbidden: Your account has been suspended or disabled.' });
+          return;
+        }
+        req.user = {
+          ...decoded,
+          globalRole: authState.globalRole || decoded.globalRole,
+          activeRole: authState.activeRole || decoded.activeRole,
+          authorizedRoles: authState.authorizedRoles || decoded.authorizedRoles,
+          accountStatus: effectiveStatus,
+        };
+      } else {
+        req.user = decoded;
+      }
+    } else {
+      req.user = decoded;
+    }
     next();
   } catch (err) {
     console.error('[Auth] failed to verify persisted session version:', err);
@@ -276,12 +316,96 @@ export async function optionalAuth(req: AuthRequest, res: Response, next: NextFu
       next();
       return;
     }
-    req.user = decoded;
+    const authState = await repo.getUserAuthState(decoded.id).catch(() => null);
+    if (authState) {
+      const effectiveStatus =
+        authState.accountStatus ||
+        (authState.isSuspended || authState.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE');
+      if (effectiveStatus !== 'ACTIVE') {
+        next();
+        return;
+      }
+      req.user = {
+        ...decoded,
+        globalRole: authState.globalRole || decoded.globalRole,
+        activeRole: authState.activeRole || decoded.activeRole,
+        authorizedRoles: authState.authorizedRoles || decoded.authorizedRoles,
+        accountStatus: effectiveStatus,
+      };
+    } else {
+      req.user = decoded;
+    }
     next();
   } catch (err) {
     console.error('[Auth] failed to verify persisted optional session version:', err);
     // Gracefully degrade to guest rather than failing public endpoints
     next();
+  }
+}
+
+/**
+ * Authoritative Platform ADMIN guard (Phase 2).
+ * Verifies against persisted database state:
+ * 1. accountStatus === 'ACTIVE'
+ * 2. tokenVersion matches
+ * 3. globalRole === 'PLATFORM_SUPERADMIN'
+ * 4. authorizedRoles includes 'ADMIN' or legacy 'PLATFORM_ADMIN'
+ * 5. activeRole is 'ADMIN' or legacy 'PLATFORM_ADMIN'
+ */
+export async function requireAdmin(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
+  if (!req.user?.id) {
+    res.status(401).json({ message: 'Unauthorized: Authentication required' });
+    return;
+  }
+
+  try {
+    const persisted = await repo.getUserAuthState(req.user.id);
+    if (!persisted) {
+      res.status(401).json({ message: 'Unauthorized: Administrator account not found' });
+      return;
+    }
+
+    const effectiveStatus =
+      persisted.accountStatus ||
+      (persisted.isSuspended || persisted.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE');
+    if (effectiveStatus !== 'ACTIVE') {
+      res.status(403).json({ message: 'Forbidden: Administrator account is suspended or disabled.' });
+      return;
+    }
+
+    if ((persisted.tokenVersion ?? 0) !== (req.user.tokenVersion ?? 0)) {
+      res.status(401).json({ message: 'Unauthorized: Session is no longer valid' });
+      return;
+    }
+
+    const hasPersistedAdminRole = Array.isArray(persisted.authorizedRoles)
+      ? persisted.authorizedRoles.some(r => isAdminRole(r))
+      : isAdminRole(persisted.activeRole);
+
+    if (
+      persisted.globalRole !== 'PLATFORM_SUPERADMIN' ||
+      !isAdminRole(persisted.activeRole) ||
+      !isAdminRole(req.user.activeRole) ||
+      !hasPersistedAdminRole
+    ) {
+      res.status(403).json({
+        message: 'Forbidden: Verified PLATFORM_SUPERADMIN and active ADMIN authorization required.',
+      });
+      return;
+    }
+
+    req.user = {
+      ...req.user,
+      globalRole: persisted.globalRole,
+      activeRole: persisted.activeRole || req.user.activeRole,
+      authorizedRoles: persisted.authorizedRoles,
+      accountStatus: effectiveStatus,
+    };
+
+    next();
+  } catch (err) {
+    console.error('[Auth] failed to verify persisted administrator state:', err);
+    res.status(503).json({ message: 'Administrator authorization service is temporarily unavailable' });
   }
 }
 
@@ -292,11 +416,22 @@ export function requireRole(...allowedRoles: UserRole[]) {
       return;
     }
 
-    // Role Barrier 1: Assuming PLATFORM_ADMIN privileges requires globalRole === 'PLATFORM_SUPERADMIN'
-    if (req.user.activeRole === 'PLATFORM_ADMIN') {
+    if (req.user.accountStatus && req.user.accountStatus !== 'ACTIVE') {
+      res.status(403).json({ message: 'Forbidden: Account is suspended or disabled' });
+      return;
+    }
+
+    // Role Barrier 1: Assuming ADMIN / PLATFORM_ADMIN privileges requires globalRole === 'PLATFORM_SUPERADMIN'
+    if (isAdminRole(req.user.activeRole)) {
       if (req.user.globalRole !== 'PLATFORM_SUPERADMIN') {
         res.status(403).json({
-          message: 'Forbidden: PLATFORM_ADMIN role assertion requires verified PLATFORM_SUPERADMIN global authority.',
+          message: 'Forbidden: ADMIN role assertion requires verified PLATFORM_SUPERADMIN global authority.',
+        });
+        return;
+      }
+      if (!rolesMatchOrEquivalent(allowedRoles, req.user.activeRole)) {
+        res.status(403).json({
+          message: `Forbidden: Active role '${req.user.activeRole}' is not authorized for this resource`,
         });
         return;
       }
@@ -316,7 +451,7 @@ export function requireRole(...allowedRoles: UserRole[]) {
       }
     }
 
-    if (!allowedRoles.includes(req.user.activeRole)) {
+    if (!rolesMatchOrEquivalent(allowedRoles, req.user.activeRole)) {
       res.status(403).json({
         message: `Forbidden: Active role '${req.user.activeRole}' is not authorized for this resource`,
       });

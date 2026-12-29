@@ -38,7 +38,6 @@ const mockState = vi.hoisted(() => ({
   setSelectedLessonId: vi.fn(),
   startExam: vi.fn(),
   openCourse: vi.fn(),
-  openVerification: vi.fn(),
   setCurrentUser: vi.fn(),
 }));
 
@@ -381,14 +380,13 @@ describe('Features 2-8 UI & Integration Tests', () => {
     const titleInput = await screen.findByDisplayValue('Published Distributed Systems');
     fireEvent.change(titleInput, { target: { value: 'Published Distributed Systems v2' } });
     fireEvent.click(screen.getByRole('button', { name: /Review & Publish/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /Save & Publish Updates/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Save Course Updates/i }));
 
     await waitFor(() => {
       expect(mockApi.updateCourse).toHaveBeenCalledWith(
         'course-pub-1',
         expect.objectContaining({
           title: 'Published Distributed Systems v2',
-          isPublished: true,
         })
       );
     });

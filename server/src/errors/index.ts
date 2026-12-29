@@ -25,3 +25,23 @@ export class ForbiddenError extends Error {
   }
 }
 
+export class UnbalancedJournalError extends Error {
+  public statusCode: number = 500;
+  public code: string = 'UNBALANCED_JOURNAL';
+  constructor(message: string = 'Double-entry accounting invariant violated: SUM(DEBITS) !== SUM(CREDITS).') {
+    super(message);
+    this.name = 'UnbalancedJournalError';
+    Object.setPrototypeOf(this, UnbalancedJournalError.prototype);
+  }
+}
+
+export class PaymentRailUnimplementedError extends Error {
+  public statusCode: number = 501;
+  public code: string = 'PAYMENT_RAIL_UNIMPLEMENTED';
+  constructor(message: string = 'Requested automated payment or payout rail is not implemented.') {
+    super(message);
+    this.name = 'PaymentRailUnimplementedError';
+    Object.setPrototypeOf(this, PaymentRailUnimplementedError.prototype);
+  }
+}
+

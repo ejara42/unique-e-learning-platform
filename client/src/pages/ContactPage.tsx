@@ -6,11 +6,9 @@ import {
   Phone,
   Send,
   CheckCircle2,
-  Building2,
   ShieldCheck,
   HelpCircle,
   ArrowRight,
-  Mail,
 } from 'lucide-react';
 import {
   Button,
@@ -21,7 +19,7 @@ import {
 type SupportCategory = 'GENERAL' | 'TECHNICAL' | 'ACADEMIC' | 'BILLING' | 'ACCREDITATION';
 
 export const ContactPage: React.FC = () => {
-  const { setCurrentPage, t, activeTenant } = useApp();
+  const { setCurrentPage } = useApp();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -97,7 +95,7 @@ export const ContactPage: React.FC = () => {
             duration={0.95}
             className="mt-4 text-sm sm:text-lg text-sky-50/90 max-w-2xl leading-relaxed"
           >
-            Reach our regional academic operations team for technical assistance, institutional onboarding questions, course guidance, or assessment support.
+            Reach our marketplace support team for technical assistance, instructor onboarding questions, billing inquiries, or assessment support.
           </TextReveal>
         </div>
       </section>
@@ -110,13 +108,13 @@ export const ContactPage: React.FC = () => {
             <div className="rounded-3xl bg-[#F5F9FF] dark:bg-card border border-[#DCE8F8] dark:border-border p-6 sm:p-7 shadow-xs space-y-5">
               <div>
                 <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#167D9A] dark:text-sky-400">
-                  Official Support Channels
+                  Support Channels
                 </span>
                 <h2 className="text-xl font-extrabold text-[#102B50] dark:text-white mt-1">
-                  Regional Support &amp; Governance
+                  Marketplace Operations &amp; Help Desk
                 </h2>
                 <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-300 mt-1.5 leading-relaxed m-0">
-                  {t.nationalPortal}
+                  Unified Online Learning Marketplace Support
                 </p>
               </div>
 
@@ -127,29 +125,13 @@ export const ContactPage: React.FC = () => {
                   </div>
                   <div>
                     <div className="text-xs font-bold uppercase tracking-wider text-[#475569] dark:text-slate-400">
-                      Support Hotline
+                      Support Response Desk
                     </div>
                     <div className="text-sm font-bold text-[#102B50] dark:text-white mt-0.5">
-                      {t.hotline}
+                      Audited In-Platform Ticketing
                     </div>
                   </div>
                 </div>
-
-                {activeTenant?.contactEmail && (
-                  <div className="rounded-2xl bg-white dark:bg-slate-900/70 border border-[#DCE8F8] dark:border-border p-4 flex items-start gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-[#F0F7FF] dark:bg-blue-500/15 text-[#167D9A] dark:text-sky-400 border border-[#DCE8F8] dark:border-blue-500/30 flex items-center justify-center shrink-0">
-                      <Mail size={18} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold uppercase tracking-wider text-[#475569] dark:text-slate-400">
-                        {activeTenant.name} Contact
-                      </div>
-                      <div className="text-sm font-bold text-[#102B50] dark:text-white mt-0.5 truncate">
-                        {activeTenant.contactEmail}
-                      </div>
-                    </div>
-                  </div>
-                )}
 
                 <div className="rounded-2xl bg-white dark:bg-slate-900/70 border border-[#DCE8F8] dark:border-border p-4 flex items-start gap-3.5">
                   <div className="w-10 h-10 rounded-xl bg-[#F0F7FF] dark:bg-blue-500/15 text-[#167D9A] dark:text-sky-400 border border-[#DCE8F8] dark:border-blue-500/30 flex items-center justify-center shrink-0">
@@ -157,10 +139,10 @@ export const ContactPage: React.FC = () => {
                   </div>
                   <div>
                     <div className="text-xs font-bold uppercase tracking-wider text-[#475569] dark:text-slate-400">
-                      Endorsement
+                      Platform Trust
                     </div>
                     <div className="text-xs sm:text-sm font-semibold text-[#102B50] dark:text-slate-200 mt-0.5 leading-snug">
-                      {t.ministryBadge}
+                      Reviewed Courses &amp; Verified Instructors
                     </div>
                   </div>
                 </div>
@@ -170,10 +152,9 @@ export const ContactPage: React.FC = () => {
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => setCurrentPage('institution-register')}
-                  leftIcon={<Building2 size={14} />}
+                  onClick={() => setCurrentPage('catalog')}
                 >
-                  Institution Onboarding
+                  Browse Courses
                 </Button>
                 <Button
                   variant="ghost"
@@ -244,7 +225,7 @@ export const ContactPage: React.FC = () => {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@institution.edu"
+                      placeholder="you@domain.com"
                       className="w-full h-11 px-3.5 rounded-xl border border-input bg-surface text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-4 focus:ring-blue-500/10 placeholder:text-muted-foreground"
                     />
                   </div>
@@ -264,8 +245,8 @@ export const ContactPage: React.FC = () => {
                       <option value="GENERAL">General Inquiries</option>
                       <option value="TECHNICAL">Technical / Live Classroom</option>
                       <option value="ACADEMIC">Curriculum, Exams &amp; Certificates</option>
-                      <option value="BILLING">Tuition &amp; Payments</option>
-                      <option value="ACCREDITATION">Institution Accreditation</option>
+                      <option value="BILLING">Orders &amp; Payments</option>
+                      <option value="ACCREDITATION">Instructor Onboarding</option>
                     </select>
                   </div>
                   <div>
@@ -294,7 +275,7 @@ export const ContactPage: React.FC = () => {
                     rows={5}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Describe your question, institutional onboarding request, or technical issue..."
+                    placeholder="Describe your question, instructor application inquiry, or technical issue..."
                     className="w-full px-3.5 py-2.5 rounded-xl border border-input bg-surface text-sm text-foreground outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-4 focus:ring-blue-500/10 resize-y placeholder:text-muted-foreground"
                   />
                 </div>

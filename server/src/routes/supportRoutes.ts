@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { SupportTicketModel } from '../models';
-import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { requireAuth, requireRole, requireAdmin, AuthRequest } from '../middleware/auth';
 import { repo } from '../data/dbRepository';
 import { validateBody } from '../middleware/validate';
 import { supportTicketSchema } from '../validation/schemas';
@@ -68,7 +68,7 @@ router.post('/ticket', validateBody(supportTicketSchema), async (req: Request, r
 });
 
 // GET /api/support/tickets - View support tickets (Platform Administrators)
-router.get('/tickets', requireAuth, requireRole('PLATFORM_ADMIN'), async (_req: AuthRequest, res: Response) => {
+router.get('/tickets', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
   try {
     const tickets = await SupportTicketModel.find()
       .sort({ createdAt: -1 })

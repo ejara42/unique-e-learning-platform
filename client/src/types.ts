@@ -1,9 +1,43 @@
-export type UserRole = 
+export type UserRole =
+  | 'ADMIN'
+  | 'INSTRUCTOR'
+  | 'LEARNER'
   | 'PLATFORM_ADMIN'
   | 'INSTITUTION_ADMIN'
-  | 'INSTRUCTOR'
   | 'STUDENT'
   | 'INDEPENDENT_LEARNER';
+
+export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
+
+export type InstructorApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface IInstructorProfile {
+  headline?: string;
+  bio?: string;
+  expertiseCategories?: string[];
+  portfolioUrl?: string;
+  kycVerified?: boolean;
+  approvedAt?: string;
+}
+
+export interface IInstructorApplication {
+  id: string;
+  userId: string;
+  applicantEmail: string;
+  applicantName: string;
+  headline: string;
+  bio: string;
+  expertiseCategories: string[];
+  portfolioUrl?: string;
+  motivation?: string;
+  verificationAssetIds?: string[];
+  status: InstructorApplicationStatus;
+  reviewedBy?: string;
+  reviewedByName?: string;
+  remarks?: string;
+  createdAt: string;
+  reviewedAt?: string;
+}
 
 export interface IUser {
   id: string;
@@ -13,9 +47,39 @@ export interface IUser {
   bio?: string;
   activeRole: UserRole;
   authorizedRoles?: UserRole[];
+  accountStatus?: AccountStatus;
+  migratedFromRole?: string;
+  instructorProfile?: IInstructorProfile;
+  createdAt?: string;
   institutionId?: string | null;
   institutionalRole?: 'PRINCIPAL' | 'DEAN' | 'DEPARTMENT_HEAD' | 'REGISTRAR' | 'EXAMINER';
   institutionalTitle?: string;
+}
+
+export interface ISupportTicket {
+  id: string;
+  fullName: string;
+  email: string;
+  category: 'GENERAL' | 'TECHNICAL' | 'ACADEMIC' | 'BILLING' | 'ACCREDITATION';
+  subject: string;
+  message: string;
+  status: 'OPEN' | 'IN_REVIEW' | 'RESOLVED';
+  createdAt: string;
+}
+
+export interface IAdminMarketplaceMetrics {
+  totalUsers: number;
+  totalLearners: number;
+  totalInstructors: number;
+  totalCourses: number;
+  publishedCourses: number;
+  pendingCourseReviews: number;
+  pendingInstructorApps: number;
+  openSupportTickets: number;
+  openRefunds: number;
+  pendingPayouts: number;
+  totalEnrollments: number;
+  activeLearners: number;
 }
 
 export interface ITenant {
@@ -82,6 +146,32 @@ export interface IModule {
   lessons: ILesson[];
 }
 
+export type MarketplaceCourseVisibility = 'PUBLIC' | 'UNLISTED';
+export type CourseVisibility = MarketplaceCourseVisibility | 'INSTITUTION_RESTRICTED';
+
+export type MarketplaceCourseApprovalStatus =
+  | 'DRAFT'
+  | 'PENDING_REVIEW'
+  | 'PUBLISHED'
+  | 'REJECTED'
+  | 'SUSPENDED';
+export type CourseApprovalStatus =
+  | MarketplaceCourseApprovalStatus
+  | 'UNDER_PRINCIPAL_REVIEW'
+  | 'APPROVED';
+
+export interface ICategory {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  icon?: string;
+  displayOrder: number;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface ICourse {
   id: string;
   tenantId?: string | null;
@@ -89,20 +179,31 @@ export interface ICourse {
   title: string;
   slug: string;
   tagline: string;
+  subtitle?: string;
   description: string;
   category: string;
+  categorySlug?: string;
   level: string;
+  language?: string;
   durationHours: number;
   instructorId: string;
   instructorName: string;
   thumbnailUrl: string;
-  visibility: 'PUBLIC' | 'INSTITUTION_RESTRICTED';
+  visibility: CourseVisibility;
   price: number;
+  priceMinor?: number;
+  currency?: string;
+  currencyMinorUnit?: number;
+  requirements?: string[];
+  targetAudience?: string[];
+  legacySlugs?: string[];
+  quarantined?: boolean;
+  quarantineReason?: string | null;
   rating: number;
   ratingCount: number;
   enrolledCount: number;
   isPublished: boolean;
-  approvalStatus?: 'DRAFT' | 'UNDER_PRINCIPAL_REVIEW' | 'APPROVED' | 'REJECTED';
+  approvalStatus?: CourseApprovalStatus;
   approvedBy?: string;
   approvalRemarks?: string;
   reviewedAt?: string;
@@ -115,12 +216,27 @@ export interface ICourse {
   createdAt: string;
 }
 
+export type CatalogSortOption = 'popular' | 'rating' | 'price_asc' | 'price_desc' | 'newest';
+
+export interface ICatalogFacets {
+  categories: Record<string, number>;
+  levels: Record<string, number>;
+  priceRanges: Record<string, number>;
+}
+
+export interface ICatalogPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface IEnrollment {
   id: string;
   courseId: string;
   learnerId: string;
   tenantId?: string | null;
-  status: 'PENDING_APPROVAL' | 'ENROLLED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED' | 'REJECTED';
+  status: 'PENDING_APPROVAL' | 'ENROLLED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED' | 'REJECTED' | 'REFUNDED';
   enrolledAt: string;
   completedAt?: string;
   progressPercentage: number;
@@ -328,4 +444,214 @@ export interface INotification {
   read: boolean;
   readAt?: string;
   createdAt: string;
+}
+
+export interface IInstructorCourseStat {
+  courseId: string;
+  title: string;
+  slug: string;
+  approvalStatus: CourseApprovalStatus | string;
+  isPublished: boolean;
+  enrollmentCount: number;
+  completedCount: number;
+  averageProgressPct: number;
+  completionRatePct: number;
+  rating: number;
+  ratingCount: number;
+  price: number;
+  priceMinor: number;
+  currency: string;
+}
+
+export interface IInstructorRosterEntry {
+  enrollmentId: string;
+  courseId: string;
+  courseTitle: string;
+  learnerId: string;
+  learnerName: string;
+  status: IEnrollment['status'];
+  progressPercentage: number;
+  enrolledAt: string;
+  completedAt: string | null;
+  certificateId: string | null;
+}
+
+export interface IInstructorAnalyticsResponse {
+  summary: {
+    totalCourses: number;
+    publishedCourses: number;
+    pendingReviewCourses: number;
+    draftCourses: number;
+    rejectedCourses: number;
+    totalEnrollments: number;
+    activeEnrollments: number;
+    completedEnrollments: number;
+    averageCompletionRatePct: number;
+    averageRating: number;
+    totalReviews: number;
+  };
+  courseStats: IInstructorCourseStat[];
+  roster: IInstructorRosterEntry[];
+}
+
+export interface IPaymentRailCapabilities {
+  buyerCheckout: {
+    stripe: { implemented: boolean; configured: boolean; note: string };
+    ethiopianLocalPsps: {
+      implemented: boolean;
+      providers: string[];
+      status: string;
+      note: string;
+    };
+  };
+  instructorPayouts: {
+    stripeConnect: { implemented: boolean; status: string; note: string };
+    bankTransferManual: { implemented: boolean; type: string; note: string };
+  };
+}
+
+export interface IOrderItem {
+  id: string;
+  orderId: string;
+  courseId: string;
+  instructorId: string;
+  courseTitleSnapshot: string;
+  currency: string;
+  unitAmountMinor: number;
+  platformFeePctBps: number;
+  platformFeeMinor: number;
+  instructorNetMinor: number;
+  clearanceReleaseAt?: string;
+  clearedAt?: string;
+  status: 'ACTIVE' | 'REFUNDED' | 'DISPUTED';
+}
+
+export interface IRefund {
+  id: string;
+  orderId: string;
+  orderItemId: string;
+  learnerId: string;
+  courseId: string;
+  instructorId: string;
+  currency: string;
+  amountMinor: number;
+  platformFeeReversedMinor: number;
+  instructorNetReversedMinor: number;
+  reason: string;
+  status: 'REQUESTED' | 'APPROVED' | 'PROCESSING' | 'SUCCEEDED' | 'REJECTED' | 'FAILED';
+  providerRefundId?: string;
+  requestedBy: string;
+  reviewedBy?: string;
+  remarks?: string;
+  requestedAt: string;
+  processedAt?: string;
+}
+
+export interface IOrder {
+  id: string;
+  orderNumber: string;
+  learnerId: string;
+  currency: string;
+  currencyMinorUnit: number;
+  subtotalMinor: number;
+  discountMinor: number;
+  taxMinor: number;
+  totalAmountMinor: number;
+  status: 'PENDING' | 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED' | 'DISPUTED' | 'EXPIRED' | 'FAILED';
+  paymentProvider: 'STRIPE' | 'LOCAL_PSP_UNIMPLEMENTED';
+  checkoutSessionId?: string;
+  paymentIntentId?: string;
+  paidAt?: string;
+  createdAt: string;
+  items?: IOrderItem[];
+  refunds?: IRefund[];
+}
+
+export interface IInstructorBalance {
+  id: string;
+  instructorId: string;
+  currency: string;
+  currencyMinorUnit: number;
+  pendingClearanceMinor: number;
+  availableMinor: number;
+  reservedDisputeMinor: number;
+  payoutInFlightMinor: number;
+  deficitMinor: number;
+  lifetimeGrossMinor: number;
+  lifetimeFeesMinor: number;
+  lifetimeNetMinor: number;
+  lifetimePaidOutMinor: number;
+  lastJournalTransactionId?: string;
+}
+
+export interface ILedgerEntry {
+  id: string;
+  journalTransactionId: string;
+  accountCode: string;
+  instructorId?: string | null;
+  direction: 'DEBIT' | 'CREDIT';
+  amountMinor: number;
+  currency: string;
+  createdAt: string;
+}
+
+export interface IPayout {
+  id: string;
+  instructorId: string;
+  currency: string;
+  amountMinor: number;
+  method: 'BANK_TRANSFER_MANUAL' | 'STRIPE_CONNECT';
+  status: 'REQUESTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'PROCESSING' | 'PAID' | 'FAILED' | 'CANCELLED';
+  destinationMasked: string;
+  countryCode?: string;
+  requestedBy: string;
+  approvedBy?: string;
+  rejectedBy?: string;
+  settledBy?: string;
+  providerTransferId?: string;
+  settlementReference?: string;
+  remarks?: string;
+  requestedAt: string;
+  approvedAt?: string;
+  settledAt?: string;
+}
+
+export interface IInstructorPayoutProfile {
+  id: string;
+  instructorId: string;
+  countryCode: string;
+  payoutMethod: 'BANK_TRANSFER_MANUAL' | 'STRIPE_CONNECT';
+  kycStatus: 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+  kycDocumentAssetIds: string[];
+  destinationMasked: string;
+  encKeyVersion: number;
+  updatedAt: string;
+}
+
+export interface IInstructorEarningsResponse {
+  releasedCount: number;
+  balances: IInstructorBalance[];
+  recentLedger: ILedgerEntry[];
+  heldItems: IOrderItem[];
+  recentPayouts: IPayout[];
+  payoutProfile: IInstructorPayoutProfile | null;
+  policy: {
+    platformFeePctBps: number;
+    clearanceHoldDays: number;
+    minPayoutThresholdMinor: number;
+  };
+  capabilities: IPaymentRailCapabilities;
+}
+
+export interface IReconciliationReport {
+  checkedCount: number;
+  mismatchCount: number;
+  mismatches: Array<{
+    instructorId: string;
+    currency: string;
+    field: string;
+    expectedMinor: number;
+    actualMinor: number;
+  }>;
+  checkedAt: string;
 }

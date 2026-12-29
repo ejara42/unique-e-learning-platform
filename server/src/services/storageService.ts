@@ -2,10 +2,25 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
-import { FileAssetModel, IFileAssetDocument } from '../models';
+import {
+  FileAssetModel,
+  IFileAssetDocument,
+  EnrollmentModel,
+  CertificateModel,
+  InstructorApplicationModel,
+} from '../models';
 import { connectionState } from '../data/mongoConnection';
 
-export type FileCategory = 'COURSE_MATERIAL' | 'IMAGE' | 'VIDEO_SOURCE' | 'TRANSCODED_HLS' | 'VERIFICATION_DOC';
+export type FileCategory =
+  | 'COURSE_THUMBNAIL'
+  | 'IMAGE'
+  | 'VIDEO_SOURCE'
+  | 'TRANSCODED_HLS'
+  | 'COURSE_MATERIAL'
+  | 'INSTRUCTOR_VERIFICATION_DOC'
+  | 'VERIFICATION_DOC'
+  | 'BANK_VERIFICATION_DOC'
+  | 'LEGACY_CERTIFICATE_ASSET';
 
 export interface StorageConfig {
   endpoint: string;
@@ -22,6 +37,7 @@ export interface PresignedUploadOptions {
   fileSize: number;
   category: FileCategory;
   tenantId?: string | null;
+  courseId?: string | null;
   ownerId: string;
   isPublic?: boolean;
 }
@@ -41,9 +57,31 @@ export interface PresignedDownloadOptions {
   requestingTenantId?: string | null;
   requestingUserId: string;
   requestingUserRole: string;
+  requestingUserGlobalRole?: string;
+  allowCertificateBrandingAsset?: boolean;
 }
 
+const IMAGE_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+];
+
+const VERIFICATION_DOC_MIME_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+];
+
 const ALLOWED_MIME_TYPES: Record<FileCategory, string[]> = {
+  COURSE_THUMBNAIL: IMAGE_MIME_TYPES,
+  IMAGE: IMAGE_MIME_TYPES,
+  LEGACY_CERTIFICATE_ASSET: ['image/jpeg', 'image/png', 'image/webp'],
   COURSE_MATERIAL: [
     'application/pdf',
     'application/msword',
@@ -57,18 +95,7 @@ const ALLOWED_MIME_TYPES: Record<FileCategory, string[]> = {
     'text/csv',
     'application/csv',
     'text/markdown',
-    'image/jpeg',
-    'image/png',
-    'image/webp',
-    'image/gif',
-    'image/avif',
-  ],
-  IMAGE: [
-    'image/jpeg',
-    'image/png',
-    'image/webp',
-    'image/gif',
-    'image/avif',
+    ...IMAGE_MIME_TYPES,
   ],
   VIDEO_SOURCE: [
     'video/mp4',
@@ -81,14 +108,9 @@ const ALLOWED_MIME_TYPES: Record<FileCategory, string[]> = {
     'application/x-mpegurl',
     'video/mp2t',
   ],
-  VERIFICATION_DOC: [
-    'application/pdf',
-    'image/jpeg',
-    'image/png',
-    'image/webp',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  ],
+  INSTRUCTOR_VERIFICATION_DOC: VERIFICATION_DOC_MIME_TYPES,
+  VERIFICATION_DOC: VERIFICATION_DOC_MIME_TYPES,
+  BANK_VERIFICATION_DOC: VERIFICATION_DOC_MIME_TYPES,
 };
 
 const EXTENSION_MIME_MAP: Record<string, string> = {
@@ -133,12 +155,23 @@ const MAX_INLINE_MONGO_BYTES = 12 * 1024 * 1024;
 const LOCAL_UPLOADS_DIR = path.resolve(__dirname, '../../uploads');
 
 const MAX_FILE_SIZE_BYTES: Record<FileCategory, number> = {
+  COURSE_THUMBNAIL: 10 * 1024 * 1024, // 10 MB
   IMAGE: 10 * 1024 * 1024, // 10 MB
+  LEGACY_CERTIFICATE_ASSET: 10 * 1024 * 1024, // 10 MB
+  INSTRUCTOR_VERIFICATION_DOC: 25 * 1024 * 1024, // 25 MB
   VERIFICATION_DOC: 25 * 1024 * 1024, // 25 MB
+  BANK_VERIFICATION_DOC: 25 * 1024 * 1024, // 25 MB
   COURSE_MATERIAL: 50 * 1024 * 1024, // 50 MB
   TRANSCODED_HLS: 100 * 1024 * 1024, // 100 MB per segment
   VIDEO_SOURCE: 1024 * 1024 * 1024, // 1 GB
 };
+
+export function resolveAssetPublicFlag(category: FileCategory, requestedPublic?: boolean): boolean {
+  if (category === 'COURSE_THUMBNAIL' || category === 'IMAGE') {
+    return requestedPublic !== false;
+  }
+  return false;
+}
 
 export class StorageService {
   private config: StorageConfig;
@@ -225,7 +258,8 @@ export class StorageService {
    * Generates AWS SigV4 Presigned URL for Upload (PUT)
    */
   async getPresignedUploadUrl(options: PresignedUploadOptions): Promise<PresignedUploadResult> {
-    const { fileName, fileSize, category, tenantId, ownerId, isPublic = false } = options;
+    const { fileName, fileSize, category, tenantId, courseId, ownerId } = options;
+    const isPublic = resolveAssetPublicFlag(category, options.isPublic);
     const resolvedFileType = this.validateUploadRequest({
       fileName,
       fileType: options.fileType,
@@ -240,10 +274,10 @@ export class StorageService {
       throw new Error('MongoDB is required to persist uploaded file metadata.');
     }
 
-    // 4. Construct Tenant-Scoped S3/R2 Object Key
+    // 4. Construct S3/R2 Object Key (preserve legacy tenant prefix when provided, marketplace otherwise)
     const assetId = `asset-${uuidv4().slice(0, 12)}`;
     const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const tenantPrefix = tenantId ? `tenants/${tenantId}` : 'global';
+    const tenantPrefix = tenantId ? `tenants/${tenantId}` : 'marketplace';
     const key = `${tenantPrefix}/${category.toLowerCase()}/${ownerId}/${assetId}-${sanitizedFileName}`;
 
     // 5. Generate SigV4 Presigned Upload URL (15 minutes expiry)
@@ -261,6 +295,7 @@ export class StorageService {
       fileType: resolvedFileType,
       fileSize,
       tenantId: tenantId || null,
+      courseId: courseId || null,
       ownerId,
       category,
       isPublic,
@@ -298,10 +333,12 @@ export class StorageService {
     buffer: Buffer;
     category: FileCategory;
     tenantId?: string | null;
+    courseId?: string | null;
     ownerId: string;
     isPublic?: boolean;
   }): Promise<{ assetId: string; fileUrl: string; asset: any }> {
-    const { fileName, buffer, category, tenantId, ownerId, isPublic = false } = options;
+    const { fileName, buffer, category, tenantId, courseId, ownerId } = options;
+    const isPublic = resolveAssetPublicFlag(category, options.isPublic);
     const fileSize = buffer.length;
     const resolvedFileType = this.validateUploadRequest({
       fileName,
@@ -312,7 +349,7 @@ export class StorageService {
 
     const assetId = `asset-${uuidv4().slice(0, 12)}`;
     const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const tenantPrefix = tenantId ? `tenants/${tenantId}` : 'global';
+    const tenantPrefix = tenantId ? `tenants/${tenantId}` : 'marketplace';
     const key = `${tenantPrefix}/${category.toLowerCase()}/${ownerId}/${assetId}-${sanitizedFileName}`;
 
     let storageProvider: 'R2' | 'MANAGED_DB' | 'LOCAL_DISK' = 'MANAGED_DB';
@@ -354,6 +391,7 @@ export class StorageService {
       fileType: resolvedFileType,
       fileSize,
       tenantId: tenantId || null,
+      courseId: courseId || null,
       ownerId,
       category,
       isPublic,
@@ -386,14 +424,134 @@ export class StorageService {
     };
   }
 
+  private isPlatformAdminCaller(role?: string, globalRole?: string): boolean {
+    const isAdminRoleName = role === 'ADMIN' || role === 'PLATFORM_ADMIN' || role === 'PLATFORM_SUPERADMIN';
+    if (!isAdminRoleName) return false;
+    if (globalRole !== undefined) {
+      return globalRole === 'PLATFORM_SUPERADMIN';
+    }
+    return true;
+  }
+
+  private async hasActiveCourseEnrollment(courseId: string, learnerId: string): Promise<boolean> {
+    if (!courseId || !learnerId) return false;
+    try {
+      const { repo } = await import('../data/dbRepository');
+      if (repo.isMongoActive() && typeof repo.getEnrollment === 'function') {
+        const direct = await repo.getEnrollment(courseId, learnerId).catch(() => null);
+        if (direct && ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(direct.status)) {
+          return true;
+        }
+      }
+      if (typeof EnrollmentModel.findOne === 'function') {
+        const found = await EnrollmentModel.findOne({
+          courseId,
+          learnerId,
+          status: { $in: ['ENROLLED', 'ACTIVE', 'COMPLETED'] },
+        }).lean();
+        if (found) return true;
+      }
+    } catch {
+      // ignore offline stub fallback failure
+    }
+    return false;
+  }
+
+  private async isAssetInCertificateSnapshot(assetId: string): Promise<boolean> {
+    try {
+      const targetSuffix = `/api/storage/files/${assetId}`;
+      const escapedSuffix = targetSuffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`${escapedSuffix}$`);
+      const match = await CertificateModel.findOne({
+        $or: [
+          { 'brandingSnapshot.logoUrl': regex },
+          { 'brandingSnapshot.sealImageUrl': regex },
+        ],
+      }).lean();
+      return Boolean(match);
+    } catch {
+      return false;
+    }
+  }
+
+  private async authorizeAssetRead(
+    asset: any,
+    options: {
+      requestingTenantId?: string | null;
+      requestingUserId?: string;
+      requestingUserRole?: string;
+      requestingUserGlobalRole?: string;
+      allowCertificateBrandingAsset?: boolean;
+    }
+  ): Promise<void> {
+    const isAdmin = this.isPlatformAdminCaller(options.requestingUserRole, options.requestingUserGlobalRole);
+    const isOwner = Boolean(options.requestingUserId && asset.ownerId === options.requestingUserId);
+    const category = String(asset.category || 'COURSE_MATERIAL') as FileCategory;
+
+    if (category === 'COURSE_THUMBNAIL' || category === 'IMAGE') {
+      if (asset.isPublic || isOwner || isAdmin) return;
+      throw new Error('Forbidden: Thumbnail access requires ownership or platform administration.');
+    }
+
+    if (category === 'VIDEO_SOURCE' || category === 'TRANSCODED_HLS') {
+      if (isOwner || isAdmin) return;
+      throw new Error('Forbidden: Raw video assets and HLS objects are restricted to the course author or signed DRM playback.');
+    }
+
+    if (category === 'INSTRUCTOR_VERIFICATION_DOC' || category === 'VERIFICATION_DOC') {
+      if (isOwner || isAdmin) return;
+      throw new Error('Forbidden: Verification documents are strictly private to the uploading applicant and platform administrators.');
+    }
+
+    if (category === 'BANK_VERIFICATION_DOC') {
+      if (!isOwner && !isAdmin) {
+        throw new Error('Forbidden: Financial KYC documents are restricted to the owner and platform administrators.');
+      }
+      const { repo } = await import('../data/dbRepository');
+      if (repo.isMongoActive() || Object.prototype.hasOwnProperty.call(repo, 'createAuditLog')) {
+        await repo.createAuditLog({
+          id: `log-${uuidv4().slice(0, 8)}`,
+          tenantId: null,
+          actorId: options.requestingUserId || 'admin',
+          actorName: isAdmin ? 'Platform Administrator' : 'Asset Owner',
+          actorRole: options.requestingUserRole || 'ADMIN',
+          action: 'BANK_KYC_DOC_VIEWED',
+          resourceType: 'FILE_ASSET',
+          resourceId: asset.id,
+          details: `Accessed private bank verification document ${asset.fileName}.`,
+          ipAddress: '127.0.0.1',
+          timestamp: new Date().toISOString(),
+        }).catch(() => undefined);
+      }
+      return;
+    }
+
+    if (category === 'LEGACY_CERTIFICATE_ASSET') {
+      if (isAdmin || options.allowCertificateBrandingAsset || (await this.isAssetInCertificateSnapshot(asset.id))) {
+        return;
+      }
+      throw new Error('Forbidden: Historical certificate branding asset is only accessible for verified credential snapshots or administrators.');
+    }
+
+    // COURSE_MATERIAL (Class 3): strictly ownerId, ADMIN, or active non-refunded enrolled learner in asset.courseId (never isSameTenant)
+    if (isOwner || isAdmin) return;
+    if (asset.courseId && options.requestingUserId) {
+      const enrolled = await this.hasActiveCourseEnrollment(asset.courseId, options.requestingUserId);
+      if (enrolled) return;
+    }
+    throw new Error('Forbidden: Active course enrollment or ownership is required to access course material.');
+  }
+
   /**
-   * Streams or resolves managed asset bytes with strict public/tenant/owner authorization.
+   * Streams or resolves managed asset bytes with strict 6-class asset authorization.
    */
   async getManagedAssetContent(options: {
     assetId: string;
     requestingTenantId?: string | null;
     requestingUserId?: string;
     requestingUserRole?: string;
+    requestingUserGlobalRole?: string;
+    allowCertificateBrandingAsset?: boolean;
   }): Promise<{
     fileName: string;
     fileType: string;
@@ -401,7 +559,7 @@ export class StorageService {
     buffer?: Buffer;
     redirectUrl?: string;
   }> {
-    const { assetId, requestingTenantId, requestingUserId, requestingUserRole } = options;
+    const { assetId } = options;
 
     let asset: any = null;
     if (connectionState.isConnected) {
@@ -417,17 +575,7 @@ export class StorageService {
       throw new Error('Requested file asset has been deleted');
     }
 
-    const isOwner = Boolean(requestingUserId && asset.ownerId === requestingUserId);
-    const isPlatformAdmin = requestingUserRole === 'PLATFORM_ADMIN' || requestingUserRole === 'PLATFORM_SUPERADMIN';
-    const isSameTenant = Boolean(
-      asset.tenantId &&
-      requestingTenantId &&
-      asset.tenantId === requestingTenantId
-    );
-
-    if (!asset.isPublic && !isPlatformAdmin && !isOwner && !isSameTenant) {
-      throw new Error(`Forbidden: Cross-tenant file access blocked. Asset belongs to tenant '${asset.tenantId || 'global'}'`);
-    }
+    await this.authorizeAssetRead(asset, options);
 
     if (asset.storageProvider === 'R2') {
       const downloadUrl = this.generateSigV4Url('GET', asset.key, 3600);
@@ -499,10 +647,10 @@ export class StorageService {
   }
 
   /**
-   * Generates secure Presigned Download URL with Tenant Isolation Barrier
+   * Generates secure Presigned Download URL with 6-Class Asset Access Control
    */
   async getPresignedDownloadUrl(options: PresignedDownloadOptions): Promise<{ downloadUrl: string; expiresInSeconds: number; fileName: string }> {
-    const { assetId, requestingTenantId, requestingUserId, requestingUserRole } = options;
+    const { assetId } = options;
 
     if (!connectionState.isConnected) {
       throw new Error('MongoDB is required to authorize file downloads.');
@@ -515,22 +663,7 @@ export class StorageService {
       throw new Error('Requested file asset has been deleted');
     }
 
-    // Access Control Barrier:
-    // 1. Public files are accessible to all
-    // 2. Platform Admins have global audit access
-    // 3. Owner has access
-    // 4. Same tenant users have access; different tenant users are BLOCKED
-    const isOwner = asset.ownerId === requestingUserId;
-    const isPlatformAdmin = requestingUserRole === 'PLATFORM_ADMIN' || requestingUserRole === 'PLATFORM_SUPERADMIN';
-    const isSameTenant = Boolean(
-      asset.tenantId &&
-      requestingTenantId &&
-      asset.tenantId === requestingTenantId
-    );
-
-    if (!asset.isPublic && !isPlatformAdmin && !isOwner && !isSameTenant) {
-      throw new Error(`Forbidden: Cross-tenant file access blocked. Asset belongs to tenant '${asset.tenantId || 'global'}'`);
-    }
+    await this.authorizeAssetRead(asset, options);
 
     if (asset.storageProvider === 'MANAGED_DB' || asset.storageProvider === 'LOCAL_DISK') {
       return {
@@ -551,25 +684,74 @@ export class StorageService {
   }
 
   /**
-   * Deletes object from R2 and marks asset as DELETED
+   * Deletes object from R2 and marks asset as DELETED with strict per-class retention rules
    */
-  async deleteAsset(assetId: string, requestingTenantId?: string | null, requestingUserId?: string, requestingUserRole?: string): Promise<boolean> {
+  async deleteAsset(
+    assetId: string,
+    _requestingTenantId?: string | null,
+    requestingUserId?: string,
+    requestingUserRole?: string,
+    requestingUserGlobalRole?: string
+  ): Promise<boolean> {
     if (!connectionState.isConnected) {
       throw new Error('MongoDB is required to authorize file deletion.');
     }
     const asset: any = await FileAssetModel.findOne({ id: assetId });
     if (!asset) return false;
 
-    const isOwner = asset.ownerId === requestingUserId;
-    const isPlatformAdmin = requestingUserRole === 'PLATFORM_ADMIN' || requestingUserRole === 'PLATFORM_SUPERADMIN';
-    const isInstitutionAdmin = requestingUserRole === 'INSTITUTION_ADMIN' && asset.tenantId === requestingTenantId;
+    const isOwner = Boolean(requestingUserId && asset.ownerId === requestingUserId);
+    const isAdmin = this.isPlatformAdminCaller(requestingUserRole, requestingUserGlobalRole);
+    const category = String(asset.category || 'COURSE_MATERIAL') as FileCategory;
 
-    if (!isOwner && !isPlatformAdmin && !isInstitutionAdmin) {
+    if (category === 'LEGACY_CERTIFICATE_ASSET') {
+      if (!isAdmin) {
+        throw new Error('Forbidden: Historical certificate branding assets may only be deleted by platform administrators.');
+      }
+    } else if (category === 'BANK_VERIFICATION_DOC') {
+      if (!isAdmin) {
+        throw new Error('Forbidden: Financial KYC documents are subject to administrator retention policy.');
+      }
+    } else if (category === 'INSTRUCTOR_VERIFICATION_DOC' || category === 'VERIFICATION_DOC') {
+      if (!isAdmin) {
+        if (!isOwner) {
+          throw new Error('Forbidden: Insufficient privileges to delete this verification document.');
+        }
+        try {
+          const lockedApp = await InstructorApplicationModel.findOne({
+            userId: asset.ownerId,
+            verificationAssetIds: asset.id,
+            status: 'APPROVED',
+          }).lean();
+          if (lockedApp) {
+            throw new Error('Forbidden: Verification documents linked to an approved instructor application cannot be deleted.');
+          }
+        } catch (err: any) {
+          if (String(err?.message || '').includes('Forbidden')) throw err;
+        }
+      }
+    } else if (!isOwner && !isAdmin) {
       throw new Error('Forbidden: Insufficient privileges to delete this file asset');
     }
 
     asset.status = 'DELETED';
     await asset.save();
+
+    const { repo } = await import('../data/dbRepository');
+    if (category === 'LEGACY_CERTIFICATE_ASSET' && (repo.isMongoActive() || Object.prototype.hasOwnProperty.call(repo, 'createAuditLog'))) {
+      await repo.createAuditLog({
+        id: `log-${uuidv4().slice(0, 8)}`,
+        tenantId: null,
+        actorId: requestingUserId || 'admin',
+        actorName: 'Platform Administrator',
+        actorRole: requestingUserRole || 'ADMIN',
+        action: 'LEGACY_CERTIFICATE_ASSET_DELETED',
+        resourceType: 'FILE_ASSET',
+        resourceId: asset.id,
+        details: `Deleted legacy certificate branding asset ${asset.fileName}.`,
+        ipAddress: '127.0.0.1',
+        timestamp: new Date().toISOString(),
+      }).catch(() => undefined);
+    }
 
     // If R2 credentials are fully configured for an R2-backed asset, dispatch remote S3 DELETE request
     if (asset.storageProvider !== 'MANAGED_DB' && asset.storageProvider !== 'LOCAL_DISK' && this.isConfigured()) {

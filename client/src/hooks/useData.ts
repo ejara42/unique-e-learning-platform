@@ -28,10 +28,8 @@ export function useAuth() {
     },
     onSuccess: (data) => {
       setCurrentUser(data.user);
-      if (data.user.activeRole === 'PLATFORM_ADMIN') {
+      if (data.user.activeRole === 'ADMIN' || data.user.activeRole === 'PLATFORM_ADMIN') {
         setCurrentPage('admin-dashboard');
-      } else if (data.user.activeRole === 'INSTITUTION_ADMIN') {
-        setCurrentPage(data.user.institutionalRole === 'PRINCIPAL' ? 'principal-console' : 'institution-admin');
       } else if (data.user.activeRole === 'INSTRUCTOR') {
         setCurrentPage('teacher-studio');
       } else {
@@ -42,16 +40,12 @@ export function useAuth() {
   });
 
   const registerMutation = useMutation({
-    mutationFn: async ({ fullName, email, password, role }: { fullName: string; email: string; password: string; role?: string }) => {
-      return api.register(fullName, email, password, role);
+    mutationFn: async ({ fullName, email, password }: { fullName: string; email: string; password: string }) => {
+      return api.register(fullName, email, password);
     },
     onSuccess: (data) => {
       setCurrentUser(data.user);
-      if (data.user.activeRole === 'INSTRUCTOR') {
-        setCurrentPage('teacher-studio');
-      } else {
-        setCurrentPage('learner-dashboard');
-      }
+      setCurrentPage('learner-dashboard');
       queryClient.setQueryData(queryKeys.auth, data.user);
     },
   });
@@ -72,10 +66,8 @@ export function useAuth() {
     mutationFn: async (role: string) => api.switchRole(role as any),
     onSuccess: (data) => {
       setCurrentUser(data.user);
-      if (data.user.activeRole === 'PLATFORM_ADMIN') {
+      if (data.user.activeRole === 'ADMIN' || data.user.activeRole === 'PLATFORM_ADMIN') {
         setCurrentPage('admin-dashboard');
-      } else if (data.user.activeRole === 'INSTITUTION_ADMIN') {
-        setCurrentPage(data.user.institutionalRole === 'PRINCIPAL' ? 'principal-console' : 'institution-admin');
       } else if (data.user.activeRole === 'INSTRUCTOR') {
         setCurrentPage('teacher-studio');
       } else {

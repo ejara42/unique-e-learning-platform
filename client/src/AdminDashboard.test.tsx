@@ -2,159 +2,248 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { AdminDashboard } from './pages/AdminDashboard';
 import { AppProvider } from './context/AppContext';
+import { AdminDashboard } from './pages/AdminDashboard';
 import { api } from './api';
 
 vi.mock('./api', () => ({
+  getSocketBaseUrl: () => 'http://localhost:5000',
+  getApiBaseUrl: () => '/api',
   api: {
-    getAdminMetrics: vi.fn(),
-    getTenants: vi.fn(),
-    getAdmissions: vi.fn(),
-    updateAdmissionStatus: vi.fn(),
-    updateTenantStatus: vi.fn(),
     getMe: vi.fn(),
+    getAdminMetrics: vi.fn(),
+    getAdminCourses: vi.fn(),
+    moderateAdminCourse: vi.fn(),
+    getAdminInstructorApplications: vi.fn(),
+    reviewInstructorApplication: vi.fn(),
+    getAdminUsers: vi.fn(),
+    createAdminUser: vi.fn(),
+    updateAdminUserStatus: vi.fn(),
+    getAdminEnrollments: vi.fn(),
+    getAdminSupportTickets: vi.fn(),
+    updateAdminSupportTicket: vi.fn(),
+    getAdminAuditLogs: vi.fn(),
+    getAdminOrders: vi.fn(),
+    getAdminRefunds: vi.fn(),
+    getAdminPayouts: vi.fn(),
+    getAdminReconciliation: vi.fn(),
+    getNotifications: vi.fn().mockResolvedValue({ unreadCount: 0, notifications: [] }),
   },
 }));
 
-describe('AdminDashboard Page', () => {
-  const mockMetrics = {
-    totalInstitutions: 5,
-    pendingInstitutions: 1,
-    verifiedInstitutions: 4,
-    totalUsers: 120,
-    totalCourses: 15,
-    activeLearners: 98,
+describe('AdminDashboard Page (Phase 9 Marketplace Admin Console)', () => {
+  const adminUser = {
+    id: 'adm-1',
+    fullName: 'Marketplace Admin',
+    email: 'admin@edusphere.io',
+    globalRole: 'PLATFORM_ADMIN',
+    activeRole: 'ADMIN',
+    authorizedRoles: ['ADMIN'],
+    institutionId: null,
   };
-
-  const mockTenants = [
-    {
-      id: 't-101',
-      name: 'Global Institute of Artificial Intelligence',
-      slug: 'giai',
-      type: 'UNIVERSITY',
-      status: 'PENDING_VERIFICATION',
-      contactEmail: 'contact@giai.edu',
-      domains: ['giai.edu'],
-      verificationDocuments: ['license.pdf'],
-    },
-    {
-      id: 't-102',
-      name: 'Metropolitan Academy of Sciences',
-      slug: 'metro-sci',
-      type: 'COLLEGE',
-      status: 'VERIFIED',
-      contactEmail: 'info@metro-sci.org',
-      domains: ['metro-sci.org'],
-      verificationDocuments: ['accreditation.pdf'],
-    },
-  ];
-
-  const mockAdmissions = [
-    {
-      id: 'adm-501',
-      studentName: 'Kaelen Miller',
-      studentEmail: 'kmiller@example.com',
-      institutionName: 'Global Institute of Artificial Intelligence',
-      programOrCourse: 'Reinforcement Learning Specialization',
-      qualifications: 'B.S. in Computer Science',
-      status: 'PENDING',
-    },
-  ];
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(api.getMe).mockResolvedValue({ user: adminUser as any });
+
     vi.mocked(api.getAdminMetrics).mockResolvedValue({
-      metrics: mockMetrics as any,
-      allInstitutions: mockTenants as any,
-      recentInstitutions: mockTenants as any,
-      recentActivities: [] as any,
+      metrics: {
+        totalUsers: 42,
+        totalLearners: 35,
+        totalInstructors: 7,
+        totalCourses: 12,
+        publishedCourses: 9,
+        pendingCourseReviews: 1,
+        pendingInstructorApps: 1,
+        openSupportTickets: 1,
+        openRefunds: 0,
+        pendingPayouts: 0,
+        totalEnrollments: 18,
+        activeLearners: 35,
+      },
+      recentActivities: [
+        {
+          id: 'log-1',
+          tenantId: null,
+          actorId: 'adm-1',
+          actorName: 'Marketplace Admin',
+          actorRole: 'ADMIN',
+          action: 'COURSE_MODERATED',
+          resourceType: 'COURSE',
+          resourceId: 'c-1',
+          details: 'Published Quantum ML Architecture',
+          ipAddress: '127.0.0.1',
+          timestamp: new Date().toISOString(),
+        },
+      ],
     });
-    vi.mocked(api.getAdmissions).mockResolvedValue({
-      admissions: mockAdmissions as any,
+
+    vi.mocked(api.getAdminCourses).mockResolvedValue({
+      courses: [
+        {
+          id: 'course-pending-1',
+          title: 'Distributed AI Systems',
+          category: 'Computer Science',
+          level: 'ADVANCED',
+          price: 49,
+          priceMinor: 4900,
+          currency: 'USD',
+          currencyMinorUnit: 2,
+          instructorId: 'inst-1',
+          instructorName: 'Dr. Tesfaye',
+          approvalStatus: 'PENDING_REVIEW',
+          isPublished: false,
+        } as any,
+      ],
+      pagination: { total: 1, page: 1, limit: 100, totalPages: 1 },
     });
-    vi.mocked(api.getMe).mockResolvedValue({
-      user: {
-        id: 'admin-1',
-        fullName: 'Super Administrator',
-        role: 'PLATFORM_ADMIN',
-        activeRole: 'PLATFORM_ADMIN',
-        authorizedRoles: ['PLATFORM_ADMIN'],
-      } as any,
+
+    vi.mocked(api.getAdminInstructorApplications).mockResolvedValue({
+      applications: [
+        {
+          id: 'app-1',
+          userId: 'usr-1',
+          applicantEmail: 'selam@edusphere.test',
+          applicantName: 'Selamawit Bekele',
+          headline: 'Cloud Security Architect',
+          bio: '10 years securing distributed backends.',
+          expertiseCategories: ['Security'],
+          status: 'PENDING',
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    vi.mocked(api.getAdminUsers).mockResolvedValue({
+      users: [
+        {
+          id: 'usr-migrated-1',
+          fullName: 'Abebe Former Dean',
+          email: 'abebe.dean@edusphere.test',
+          globalRole: 'STANDARD_USER',
+          activeRole: 'INSTRUCTOR',
+          authorizedRoles: ['LEARNER', 'INSTRUCTOR'],
+          migratedFromRole: 'INSTITUTION_ADMIN',
+          accountStatus: 'ACTIVE',
+          institutionId: null,
+          security: { isEmailVerified: true, twoFactorEnabled: false },
+          createdAt: new Date().toISOString(),
+        } as any,
+      ],
+    });
+
+    vi.mocked(api.getAdminEnrollments).mockResolvedValue({ enrollments: [] });
+    vi.mocked(api.getAdminSupportTickets).mockResolvedValue({
+      tickets: [
+        {
+          id: 'tkt-1',
+          fullName: 'Marta Kebede',
+          email: 'marta@edusphere.test',
+          category: 'BILLING',
+          subject: 'Invoice receipt needed',
+          message: 'Please send PDF invoice for order ORD-101.',
+          status: 'OPEN',
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+    vi.mocked(api.getAdminAuditLogs).mockResolvedValue({
+      auditLogs: [
+        {
+          id: 'log-1',
+          tenantId: null,
+          actorId: 'adm-1',
+          actorName: 'Marketplace Admin',
+          actorRole: 'ADMIN',
+          action: 'COURSE_MODERATED',
+          resourceType: 'COURSE',
+          resourceId: 'c-1',
+          details: 'Published Quantum ML Architecture',
+          ipAddress: '127.0.0.1',
+          timestamp: new Date().toISOString(),
+        },
+      ],
     });
   });
 
-  const renderDashboard = () => {
-    return render(
-      <MemoryRouter initialEntries={['/admin']}>
+  const renderAdmin = () =>
+    render(
+      <MemoryRouter>
         <AppProvider>
           <AdminDashboard />
         </AppProvider>
       </MemoryRouter>
     );
-  };
 
-  it('renders admin metrics overview and live institution list from API', async () => {
-    renderDashboard();
+  it('renders Marketplace Admin Console metrics and pending course moderation queue', async () => {
+    renderAdmin();
 
-    expect(await screen.findByText('Global Institute of Artificial Intelligence')).toBeInTheDocument();
-    expect(screen.getByText('Metropolitan Academy of Sciences')).toBeInTheDocument();
-    expect(screen.getByText('Institution & Governance Console')).toBeInTheDocument();
-    expect(screen.getByText('Ministry Accredited Control Plane')).toBeInTheDocument();
-    expect(screen.getByText('Super Admin Dashboard')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Customize/i })).toBeInTheDocument();
+    expect(await screen.findByText('Marketplace Admin Console')).toBeInTheDocument();
+    expect(await screen.findByText('Distributed AI Systems')).toBeInTheDocument();
+    expect(screen.getAllByText('42').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('button', { name: /Approve & Publish/i })).toBeInTheDocument();
   });
 
-  it('approves pending institution accreditation and triggers api.updateTenantStatus', async () => {
-    vi.mocked(api.updateTenantStatus).mockResolvedValueOnce({ success: true } as any);
+  it('publishes pending course cleanly via api.moderateAdminCourse', async () => {
+    vi.mocked(api.moderateAdminCourse).mockResolvedValueOnce({
+      message: 'Course published',
+      course: { id: 'course-pending-1', title: 'Distributed AI Systems', isPublished: true } as any,
+    });
 
-    renderDashboard();
+    renderAdmin();
 
-    expect(await screen.findByText('Global Institute of Artificial Intelligence')).toBeInTheDocument();
-
-    const acceptBtn = screen.getByTitle('Accept institution and grant license');
-    fireEvent.click(acceptBtn);
+    const publishBtn = await screen.findByRole('button', { name: /Approve & Publish/i });
+    fireEvent.click(publishBtn);
 
     await waitFor(() => {
-      expect(api.updateTenantStatus).toHaveBeenCalledWith(
-        't-101',
-        'VERIFIED',
-        'Accreditation dossier approved by Platform Superadmin'
+      expect(api.moderateAdminCourse).toHaveBeenCalledWith(
+        'course-pending-1',
+        'PUBLISHED',
+        expect.any(String)
       );
     });
   });
 
-  it('switches to Admissions tab and processes student admission acceptance', async () => {
-    vi.mocked(api.updateAdmissionStatus).mockResolvedValueOnce({ success: true } as any);
+  it('displays migratedFromRole badges in Users & Roles Review tab and toggles suspension', async () => {
+    vi.mocked(api.updateAdminUserStatus).mockResolvedValueOnce({
+      message: 'Updated',
+      user: { id: 'usr-migrated-1', accountStatus: 'SUSPENDED' } as any,
+    });
 
-    renderDashboard();
+    renderAdmin();
 
-    // Click Student Admissions tab
-    const admissionsTab = await screen.findByRole('button', { name: /Student Admissions/i });
-    fireEvent.click(admissionsTab);
+    fireEvent.click(await screen.findByRole('tab', { name: /Users & Roles Review/i }));
 
-    expect(await screen.findByText('Kaelen Miller')).toBeInTheDocument();
-    expect(screen.getByText('Reinforcement Learning Specialization')).toBeInTheDocument();
+    expect(await screen.findByText('Abebe Former Dean')).toBeInTheDocument();
+    expect(screen.getByText(/Migrated: INSTITUTION_ADMIN/i)).toBeInTheDocument();
 
-    const acceptStudentBtn = screen.getByRole('button', { name: /Accept/i });
-    fireEvent.click(acceptStudentBtn);
+    fireEvent.click(screen.getByRole('button', { name: /^Suspend$/i }));
 
     await waitFor(() => {
-      expect(api.updateAdmissionStatus).toHaveBeenCalledWith('adm-501', 'ACCEPTED');
+      expect(api.updateAdminUserStatus).toHaveBeenCalledWith(
+        'usr-migrated-1',
+        'SUSPENDED',
+        expect.any(String)
+      );
     });
   });
 
-  it('renders clean empty state illustration when no admissions exist in queue', async () => {
-    vi.mocked(api.getAdmissions).mockResolvedValueOnce({ admissions: [] });
+  it('updates support ticket status in Support Tickets tab', async () => {
+    vi.mocked(api.updateAdminSupportTicket).mockResolvedValueOnce({
+      message: 'Resolved',
+      ticket: { id: 'tkt-1', status: 'RESOLVED' } as any,
+    });
 
-    renderDashboard();
+    renderAdmin();
 
-    const admissionsTab = await screen.findByRole('button', { name: /Student Admissions/i });
-    fireEvent.click(admissionsTab);
+    fireEvent.click(await screen.findByRole('tab', { name: /Support Tickets/i }));
 
-    expect(await screen.findByText('No Admissions in Queue')).toBeInTheDocument();
-    expect(
-      screen.getByText('There are currently no pending student applications across institutional programs.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Invoice receipt needed')).toBeInTheDocument();
+    const select = screen.getByLabelText(/Support ticket status for Invoice receipt needed/i);
+    fireEvent.change(select, { target: { value: 'RESOLVED' } });
+
+    await waitFor(() => {
+      expect(api.updateAdminSupportTicket).toHaveBeenCalledWith('tkt-1', 'RESOLVED');
+    });
   });
 });

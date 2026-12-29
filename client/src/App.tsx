@@ -13,6 +13,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { Button, AuroraBackground, ErrorBoundary } from './components/ui';
 
 const LandingPage = React.lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
+const CourseCatalogPage = React.lazy(() => import('./pages/CourseCatalogPage').then(module => ({ default: module.CourseCatalogPage })));
 const AboutPage = React.lazy(() => import('./pages/AboutPage').then(module => ({ default: module.AboutPage })));
 const ContactPage = React.lazy(() => import('./pages/ContactPage').then(module => ({ default: module.ContactPage })));
 const AuthPage = React.lazy(() => import('./pages/AuthPage').then(module => ({ default: module.AuthPage })));
@@ -20,16 +21,10 @@ const LearnerDashboard = React.lazy(() => import('./pages/LearnerDashboard').the
 const CourseDetailPage = React.lazy(() => import('./pages/CourseDetailPage').then(module => ({ default: module.CourseDetailPage })));
 const MyCoursesPage = React.lazy(() => import('./pages/MyCoursesPage').then(module => ({ default: module.MyCoursesPage })));
 const TeacherCourseStudio = React.lazy(() => import('./pages/TeacherCourseStudio').then(module => ({ default: module.TeacherCourseStudio })));
-const InstitutionRegisterPage = React.lazy(() => import('./pages/InstitutionRegisterPage').then(module => ({ default: module.InstitutionRegisterPage })));
 const AdminDashboard = React.lazy(() => import('./pages/AdminDashboard').then(module => ({ default: module.AdminDashboard })));
-const InstitutionAdminDashboard = React.lazy(() =>
-  import('./pages/InstitutionAdminDashboard').then(module => ({ default: module.InstitutionAdminDashboard }))
-);
 const LiveClassroomPage = React.lazy(() => import('./pages/LiveClassroomPage').then(module => ({ default: module.LiveClassroomPage })));
 const LessonPlayerPage = React.lazy(() => import('./pages/LessonPlayerPage').then(module => ({ default: module.LessonPlayerPage })));
 const AssessmentExamPlayer = React.lazy(() => import('./pages/AssessmentExamPlayer').then(module => ({ default: module.AssessmentExamPlayer })));
-const CertificateVerifyPage = React.lazy(() => import('./pages/CertificateVerifyPage').then(module => ({ default: module.CertificateVerifyPage })));
-const PrincipalConsolePage = React.lazy(() => import('./pages/PrincipalConsolePage').then(module => ({ default: module.PrincipalConsolePage })));
 
 const NotFoundPage: React.FC = () => {
   const { setCurrentPage } = useApp();
@@ -111,8 +106,8 @@ export const App: React.FC = () => {
                 path="/dashboard"
                 element={
                   <RoleGuard
-                    allowedRoles={['STUDENT', 'INDEPENDENT_LEARNER']}
-                    workspaceName="Student Learning Workspace"
+                    allowedRoles={['LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER']}
+                    workspaceName="Learner Dashboard"
                     description="Access your enrolled courses, active learning progress, upcoming live sessions, and earned credentials."
                   >
                     <LearnerDashboard />
@@ -120,16 +115,16 @@ export const App: React.FC = () => {
                 }
               />
 
-              <Route path="/courses" element={<CourseDetailPage />} />
+              <Route path="/courses" element={<CourseCatalogPage />} />
               <Route path="/courses/:courseId" element={<CourseDetailPage />} />
 
               <Route
                 path="/my-courses"
                 element={
                   <RoleGuard
-                    allowedRoles={['STUDENT', 'INDEPENDENT_LEARNER']}
+                    allowedRoles={['LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER']}
                     workspaceName="My Course Portfolio"
-                    description="View and continue your enrolled programs and completed certifications."
+                    description="View and continue your enrolled programs, orders, and completed certifications."
                   >
                     <MyCoursesPage />
                   </RoleGuard>
@@ -140,9 +135,9 @@ export const App: React.FC = () => {
                 path="/teacher-studio"
                 element={
                   <RoleGuard
-                    allowedRoles={['INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN']}
-                    workspaceName="Course Authoring & Curriculum Studio"
-                    description="Design curricula, upload video/document lessons, configure proctored assessments, and manage course enrollments."
+                    allowedRoles={['INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN']}
+                    workspaceName="Instructor Course Studio"
+                    description="Design curricula, upload video/document lessons, configure proctored assessments, and manage payouts."
                   >
                     <TeacherCourseStudio />
                   </RoleGuard>
@@ -151,43 +146,15 @@ export const App: React.FC = () => {
 
               <Route path="/teacher/courses" element={<Navigate to="/teacher-studio" replace />} />
 
-              <Route path="/institution/register" element={<InstitutionRegisterPage />} />
-
               <Route
                 path="/admin"
                 element={
                   <RoleGuard
-                    allowedRoles={['PLATFORM_ADMIN']}
-                    workspaceName="Platform Super Admin Console"
-                    description="Create, approve, and suspend tenant organizations, manage platform administrators, and audit global compliance telemetry."
+                    allowedRoles={['ADMIN', 'PLATFORM_ADMIN']}
+                    workspaceName="Marketplace Admin Console"
+                    description="Moderate courses, review instructor applications, manage user roles, settle instructor payouts, and review audit logs."
                   >
                     <AdminDashboard />
-                  </RoleGuard>
-                }
-              />
-
-              <Route
-                path="/institution-admin"
-                element={
-                  <RoleGuard
-                    allowedRoles={['INSTITUTION_ADMIN']}
-                    workspaceName="Institution Admin Dashboard"
-                    description="Dedicated workspace to manage your organization's instructors, students, enrollments, approvals, and custom branding."
-                  >
-                    <InstitutionAdminDashboard />
-                  </RoleGuard>
-                }
-              />
-
-              <Route
-                path="/principal"
-                element={
-                  <RoleGuard
-                    allowedRoles={['INSTITUTION_ADMIN']}
-                    workspaceName="Principal Leadership & Governance Console"
-                    description="Curriculum quality gate, teacher supervision, student intervention telemetry, and institutional announcements."
-                  >
-                    <PrincipalConsolePage />
                   </RoleGuard>
                 }
               />
@@ -196,9 +163,9 @@ export const App: React.FC = () => {
                 path="/live-classroom"
                 element={
                   <RoleGuard
-                    allowedRoles={['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN']}
+                    allowedRoles={['LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN']}
                     workspaceName="Interactive Live Virtual Classroom"
-                    description="Live WebRTC video conferencing, interactive whiteboard, and attendance telemetry require candidate authentication."
+                    description="Live WebRTC video conferencing and real-time discourse require participant authentication."
                   >
                     <LiveClassroomPage />
                   </RoleGuard>
@@ -211,7 +178,7 @@ export const App: React.FC = () => {
                 path="/exams/:assessmentId"
                 element={
                   <RoleGuard
-                    allowedRoles={['STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN']}
+                    allowedRoles={['LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN']}
                     workspaceName="Proctored Assessment & Exam Stage"
                     description="Official proctored examinations and credential-issuing assessments require verified candidate authentication."
                   >
@@ -219,12 +186,6 @@ export const App: React.FC = () => {
                   </RoleGuard>
                 }
               />
-
-              <Route path="/verify/:code" element={<CertificateVerifyPage />} />
-              <Route path="/verify-certificate" element={<CertificateVerifyPage />} />
-              <Route path="/certificates/verify" element={<CertificateVerifyPage />} />
-              <Route path="/certificates/verify/:code" element={<CertificateVerifyPage />} />
-              <Route path="/get-certificate" element={<CertificateVerifyPage />} />
 
               <Route path="*" element={<NotFoundPage />} />
             </Routes>

@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { repo } from '../data/dbRepository';
 import { TenantModel } from '../models';
 import { cacheService } from '../cache/cacheService';
-import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { requireAuth, requireRole, requireAdmin, AuthRequest } from '../middleware/auth';
 import { extractRequestedTenantSlug, getTenantContext } from '../middleware/tenant';
 import { ITenant, TenantStatus } from '../types';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
@@ -215,7 +215,7 @@ router.post('/register', validateBody(tenantRegistrationSchema), async (req: Req
 });
 
 // PATCH /api/tenants/:id/status - Approve, suspend or reject institution
-router.patch('/:id/status', requireAuth, requireRole('PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(tenantStatusSchema), async (req: AuthRequest, res: Response) => {
+router.patch('/:id/status', requireAuth, requireAdmin, validateParams(identifierParamsSchema), validateBody(tenantStatusSchema), async (req: AuthRequest, res: Response) => {
   try {
     const { status, remarks } = req.body;
     const validStatuses: TenantStatus[] = ['PENDING_VERIFICATION', 'VERIFIED', 'SUSPENDED', 'REJECTED'];

@@ -3,15 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { NotificationBell } from './NotificationBell';
 import { Logo } from './Logo';
-import { MinistryLogo } from './MinistryLogo';
 import { cn } from '../lib/utils';
 import {
   Globe,
-  Phone,
   LogIn,
   LogOut,
   LayoutDashboard,
-  Building2,
   ChevronDown,
   Menu,
   X,
@@ -20,7 +17,7 @@ import {
   Sparkles,
   ArrowRight,
   Info,
-  Mail
+  Mail,
 } from 'lucide-react';
 import { ThemeToggle } from './ui';
 import { LanguageCode } from '../i18n';
@@ -31,45 +28,32 @@ export const Header: React.FC = () => {
     setCurrentPage,
     currentUser,
     logoutUser,
-    sidebarOpen,
     toggleSidebar,
     language,
     setLanguage,
     t,
     isRTL,
-    activeTenant,
   } = useApp();
 
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [tenantLogoError, setTenantLogoError] = useState(false);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const mobileMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    setTenantLogoError(false);
-  }, [activeTenant?.branding?.logoUrl]);
-
-  useEffect(() => {
     if (!langMenuOpen) return;
-
     const handleClickOutside = (event: MouseEvent) => {
       if (langMenuRef.current && !langMenuRef.current.contains(event.target as Node)) {
         setLangMenuOpen(false);
       }
     };
-
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setLangMenuOpen(false);
-      }
+      if (event.key === 'Escape') setLangMenuOpen(false);
     };
-
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
-
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleEscape);
@@ -78,22 +62,16 @@ export const Header: React.FC = () => {
 
   useEffect(() => {
     if (!moreMenuOpen) return;
-
     const handleClickOutside = (event: MouseEvent) => {
       if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) {
         setMoreMenuOpen(false);
       }
     };
-
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMoreMenuOpen(false);
-      }
+      if (event.key === 'Escape') setMoreMenuOpen(false);
     };
-
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
-
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleEscape);
@@ -102,22 +80,16 @@ export const Header: React.FC = () => {
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
-
     const handleClickOutside = (event: MouseEvent) => {
       if (mobileMenuRef.current && !mobileMenuRef.current.contains(event.target as Node)) {
         setMobileMenuOpen(false);
       }
     };
-
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMobileMenuOpen(false);
-      }
+      if (event.key === 'Escape') setMobileMenuOpen(false);
     };
-
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
-
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleEscape);
@@ -139,9 +111,6 @@ export const Header: React.FC = () => {
     'my-courses',
     'teacher-studio',
     'admin-dashboard',
-    'institution-admin',
-    'principal-console',
-    'institution-register',
   ].includes(currentPage);
 
   const navItems = [
@@ -150,17 +119,17 @@ export const Header: React.FC = () => {
       key: 'courses',
       label: t.courses,
       icon: BookOpen,
-      isActive: currentPage === 'course-detail',
+      isActive: currentPage === 'catalog' || currentPage === 'course-detail',
       action: () => {
-        setCurrentPage('landing');
-        window.setTimeout(() => {
+        if (currentPage === 'landing') {
           document.getElementById('course-catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 60);
+        } else {
+          setCurrentPage('catalog');
+        }
       },
     },
     { key: 'about', label: 'About', icon: Info, isActive: currentPage === 'about', action: () => setCurrentPage('about') },
     { key: 'contact', label: 'Contact', icon: Mail, isActive: currentPage === 'contact', action: () => setCurrentPage('contact') },
-    { key: 'institutions', label: t.institutions, icon: Building2, isActive: currentPage === 'institution-register', action: () => setCurrentPage('institution-register') },
   ];
 
   const navItemClass = (isActive: boolean) =>
@@ -172,10 +141,26 @@ export const Header: React.FC = () => {
     );
 
   const inlineMdItems = navItems.slice(0, 2);
-  const lgExtraItem = navItems[2];
-  const xlExtraItems = navItems.slice(3);
-  const dropdownItemsMd = navItems.slice(2);
-  const isSecondaryActive = dropdownItemsMd.some((item) => item.isActive);
+  const lgExtraItems = navItems.slice(2);
+  const isSecondaryActive = lgExtraItems.some((item) => item.isActive);
+
+  const getDashboardPageForUser = () => {
+    if (!currentUser) return 'login' as const;
+    if (currentUser.activeRole === 'ADMIN' || currentUser.activeRole === 'PLATFORM_ADMIN') {
+      return 'admin-dashboard' as const;
+    }
+    if (currentUser.activeRole === 'INSTRUCTOR') {
+      return 'teacher-studio' as const;
+    }
+    return 'learner-dashboard' as const;
+  };
+
+  const getDashboardLabel = () => {
+    if (!currentUser) return t.myDashboard;
+    if (currentUser.activeRole === 'ADMIN' || currentUser.activeRole === 'PLATFORM_ADMIN') return 'Admin Console';
+    if (currentUser.activeRole === 'INSTRUCTOR') return 'Studio';
+    return t.myDashboard;
+  };
 
   return (
     <header className="sticky top-0 z-[100] font-sans bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors duration-200">
@@ -193,90 +178,8 @@ export const Header: React.FC = () => {
         Skip to content
       </a>
 
-      {/* Top Tier: Compact Ministry Endorsement & Language Bar */}
-      <div className="bg-[#07152E] text-slate-300 text-[11px] px-3 sm:px-5 lg:px-8 h-9 flex items-center border-b border-slate-800/80">
-        <div className="max-w-[1440px] w-full mx-auto flex items-center justify-between gap-2 sm:gap-3 min-w-0">
-          {/* Official Ministry Endorsement & Dynamic Seal */}
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-sky-400 font-semibold min-w-0">
-              <MinistryLogo size={20} />
-              <span className="truncate">{t.ministryBadge}</span>
-            </div>
-            <span className="hidden md:inline text-slate-600 shrink-0">|</span>
-            <span className="hidden md:inline text-slate-400 truncate">{t.nationalPortal}</span>
-          </div>
-
-          {/* Right: Academic Hotline & Language Selector */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="hidden lg:flex items-center gap-1.5 text-slate-400 whitespace-nowrap">
-              <Phone size={12} className="text-sky-400 shrink-0" />
-              <span>{t.hotline}</span>
-            </div>
-
-            <span className="hidden lg:inline text-slate-700">|</span>
-
-            {/* Multi-Lingual Language Dropdown */}
-            <div ref={langMenuRef} className="relative">
-              <button
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={langMenuOpen}
-                aria-label={`Select language. Current language is ${currentLangObj.label}`}
-                onClick={() => setLangMenuOpen(!langMenuOpen)}
-                className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-blue-500/20 border border-slate-700 hover:border-sky-400/60 text-white hover:text-sky-200 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors duration-200 whitespace-nowrap"
-              >
-                <Globe size={12} className="text-sky-400 shrink-0" />
-                <span>{currentLangObj.native}</span>
-                <ChevronDown size={12} className={cn('transition-transform duration-150 shrink-0', langMenuOpen && 'rotate-180')} />
-              </button>
-
-              <AnimatePresence>
-                {langMenuOpen && (
-                  <motion.div
-                    role="menu"
-                    aria-label="Language selection"
-                    initial={{ opacity: 0, y: -6, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -4, scale: 0.96 }}
-                    transition={{ duration: 0.14 }}
-                    className={cn(
-                      'absolute top-full mt-1.5 bg-slate-900 border border-slate-700 rounded-xl p-1 min-w-[165px] shadow-xl z-[200]',
-                      isRTL ? 'left-0' : 'right-0'
-                    )}
-                  >
-                    {languages.map((l) => (
-                      <button
-                        key={l.code}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={language === l.code}
-                        aria-label={`Switch language to ${l.label}`}
-                        onClick={() => {
-                          setLanguage(l.code);
-                          setLangMenuOpen(false);
-                        }}
-                        className={cn(
-                          'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-colors duration-150 cursor-pointer',
-                          language === l.code
-                            ? 'bg-blue-600 text-white font-bold'
-                            : 'text-slate-100 hover:bg-blue-500/20 hover:text-sky-200 font-medium',
-                          isRTL ? 'text-right' : 'text-left'
-                        )}
-                      >
-                        <span>{l.native}</span>
-                        <span className="text-[11px] text-slate-300">{l.label}</span>
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main 3-Zone Responsive Navigation Tier */}
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-2 md:gap-4 min-w-0">
+      {/* Main 3-Zone Responsive Marketplace Navigation */}
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-8 h-16 flex items-center justify-between gap-2 md:gap-4 min-w-0">
         {/* Left: Brand Logo & Title */}
         <button
           type="button"
@@ -284,36 +187,19 @@ export const Header: React.FC = () => {
           onClick={() => setCurrentPage('landing')}
           className="group flex items-center gap-2.5 bg-transparent border-0 p-0 cursor-pointer text-left shrink-0 min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 rounded-xl"
         >
-          {activeTenant?.branding?.logoUrl && !tenantLogoError ? (
-            <img
-              src={activeTenant.branding.logoUrl}
-              alt={`${activeTenant.name} logo`}
-              onError={() => setTenantLogoError(true)}
-              className="w-8 h-8 md:w-9 md:h-9 rounded-xl object-contain border border-slate-200 dark:border-slate-700 bg-white p-0.5 shadow-xs shrink-0"
-            />
-          ) : (
-            <Logo size={34} className="transition-transform duration-200 group-hover:scale-105 shrink-0" />
-          )}
+          <Logo size={34} className="transition-transform duration-200 group-hover:scale-105 shrink-0" />
           <div className="min-w-0">
             <div className="text-slate-950 dark:text-white font-display font-extrabold text-base sm:text-lg xl:text-xl tracking-tight leading-none flex items-center gap-1 truncate">
-              {activeTenant ? (
-                <span className="truncate max-w-[145px] sm:max-w-[180px] xl:max-w-[210px] 2xl:max-w-[240px]" style={{ color: activeTenant.branding?.primaryColor || undefined }}>
-                  {activeTenant.name}
-                </span>
-              ) : (
-                <>
-                  <span>Edu</span>
-                  <span className="gradient-text-brand font-extrabold">Sphere</span>
-                </>
-              )}
+              <span>Edu</span>
+              <span className="gradient-text-brand font-extrabold">Sphere</span>
             </div>
             <div className="hidden 2xl:block text-[10px] text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider mt-0.5 truncate max-w-[240px]">
-              {activeTenant?.branding?.portalTagline || 'Unified Multi-Tenant Platform'}
+              Learn. Teach. Grow.
             </div>
           </div>
         </button>
 
-        {/* Center-Left Desktop Navigation Links (Balanced 3-Zone Header) */}
+        {/* Center-Left Desktop Navigation Links */}
         <nav aria-label="Main navigation" className="hidden md:flex items-center gap-1 lg:gap-1.5 md:ml-3 lg:ml-6 flex-1 min-w-0">
           {inlineMdItems.map(({ key, label, icon: Icon, isActive, action }) => (
             <button
@@ -336,36 +222,13 @@ export const Header: React.FC = () => {
             </button>
           ))}
 
-          {/* About shown inline from lg (1024px+) */}
-          {lgExtraItem && (
-            <button
-              key={lgExtraItem.key}
-              type="button"
-              aria-current={lgExtraItem.isActive ? 'page' : undefined}
-              onClick={lgExtraItem.action}
-              className={cn('hidden lg:inline-flex', navItemClass(lgExtraItem.isActive))}
-            >
-              <lgExtraItem.icon size={15} className="shrink-0 transition-transform duration-200 group-hover:scale-105" />
-              <span>{lgExtraItem.label}</span>
-              {lgExtraItem.isActive && (
-                <motion.span
-                  layoutId="header-active-nav"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute bottom-0 inset-x-3 h-[2px] bg-blue-600 dark:bg-sky-400 rounded-full"
-                  aria-hidden="true"
-                />
-              )}
-            </button>
-          )}
-
-          {/* Contact & Institutions shown inline from xl (1280px+) */}
-          {xlExtraItems.map(({ key, label, icon: Icon, isActive, action }) => (
+          {lgExtraItems.map(({ key, label, icon: Icon, isActive, action }) => (
             <button
               key={key}
               type="button"
               aria-current={isActive ? 'page' : undefined}
               onClick={action}
-              className={cn('hidden xl:inline-flex', navItemClass(isActive))}
+              className={cn('hidden lg:inline-flex', navItemClass(isActive))}
             >
               <Icon size={15} className="shrink-0 transition-transform duration-200 group-hover:scale-105" />
               <span>{label}</span>
@@ -380,8 +243,8 @@ export const Header: React.FC = () => {
             </button>
           ))}
 
-          {/* Responsive "More" Dropdown for md–lg (768px–1279px) */}
-          <div ref={moreMenuRef} className="relative xl:hidden">
+          {/* Responsive "More" Dropdown for md (768px–1023px) */}
+          <div ref={moreMenuRef} className="relative lg:hidden">
             <button
               type="button"
               aria-haspopup="menu"
@@ -403,11 +266,11 @@ export const Header: React.FC = () => {
                   exit={{ opacity: 0, y: -4, scale: 0.97 }}
                   transition={{ duration: 0.16 }}
                   className={cn(
-                    'absolute top-full mt-2 w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-1.5 shadow-xl z-[200]',
+                    'absolute top-full mt-2 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-1.5 shadow-xl z-[200]',
                     isRTL ? 'left-0' : 'right-0'
                   )}
                 >
-                  {dropdownItemsMd.map(({ key, label, icon: Icon, isActive, action }) => (
+                  {lgExtraItems.map(({ key, label, icon: Icon, isActive, action }) => (
                     <button
                       key={`more-${key}`}
                       type="button"
@@ -418,7 +281,6 @@ export const Header: React.FC = () => {
                       }}
                       className={cn(
                         'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors duration-150 cursor-pointer text-left',
-                        key === 'about' && 'lg:hidden',
                         isActive
                           ? 'bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-sky-300 font-bold'
                           : 'text-slate-700 dark:text-slate-200 hover:bg-blue-50/80 dark:hover:bg-blue-500/15 hover:text-blue-700 dark:hover:text-sky-300'
@@ -434,9 +296,66 @@ export const Header: React.FC = () => {
           </div>
         </nav>
 
-        {/* Right Desktop Authentication & Theme Zone */}
+        {/* Right Desktop Language, Theme & Authentication Zone */}
         <div className="hidden md:flex items-center gap-2 shrink-0">
+          <div ref={langMenuRef} className="relative">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={langMenuOpen}
+              aria-label={`Select language. Current language is ${currentLangObj.label}`}
+              onClick={() => setLangMenuOpen(!langMenuOpen)}
+              className="inline-flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 hover:bg-blue-50 dark:hover:bg-blue-500/15 border border-slate-200 dark:border-slate-700 hover:border-blue-400 text-slate-700 dark:text-slate-200 px-2.5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors duration-200 whitespace-nowrap"
+            >
+              <Globe size={13} className="text-blue-600 dark:text-sky-400 shrink-0" />
+              <span className="hidden xl:inline">{currentLangObj.native}</span>
+              <ChevronDown size={12} className={cn('transition-transform duration-150 shrink-0', langMenuOpen && 'rotate-180')} />
+            </button>
+
+            <AnimatePresence>
+              {langMenuOpen && (
+                <motion.div
+                  role="menu"
+                  aria-label="Language selection"
+                  initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                  transition={{ duration: 0.14 }}
+                  className={cn(
+                    'absolute top-full mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-1 min-w-[165px] shadow-xl z-[200]',
+                    isRTL ? 'left-0' : 'right-0'
+                  )}
+                >
+                  {languages.map((l) => (
+                    <button
+                      key={l.code}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={language === l.code}
+                      aria-label={`Switch language to ${l.label}`}
+                      onClick={() => {
+                        setLanguage(l.code);
+                        setLangMenuOpen(false);
+                      }}
+                      className={cn(
+                        'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-colors duration-150 cursor-pointer',
+                        language === l.code
+                          ? 'bg-blue-600 text-white font-bold'
+                          : 'text-slate-700 dark:text-slate-100 hover:bg-blue-50 dark:hover:bg-blue-500/20 font-medium',
+                        isRTL ? 'text-right' : 'text-left'
+                      )}
+                    >
+                      <span>{l.native}</span>
+                      <span className="text-[11px] opacity-75">{l.label}</span>
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
           <ThemeToggle variant="icon" />
+
           {currentUser ? (
             <div className="flex items-center gap-2 shrink-0">
               <NotificationBell />
@@ -456,29 +375,11 @@ export const Header: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => {
-                  if (currentUser.activeRole === 'PLATFORM_ADMIN') {
-                    setCurrentPage('admin-dashboard');
-                  } else if (currentUser.activeRole === 'INSTITUTION_ADMIN') {
-                    setCurrentPage('institution-admin');
-                  } else if (currentUser.activeRole === 'INSTRUCTOR') {
-                    setCurrentPage('teacher-studio');
-                  } else {
-                    setCurrentPage('learner-dashboard');
-                  }
-                }}
+                onClick={() => setCurrentPage(getDashboardPageForUser())}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.985] text-white text-sm font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <LayoutDashboard size={15} className="shrink-0" />
-                <span>
-                  {currentUser.activeRole === 'INSTRUCTOR'
-                    ? 'Studio'
-                    : currentUser.activeRole === 'PLATFORM_ADMIN'
-                      ? 'Super Admin'
-                      : currentUser.activeRole === 'INSTITUTION_ADMIN'
-                        ? 'Institution'
-                        : t.myDashboard}
-                </span>
+                <span>{getDashboardLabel()}</span>
               </button>
 
               <button
@@ -632,29 +533,13 @@ export const Header: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    if (currentUser.activeRole === 'PLATFORM_ADMIN') {
-                      setCurrentPage('admin-dashboard');
-                    } else if (currentUser.activeRole === 'INSTITUTION_ADMIN') {
-                      setCurrentPage('institution-admin');
-                    } else if (currentUser.activeRole === 'INSTRUCTOR') {
-                      setCurrentPage('teacher-studio');
-                    } else {
-                      setCurrentPage('learner-dashboard');
-                    }
+                    setCurrentPage(getDashboardPageForUser());
                     setMobileMenuOpen(false);
                   }}
                   className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-sm shadow-sm cursor-pointer"
                 >
                   <LayoutDashboard size={18} />
-                  <span>
-                    {currentUser.activeRole === 'INSTRUCTOR'
-                      ? 'Teacher Studio'
-                      : currentUser.activeRole === 'PLATFORM_ADMIN'
-                        ? 'Super Admin'
-                        : currentUser.activeRole === 'INSTITUTION_ADMIN'
-                          ? 'Institution Admin'
-                          : t.myDashboard}
-                  </span>
+                  <span>{getDashboardLabel()}</span>
                 </button>
                 <button
                   type="button"

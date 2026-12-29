@@ -97,6 +97,6 @@ describe('RoleGuard Component', () => {
     renderWithRole(dualRoleUser, ['INSTRUCTOR']);
 
     expect(await screen.findByText('Authorized Role Detected')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Switch Active Role to Faculty Instructor/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Switch Active Role to Instructor/i })).toBeInTheDocument();
   });
 });

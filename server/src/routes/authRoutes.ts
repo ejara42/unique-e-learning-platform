@@ -8,6 +8,8 @@ import {
   clearAuthCookie,
   createCsrfToken,
   getCookieAuthToken,
+  isAdminRole,
+  isLearnerRole,
   isTrustedCsrfRequest,
   optionalAuth,
   requireAuth,
@@ -61,6 +63,30 @@ router.get('/csrf', (req: Request, res: Response) => {
   res.json({ csrfToken: createCsrfToken(sessionToken) });
 });
 
+function sanitizeAuthorizedRolesForUser(user: any): UserRole[] {
+  const baseRoles: UserRole[] =
+    Array.isArray(user.authorizedRoles) && user.authorizedRoles.length > 0
+      ? [...user.authorizedRoles]
+      : [user.activeRole];
+
+  const isSuperAdmin = user.globalRole === 'PLATFORM_SUPERADMIN';
+  const filtered = baseRoles.filter(r => !isAdminRole(r) || isSuperAdmin);
+  if (filtered.length === 0) {
+    return [isSuperAdmin ? 'ADMIN' : 'LEARNER'];
+  }
+  return Array.from(new Set(filtered));
+}
+
+function getEffectiveAccountStatus(user: any): 'ACTIVE' | 'SUSPENDED' | 'DISABLED' {
+  if (user?.accountStatus === 'SUSPENDED' || user?.accountStatus === 'DISABLED') {
+    return user.accountStatus;
+  }
+  if (user?.isSuspended || user?.status === 'SUSPENDED') {
+    return 'SUSPENDED';
+  }
+  return 'ACTIVE';
+}
+
 // POST /api/auth/login - Production User Authentication
 router.post('/login', validateBody(loginSchema), async (req: Request, res: Response) => {
   try {
@@ -83,11 +109,13 @@ router.post('/login', validateBody(loginSchema), async (req: Request, res: Respo
       return;
     }
 
-    const sanitizedAuthorizedRoles: UserRole[] = user.activeRole === 'INSTRUCTOR'
-      ? ['INSTRUCTOR']
-      : user.activeRole === 'STUDENT'
-        ? ['STUDENT']
-        : user.authorizedRoles || [user.activeRole];
+    const accountStatus = getEffectiveAccountStatus(user);
+    if (accountStatus !== 'ACTIVE') {
+      res.status(403).json({ message: 'Forbidden: Your account has been suspended or disabled.' });
+      return;
+    }
+
+    const sanitizedAuthorizedRoles = sanitizeAuthorizedRolesForUser(user);
 
     const tokenPayload = {
       id: user.id,
@@ -96,6 +124,7 @@ router.post('/login', validateBody(loginSchema), async (req: Request, res: Respo
       globalRole: user.globalRole,
       activeRole: user.activeRole,
       authorizedRoles: sanitizedAuthorizedRoles,
+      accountStatus,
       institutionId: user.institutionId,
       tokenVersion: user.tokenVersion ?? 0,
     };
@@ -107,25 +136,14 @@ router.post('/login', validateBody(loginSchema), async (req: Request, res: Respo
       message: 'Login successful',
       token,
       csrfToken: createCsrfToken(token),
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        avatarUrl: user.avatarUrl,
-        activeRole: user.activeRole,
-        authorizedRoles: sanitizedAuthorizedRoles,
-        institutionId: user.institutionId,
-        institutionalRole: (user as any).institutionalRole || null,
-        institutionalTitle: (user as any).institutionalTitle || null,
-        bio: user.bio,
-      },
+      user: formatSafeUserProfile(user),
     });
   } catch (err: any) {
     res.status(500).json({ message: 'Login failed', error: err.message });
   }
 });
 
-// POST /api/auth/register - Self-service User Registration (Learners, Instructors)
+// POST /api/auth/register - Self-service User Registration (Strictly LEARNER)
 router.post('/register', validateBody(registerSchema), async (req: Request, res: Response) => {
   try {
     const { fullName, email, password, role } = req.body;
@@ -135,9 +153,11 @@ router.post('/register', validateBody(registerSchema), async (req: Request, res:
       return;
     }
 
-    // Disallow registering directly as privileged roles via public registration endpoint!
-    if (role === 'PLATFORM_ADMIN' || role === 'INSTITUTION_ADMIN') {
-      res.status(403).json({ message: 'Privileged administrator accounts cannot be self-registered.' });
+    // Never trust client-submitted roles: public signup cannot self-assign ADMIN, INSTRUCTOR, or INSTITUTION_ADMIN.
+    if (role === 'ADMIN' || role === 'PLATFORM_ADMIN' || role === 'INSTITUTION_ADMIN' || role === 'INSTRUCTOR') {
+      res.status(403).json({
+        message: 'Public registration creates Learner accounts only. Apply to become an Instructor after signing in.',
+      });
       return;
     }
 
@@ -149,8 +169,8 @@ router.post('/register', validateBody(registerSchema), async (req: Request, res:
 
     const salt = bcrypt.genSaltSync(12);
     const passwordHash = bcrypt.hashSync(password, salt);
-    const newUserRole: UserRole = role;
-    const authorizedRoles: UserRole[] = [newUserRole];
+    const newUserRole: UserRole = 'LEARNER';
+    const authorizedRoles: UserRole[] = ['LEARNER'];
 
     const newUser = {
       id: `user-${uuidv4().slice(0, 8)}`,
@@ -160,6 +180,7 @@ router.post('/register', validateBody(registerSchema), async (req: Request, res:
       globalRole: 'STANDARD_USER' as const,
       activeRole: newUserRole,
       authorizedRoles,
+      accountStatus: 'ACTIVE' as const,
       institutionId: null,
       security: { isEmailVerified: true, twoFactorEnabled: false },
       tokenVersion: 0,
@@ -175,6 +196,7 @@ router.post('/register', validateBody(registerSchema), async (req: Request, res:
       globalRole: newUser.globalRole,
       activeRole: newUser.activeRole,
       authorizedRoles: newUser.authorizedRoles,
+      accountStatus: newUser.accountStatus,
       institutionId: newUser.institutionId,
       tokenVersion: newUser.tokenVersion,
     };
@@ -192,6 +214,7 @@ router.post('/register', validateBody(registerSchema), async (req: Request, res:
         fullName: newUser.fullName,
         activeRole: newUser.activeRole,
         authorizedRoles: newUser.authorizedRoles,
+        accountStatus: newUser.accountStatus,
         institutionId: newUser.institutionId,
       },
     });
@@ -201,11 +224,8 @@ router.post('/register', validateBody(registerSchema), async (req: Request, res:
 });
 
 function formatSafeUserProfile(user: any) {
-  const sanitizedAuthorizedRoles: UserRole[] = user.activeRole === 'INSTRUCTOR'
-    ? ['INSTRUCTOR']
-    : user.activeRole === 'STUDENT'
-      ? ['STUDENT']
-      : user.authorizedRoles || [user.activeRole];
+  const sanitizedAuthorizedRoles = sanitizeAuthorizedRolesForUser(user);
+  const accountStatus = getEffectiveAccountStatus(user);
 
   return {
     id: user.id,
@@ -214,6 +234,8 @@ function formatSafeUserProfile(user: any) {
     avatarUrl: user.avatarUrl,
     activeRole: user.activeRole,
     authorizedRoles: sanitizedAuthorizedRoles,
+    accountStatus,
+    instructorProfile: user.instructorProfile || undefined,
     institutionId: user.institutionId,
     institutionalRole: user.institutionalRole || null,
     institutionalTitle: user.institutionalTitle || null,
@@ -381,7 +403,7 @@ router.post('/change-password', requireAuth, validateBody(changePasswordSchema),
   }
 });
 
-// POST /api/auth/switch-role - Secure Role Switching with Authorization Verification
+// POST /api/auth/switch-role - Secure Dual-Role Switching with Persisted Authorization Verification
 router.post('/switch-role', requireAuth, validateBody(switchRoleSchema), async (req: AuthRequest, res: Response) => {
   try {
     const { newRole } = req.body;
@@ -392,19 +414,37 @@ router.post('/switch-role', requireAuth, validateBody(switchRoleSchema), async (
       return;
     }
 
-    const validRoles: UserRole[] = ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER'];
+    if (getEffectiveAccountStatus(user) !== 'ACTIVE') {
+      res.status(403).json({ message: 'Forbidden: Suspended or disabled accounts cannot switch roles.' });
+      return;
+    }
+
+    const validRoles: UserRole[] = [
+      'ADMIN',
+      'INSTRUCTOR',
+      'LEARNER',
+      'PLATFORM_ADMIN',
+      'INSTITUTION_ADMIN',
+      'STUDENT',
+      'INDEPENDENT_LEARNER',
+    ];
     if (!validRoles.includes(newRole)) {
       res.status(400).json({ message: `Invalid role specified: ${newRole}` });
       return;
     }
 
-    // Role Escalation Barrier 1: Assuming Platform Admin requires global superadmin role
-    if (newRole === 'PLATFORM_ADMIN' && user.globalRole !== 'PLATFORM_SUPERADMIN') {
-      res.status(403).json({ message: 'Forbidden: Insufficient privileges to assume Platform Administrator role.' });
-      return;
+    // Role Escalation Barrier 1: Assuming ADMIN / PLATFORM_ADMIN requires persisted PLATFORM_SUPERADMIN and authorized role
+    if (isAdminRole(newRole)) {
+      const hasPersistedAdmin = Array.isArray(user.authorizedRoles)
+        ? user.authorizedRoles.some(r => isAdminRole(r))
+        : isAdminRole(user.activeRole);
+      if (user.globalRole !== 'PLATFORM_SUPERADMIN' || !hasPersistedAdmin) {
+        res.status(403).json({ message: 'Forbidden: Insufficient privileges to assume Platform Administrator role.' });
+        return;
+      }
     }
 
-    // Role Escalation Barrier 2: Assuming Institution Admin requires explicitly verified authorizedRole and valid institution
+    // Role Escalation Barrier 2: Legacy INSTITUTION_ADMIN requires verified authorizedRole and institutionId
     if (newRole === 'INSTITUTION_ADMIN') {
       const isSuperAdmin = user.globalRole === 'PLATFORM_SUPERADMIN';
       const hasAuthorizedRole = user.authorizedRoles?.includes('INSTITUTION_ADMIN');
@@ -414,22 +454,14 @@ router.post('/switch-role', requireAuth, validateBody(switchRoleSchema), async (
       }
     }
 
-    // Role Escalation Barrier 3: Standard role assumption must be within user's persisted authorized roles
-    if (user.globalRole !== 'PLATFORM_SUPERADMIN') {
-      const allowedRoles = user.authorizedRoles || [user.activeRole];
-      if (!allowedRoles.includes(newRole)) {
-        res.status(403).json({ message: `Forbidden: Role '${newRole}' is not authorized for this account.` });
-        return;
-      }
-    }
+    // Role Escalation Barrier 3: Standard role assumption must be backed by persisted authorizedRoles
+    const allowedRoles = sanitizeAuthorizedRolesForUser(user);
+    const hasExactOrLearnerMatch =
+      allowedRoles.includes(newRole) ||
+      (isLearnerRole(newRole) && allowedRoles.some(r => isLearnerRole(r)));
 
-    // Role Escalation Barrier 4: Instructors and Students cannot switch between Instructor and Student dashboards
-    if (user.activeRole === 'INSTRUCTOR' && newRole === 'STUDENT') {
-      res.status(403).json({ message: 'Forbidden: Faculty Instructor accounts cannot switch to a student dashboard.' });
-      return;
-    }
-    if (user.activeRole === 'STUDENT' && newRole === 'INSTRUCTOR') {
-      res.status(403).json({ message: 'Forbidden: Student accounts cannot switch to an instructor dashboard.' });
+    if (user.globalRole !== 'PLATFORM_SUPERADMIN' && !hasExactOrLearnerMatch) {
+      res.status(403).json({ message: `Forbidden: Role '${newRole}' is not authorized for this account.` });
       return;
     }
 
@@ -439,13 +471,16 @@ router.post('/switch-role', requireAuth, validateBody(switchRoleSchema), async (
       return;
     }
 
+    const sanitizedAuthorizedRoles = sanitizeAuthorizedRolesForUser(updatedUser);
+    const accountStatus = getEffectiveAccountStatus(updatedUser);
     const tokenPayload = {
       id: updatedUser.id,
       email: updatedUser.email,
       fullName: updatedUser.fullName,
       globalRole: updatedUser.globalRole,
       activeRole: updatedUser.activeRole,
-      authorizedRoles: updatedUser.authorizedRoles || [updatedUser.activeRole],
+      authorizedRoles: sanitizedAuthorizedRoles,
+      accountStatus,
       institutionId: updatedUser.institutionId,
       tokenVersion: updatedUser.tokenVersion ?? 0,
     };
@@ -457,17 +492,7 @@ router.post('/switch-role', requireAuth, validateBody(switchRoleSchema), async (
       message: `Active role switched to ${newRole}`,
       token,
       csrfToken: createCsrfToken(token),
-      user: {
-        id: updatedUser.id,
-        email: updatedUser.email,
-        fullName: updatedUser.fullName,
-        avatarUrl: updatedUser.avatarUrl,
-        activeRole: updatedUser.activeRole,
-        authorizedRoles: updatedUser.authorizedRoles || [updatedUser.activeRole],
-        institutionId: updatedUser.institutionId,
-        institutionalRole: (updatedUser as any).institutionalRole || null,
-        institutionalTitle: (updatedUser as any).institutionalTitle || null,
-      },
+      user: formatSafeUserProfile(updatedUser),
     });
   } catch (err: any) {
     res.status(500).json({ message: 'Failed to switch role', error: err.message });

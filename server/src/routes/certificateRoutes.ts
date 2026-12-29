@@ -5,7 +5,7 @@ import { repo } from '../data/dbRepository';
 import { config } from '../config';
 import { CertificateModel } from '../models';
 import { cacheService } from '../cache/cacheService';
-import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { requireAuth, requireAdmin, AuthRequest } from '../middleware/auth';
 import { generateCertificatePdfBuffer } from '../services/certificatePdfService';
 import { storageService } from '../services/storageService';
 import { ICertificate, ICertificateBrandingSnapshot, ITenant } from '../types';
@@ -117,13 +117,14 @@ async function loadTrustedBrandImageBuffer(
     return isSupportedPdfImageBuffer(decoded) ? decoded : undefined;
   }
 
-  // 2. Managed storage asset lookup (no network SSRF)
+  // 2. Managed storage asset lookup for verified certificate snapshots (falls back safely when asset missing)
   const assetId = extractManagedAssetId(trimmed);
   if (assetId) {
     try {
       const content = await storageService.getManagedAssetContent({
         assetId,
         requestingTenantId: certificateTenantId || null,
+        allowCertificateBrandingAsset: true,
       });
       if (content.buffer) {
         return isSupportedPdfImageBuffer(content.buffer) ? content.buffer : undefined;
@@ -227,7 +228,7 @@ router.get('/', requireAuth, validateQuery(emptyQuerySchema), async (req: AuthRe
   }
 });
 
-// GET /api/certificates/:code/pdf - Generate & download verifiable institutional PDF diploma
+// GET /api/certificates/:code/pdf - Generate & download verifiable PDF diploma (snapshot-safe, no tenant gate)
 router.get('/:code/pdf', validateParams(certificateCodeParamsSchema), validateQuery(emptyQuerySchema), async (req: Request, res: Response) => {
   try {
     const code = String(req.params.code);
@@ -237,12 +238,10 @@ router.get('/:code/pdf', validateParams(certificateCodeParamsSchema), validateQu
       return;
     }
 
-    const tenant = certificate.tenantId ? await repo.getTenantById(certificate.tenantId).catch(() => null) : null;
-    const tenantFeatures = tenant?.settings?.enabledFeatures;
-    if (Array.isArray(tenantFeatures) && tenantFeatures.length > 0 && !tenantFeatures.includes('PDF_CERTIFICATES')) {
-      res.status(403).json({ message: 'PDF credential export is disabled by institution policy.' });
-      return;
-    }
+    const tenant =
+      !certificate.brandingSnapshot && certificate.tenantId
+        ? await repo.getTenantById(certificate.tenantId).catch(() => null)
+        : null;
 
     const effectiveBranding = resolveEffectiveBranding(certificate, tenant);
     const [logoImageBuffer, sealImageBuffer] = await Promise.all([
@@ -295,7 +294,10 @@ router.get('/verify/:code', validateParams(certificateCodeParamsSchema), validat
       return;
     }
 
-    const tenant = certificate.tenantId ? await repo.getTenantById(certificate.tenantId).catch(() => null) : null;
+    const tenant =
+      !certificate.brandingSnapshot && certificate.tenantId
+        ? await repo.getTenantById(certificate.tenantId).catch(() => null)
+        : null;
     const branding = resolveEffectiveBranding(certificate, tenant);
     const publicCertificate = sanitizeCertificateForPublic(certificate, branding);
 
@@ -332,13 +334,12 @@ router.get('/verify/:code', validateParams(certificateCodeParamsSchema), validat
   }
 });
 
-// PATCH /api/certificates/:id/revoke - Revoke invalid credential (Protected with Tenant Ownership Check)
-router.patch('/:id/revoke', requireAuth, requireRole('INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(certificateRevokeSchema), async (req: AuthRequest, res: Response) => {
+// PATCH /api/certificates/:id/revoke - Revoke invalid credential (Authoritative Platform ADMIN only)
+router.patch('/:id/revoke', requireAuth, requireAdmin, validateParams(identifierParamsSchema), validateBody(certificateRevokeSchema), async (req: AuthRequest, res: Response) => {
   try {
     const { reason } = req.body;
     const targetId = req.params.id as string;
 
-    // Retrieve existing certificate to verify tenant ownership (direct lookup first; avoid unbounded scans)
     let cert = await repo.getCertificateByCode(targetId);
     if (!cert && repo.isMongoActive() && (mongoose.connection.readyState === 1 || Object.prototype.hasOwnProperty.call(CertificateModel, 'findOne'))) {
       cert = (await CertificateModel.findOne({
@@ -353,15 +354,7 @@ router.patch('/:id/revoke', requireAuth, requireRole('INSTITUTION_ADMIN', 'PLATF
       return;
     }
 
-    // Cross-tenant barrier: Institution Admin can only revoke certificates for their own institution
-    if (req.user?.activeRole === 'INSTITUTION_ADMIN') {
-      if (!cert.tenantId || cert.tenantId !== req.user.institutionId) {
-        res.status(403).json({ message: 'Forbidden: You cannot revoke credentials issued by another institution.' });
-        return;
-      }
-    }
-
-    const updatedCert = await repo.revokeCertificate(targetId, reason || 'Revoked by institution authority');
+    const updatedCert = await repo.revokeCertificate(targetId, reason || 'Revoked by marketplace platform administrator');
 
     if (!updatedCert) {
       res.status(404).json({ message: 'Certificate not found during revocation update' });
@@ -375,12 +368,12 @@ router.patch('/:id/revoke', requireAuth, requireRole('INSTITUTION_ADMIN', 'PLATF
       id: `log-${Date.now()}`,
       tenantId: updatedCert.tenantId || null,
       actorId: req.user?.id || 'admin',
-      actorName: req.user?.fullName || 'Academic Officer',
-      actorRole: req.user?.activeRole || 'INSTITUTION_ADMIN',
+      actorName: req.user?.fullName || 'Platform Administrator',
+      actorRole: req.user?.activeRole || 'ADMIN',
       action: 'CERTIFICATE_REVOKED',
       resourceType: 'CERTIFICATE',
       resourceId: updatedCert.certificateNumber,
-      details: `Revocation reason: ${reason}`,
+      details: `Revocation reason: ${reason || 'Administrative revocation'}`,
       ipAddress: req.ip || '127.0.0.1',
       timestamp: new Date().toISOString(),
     });

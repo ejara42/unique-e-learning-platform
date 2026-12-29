@@ -4,13 +4,11 @@ import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Logo } from '../components/Logo';
-import { MinistryLogo } from '../components/MinistryLogo';
 import { LanguageCode } from '../i18n';
 import {
   Lock,
   Mail,
   User,
-  Building2,
   ShieldCheck,
   CheckCircle,
   LogIn,
@@ -23,7 +21,7 @@ import {
   MailCheck,
 } from 'lucide-react';
 import { UserRole } from '../types';
-import { Button, Input, Select, ThemeToggle, AuroraBackground, ProgressBar, TextReveal } from '../components/ui';
+import { Button, Input, ThemeToggle, AuroraBackground, ProgressBar, TextReveal } from '../components/ui';
 
 interface AuthPageProps {
   initialMode?: 'signin' | 'signup' | 'forgot' | 'reset' | 'verify';
@@ -39,7 +37,7 @@ const isStrongPassword = (value: string) =>
 
 export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) => {
   const location = useLocation();
-  const { loginUser, registerUser, setCurrentPage, t, activeTenant, language, setLanguage } = useApp();
+  const { loginUser, registerUser, setCurrentPage, t, language, setLanguage } = useApp();
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot' | 'reset' | 'verify'>(initialMode);
 
   // Dynamic Sign In State
@@ -60,15 +58,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
     }
   });
 
-  // Dynamic Sign Up State
+  // Dynamic Sign Up State (New public signups always begin as LEARNER)
   const [fullName, setFullName] = useState('');
   const [signUpEmail, setSignUpEmail] = useState('');
   const [signUpPassword, setSignUpPassword] = useState('');
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
   const [confirmSignUpPassword, setConfirmSignUpPassword] = useState('');
   const [showConfirmSignUpPassword, setShowConfirmSignUpPassword] = useState(false);
-  const [selectedRole, setSelectedRole] = useState<UserRole>('STUDENT');
-  const [institutionName, setInstitutionName] = useState('');
 
   // Password Recovery & Email Verification State
   const [forgotEmail, setForgotEmail] = useState('');
@@ -239,7 +235,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
     setFieldErrors({});
     setIsLoading(true);
     try {
-      await registerUser(fullName.trim(), signUpEmail.trim().toLowerCase(), signUpPassword, selectedRole, institutionName);
+      await registerUser(fullName.trim(), signUpEmail.trim().toLowerCase(), signUpPassword);
     } catch (err: any) {
       if (err.details && Array.isArray(err.details)) {
         const map: Record<string, string> = {};
@@ -256,16 +252,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-background text-foreground transition-colors duration-200">
-      {/* Left National Branded Storytelling Panel with Animated Mesh & Aurora */}
+      {/* Left Branded Storytelling Panel with Animated Mesh & Aurora */}
       <aside
         className="order-2 lg:order-1 relative overflow-hidden w-full lg:w-[480px] xl:w-[530px] bg-mesh-dark text-white p-8 sm:p-12 lg:p-14 flex flex-col justify-between border-t lg:border-t-0 lg:border-r border-slate-800/80 flex-shrink-0"
-        aria-label="Platform credentials and institutional identity"
+        aria-label="Platform highlights and learning marketplace overview"
       >
         <div aria-hidden="true" className="pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full bg-blue-500/20 blur-3xl animate-aurora-drift motion-reduce:animate-none" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-cyan-400/20 blur-3xl animate-aurora-drift motion-reduce:animate-none" style={{ animationDelay: '-7s' }} />
         <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern-dark opacity-45 pointer-events-none" />
 
-        {/* Top: Ministry & Brand Navigation */}
+        {/* Top: Brand Navigation */}
         <div className="relative z-10">
           <button
             type="button"
@@ -274,23 +270,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
             aria-label="Return to EduSphere homepage"
           >
             <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center transition-colors group-hover:bg-white/15 shadow-sm overflow-hidden">
-              {activeTenant?.branding?.logoUrl ? (
-                <img
-                  src={activeTenant.branding.logoUrl}
-                  alt={activeTenant.name}
-                  className="w-full h-full object-contain bg-white p-1"
-                />
-              ) : (
-                <Logo size={26} />
-              )}
+              <Logo size={26} />
             </div>
             <div>
               <div className="text-xl font-extrabold text-white tracking-tight">
-                {activeTenant?.name || 'EduSphere'}
+                EduSphere
               </div>
               <div className="text-xs text-slate-400 font-semibold flex items-center gap-1.5 mt-0.5">
-                <MinistryLogo size={13} />
-                <span>{activeTenant?.branding?.portalTagline || t.nationalPortal}</span>
+                <span>Online Learning Marketplace</span>
               </div>
             </div>
           </button>
@@ -300,12 +287,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
         <div className="relative z-10 my-10 lg:my-12 max-w-md">
           <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/15 px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-200 mb-5 tracking-wide">
             <ShieldCheck size={14} className="text-blue-400 flex-shrink-0" />
-            <span>Accredited Academic Infrastructure</span>
+            <span>Verified Learning Marketplace</span>
           </div>
 
           <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight tracking-tight mb-4">
-            {t.heroTitle}{' '}
-            <span className="font-serif italic font-bold text-blue-400">{t.heroHighlight}</span>
+            Learn &amp; Teach Without{' '}
+            <span className="font-serif italic font-bold text-blue-400">Limits</span>
           </h1>
 
           <p className="text-sm sm:text-base text-slate-300 leading-relaxed mb-8">
@@ -317,7 +304,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
               <div className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
                 <CheckCircle size={14} />
               </div>
-              <span className="font-semibold text-slate-100">Unified National Accreditation Standards</span>
+              <span className="font-semibold text-slate-100">Quality-Reviewed Marketplace Curriculum</span>
             </div>
 
             <div className="flex items-center gap-3">
@@ -495,7 +482,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 : mode === 'forgot'
                 ? 'Enter your registered email address and we will dispatch secure recovery instructions.'
                 : mode === 'verify'
-                ? 'Paste the single-use verification token sent to your institutional or personal email.'
+                ? 'Paste the single-use verification token sent to your registered email address.'
                 : 'Enter your recovery code and choose a new secure password.'}
             </p>
           </div>
@@ -933,28 +920,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 inputSize="md"
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Select
-                  label={t.roleLabel}
-                  value={selectedRole}
-                  onChange={(e) => setSelectedRole(e.target.value as UserRole)}
-                  options={[
-                    { value: 'STUDENT', label: t.roleStudent },
-                    { value: 'INSTRUCTOR', label: t.roleTeacher },
-                    { value: 'INDEPENDENT_LEARNER', label: t.roleIndependent },
-                  ]}
-                  selectSize="md"
-                />
-
-                <Input
-                  label={t.institutionLabel}
-                  type="text"
-                  value={institutionName}
-                  onChange={(e) => setInstitutionName(e.target.value)}
-                  placeholder={t.institutionPlaceholder}
-                  leftIcon={<Building2 size={16} />}
-                  inputSize="md"
-                />
+              <div className="rounded-xl bg-blue-50/80 dark:bg-sky-500/10 border border-blue-200/80 dark:border-sky-500/30 p-3.5 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                <div className="font-bold text-blue-800 dark:text-sky-300 mb-0.5 flex items-center gap-1.5">
+                  <ShieldCheck size={14} className="shrink-0" />
+                  <span>Learner Account Registration</span>
+                </div>
+                New accounts start as <strong>Learner</strong>. Want to teach on EduSphere? You can submit an Instructor Application from your Learner Dashboard anytime after signing in.
               </div>
 
               <p className="text-[11px] text-muted-foreground leading-relaxed m-0">

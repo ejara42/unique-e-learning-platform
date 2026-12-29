@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { requireAuth, AuthRequest, AuthenticatedUser } from '../middleware/auth';
+import { requireAuth, AuthRequest, AuthenticatedUser, isAdminRole } from '../middleware/auth';
 import { repo } from '../data/dbRepository';
 import { DrmKeyModel } from '../models';
 import { cdnSecurityService } from '../services/cdnSecurityService';
@@ -22,7 +22,7 @@ async function hasMediaAccess(req: AuthRequest, courseId: string, lessonId: stri
 
   const user = req.user;
   if (!user) return false;
-  if (user.activeRole === 'PLATFORM_ADMIN' && user.globalRole === 'PLATFORM_SUPERADMIN') return true;
+  if (isAdminRole(user.activeRole) && user.globalRole === 'PLATFORM_SUPERADMIN') return true;
   if (user.activeRole === 'INSTRUCTOR') return course.instructorId === user.id;
   if (user.activeRole === 'INSTITUTION_ADMIN' && user.institutionId) return course.tenantId === user.institutionId;
 
@@ -80,8 +80,14 @@ async function authenticateDrmKeyRequest(req: AuthRequest, res: Response, next: 
       return;
     }
 
-    // Reject inactive or suspended users
-    if ((userDoc as any).isSuspended || (userDoc as any).status === 'SUSPENDED') {
+    // Reject inactive, suspended, or disabled users
+    if (
+      userDoc.accountStatus === 'SUSPENDED' ||
+      userDoc.accountStatus === 'DISABLED' ||
+      (userDoc as any).isSuspended ||
+      (userDoc as any).status === 'SUSPENDED' ||
+      (userDoc as any).status === 'DISABLED'
+    ) {
       res.status(403).json({ message: 'Forbidden: User account is inactive or suspended' });
       return;
     }

@@ -6,10 +6,8 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { AppProvider } from './context/AppContext';
 import { CourseDetailPage } from './pages/CourseDetailPage';
 import { LessonPlayerPage } from './pages/LessonPlayerPage';
-import { TenantCustomizationPanel } from './components/admin/TenantCustomizationPanel';
 import { AiTutorPanel } from './components/ai/AiTutorPanel';
 import { LiveClassroomPage } from './pages/LiveClassroomPage';
-import { CertificateVerifyPage } from './pages/CertificateVerifyPage';
 import { Footer } from './components/Footer';
 import { ThemeToggle, AuroraBackground, ScrollReveal } from './components/ui';
 import { useNotifications } from './hooks/useData';
@@ -33,7 +31,6 @@ describe('System-Wide Reliability & UX Upgrade Tests', () => {
         authorizedRoles: ['STUDENT'],
       } as any,
     });
-    vi.spyOn(api, 'resolveTenantPortal').mockResolvedValue({ tenant: null, resolvedBy: 'none' });
     vi.spyOn(api, 'getCourse').mockResolvedValue({
       course: {
         id: 'course-sys-1',
@@ -96,7 +93,6 @@ describe('System-Wide Reliability & UX Upgrade Tests', () => {
         authorizedRoles: ['STUDENT'],
       } as any,
     });
-    vi.spyOn(api, 'resolveTenantPortal').mockResolvedValue({ tenant: null, resolvedBy: 'none' });
     vi.spyOn(api, 'getCourseProtectedLearn').mockResolvedValue({
       course: {
         id: 'course-doc-1',
@@ -161,61 +157,6 @@ describe('System-Wide Reliability & UX Upgrade Tests', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Resources/i }));
     expect(await screen.findByText('Primary Lesson Attachment')).toBeInTheDocument();
-  });
-
-  it('TenantCustomizationPanel uploads official logo via managed storage and updates live brand preview', async () => {
-    vi.spyOn(api, 'getMe').mockRejectedValue(new Error('No session'));
-    vi.spyOn(api, 'resolveTenantPortal').mockResolvedValue({
-      resolvedBy: 'slug',
-      tenant: {
-        id: 'tenant-hawassa',
-        name: 'Hawassa University',
-        slug: 'hawassa',
-        domains: ['hawassa.edusphere.io'],
-        type: 'UNIVERSITY',
-        status: 'VERIFIED',
-        contactEmail: 'admin@hu.edu.et',
-        verificationDocuments: [],
-        branding: {
-          primaryColor: '#0F766E',
-          secondaryColor: '#134E4A',
-          portalTagline: 'Ever to Excel',
-        },
-        settings: {
-          allowIndependentEnrollment: true,
-          requireEnrollmentApproval: false,
-          maxStorageQuotaGb: 250,
-          enabledFeatures: ['AI_TUTOR'],
-        },
-        createdAt: new Date().toISOString(),
-      },
-    });
-    const uploadSpy = vi.spyOn(api, 'uploadFile').mockResolvedValue({
-      assetId: 'asset-logo-1',
-      fileUrl: 'https://cdn.edusphere.io/assets/hawassa-logo.png',
-    });
-
-    render(
-      <MemoryRouter>
-        <AppProvider>
-          <TenantCustomizationPanel tenantId="tenant-hawassa" />
-        </AppProvider>
-      </MemoryRouter>
-    );
-
-    expect(await screen.findByText('Live Portal Preview')).toBeInTheDocument();
-
-    const fileInput = screen.getByLabelText(/Upload Logo Image/i);
-    const mockFile = new File(['png-bytes'], 'hawassa-logo.png', { type: 'image/png' });
-    fireEvent.change(fileInput, { target: { files: [mockFile] } });
-
-    await waitFor(() => {
-      expect(uploadSpy).toHaveBeenCalledWith(mockFile, 'IMAGE', true);
-    });
-    expect(await screen.findByAltText('Portal logo preview')).toHaveAttribute(
-      'src',
-      'https://cdn.edusphere.io/assets/hawassa-logo.png'
-    );
   });
 
   it('AiTutorPanel offers retry on error, resets conversation, and sends Bearer token on parseExamImportFile', async () => {
@@ -286,7 +227,6 @@ describe('System-Wide Reliability & UX Upgrade Tests', () => {
         authorizedRoles: ['STUDENT'],
       } as any,
     });
-    vi.spyOn(api, 'resolveTenantPortal').mockResolvedValue({ tenant: null, resolvedBy: 'none' });
     vi.spyOn(api, 'getCourseProtectedLearn').mockResolvedValue({
       course: {
         id: 'course-vid-1',
@@ -360,7 +300,6 @@ describe('System-Wide Reliability & UX Upgrade Tests', () => {
 
   it('useNotifications queries api.getNotifications and LiveClassroomPage renders room controls cleanly', async () => {
     vi.spyOn(api, 'getMe').mockRejectedValue(new Error('No session'));
-    vi.spyOn(api, 'resolveTenantPortal').mockResolvedValue({ tenant: null, resolvedBy: 'none' });
     const notifSpy = vi.spyOn(api, 'getNotifications').mockResolvedValue({
       notifications: [
         {
@@ -413,12 +352,6 @@ describe('System-Wide Reliability & UX Upgrade Tests', () => {
       getMeCalls.push(1);
       return origGetMe();
     };
-    const origResolve = api.resolveTenantPortal.bind(api);
-    const resolveCalls: number[] = [];
-    (api as any).resolveTenantPortal = async (params: any) => {
-      resolveCalls.push(1);
-      return origResolve(params);
-    };
 
     try {
       render(
@@ -434,63 +367,9 @@ describe('System-Wide Reliability & UX Upgrade Tests', () => {
         expect(getSessionSpy).toHaveBeenCalledTimes(1);
       });
       expect(getMeCalls.length).toBe(0);
-      expect(resolveCalls.length).toBe(0);
     } finally {
       (api as any).getMe = origGetMe;
-      (api as any).resolveTenantPortal = origResolve;
     }
-  });
-
-  it('CertificateVerifyPage applies institutional signatory, seal image, and portal tagline from verify response', async () => {
-    vi.spyOn(api, 'getSession').mockResolvedValue({ authenticated: false, user: null });
-    vi.spyOn(api, 'resolveTenantPortal').mockResolvedValue({ tenant: null, resolvedBy: 'none' });
-    vi.spyOn(api, 'verifyCertificate').mockResolvedValue({
-      valid: true,
-      certificate: {
-        id: 'cert-brand-1',
-        certificateNumber: 'EDU-2026-AAU-9999',
-        verificationHash: 'abc123def456',
-        tenantId: 'tenant-aau',
-        learnerId: 'stu-aau-1',
-        learnerName: 'Selamawit Bekele',
-        courseId: 'c-aau-1',
-        courseTitle: 'Structural Engineering II',
-        institutionName: 'Addis Ababa University',
-        issueDate: '2026-12-01T00:00:00.000Z',
-        gradePercentage: 96,
-        qrCodeData: 'https://aau.edusphere.io/verify/EDU-2026-AAU-9999',
-        status: 'VALID',
-        type: 'ACHIEVEMENT',
-      },
-      branding: {
-        primaryColor: '#0F766E',
-        secondaryColor: '#134E4A',
-        portalTagline: 'Seek Wisdom, Elevate Your Intellect',
-        signatoryName: 'Prof. Solomon Tadesse',
-        signatoryTitle: 'University Registrar & Dean',
-        logoUrl: 'https://cdn.edusphere.io/aau-logo.png',
-        sealImageUrl: 'https://cdn.edusphere.io/aau-seal.png',
-      },
-      message: 'Verified credential',
-    } as any);
-
-    render(
-      <MemoryRouter initialEntries={['/verify/EDU-2026-AAU-9999']}>
-        <AppProvider>
-          <Routes>
-            <Route path="/verify/:code" element={<CertificateVerifyPage />} />
-          </Routes>
-        </AppProvider>
-      </MemoryRouter>
-    );
-
-    expect(await screen.findByText('Prof. Solomon Tadesse')).toBeInTheDocument();
-    expect(screen.getByText('University Registrar & Dean')).toBeInTheDocument();
-    expect(screen.getByText('Seek Wisdom, Elevate Your Intellect')).toBeInTheDocument();
-    expect(screen.getByAltText('Official institutional seal')).toHaveAttribute(
-      'src',
-      'https://cdn.edusphere.io/aau-seal.png'
-    );
   });
 
   it('ThemeToggle switches between light and dark mode and persists preference across renders', async () => {

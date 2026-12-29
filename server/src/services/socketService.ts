@@ -3,7 +3,7 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { config } from '../config';
 import { repo } from '../data/dbRepository';
-import { AuthenticatedUser, getAuthTokenFromHeaders } from '../middleware/auth';
+import { AuthenticatedUser, getAuthTokenFromHeaders, isAdminRole } from '../middleware/auth';
 
 export interface RealtimeNotificationPayload {
   id: string;
@@ -101,21 +101,19 @@ class SocketRealtimeService {
       return { allowed: false, isHost: false, reason: 'Live session not found' };
     }
 
-    const isSuperAdmin = user.activeRole === 'PLATFORM_ADMIN' && user.globalRole === 'PLATFORM_SUPERADMIN';
+    const isSuperAdmin = isAdminRole(user.activeRole) && user.globalRole === 'PLATFORM_SUPERADMIN';
     const isSessionInstructor = user.activeRole === 'INSTRUCTOR' && session.instructorId === user.id;
-    let isTenantAdmin = false;
-    if (user.activeRole === 'INSTITUTION_ADMIN' && user.institutionId) {
-      const course = await repo.getCourseById(session.courseId).catch(() => null);
-      isTenantAdmin = course?.tenantId === user.institutionId;
-    }
-    const isHost = isSuperAdmin || isSessionInstructor || isTenantAdmin;
+    const isHost = isSuperAdmin || isSessionInstructor;
     if (isHost) {
       return { allowed: true, isHost: true };
     }
 
     const enrollments = await repo.getEnrollmentsByLearner(user.id).catch(() => []);
     const enrolled = enrollments.some(
-      (e) => e.courseId === session.courseId && ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status)
+      (e) =>
+        e.courseId === session.courseId &&
+        ['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(e.status) &&
+        !e.refundedAt
     );
     if (!enrolled) {
       return { allowed: false, isHost: false, reason: 'Active course enrollment required to join classroom' };
@@ -183,12 +181,10 @@ class SocketRealtimeService {
       }
 
       socket.join(`user:${user.id}`);
-      if (user.institutionId) {
-        socket.join(`tenant:${user.institutionId}`);
-        socket.join(`role:${user.institutionId}:${user.activeRole}`);
-      } else {
-        socket.join(`role:global:${user.activeRole}`);
+      if (isAdminRole(user.activeRole) && user.globalRole === 'PLATFORM_SUPERADMIN') {
+        socket.join('role:ADMIN');
       }
+      socket.join(`role:${user.activeRole}`);
 
       const joinedClassrooms = new Set<string>();
       (socket.data as any).classroomIds = joinedClassrooms;
@@ -440,13 +436,16 @@ class SocketRealtimeService {
     this.io?.to(`user:${userId}`).emit(eventName, payload);
   }
 
-  public emitToTenant(tenantId: string, eventName: string, payload: any): void {
-    this.io?.to(`tenant:${tenantId}`).emit(eventName, payload);
+  public emitToAdmin(eventName: string, payload: any): void {
+    this.io?.to('role:ADMIN').emit(eventName, payload);
   }
 
-  public emitToTenantRole(tenantId: string | null | undefined, role: string, eventName: string, payload: any): void {
-    const room = tenantId ? `role:${tenantId}:${role}` : `role:global:${role}`;
-    this.io?.to(room).emit(eventName, payload);
+  public emitToRole(role: string, eventName: string, payload: any): void {
+    if (role === 'ADMIN' || role === 'PLATFORM_ADMIN') {
+      this.emitToAdmin(eventName, payload);
+      return;
+    }
+    this.io?.to(`role:${role}`).emit(eventName, payload);
   }
 
   public getTelemetry() {

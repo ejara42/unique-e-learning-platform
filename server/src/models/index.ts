@@ -1,5 +1,20 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
-import { ITenant, IUser, ICourse, IEnrollment, IAssessment, ISubmission, ICertificate, IAuditLog, ILiveSession } from '../types';
+import {
+  ITenant,
+  IUser,
+  ICategory,
+  ICourse,
+  IEnrollment,
+  IAssessment,
+  ISubmission,
+  ICertificate,
+  IAuditLog,
+  ILiveSession,
+  ALL_COURSE_VISIBILITIES,
+  ALL_COURSE_APPROVAL_STATUSES,
+  isValidIso4217Currency,
+  resolveCoursePricing,
+} from '../types';
 
 // ============================================================================
 // 1. TENANT SCHEMA
@@ -115,11 +130,23 @@ export interface IUserDocument extends Document {
   avatarUrl?: string;
   bio?: string;
   globalRole: 'PLATFORM_SUPERADMIN' | 'STANDARD_USER';
-  activeRole: 'PLATFORM_ADMIN' | 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'INDEPENDENT_LEARNER';
-  authorizedRoles: Array<'PLATFORM_ADMIN' | 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'STUDENT' | 'INDEPENDENT_LEARNER'>;
+  activeRole: 'ADMIN' | 'PLATFORM_ADMIN' | 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'LEARNER' | 'STUDENT' | 'INDEPENDENT_LEARNER';
+  authorizedRoles: Array<'ADMIN' | 'PLATFORM_ADMIN' | 'INSTITUTION_ADMIN' | 'INSTRUCTOR' | 'LEARNER' | 'STUDENT' | 'INDEPENDENT_LEARNER'>;
+  accountStatus: 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
+  instructorProfile?: {
+    headline?: string;
+    bio?: string;
+    expertiseCategories?: string[];
+    portfolioUrl?: string;
+    kycVerified?: boolean;
+    approvedAt?: string;
+  };
   institutionId?: string | null;
   institutionalRole?: 'PRINCIPAL' | 'DEAN' | 'DEPARTMENT_HEAD' | 'REGISTRAR' | 'EXAMINER' | null;
   institutionalTitle?: string | null;
+  migratedFromRole?: string | null;
+  migratedAt?: string | null;
+  needsAdminReview?: boolean;
   tokenVersion: number;
   security: {
     isEmailVerified: boolean;
@@ -143,14 +170,32 @@ export const UserSchema = new Schema<IUserDocument>({
   activeRole: {
     type: String,
     required: true,
-    enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER'],
-    default: 'STUDENT',
+    enum: ['ADMIN', 'PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER'],
+    default: 'LEARNER',
     index: true
   },
   authorizedRoles: {
     type: [String],
-    enum: ['PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'STUDENT', 'INDEPENDENT_LEARNER'],
-    default: ['STUDENT']
+    enum: ['ADMIN', 'PLATFORM_ADMIN', 'INSTITUTION_ADMIN', 'INSTRUCTOR', 'LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER'],
+    default: ['LEARNER']
+  },
+  accountStatus: {
+    type: String,
+    enum: ['ACTIVE', 'SUSPENDED', 'DISABLED'],
+    default: 'ACTIVE',
+    index: true
+  },
+  instructorProfile: {
+    type: {
+      headline: String,
+      bio: String,
+      expertiseCategories: [{ type: String }],
+      portfolioUrl: String,
+      kycVerified: { type: Boolean, default: false },
+      approvedAt: String,
+    },
+    _id: false,
+    default: undefined,
   },
   institutionId: { type: String, default: null, index: true },
   institutionalRole: {
@@ -159,6 +204,9 @@ export const UserSchema = new Schema<IUserDocument>({
     default: null
   },
   institutionalTitle: { type: String, default: null },
+  migratedFromRole: { type: String, default: null },
+  migratedAt: { type: String, default: null },
+  needsAdminReview: { type: Boolean, default: false },
   tokenVersion: { type: Number, default: 0, min: 0 },
   security: {
     isEmailVerified: { type: Boolean, default: true },
@@ -181,18 +229,29 @@ export interface ICourseDocument extends Document {
   tagline: string;
   description: string;
   category: string;
+  categorySlug?: string;
   level: string;
   durationHours: number;
   instructorId: string;
   instructorName: string;
   thumbnailUrl: string;
-  visibility: 'PUBLIC' | 'INSTITUTION_RESTRICTED';
+  visibility: ICourse['visibility'];
   price: number;
+  priceMinor?: number;
+  currency?: string;
+  currencyMinorUnit?: number;
+  subtitle?: string;
+  language?: string;
+  requirements?: string[];
+  targetAudience?: string[];
+  legacySlugs?: string[];
+  quarantined?: boolean;
+  quarantineReason?: string | null;
   rating: number;
   ratingCount: number;
   enrolledCount: number;
   isPublished: boolean;
-  approvalStatus?: 'DRAFT' | 'UNDER_PRINCIPAL_REVIEW' | 'APPROVED' | 'REJECTED';
+  approvalStatus?: ICourse['approvalStatus'];
   approvedBy?: string;
   approvalRemarks?: string;
   reviewedAt?: string;
@@ -213,34 +272,68 @@ export const CourseSchema = new Schema<ICourseDocument>({
   title: { type: String, required: true, trim: true },
   slug: { type: String, required: true, index: true },
   tagline: String,
+  subtitle: { type: String, trim: true, maxlength: 240 },
   description: String,
   category: { type: String, required: true, index: true },
+  categorySlug: { type: String, lowercase: true, trim: true, index: true },
   level: {
     type: String,
     default: 'All Levels',
     index: true
   },
+  language: { type: String, trim: true, default: 'en', maxlength: 20 },
   durationHours: { type: Number, default: 0 },
   instructorId: { type: String, required: true, index: true },
   instructorName: { type: String, required: true },
   thumbnailUrl: String,
   visibility: {
     type: String,
-    enum: ['PUBLIC', 'INSTITUTION_RESTRICTED'],
+    enum: [...ALL_COURSE_VISIBILITIES],
     default: 'PUBLIC',
     index: true
   },
-  price: { type: Number, default: 0 },
+  price: { type: Number, min: 0 },
+  priceMinor: {
+    type: Number,
+    min: 0,
+    validate: {
+      validator: (value: number) => value === undefined || value === null || (Number.isInteger(value) && value >= 0),
+      message: 'priceMinor must be a non-negative integer.',
+    },
+  },
+  currency: {
+    type: String,
+    trim: true,
+    validate: {
+      validator: (value: string) => value === undefined || value === null || isValidIso4217Currency(value),
+      message: 'currency must be a valid uppercase ISO 4217 currency code.',
+    },
+  },
+  currencyMinorUnit: {
+    type: Number,
+    min: 0,
+    max: 4,
+    validate: {
+      validator: (value: number) =>
+        value === undefined || value === null || (Number.isInteger(value) && value >= 0 && value <= 4),
+      message: 'currencyMinorUnit must be an integer between 0 and 4.',
+    },
+  },
   rating: { type: Number, default: 5.0 },
   ratingCount: { type: Number, default: 0 },
   enrolledCount: { type: Number, default: 0 },
-  isPublished: { type: Boolean, default: true, index: true },
+  isPublished: { type: Boolean, default: false, index: true },
   approvalStatus: {
     type: String,
-    enum: ['DRAFT', 'UNDER_PRINCIPAL_REVIEW', 'APPROVED', 'REJECTED'],
-    default: 'APPROVED',
+    enum: [...ALL_COURSE_APPROVAL_STATUSES],
+    default: 'DRAFT',
     index: true,
   },
+  quarantined: { type: Boolean, default: false, index: true },
+  quarantineReason: { type: String, default: null },
+  legacySlugs: { type: [String], lowercase: true, trim: true, default: [] },
+  requirements: { type: [String], default: [] },
+  targetAudience: { type: [String], default: [] },
   approvedBy: String,
   approvalRemarks: String,
   reviewedAt: String,
@@ -270,9 +363,43 @@ export const CourseSchema = new Schema<ICourseDocument>({
   createdAt: { type: String, default: () => new Date().toISOString() }
 }, { timestamps: true });
 
+CourseSchema.pre('validate', function (next) {
+  try {
+    const pricingTouched =
+      this.isNew ||
+      this.isModified('priceMinor') ||
+      this.isModified('price') ||
+      this.isModified('currency') ||
+      this.isModified('currencyMinorUnit');
+
+    if (pricingTouched) {
+      const resolved = resolveCoursePricing({
+        priceMinor: this.priceMinor !== undefined && this.priceMinor !== null ? this.priceMinor : undefined,
+        price: this.price !== undefined && this.price !== null ? this.price : undefined,
+        currency: this.currency !== undefined && this.currency !== null ? this.currency : undefined,
+        currencyMinorUnit:
+          this.currencyMinorUnit !== undefined && this.currencyMinorUnit !== null ? this.currencyMinorUnit : undefined,
+      });
+      this.priceMinor = resolved.priceMinor;
+      this.currency = resolved.currency;
+      this.currencyMinorUnit = resolved.currencyMinorUnit;
+      this.price = resolved.price;
+    }
+    next();
+  } catch (err: any) {
+    next(err);
+  }
+});
+
 CourseSchema.index({ tenantId: 1, isPublished: 1 });
 CourseSchema.index({ visibility: 1, category: 1 });
+CourseSchema.index({ isPublished: 1, visibility: 1, categorySlug: 1 });
+CourseSchema.index({ isPublished: 1, visibility: 1, category: 1, rating: -1 });
+CourseSchema.index({ isPublished: 1, visibility: 1, priceMinor: 1 });
+CourseSchema.index({ instructorId: 1, approvalStatus: 1 });
+CourseSchema.index({ title: 'text', tagline: 'text', description: 'text', category: 'text', instructorName: 'text' });
 CourseSchema.index({ slug: 1, tenantId: 1 });
+CourseSchema.index({ legacySlugs: 1 });
 
 // ============================================================================
 // 4. ENROLLMENT SCHEMA
@@ -282,13 +409,17 @@ export interface IEnrollmentDocument extends Document {
   courseId: string;
   learnerId: string;
   tenantId?: string | null;
-  status: 'PENDING_APPROVAL' | 'ENROLLED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED' | 'REJECTED';
+  status: 'PENDING_APPROVAL' | 'ENROLLED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED' | 'REJECTED' | 'REFUNDED';
   enrolledAt: string;
   completedAt?: string;
   progressPercentage: number;
   completedLessonIds: string[];
   finalGrade?: number;
   certificateId?: string;
+  orderId?: string;
+  orderItemId?: string;
+  source?: 'FREE' | 'PAID' | 'ADMIN_GRANT' | 'LEGACY_MIGRATION';
+  refundedAt?: string;
 }
 
 export const EnrollmentSchema = new Schema<IEnrollmentDocument>({
@@ -298,7 +429,7 @@ export const EnrollmentSchema = new Schema<IEnrollmentDocument>({
   tenantId: { type: String, default: null, index: true },
   status: {
     type: String,
-    enum: ['PENDING_APPROVAL', 'ENROLLED', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'EXPIRED', 'REJECTED'],
+    enum: ['PENDING_APPROVAL', 'ENROLLED', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'EXPIRED', 'REJECTED', 'REFUNDED'],
     default: 'ENROLLED',
     index: true
   },
@@ -307,7 +438,15 @@ export const EnrollmentSchema = new Schema<IEnrollmentDocument>({
   progressPercentage: { type: Number, default: 0 },
   completedLessonIds: [{ type: String }],
   finalGrade: Number,
-  certificateId: String
+  certificateId: String,
+  orderId: { type: String, index: true },
+  orderItemId: { type: String, index: true },
+  source: {
+    type: String,
+    enum: ['FREE', 'PAID', 'ADMIN_GRANT', 'LEGACY_MIGRATION'],
+    default: 'FREE',
+  },
+  refundedAt: String,
 }, { timestamps: true });
 
 EnrollmentSchema.index({ courseId: 1, learnerId: 1 }, { unique: true });
@@ -519,6 +658,9 @@ export interface ICertificateDocument extends Document {
   assessmentTitle?: string;
   institutionName?: string;
   brandingSnapshot?: ICertificateBrandingSnapshotDocument;
+  brandingNeedsVerification?: boolean;
+  legacyUnresolvedLogoUrl?: string;
+  legacyUnresolvedSealUrl?: string;
   issueDate: string;
   gradePercentage: number;
   qrCodeData: string;
@@ -555,6 +697,9 @@ export const CertificateSchema = new Schema<ICertificateDocument>({
     _id: false,
     default: undefined,
   },
+  brandingNeedsVerification: { type: Boolean, default: undefined },
+  legacyUnresolvedLogoUrl: { type: String, default: undefined },
+  legacyUnresolvedSealUrl: { type: String, default: undefined },
   issueDate: { type: String, default: () => new Date().toISOString() },
   gradePercentage: { type: Number, required: true },
   qrCodeData: { type: String, required: true },
@@ -722,6 +867,17 @@ export const LtiConsumedNonceModel = mongoose.models.LtiConsumedNonce || mongoos
 // ============================================================================
 // 13. FILE ASSET SCHEMA (Cloudflare R2 Persistent Object Storage)
 // ============================================================================
+export type FileAssetCategory =
+  | 'COURSE_THUMBNAIL'
+  | 'IMAGE'
+  | 'VIDEO_SOURCE'
+  | 'TRANSCODED_HLS'
+  | 'COURSE_MATERIAL'
+  | 'INSTRUCTOR_VERIFICATION_DOC'
+  | 'VERIFICATION_DOC'
+  | 'BANK_VERIFICATION_DOC'
+  | 'LEGACY_CERTIFICATE_ASSET';
+
 export interface IFileAssetDocument extends Document {
   id: string;
   key: string;
@@ -730,8 +886,9 @@ export interface IFileAssetDocument extends Document {
   fileType: string;
   fileSize: number;
   tenantId?: string | null;
+  courseId?: string | null;
   ownerId: string;
-  category: 'COURSE_MATERIAL' | 'IMAGE' | 'VIDEO_SOURCE' | 'TRANSCODED_HLS' | 'VERIFICATION_DOC';
+  category: FileAssetCategory;
   isPublic: boolean;
   status: 'PENDING' | 'READY' | 'DELETED';
   storageProvider?: 'R2' | 'MANAGED_DB' | 'LOCAL_DISK';
@@ -748,10 +905,21 @@ export const FileAssetSchema = new Schema<IFileAssetDocument>({
   fileType: { type: String, required: true },
   fileSize: { type: Number, required: true },
   tenantId: { type: String, default: null, index: true },
+  courseId: { type: String, default: null, index: true },
   ownerId: { type: String, required: true, index: true },
   category: {
     type: String,
-    enum: ['COURSE_MATERIAL', 'IMAGE', 'VIDEO_SOURCE', 'TRANSCODED_HLS', 'VERIFICATION_DOC'],
+    enum: [
+      'COURSE_THUMBNAIL',
+      'IMAGE',
+      'VIDEO_SOURCE',
+      'TRANSCODED_HLS',
+      'COURSE_MATERIAL',
+      'INSTRUCTOR_VERIFICATION_DOC',
+      'VERIFICATION_DOC',
+      'BANK_VERIFICATION_DOC',
+      'LEGACY_CERTIFICATE_ASSET',
+    ],
     default: 'COURSE_MATERIAL',
   },
   isPublic: { type: Boolean, default: false },
@@ -772,6 +940,7 @@ export const FileAssetSchema = new Schema<IFileAssetDocument>({
 }, { timestamps: true });
 
 FileAssetSchema.index({ tenantId: 1, category: 1 });
+FileAssetSchema.index({ courseId: 1, category: 1 });
 FileAssetSchema.index({ ownerId: 1, status: 1 });
 
 // ============================================================================
@@ -1167,7 +1336,7 @@ export interface INotificationDocument extends Document {
   id: string;
   userId: string;
   tenantId?: string | null;
-  type: 'COURSE_APPROVED' | 'COURSE_REJECTED' | 'ASSESSMENT_GRADED' | 'CERTIFICATE_ISSUED' | 'ANNOUNCEMENT' | 'INTERVENTION' | 'ENROLLMENT' | 'SYSTEM';
+  type: 'COURSE_APPROVED' | 'COURSE_REJECTED' | 'ASSESSMENT_GRADED' | 'CERTIFICATE_ISSUED' | 'ANNOUNCEMENT' | 'INTERVENTION' | 'ENROLLMENT' | 'INSTRUCTOR_APPLICATION' | 'INSTRUCTOR_APPROVED' | 'INSTRUCTOR_REJECTED' | 'SYSTEM';
   title: string;
   message: string;
   actionUrl?: string;
@@ -1182,7 +1351,7 @@ export const NotificationSchema = new Schema<INotificationDocument>({
   tenantId: { type: String, default: null, index: true },
   type: {
     type: String,
-    enum: ['COURSE_APPROVED', 'COURSE_REJECTED', 'ASSESSMENT_GRADED', 'CERTIFICATE_ISSUED', 'ANNOUNCEMENT', 'INTERVENTION', 'ENROLLMENT', 'SYSTEM'],
+    enum: ['COURSE_APPROVED', 'COURSE_REJECTED', 'ASSESSMENT_GRADED', 'CERTIFICATE_ISSUED', 'ANNOUNCEMENT', 'INTERVENTION', 'ENROLLMENT', 'INSTRUCTOR_APPLICATION', 'INSTRUCTOR_APPROVED', 'INSTRUCTOR_REJECTED', 'SYSTEM'],
     default: 'SYSTEM',
     index: true,
   },
@@ -1290,10 +1459,11 @@ export const AssessmentAttemptModel = mongoose.models.AssessmentAttempt ||
   mongoose.model<IAssessmentAttemptDocument>('AssessmentAttempt', AssessmentAttemptSchema);
 
 // ============================================================================
-// 22. TENANT MONTHLY AI TOKEN QUOTA USAGE
+// 22. USER MONTHLY AI TOKEN QUOTA USAGE (Phase 8 — Decoupled per userId + monthKey)
 // ============================================================================
 export interface IAiTokenUsageDocument extends Document {
-  tenantId: string;
+  userId?: string;
+  tenantId?: string | null;
   monthKey: string;
   tokensUsed: number;
   requestCount: number;
@@ -1301,17 +1471,611 @@ export interface IAiTokenUsageDocument extends Document {
 }
 
 export const AiTokenUsageSchema = new Schema<IAiTokenUsageDocument>({
-  tenantId: { type: String, required: true, index: true },
+  userId: { type: String, required: false, index: true },
+  tenantId: { type: String, required: false, default: null, index: true },
   monthKey: { type: String, required: true, index: true },
   tokensUsed: { type: Number, required: true, default: 0, min: 0 },
   requestCount: { type: Number, required: true, default: 0, min: 0 },
   lastUpdatedAt: { type: String, default: () => new Date().toISOString() },
 }, { timestamps: true });
 
-AiTokenUsageSchema.index({ tenantId: 1, monthKey: 1 }, { unique: true });
+AiTokenUsageSchema.index(
+  { userId: 1, monthKey: 1 },
+  { unique: true, partialFilterExpression: { userId: { $type: 'string' } } }
+);
 
 export const AiTokenUsageModel = mongoose.models.AiTokenUsage ||
   mongoose.model<IAiTokenUsageDocument>('AiTokenUsage', AiTokenUsageSchema);
+
+// ============================================================================
+// 23. INSTRUCTOR APPLICATION SCHEMA (Phase 2 — Marketplace Instructor Onboarding)
+// ============================================================================
+export interface IInstructorApplicationDocument extends Document {
+  id: string;
+  userId: string;
+  applicantEmail: string;
+  applicantName: string;
+  headline: string;
+  bio: string;
+  expertiseCategories: string[];
+  portfolioUrl?: string;
+  motivation?: string;
+  verificationAssetIds: string[];
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  reviewedBy?: string;
+  reviewedByName?: string;
+  remarks?: string;
+  createdAt: string;
+  reviewedAt?: string;
+}
+
+export const InstructorApplicationSchema = new Schema<IInstructorApplicationDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  userId: { type: String, required: true },
+  applicantEmail: { type: String, required: true, lowercase: true, trim: true },
+  applicantName: { type: String, required: true, trim: true },
+  headline: { type: String, required: true, trim: true },
+  bio: { type: String, required: true, trim: true },
+  expertiseCategories: { type: [String], default: [] },
+  portfolioUrl: { type: String, trim: true },
+  motivation: { type: String, trim: true },
+  verificationAssetIds: { type: [String], default: [] },
+  status: {
+    type: String,
+    required: true,
+    enum: ['PENDING', 'APPROVED', 'REJECTED'],
+    default: 'PENDING',
+    index: true,
+  },
+  reviewedBy: String,
+  reviewedByName: String,
+  remarks: String,
+  createdAt: { type: String, default: () => new Date().toISOString(), index: true },
+  reviewedAt: String,
+}, { timestamps: true });
+
+InstructorApplicationSchema.index(
+  { userId: 1 },
+  { unique: true, partialFilterExpression: { status: 'PENDING' } }
+);
+InstructorApplicationSchema.index({ status: 1, createdAt: -1 });
+
+export const InstructorApplicationModel = mongoose.models.InstructorApplication ||
+  mongoose.model<IInstructorApplicationDocument>('InstructorApplication', InstructorApplicationSchema);
+
+// ============================================================================
+// 24. MARKETPLACE CATEGORY SCHEMA (Phase 3 — Course Taxonomy Foundation)
+// ============================================================================
+export interface ICategoryDocument extends Document {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  icon?: string;
+  displayOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt?: Date;
+}
+
+export const CategorySchema = new Schema<ICategoryDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  name: { type: String, required: true, trim: true, maxlength: 80 },
+  slug: {
+    type: String,
+    required: true,
+    unique: true,
+    lowercase: true,
+    trim: true,
+    match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    index: true,
+  },
+  description: { type: String, trim: true, maxlength: 500, default: '' },
+  icon: { type: String, trim: true, maxlength: 64, default: 'BookOpen' },
+  displayOrder: {
+    type: Number,
+    required: true,
+    default: 0,
+    min: 0,
+    validate: {
+      validator: (value: number) => Number.isInteger(value) && value >= 0,
+      message: 'displayOrder must be a non-negative integer.',
+    },
+  },
+  isActive: { type: Boolean, required: true, default: true, index: true },
+  createdAt: { type: String, default: () => new Date().toISOString() },
+}, { timestamps: true });
+
+CategorySchema.index({ isActive: 1, displayOrder: 1, name: 1 });
+
+export const CategoryModel = mongoose.models.Category ||
+  mongoose.model<ICategoryDocument>('Category', CategorySchema);
+
+// ============================================================================
+// 25. COMMERCE, BALANCED DOUBLE-ENTRY JOURNAL & PAYOUT SCHEMAS (Phase 7)
+// ============================================================================
+
+export interface IOrderDocument extends Document {
+  id: string;
+  orderNumber: string;
+  learnerId: string;
+  currency: string;
+  currencyMinorUnit: number;
+  subtotalMinor: number;
+  discountMinor: number;
+  taxMinor: number;
+  totalAmountMinor: number;
+  status: 'PENDING' | 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED' | 'DISPUTED' | 'EXPIRED' | 'FAILED';
+  paymentProvider: 'STRIPE' | 'LOCAL_PSP_UNIMPLEMENTED';
+  checkoutSessionId?: string;
+  paymentIntentId?: string;
+  paidAt?: string;
+  createdAt: string;
+}
+
+export const OrderSchema = new Schema<IOrderDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  orderNumber: { type: String, required: true, unique: true, index: true },
+  learnerId: { type: String, required: true, index: true },
+  currency: { type: String, required: true, uppercase: true, trim: true, default: 'USD' },
+  currencyMinorUnit: { type: Number, required: true, min: 0, max: 4, default: 2 },
+  subtotalMinor: { type: Number, required: true, min: 0 },
+  discountMinor: { type: Number, required: true, min: 0, default: 0 },
+  taxMinor: { type: Number, required: true, min: 0, default: 0 },
+  totalAmountMinor: { type: Number, required: true, min: 0 },
+  status: {
+    type: String,
+    enum: ['PENDING', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED', 'DISPUTED', 'EXPIRED', 'FAILED'],
+    default: 'PENDING',
+    index: true,
+  },
+  paymentProvider: {
+    type: String,
+    enum: ['STRIPE', 'LOCAL_PSP_UNIMPLEMENTED'],
+    default: 'STRIPE',
+  },
+  checkoutSessionId: { type: String, unique: true, sparse: true },
+  paymentIntentId: { type: String, index: true },
+  paidAt: String,
+  createdAt: { type: String, default: () => new Date().toISOString(), index: true },
+}, { timestamps: true });
+
+OrderSchema.index({ learnerId: 1, createdAt: -1 });
+
+export interface IOrderItemDocument extends Document {
+  id: string;
+  orderId: string;
+  courseId: string;
+  instructorId: string;
+  courseTitleSnapshot: string;
+  currency: string;
+  unitAmountMinor: number;
+  platformFeePctBps: number;
+  platformFeeMinor: number;
+  instructorNetMinor: number;
+  clearanceReleaseAt?: string;
+  clearedAt?: string;
+  status: 'ACTIVE' | 'REFUNDED' | 'DISPUTED';
+}
+
+export const OrderItemSchema = new Schema<IOrderItemDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  orderId: { type: String, required: true, index: true },
+  courseId: { type: String, required: true, index: true },
+  instructorId: { type: String, required: true, index: true },
+  courseTitleSnapshot: { type: String, required: true },
+  currency: { type: String, required: true, uppercase: true, trim: true, default: 'USD' },
+  unitAmountMinor: { type: Number, required: true, min: 0 },
+  platformFeePctBps: { type: Number, required: true, min: 0, max: 10000 },
+  platformFeeMinor: { type: Number, required: true, min: 0 },
+  instructorNetMinor: { type: Number, required: true, min: 0 },
+  clearanceReleaseAt: { type: String, index: true },
+  clearedAt: { type: String, index: true },
+  status: {
+    type: String,
+    enum: ['ACTIVE', 'REFUNDED', 'DISPUTED'],
+    default: 'ACTIVE',
+    index: true,
+  },
+}, { timestamps: true });
+
+OrderItemSchema.index({ orderId: 1, courseId: 1 }, { unique: true });
+
+export interface ITransactionDocument extends Document {
+  id: string;
+  orderId?: string;
+  refundId?: string;
+  payoutId?: string;
+  provider: 'STRIPE' | 'MANUAL_TREASURY';
+  providerEventId?: string;
+  providerObjectId?: string;
+  type: 'CHARGE' | 'REFUND' | 'CHARGEBACK' | 'PAYOUT';
+  amountMinor: number;
+  currency: string;
+  status: 'PENDING' | 'SUCCEEDED' | 'FAILED';
+  occurredAt: string;
+}
+
+export const TransactionSchema = new Schema<ITransactionDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  orderId: { type: String, index: true },
+  refundId: { type: String, index: true },
+  payoutId: { type: String, index: true },
+  provider: { type: String, enum: ['STRIPE', 'MANUAL_TREASURY'], required: true },
+  providerEventId: { type: String, unique: true, sparse: true },
+  providerObjectId: { type: String, index: true },
+  type: { type: String, enum: ['CHARGE', 'REFUND', 'CHARGEBACK', 'PAYOUT'], required: true, index: true },
+  amountMinor: { type: Number, required: true, min: 1 },
+  currency: { type: String, required: true, uppercase: true, trim: true },
+  status: { type: String, enum: ['PENDING', 'SUCCEEDED', 'FAILED'], default: 'PENDING', index: true },
+  occurredAt: { type: String, default: () => new Date().toISOString(), index: true },
+}, { timestamps: true });
+
+export interface IJournalTransactionDocument extends Document {
+  id: string;
+  journalNumber: string;
+  transactionType:
+    | 'SALE'
+    | 'CLEARANCE_RELEASE'
+    | 'REFUND'
+    | 'CHARGEBACK_HOLD'
+    | 'CHARGEBACK_RELEASE'
+    | 'CHARGEBACK_LOSS'
+    | 'PAYOUT_APPROVAL'
+    | 'PAYOUT_SETTLED'
+    | 'PAYOUT_REVERSAL';
+  referenceType: 'ORDER' | 'ORDER_ITEM' | 'REFUND' | 'DISPUTE' | 'PAYOUT' | 'SYSTEM';
+  referenceId: string;
+  currency: string;
+  idempotencyKey: string;
+  postedAt: string;
+  createdBy: string;
+}
+
+export const JournalTransactionSchema = new Schema<IJournalTransactionDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  journalNumber: { type: String, required: true, unique: true, index: true },
+  transactionType: {
+    type: String,
+    enum: [
+      'SALE',
+      'CLEARANCE_RELEASE',
+      'REFUND',
+      'CHARGEBACK_HOLD',
+      'CHARGEBACK_RELEASE',
+      'CHARGEBACK_LOSS',
+      'PAYOUT_APPROVAL',
+      'PAYOUT_SETTLED',
+      'PAYOUT_REVERSAL',
+    ],
+    required: true,
+    index: true,
+  },
+  referenceType: {
+    type: String,
+    enum: ['ORDER', 'ORDER_ITEM', 'REFUND', 'DISPUTE', 'PAYOUT', 'SYSTEM'],
+    required: true,
+  },
+  referenceId: { type: String, required: true, index: true },
+  currency: { type: String, required: true, uppercase: true, trim: true },
+  idempotencyKey: { type: String, required: true, unique: true, index: true },
+  postedAt: { type: String, default: () => new Date().toISOString(), index: true },
+  createdBy: { type: String, required: true },
+}, { timestamps: true });
+
+export interface ILedgerEntryDocument extends Document {
+  id: string;
+  journalTransactionId: string;
+  accountCode:
+    | 'ASSET:GATEWAY_CLEARING'
+    | 'ASSET:PLATFORM_TREASURY'
+    | 'LIABILITY:INSTRUCTOR_PENDING'
+    | 'LIABILITY:INSTRUCTOR_AVAILABLE'
+    | 'LIABILITY:INSTRUCTOR_DISPUTE_RESERVE'
+    | 'LIABILITY:PAYOUT_IN_FLIGHT'
+    | 'REVENUE:PLATFORM_COMMISSION'
+    | 'CONTRA_REVENUE:REFUNDS'
+    | 'EXPENSE:CHARGEBACK_LOSS';
+  instructorId?: string | null;
+  direction: 'DEBIT' | 'CREDIT';
+  amountMinor: number;
+  currency: string;
+  createdAt: string;
+}
+
+export const LedgerEntrySchema = new Schema<ILedgerEntryDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  journalTransactionId: { type: String, required: true, index: true },
+  accountCode: {
+    type: String,
+    enum: [
+      'ASSET:GATEWAY_CLEARING',
+      'ASSET:PLATFORM_TREASURY',
+      'LIABILITY:INSTRUCTOR_PENDING',
+      'LIABILITY:INSTRUCTOR_AVAILABLE',
+      'LIABILITY:INSTRUCTOR_DISPUTE_RESERVE',
+      'LIABILITY:PAYOUT_IN_FLIGHT',
+      'REVENUE:PLATFORM_COMMISSION',
+      'CONTRA_REVENUE:REFUNDS',
+      'EXPENSE:CHARGEBACK_LOSS',
+    ],
+    required: true,
+    index: true,
+  },
+  instructorId: { type: String, default: null, index: true },
+  direction: { type: String, enum: ['DEBIT', 'CREDIT'], required: true },
+  amountMinor: {
+    type: Number,
+    required: true,
+    validate: {
+      validator: (val: number) => Number.isSafeInteger(val) && val > 0,
+      message: 'LedgerEntry amountMinor must be a strictly positive integer.',
+    },
+  },
+  currency: { type: String, required: true, uppercase: true, trim: true },
+  createdAt: { type: String, default: () => new Date().toISOString() },
+}, { timestamps: true });
+
+LedgerEntrySchema.index({ instructorId: 1, currency: 1, createdAt: -1 });
+
+export interface IRefundDocument extends Document {
+  id: string;
+  orderId: string;
+  orderItemId: string;
+  learnerId: string;
+  courseId: string;
+  instructorId: string;
+  currency: string;
+  amountMinor: number;
+  platformFeeReversedMinor: number;
+  instructorNetReversedMinor: number;
+  reason: string;
+  status: 'REQUESTED' | 'APPROVED' | 'PROCESSING' | 'SUCCEEDED' | 'REJECTED' | 'FAILED';
+  providerRefundId?: string;
+  requestedBy: string;
+  reviewedBy?: string;
+  remarks?: string;
+  requestedAt: string;
+  processedAt?: string;
+}
+
+export const RefundSchema = new Schema<IRefundDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  orderId: { type: String, required: true, index: true },
+  orderItemId: { type: String, required: true, index: true },
+  learnerId: { type: String, required: true, index: true },
+  courseId: { type: String, required: true, index: true },
+  instructorId: { type: String, required: true, index: true },
+  currency: { type: String, required: true, uppercase: true, trim: true },
+  amountMinor: { type: Number, required: true, min: 1 },
+  platformFeeReversedMinor: { type: Number, required: true, min: 0 },
+  instructorNetReversedMinor: { type: Number, required: true, min: 0 },
+  reason: { type: String, required: true, trim: true },
+  status: {
+    type: String,
+    enum: ['REQUESTED', 'APPROVED', 'PROCESSING', 'SUCCEEDED', 'REJECTED', 'FAILED'],
+    default: 'REQUESTED',
+    index: true,
+  },
+  providerRefundId: String,
+  requestedBy: { type: String, required: true },
+  reviewedBy: String,
+  remarks: String,
+  requestedAt: { type: String, default: () => new Date().toISOString() },
+  processedAt: String,
+}, { timestamps: true });
+
+export interface IInstructorBalanceDocument extends Document {
+  id: string;
+  instructorId: string;
+  currency: string;
+  currencyMinorUnit: number;
+  pendingClearanceMinor: number;
+  availableMinor: number;
+  reservedDisputeMinor: number;
+  payoutInFlightMinor: number;
+  deficitMinor: number;
+  lifetimeGrossMinor: number;
+  lifetimeFeesMinor: number;
+  lifetimeNetMinor: number;
+  lifetimePaidOutMinor: number;
+  lastJournalTransactionId?: string;
+}
+
+export const InstructorBalanceSchema = new Schema<IInstructorBalanceDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  instructorId: { type: String, required: true, index: true },
+  currency: { type: String, required: true, uppercase: true, trim: true },
+  currencyMinorUnit: { type: Number, required: true, min: 0, max: 4, default: 2 },
+  pendingClearanceMinor: { type: Number, required: true, default: 0 },
+  availableMinor: { type: Number, required: true, default: 0 },
+  reservedDisputeMinor: { type: Number, required: true, default: 0 },
+  payoutInFlightMinor: { type: Number, required: true, default: 0 },
+  deficitMinor: { type: Number, required: true, default: 0 },
+  lifetimeGrossMinor: { type: Number, required: true, default: 0 },
+  lifetimeFeesMinor: { type: Number, required: true, default: 0 },
+  lifetimeNetMinor: { type: Number, required: true, default: 0 },
+  lifetimePaidOutMinor: { type: Number, required: true, default: 0 },
+  lastJournalTransactionId: String,
+}, { timestamps: true });
+
+InstructorBalanceSchema.index({ instructorId: 1, currency: 1 }, { unique: true });
+
+export interface IPayoutDocument extends Document {
+  id: string;
+  instructorId: string;
+  currency: string;
+  amountMinor: number;
+  method: 'BANK_TRANSFER_MANUAL' | 'STRIPE_CONNECT';
+  status: 'REQUESTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'PROCESSING' | 'PAID' | 'FAILED' | 'CANCELLED';
+  destinationMasked: string;
+  countryCode?: string;
+  requestedBy: string;
+  approvedBy?: string;
+  rejectedBy?: string;
+  settledBy?: string;
+  providerTransferId?: string;
+  settlementReference?: string;
+  remarks?: string;
+  requestedAt: string;
+  approvedAt?: string;
+  settledAt?: string;
+}
+
+export const PayoutSchema = new Schema<IPayoutDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  instructorId: { type: String, required: true, index: true },
+  currency: { type: String, required: true, uppercase: true, trim: true },
+  amountMinor: { type: Number, required: true, min: 1 },
+  method: { type: String, enum: ['BANK_TRANSFER_MANUAL', 'STRIPE_CONNECT'], required: true },
+  status: {
+    type: String,
+    enum: ['REQUESTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'PROCESSING', 'PAID', 'FAILED', 'CANCELLED'],
+    default: 'REQUESTED',
+    index: true,
+  },
+  destinationMasked: { type: String, required: true },
+  countryCode: String,
+  requestedBy: { type: String, required: true },
+  approvedBy: String,
+  rejectedBy: String,
+  settledBy: String,
+  providerTransferId: String,
+  settlementReference: String,
+  remarks: String,
+  requestedAt: { type: String, default: () => new Date().toISOString(), index: true },
+  approvedAt: String,
+  settledAt: String,
+}, { timestamps: true });
+
+export interface IInstructorPayoutProfileDocument extends Document {
+  id: string;
+  instructorId: string;
+  countryCode: string;
+  payoutMethod: 'BANK_TRANSFER_MANUAL' | 'STRIPE_CONNECT';
+  kycStatus: 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+  kycDocumentAssetIds: string[];
+  destinationMasked: string;
+  encryptedDestination: string;
+  encKeyVersion: number;
+  updatedAt: string;
+}
+
+export const InstructorPayoutProfileSchema = new Schema<IInstructorPayoutProfileDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  instructorId: { type: String, required: true, unique: true, index: true },
+  countryCode: { type: String, required: true, uppercase: true, trim: true },
+  payoutMethod: { type: String, enum: ['BANK_TRANSFER_MANUAL', 'STRIPE_CONNECT'], default: 'BANK_TRANSFER_MANUAL' },
+  kycStatus: {
+    type: String,
+    enum: ['UNVERIFIED', 'PENDING', 'VERIFIED', 'REJECTED'],
+    default: 'UNVERIFIED',
+    index: true,
+  },
+  kycDocumentAssetIds: { type: [String], default: [] },
+  destinationMasked: { type: String, required: true },
+  encryptedDestination: { type: String, required: true },
+  encKeyVersion: { type: Number, required: true, min: 1 },
+  updatedAt: { type: String, default: () => new Date().toISOString() },
+}, { timestamps: true });
+
+export const OrderModel = mongoose.models.Order || mongoose.model<IOrderDocument>('Order', OrderSchema);
+export const OrderItemModel = mongoose.models.OrderItem || mongoose.model<IOrderItemDocument>('OrderItem', OrderItemSchema);
+export const TransactionModel = mongoose.models.Transaction || mongoose.model<ITransactionDocument>('Transaction', TransactionSchema);
+export const JournalTransactionModel = mongoose.models.JournalTransaction || mongoose.model<IJournalTransactionDocument>('JournalTransaction', JournalTransactionSchema);
+export const LedgerEntryModel = mongoose.models.LedgerEntry || mongoose.model<ILedgerEntryDocument>('LedgerEntry', LedgerEntrySchema);
+export const RefundModel = mongoose.models.Refund || mongoose.model<IRefundDocument>('Refund', RefundSchema);
+export const InstructorBalanceModel = mongoose.models.InstructorBalance || mongoose.model<IInstructorBalanceDocument>('InstructorBalance', InstructorBalanceSchema);
+export const PayoutModel = mongoose.models.Payout || mongoose.model<IPayoutDocument>('Payout', PayoutSchema);
+export const InstructorPayoutProfileModel = mongoose.models.InstructorPayoutProfile || mongoose.model<IInstructorPayoutProfileDocument>('InstructorPayoutProfile', InstructorPayoutProfileSchema);
+
+// ============================================================================
+// PHASE 11: MIGRATION RUN & QUARANTINE EXCEPTION MODELS
+// ============================================================================
+
+export interface IMigrationRunDocument extends Document {
+  id: string;
+  mode: 'dry-run' | 'apply' | 'verify';
+  status: 'RUNNING' | 'COMPLETED' | 'FAILED';
+  startedAt: string;
+  completedAt?: string;
+  summary: Record<string, unknown>;
+  exceptionCount: number;
+  criticalExceptionCount: number;
+  archiveCollections?: string[];
+  errorMessage?: string;
+}
+
+export const MigrationRunSchema = new Schema<IMigrationRunDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  mode: { type: String, enum: ['dry-run', 'apply', 'verify'], required: true, index: true },
+  status: { type: String, enum: ['RUNNING', 'COMPLETED', 'FAILED'], default: 'RUNNING', index: true },
+  startedAt: { type: String, default: () => new Date().toISOString(), index: true },
+  completedAt: String,
+  summary: { type: Schema.Types.Mixed, default: {} },
+  exceptionCount: { type: Number, default: 0 },
+  criticalExceptionCount: { type: Number, default: 0 },
+  archiveCollections: { type: [String], default: [] },
+  errorMessage: String,
+}, { timestamps: true });
+
+export interface IMigrationExceptionDocument extends Document {
+  id: string;
+  runId: string;
+  exceptionCode:
+    | 'MISSING_HISTORICAL_TENANT'
+    | 'MISSING_CERT_ASSET'
+    | 'ORPHANED_COURSE'
+    | 'SLUG_DEDUPLICATED'
+    | 'INCOMPLETE_INSTRUCTOR_PROFILE'
+    | 'UNVERIFIED_HISTORICAL_PAYMENT'
+    | 'UNMAPPABLE_TENANT_AI_QUOTA';
+  collectionName: string;
+  recordId: string;
+  severity: 'INFO' | 'WARNING' | 'CRITICAL';
+  details: string;
+  quarantined: boolean;
+  resolutionStatus: 'OPEN' | 'RESOLVED';
+  resolvedBy?: string;
+  resolvedAt?: string;
+  createdAt: string;
+}
+
+export const MigrationExceptionSchema = new Schema<IMigrationExceptionDocument>({
+  id: { type: String, required: true, unique: true, index: true },
+  runId: { type: String, required: true, index: true },
+  exceptionCode: {
+    type: String,
+    enum: [
+      'MISSING_HISTORICAL_TENANT',
+      'MISSING_CERT_ASSET',
+      'ORPHANED_COURSE',
+      'SLUG_DEDUPLICATED',
+      'INCOMPLETE_INSTRUCTOR_PROFILE',
+      'UNVERIFIED_HISTORICAL_PAYMENT',
+      'UNMAPPABLE_TENANT_AI_QUOTA',
+    ],
+    required: true,
+    index: true,
+  },
+  collectionName: { type: String, required: true, index: true },
+  recordId: { type: String, required: true, index: true },
+  severity: { type: String, enum: ['INFO', 'WARNING', 'CRITICAL'], default: 'WARNING', index: true },
+  details: { type: String, required: true },
+  quarantined: { type: Boolean, default: false, index: true },
+  resolutionStatus: { type: String, enum: ['OPEN', 'RESOLVED'], default: 'OPEN', index: true },
+  resolvedBy: String,
+  resolvedAt: String,
+  createdAt: { type: String, default: () => new Date().toISOString() },
+}, { timestamps: true });
+
+MigrationExceptionSchema.index({ runId: 1, exceptionCode: 1 });
+MigrationExceptionSchema.index({ collectionName: 1, recordId: 1, exceptionCode: 1 }, { unique: true });
+
+export const MigrationRunModel =
+  mongoose.models.MigrationRun || mongoose.model<IMigrationRunDocument>('MigrationRun', MigrationRunSchema);
+export const MigrationExceptionModel =
+  mongoose.models.MigrationException || mongoose.model<IMigrationExceptionDocument>('MigrationException', MigrationExceptionSchema);
 
 
 

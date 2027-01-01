@@ -3,7 +3,6 @@ import http from 'http';
 import express from 'express';
 import cors from 'cors';
 import { config } from './config';
-import { tenantMiddleware } from './middleware/tenant';
 import { connectMongoDB, disconnectMongoDB, connectionState } from './data/mongoConnection';
 import { DatabaseUnavailableError } from './errors';
 import { csrfProtection, requireAuth, requireRole, requireAdmin, AuthRequest } from './middleware/auth';
@@ -43,12 +42,11 @@ const apiRateWindowMs = 60 * 1000;
 
 function canManageCourse(
   user: AuthRequest['user'],
-  course: { instructorId: string; tenantId?: string | null },
+  course: { instructorId: string },
 ): boolean {
   return Boolean(
-    (user?.activeRole === 'PLATFORM_ADMIN' && user.globalRole === 'PLATFORM_SUPERADMIN') ||
-    (user?.activeRole === 'INSTRUCTOR' && course.instructorId === user.id) ||
-    (user?.activeRole === 'INSTITUTION_ADMIN' && user.institutionId && course.tenantId === user.institutionId)
+    ((user?.activeRole === 'ADMIN' || user?.activeRole === 'PLATFORM_ADMIN') && user.globalRole === 'PLATFORM_SUPERADMIN') ||
+    (user?.activeRole === 'INSTRUCTOR' && course.instructorId === user.id)
   );
 }
 
@@ -181,7 +179,7 @@ const corsOptions: cors.CorsOptions = {
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Requested-With', 'X-Tenant-Slug', 'x-tenant-slug', 'x-tenant-id', 'X-Upload-Category'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Requested-With', 'X-Upload-Category'],
 };
 
 app.use(cors(corsOptions));
@@ -212,7 +210,6 @@ app.use('/api', (req, res, next) => {
   }
   apiMutationRateLimiter(req, res, next);
 });
-app.use(tenantMiddleware);
 
 // ==============================================================================
 // HEALTH & READINESS PROBES (Separated Liveness, Readiness & Telemetry)
@@ -323,10 +320,6 @@ app.get('/api/health', requireAuth, requireAdmin, async (req, res) => {
       activeDatabase: connectionState.databaseName || 'UNAVAILABLE',
       error: connectionState.error,
     },
-    multiTenancy: {
-      mode: 'AsyncLocalStorage Logical Partitioning',
-      activeContext: (req as any).tenant || null,
-    },
     queue: {
       architecture: 'Persistent MongoDB FIFO Queue',
       status: isDbReady ? 'READY' : 'UNAVAILABLE',
@@ -360,7 +353,7 @@ app.use('/api/search', searchRoutes);
 app.use('/api/instructors', instructorRoutes);
 
 // Transcoding & HLS Streaming endpoints
-app.post('/api/transcode/enqueue', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateBody(transcodeRequestSchema), async (req: AuthRequest, res) => {
+app.post('/api/transcode/enqueue', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateBody(transcodeRequestSchema), async (req: AuthRequest, res) => {
   try {
     const { courseId, lessonId, sourceUrl } = req.body;
     const course = await repo.getCourseById(courseId);
@@ -370,7 +363,7 @@ app.post('/api/transcode/enqueue', requireAuth, requireRole('INSTRUCTOR', 'INSTI
     }
 
     if (!canManageCourse(req.user, course)) {
-      res.status(403).json({ message: 'Course ownership or offering-institution administration is required.' });
+      res.status(403).json({ message: 'Course ownership or platform administration is required.' });
       return;
     }
 
@@ -378,7 +371,7 @@ app.post('/api/transcode/enqueue', requireAuth, requireRole('INSTRUCTOR', 'INSTI
       courseId,
       lessonId,
       sourceUrl,
-      req.user?.institutionId || null
+      null
     );
     res.status(202).json({ message: 'Transcoding job queued into BullMQ runner', job });
   } catch (err: any) {
@@ -389,7 +382,7 @@ app.post('/api/transcode/enqueue', requireAuth, requireRole('INSTRUCTOR', 'INSTI
 app.get(
   '/api/transcode/:jobId',
   requireAuth,
-  requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'),
+  requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'),
   validateParams(transcodeJobParamsSchema),
   validateQuery(emptyQuerySchema),
   async (req: AuthRequest, res, next) => {
@@ -412,7 +405,7 @@ app.get(
         return;
       }
       if (!canManageCourse(req.user, course)) {
-        res.status(403).json({ message: 'Course ownership or offering-institution administration is required.' });
+        res.status(403).json({ message: 'Course ownership or platform administration is required.' });
         return;
       }
 
@@ -503,7 +496,7 @@ if (process.env.NODE_ENV !== 'test') {
     console.log(`=======================================================`);
     console.log(`🚀 EduSphere Backend API Server is active!`);
     console.log(`📡 URL: http://localhost:${config.port}`);
-    console.log(`🛡️  Multi-Tenant Context: AsyncLocalStorage Active`);
+    console.log(`🏪 Mode: Centralized Online Learning Marketplace`);
     console.log(`=======================================================`);
 
     try {

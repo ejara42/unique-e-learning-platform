@@ -23,14 +23,16 @@ export type CourseVisibility = (typeof ALL_COURSE_VISIBILITIES)[number];
 export const MARKETPLACE_COURSE_APPROVAL_STATUSES = [
   'DRAFT',
   'PENDING_REVIEW',
-  'PUBLISHED',
+  'APPROVED',
   'REJECTED',
+  'PUBLISHED',
+  'UNPUBLISHED',
   'SUSPENDED',
+  'ARCHIVED',
 ] as const;
 export const ALL_COURSE_APPROVAL_STATUSES = [
   ...MARKETPLACE_COURSE_APPROVAL_STATUSES,
   'UNDER_PRINCIPAL_REVIEW',
-  'APPROVED',
 ] as const;
 export type MarketplaceCourseApprovalStatus = (typeof MARKETPLACE_COURSE_APPROVAL_STATUSES)[number];
 export type CourseApprovalStatus = (typeof ALL_COURSE_APPROVAL_STATUSES)[number];

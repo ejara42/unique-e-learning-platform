@@ -208,11 +208,27 @@ async function runStage5Suite() {
       assert.strictEqual(submitRes.status, 200);
       assert.strictEqual(submitRes.body.course.approvalStatus, 'PENDING_REVIEW');
 
-      // 3. Canonical ADMIN moderates to PUBLISHED -> searchable by categorySlug
+      // 3a. Direct PENDING_REVIEW -> PUBLISHED must be rejected (409)
+      const directPubRes = await request(app)
+        .patch(`/api/admin/courses/${courseId}/moderate`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'PUBLISHED', remarks: 'Attempting to skip approval.' });
+      assert.strictEqual(directPubRes.status, 409);
+
+      // 3b. Canonical ADMIN approves PENDING_REVIEW -> APPROVED (still unpublished)
+      const approveRes = await request(app)
+        .patch(`/api/admin/courses/${courseId}/moderate`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'APPROVED', remarks: 'Verified quality standards.' });
+      assert.strictEqual(approveRes.status, 200);
+      assert.strictEqual(approveRes.body.course.approvalStatus, 'APPROVED');
+      assert.strictEqual(approveRes.body.course.isPublished, false);
+
+      // 3c. Canonical ADMIN publishes APPROVED -> PUBLISHED -> searchable by categorySlug
       const pubRes = await request(app)
         .patch(`/api/admin/courses/${courseId}/moderate`)
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ status: 'PUBLISHED', remarks: 'Verified quality standards.' });
+        .send({ status: 'PUBLISHED', remarks: 'Published to marketplace.' });
       assert.strictEqual(pubRes.status, 200);
       assert.strictEqual(pubRes.body.course.isPublished, true);
 

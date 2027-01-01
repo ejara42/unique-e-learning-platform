@@ -616,6 +616,12 @@ export const api = {
       body: JSON.stringify({}),
     });
   },
+  async publishCourse(id: string): Promise<{ message: string; course: ICourse }> {
+    return request(`/courses/${encodeURIComponent(id)}/publish`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
   async enroll(courseId: string): Promise<{ enrollment: IEnrollment }> {
     return request(`/courses/${courseId}/enroll`, {
       method: 'POST',
@@ -891,7 +897,7 @@ export const api = {
 
   async moderateAdminCourse(
     courseId: string,
-    status: 'PUBLISHED' | 'REJECTED' | 'SUSPENDED',
+    status: 'APPROVED' | 'REJECTED' | 'PUBLISHED' | 'UNPUBLISHED' | 'SUSPENDED' | 'ARCHIVED',
     remarks?: string
   ): Promise<{ message: string; course: ICourse }> {
     return request(`/admin/courses/${encodeURIComponent(courseId)}/moderate`, {
@@ -1054,9 +1060,18 @@ export const api = {
     });
   },
 
-  // Certificates (direct PDF download of earned diplomas)
+  // Certificates (listing, public read-only verification page & PDF download)
   async getCertificates(): Promise<{ certificates: ICertificate[] }> {
     return request('/certificates');
+  },
+  async verifyCertificate(code: string): Promise<{
+    valid: boolean;
+    status: 'VALID' | 'REVOKED';
+    certificate: ICertificate;
+    branding?: ICertificate['brandingSnapshot'] | null;
+    message: string;
+  }> {
+    return request(`/certificates/verify/${encodeURIComponent(code)}`);
   },
 
   // Payments (Stripe Checkout)

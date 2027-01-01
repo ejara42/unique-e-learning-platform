@@ -152,13 +152,15 @@ export type CourseVisibility = MarketplaceCourseVisibility | 'INSTITUTION_RESTRI
 export type MarketplaceCourseApprovalStatus =
   | 'DRAFT'
   | 'PENDING_REVIEW'
-  | 'PUBLISHED'
+  | 'APPROVED'
   | 'REJECTED'
-  | 'SUSPENDED';
+  | 'PUBLISHED'
+  | 'UNPUBLISHED'
+  | 'SUSPENDED'
+  | 'ARCHIVED';
 export type CourseApprovalStatus =
   | MarketplaceCourseApprovalStatus
-  | 'UNDER_PRINCIPAL_REVIEW'
-  | 'APPROVED';
+  | 'UNDER_PRINCIPAL_REVIEW';
 
 export interface ICategory {
   id: string;

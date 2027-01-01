@@ -181,24 +181,25 @@ describe('AdminDashboard Page (Phase 9 Marketplace Admin Console)', () => {
     expect(await screen.findByText('Marketplace Admin Console')).toBeInTheDocument();
     expect(await screen.findByText('Distributed AI Systems')).toBeInTheDocument();
     expect(screen.getAllByText('42').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole('button', { name: /Approve & Publish/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Approve$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Publish$/i })).not.toBeInTheDocument();
   });
 
-  it('publishes pending course cleanly via api.moderateAdminCourse', async () => {
+  it('approves pending course as a separate step from publishing via api.moderateAdminCourse', async () => {
     vi.mocked(api.moderateAdminCourse).mockResolvedValueOnce({
-      message: 'Course published',
-      course: { id: 'course-pending-1', title: 'Distributed AI Systems', isPublished: true } as any,
+      message: 'Course approved',
+      course: { id: 'course-pending-1', title: 'Distributed AI Systems', approvalStatus: 'APPROVED', isPublished: false } as any,
     });
 
     renderAdmin();
 
-    const publishBtn = await screen.findByRole('button', { name: /Approve & Publish/i });
-    fireEvent.click(publishBtn);
+    const approveBtn = await screen.findByRole('button', { name: /^Approve$/i });
+    fireEvent.click(approveBtn);
 
     await waitFor(() => {
       expect(api.moderateAdminCourse).toHaveBeenCalledWith(
         'course-pending-1',
-        'PUBLISHED',
+        'APPROVED',
         expect.any(String)
       );
     });

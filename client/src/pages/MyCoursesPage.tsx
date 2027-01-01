@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
@@ -12,6 +13,7 @@ import { getNextIncompleteLessonId } from '../lib/utils';
 import { toast } from 'sonner';
 
 export const MyCoursesPage: React.FC = () => {
+  const navigate = useNavigate();
   const { currentUser, openCourse, openLesson, setCurrentPage } = useApp();
   const [enrollments, setEnrollments] = useState<IEnrollment[]>([]);
   const [orders, setOrders] = useState<IOrder[]>([]);
@@ -316,26 +318,36 @@ export const MyCoursesPage: React.FC = () => {
                         ) : isCompleted ? (
                           <>
                             {enr.certificateId && (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={async () => {
-                                  try {
-                                    const blob = await api.downloadCertificatePdf(enr.certificateId!);
-                                    const url = URL.createObjectURL(blob);
-                                    const a = document.createElement('a');
-                                    a.href = url;
-                                    a.download = `${enr.certificateId}.pdf`;
-                                    a.click();
-                                    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-                                  } catch (err: any) {
-                                    toast.error(err?.message || 'Unable to download PDF certificate.');
-                                  }
-                                }}
-                                icon={<Download size={14} />}
-                              >
-                                PDF
-                              </Button>
+                              <>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => navigate(`/verify/${encodeURIComponent(enr.certificateId!)}`)}
+                                  icon={<Award size={14} />}
+                                >
+                                  Certificate
+                                </Button>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={async () => {
+                                    try {
+                                      const blob = await api.downloadCertificatePdf(enr.certificateId!);
+                                      const url = URL.createObjectURL(blob);
+                                      const a = document.createElement('a');
+                                      a.href = url;
+                                      a.download = `${enr.certificateId}.pdf`;
+                                      a.click();
+                                      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                                    } catch (err: any) {
+                                      toast.error(err?.message || 'Unable to download PDF certificate.');
+                                    }
+                                  }}
+                                  icon={<Download size={14} />}
+                                >
+                                  PDF
+                                </Button>
+                              </>
                             )}
                             <Button
                               variant="primary"
@@ -420,26 +432,36 @@ export const MyCoursesPage: React.FC = () => {
                       {isCompleted ? (
                         <>
                           {enr.certificateId && (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={async () => {
-                                try {
-                                  const blob = await api.downloadCertificatePdf(enr.certificateId!);
-                                  const url = URL.createObjectURL(blob);
-                                  const a = document.createElement('a');
-                                  a.href = url;
-                                  a.download = `${enr.certificateId}.pdf`;
-                                  a.click();
-                                  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-                                } catch (err: any) {
-                                  toast.error(err?.message || 'Unable to download PDF certificate.');
-                                }
-                              }}
-                              icon={<Download size={14} />}
-                            >
-                              Download PDF
-                            </Button>
+                            <>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => navigate(`/verify/${encodeURIComponent(enr.certificateId!)}`)}
+                                icon={<Award size={14} />}
+                              >
+                                Certificate
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={async () => {
+                                  try {
+                                    const blob = await api.downloadCertificatePdf(enr.certificateId!);
+                                    const url = URL.createObjectURL(blob);
+                                    const a = document.createElement('a');
+                                    a.href = url;
+                                    a.download = `${enr.certificateId}.pdf`;
+                                    a.click();
+                                    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                                  } catch (err: any) {
+                                    toast.error(err?.message || 'Unable to download PDF certificate.');
+                                  }
+                                }}
+                                icon={<Download size={14} />}
+                              >
+                                Download PDF
+                              </Button>
+                            </>
                           )}
                           <Button
                             variant="secondary"

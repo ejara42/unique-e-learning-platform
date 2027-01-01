@@ -29,7 +29,6 @@ const router = Router();
 router.get('/', optionalAuth, validateQuery(courseCatalogQuerySchema), async (req: AuthRequest, res: Response, next) => {
   try {
     const { category, search, q, level, instructorId, minPrice, maxPrice, minRating, sort, page, limit } = req.query;
-    const effectiveTenant = req.user?.institutionId || null;
     const filters = {
       category: typeof category === 'string' ? category : undefined,
       search: typeof search === 'string' ? search : (typeof q === 'string' ? q : undefined),
@@ -42,8 +41,8 @@ router.get('/', optionalAuth, validateQuery(courseCatalogQuerySchema), async (re
       page: page ? Number(page) : 1,
       limit: limit ? Number(limit) : 100,
     };
-    const queryHash = cacheService.hashQuery({ ...filters, tenantId: effectiveTenant });
-    const cacheKey = `courses:catalog:${effectiveTenant || 'public'}:${queryHash}`;
+    const queryHash = cacheService.hashQuery(filters);
+    const cacheKey = `courses:catalog:public:${queryHash}`;
     const cached = await cacheService.get<{ courses: ICourse[]; total: number; facets?: any; pagination?: any }>(cacheKey);
 
     if (cached) {
@@ -52,7 +51,7 @@ router.get('/', optionalAuth, validateQuery(courseCatalogQuerySchema), async (re
       return;
     }
 
-    const catalogResult = await repo.queryCatalogCourses(filters, effectiveTenant);
+    const catalogResult = await repo.queryCatalogCourses(filters, null);
 
     const payload = {
       courses: catalogResult.courses,
@@ -150,27 +149,21 @@ router.get('/my-courses', requireAuth, validateQuery(emptyQuerySchema), async (r
   }
 });
 
-// GET /api/courses/my-authored - All authored courses (Draft, Under Review, Approved, Rejected, Published)
-router.get('/my-authored', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
+// GET /api/courses/my-authored - All authored courses (Draft, Pending Review, Approved, Rejected, Published, Unpublished, Suspended, Archived)
+router.get('/my-authored', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateQuery(emptyQuerySchema), async (req: AuthRequest, res: Response) => {
   try {
     const isPlatformAdmin =
       isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
-    const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN';
 
     const docs = await repo.getCourses({
       includeUnpublished: true,
-      ...(isPlatformAdmin
-        ? {}
-        : isInstitutionAdmin
-          ? { tenantId: req.user?.institutionId || null }
-          : { instructorId: req.user?.id || '' }),
+      ...(isPlatformAdmin ? {} : { instructorId: req.user?.id || '' }),
     });
 
     const courses = (Array.isArray(docs) ? docs : [])
       .filter((c) => {
         if (isDisallowedPrimaryCourse(c)) return false;
         if (isPlatformAdmin) return true;
-        if (isInstitutionAdmin) return Boolean(req.user?.institutionId && c.tenantId === req.user.institutionId);
         return Boolean(req.user?.id && c.instructorId === req.user.id);
       })
       .sort((a, b) =>
@@ -197,7 +190,6 @@ router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), validat
       req.user?.globalRole === 'PLATFORM_SUPERADMIN';
     const isCourseManager =
       isPlatformAdmin ||
-      (req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId)) ||
       (req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id));
 
     if ((!course.isPublished || course.quarantined) && !isCourseManager) {
@@ -205,13 +197,8 @@ router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), validat
       return;
     }
 
-    const isOfferingTenantMember = Boolean(
-      req.user?.institutionId &&
-      course.tenantId &&
-      req.user.institutionId === course.tenantId
-    );
-    if (course.visibility === 'INSTITUTION_RESTRICTED' && !isOfferingTenantMember && !isPlatformAdmin && !isCourseManager) {
-      res.status(req.user ? 403 : 401).json({ message: 'This course is restricted to its offering institution.' });
+    if (course.visibility === 'INSTITUTION_RESTRICTED' && !isPlatformAdmin && !isCourseManager) {
+      res.status(req.user ? 403 : 401).json({ message: 'This legacy course is currently unavailable on the public marketplace.' });
       return;
     }
 
@@ -228,7 +215,7 @@ router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), validat
     }
 
     const hasFullLessonAccess = isCourseManager || isEnrolled;
-    const cacheKey = `course:detail:${req.params.id}:${req.user?.institutionId || 'public'}:${hasFullLessonAccess ? 'full' : 'preview'}`;
+    const cacheKey = `course:detail:${req.params.id}:${hasFullLessonAccess ? 'full' : 'preview'}`;
     const cached = await cacheService.get<any>(cacheKey);
 
     if (cached) {
@@ -287,20 +274,11 @@ router.get('/:id/learn', requireAuth, validateParams(identifierParamsSchema), va
     }
 
     const isPlatformAdmin = isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
-    const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
     const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
-    const isCourseManager = isPlatformAdmin || isInstitutionAdmin || isOwnerInstructor;
+    const isCourseManager = isPlatformAdmin || isOwnerInstructor;
 
     if ((!course.isPublished || course.quarantined) && !isCourseManager) {
       res.status(404).json({ message: 'Course not found' });
-      return;
-    }
-
-    if (course.visibility === 'INSTITUTION_RESTRICTED' && course.tenantId && !isPlatformAdmin && req.user?.institutionId !== course.tenantId) {
-      res.status(403).json({
-        error: 'TENANT_ACCESS_DENIED',
-        message: 'Access denied: This course belongs to a different organization.',
-      });
       return;
     }
 
@@ -337,8 +315,8 @@ function computeCourseDurationHours(modules?: any[]): number {
   return Math.max(0, Math.round((totalMinutes / 60) * 10) / 10);
 }
 
-// POST /api/courses - Course Builder 4-Step Wizard (Mockup 6)
-router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateBody(createCourseSchema), async (req: AuthRequest, res: Response) => {
+// POST /api/courses - Create Draft Course in Centralized Marketplace
+router.post('/', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateBody(createCourseSchema), async (req: AuthRequest, res: Response) => {
   try {
     const {
       title,
@@ -383,12 +361,6 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
       typeof (repo as any).generateUniqueCourseSlug === 'function' && repo.isMongoActive()
         ? await repo.generateUniqueCourseSlug(baseSlug)
         : `${baseSlug}-${uuidv4().slice(0, 8)}`;
-    const institutionId = req.user?.institutionId || null;
-    let institutionName = '';
-    if (institutionId) {
-      const tenant = await repo.getTenantById(institutionId);
-      if (tenant) institutionName = tenant.name;
-    }
 
     const derivedCategorySlug =
       typeof categorySlug === 'string' && categorySlug.trim()
@@ -402,8 +374,8 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
     // Newly created courses ALWAYS start as unpublished DRAFT (cannot self-approve/publish on creation)
     const newCourse: ICourse = {
       id: `course-${uuidv4().slice(0, 8)}`,
-      tenantId: institutionId,
-      institutionName,
+      tenantId: null,
+      institutionName: '',
       title,
       slug: uniqueSlug,
       legacySlugs: [],
@@ -456,8 +428,8 @@ router.post('/', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PL
   }
 });
 
-// PUT /api/courses/:id - Update course metadata and modules before or after publish/review (Instructor/Admin only)
-router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(updateCourseSchema), async (req: AuthRequest, res: Response) => {
+// PUT /api/courses/:id - Update course metadata/modules (significant edits on APPROVED/PUBLISHED courses trigger re-review)
+router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), validateBody(updateCourseSchema), async (req: AuthRequest, res: Response) => {
   try {
     const course = await repo.getCourseById(req.params.id as string);
     if (!course) {
@@ -466,10 +438,9 @@ router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', '
     }
 
     const isPlatformAdmin = isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
-    const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
     const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
 
-    if (!isPlatformAdmin && !isInstitutionAdmin && !isOwnerInstructor) {
+    if (!isPlatformAdmin && !isOwnerInstructor) {
       res.status(403).json({ message: 'Forbidden: You do not have permission to modify this course.' });
       return;
     }
@@ -544,7 +515,53 @@ router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', '
       updates.durationHours = computeCourseDurationHours(updates.modules);
     }
 
+    // Mandatory re-review trigger: significant changes to APPROVED or PUBLISHED courses by non-admin authors revert to PENDING_REVIEW.
+    const significantFields = [
+      'title',
+      'subtitle',
+      'description',
+      'category',
+      'categorySlug',
+      'level',
+      'price',
+      'priceMinor',
+      'currency',
+      'currencyMinorUnit',
+      'modules',
+      'completionCriteria',
+    ];
+    const hasSignificantChange = significantFields.some((key) => updates[key] !== undefined);
+    const wasApprovedOrPublished =
+      course.approvalStatus === 'APPROVED' ||
+      course.approvalStatus === 'PUBLISHED' ||
+      course.isPublished === true;
+    const triggeredReReview = !isPlatformAdmin && wasApprovedOrPublished && hasSignificantChange;
+
+    if (triggeredReReview) {
+      updates.approvalStatus = 'PENDING_REVIEW';
+      updates.isPublished = false;
+      updates.approvedBy = undefined;
+      updates.approvalRemarks = 'Significant content or pricing update triggered mandatory re-review.';
+    }
+
     const updatedCourse = await repo.updateCourse(course.id, updates);
+
+    if (triggeredReReview && req.user?.id && req.user?.fullName) {
+      await repo.createAuditLog({
+        id: `log-${uuidv4().slice(0, 8)}`,
+        tenantId: null,
+        actorId: req.user.id,
+        actorName: req.user.fullName,
+        actorRole: req.user.activeRole,
+        action: 'COURSE_RE_REVIEW_TRIGGERED',
+        resourceType: 'COURSE',
+        resourceId: course.id,
+        details: `Course "${course.title}" reverted to PENDING_REVIEW after significant content/pricing edit.`,
+        ipAddress: req.ip || '127.0.0.1',
+        timestamp: new Date().toISOString(),
+      }).catch(() => undefined);
+    }
+
     await cacheService.invalidateByTag('courses:catalog');
     await cacheService.invalidateByTag('categories:public');
     await cacheService.invalidateByTag(`course:${course.id}`);
@@ -555,7 +572,10 @@ router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', '
     });
 
     res.json({
-      message: 'Course updated successfully',
+      message: triggeredReReview
+        ? 'Course updated. Because significant content or pricing changed, it was moved back to PENDING_REVIEW for platform-admin approval.'
+        : 'Course updated successfully',
+      reReviewTriggered: triggeredReReview,
       course: updatedCourse,
     });
   } catch (err: any) {
@@ -563,11 +583,11 @@ router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', '
   }
 });
 
-// POST /api/courses/:id/submit-review - Submit DRAFT or REJECTED course for ADMIN moderation
+// POST /api/courses/:id/submit-review - Submit DRAFT, REJECTED, or UNPUBLISHED course for PLATFORM_ADMIN review
 router.post(
   '/:id/submit-review',
   requireAuth,
-  requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'),
+  requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'),
   validateParams(identifierParamsSchema),
   validateBody(emptyBodySchema),
   async (req: AuthRequest, res: Response) => {
@@ -580,14 +600,11 @@ router.post(
 
       const isPlatformAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN' &&
         (req.user.activeRole === 'ADMIN' || req.user.activeRole === 'PLATFORM_ADMIN');
-      const isInstitutionAdmin =
-        req.user?.activeRole === 'INSTITUTION_ADMIN' &&
-        Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
       const isOwnerInstructor =
         req.user?.activeRole === 'INSTRUCTOR' &&
         Boolean(req.user.id && course.instructorId === req.user.id);
 
-      if (!isPlatformAdmin && !isInstitutionAdmin && !isOwnerInstructor) {
+      if (!isPlatformAdmin && !isOwnerInstructor) {
         res.status(403).json({ message: 'Forbidden: Only the course author or platform administrator can submit this course for review.' });
         return;
       }
@@ -607,25 +624,18 @@ router.post(
         res.status(409).json({ message: 'Course is already pending moderation review.' });
         return;
       }
-      if (!['DRAFT', 'REJECTED'].includes(currentStatus)) {
+      if (!['DRAFT', 'REJECTED', 'UNPUBLISHED'].includes(currentStatus)) {
         res.status(409).json({
           message: `Courses in status '${currentStatus}' cannot be submitted for review.`,
         });
         return;
       }
 
-      const requireReview = config.marketplaceRequireCourseReview !== false;
       const now = new Date().toISOString();
-      const targetUpdates: Partial<ICourse> = requireReview
-        ? {
-            approvalStatus: 'PENDING_REVIEW',
-            isPublished: false,
-          }
-        : {
-            approvalStatus: 'PUBLISHED',
-            isPublished: true,
-            reviewedAt: now,
-          };
+      const targetUpdates: Partial<ICourse> = {
+        approvalStatus: 'PENDING_REVIEW',
+        isPublished: false,
+      };
 
       const priorSnapshot: Partial<ICourse> = {
         approvalStatus: course.approvalStatus,
@@ -645,16 +655,14 @@ router.post(
           await repo.createAuditLog(
             {
               id: `log-${uuidv4().slice(0, 8)}`,
-              tenantId: course.tenantId || null,
+              tenantId: null,
               actorId: req.user!.id,
               actorName: req.user!.fullName,
               actorRole: req.user!.activeRole,
-              action: requireReview ? 'COURSE_SUBMITTED_FOR_REVIEW' : 'COURSE_PUBLISHED_REVIEW_BYPASSED_BY_CONFIG',
+              action: 'COURSE_SUBMITTED_FOR_REVIEW',
               resourceType: 'COURSE',
               resourceId: course.id,
-              details: requireReview
-                ? `Course "${course.title}" submitted from ${currentStatus} to PENDING_REVIEW.`
-                : `Course "${course.title}" published (MARKETPLACE_REQUIRE_COURSE_REVIEW=false).`,
+              details: `Course "${course.title}" submitted from ${currentStatus} to PENDING_REVIEW.`,
               ipAddress: req.ip || '127.0.0.1',
               timestamp: now,
             },
@@ -684,9 +692,7 @@ router.post(
       }
 
       res.json({
-        message: requireReview
-          ? 'Course submitted for marketplace administrator moderation review.'
-          : 'Course published (mandatory review disabled by server config).',
+        message: 'Course submitted for platform-admin review.',
         course: updatedCourse,
       });
     } catch (err: any) {
@@ -695,8 +701,93 @@ router.post(
   }
 );
 
-// DELETE /api/courses/:id - Delete course before or after publish/review (Instructor/Admin only)
-router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), async (req: AuthRequest, res: Response) => {
+// POST /api/courses/:id/publish - Separate publication operation allowed strictly for APPROVED (or UNPUBLISHED) courses
+router.post(
+  '/:id/publish',
+  requireAuth,
+  requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'),
+  validateParams(identifierParamsSchema),
+  validateBody(emptyBodySchema),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const course = await repo.getCourseById(req.params.id as string);
+      if (!course || isDisallowedPrimaryCourse(course)) {
+        res.status(404).json({ message: 'Course not found' });
+        return;
+      }
+
+      const isPlatformAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN' &&
+        (req.user.activeRole === 'ADMIN' || req.user.activeRole === 'PLATFORM_ADMIN');
+      const isOwnerInstructor =
+        req.user?.activeRole === 'INSTRUCTOR' &&
+        Boolean(req.user.id && course.instructorId === req.user.id);
+
+      if (!isPlatformAdmin && !isOwnerInstructor) {
+        res.status(403).json({ message: 'Forbidden: Only the course author or platform administrator can publish this course.' });
+        return;
+      }
+
+      if (course.quarantined) {
+        res.status(409).json({ message: 'Quarantined courses cannot be published.' });
+        return;
+      }
+
+      const currentStatus = course.approvalStatus || (course.isPublished ? 'PUBLISHED' : 'DRAFT');
+      if (currentStatus === 'PUBLISHED') {
+        res.status(409).json({ message: 'Course is already published.', course });
+        return;
+      }
+      if (!['APPROVED', 'UNPUBLISHED'].includes(currentStatus)) {
+        res.status(409).json({
+          message: `Only APPROVED courses may be published (current status: '${currentStatus}'). Submit for platform-admin approval first.`,
+        });
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const targetUpdates: Partial<ICourse> = {
+        approvalStatus: 'PUBLISHED',
+        isPublished: true,
+      };
+      const updatedCourse = await repo.updateCourse(course.id, targetUpdates);
+
+      if (req.user?.id && req.user?.fullName) {
+        await repo.createAuditLog({
+          id: `log-${uuidv4().slice(0, 8)}`,
+          tenantId: null,
+          actorId: req.user.id,
+          actorName: req.user.fullName,
+          actorRole: req.user.activeRole,
+          action: 'COURSE_PUBLISHED',
+          resourceType: 'COURSE',
+          resourceId: course.id,
+          details: `Course "${course.title}" published from ${currentStatus}.`,
+          ipAddress: req.ip || '127.0.0.1',
+          timestamp: now,
+        }).catch(() => undefined);
+      }
+
+      await cacheService.invalidateByTag('courses:catalog');
+      await cacheService.invalidateByTag('categories:public');
+      await cacheService.invalidateByTag(`course:${course.id}`);
+      eventBus.publish('COURSE_UPDATED', course.id, {
+        courseId: course.id,
+        updates: targetUpdates,
+        course: updatedCourse,
+      });
+
+      res.json({
+        message: `Course "${course.title}" is now published on the marketplace.`,
+        course: updatedCourse,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: 'Failed to publish course', error: err.message });
+    }
+  }
+);
+
+// DELETE /api/courses/:id - Delete course (Instructor owner or Platform Admin only)
+router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'), validateParams(identifierParamsSchema), async (req: AuthRequest, res: Response) => {
   try {
     const course = await repo.getCourseById(req.params.id as string);
     if (!course) {
@@ -705,10 +796,9 @@ router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN'
     }
 
     const isPlatformAdmin = isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
-    const isInstitutionAdmin = req.user?.activeRole === 'INSTITUTION_ADMIN' && Boolean(req.user.institutionId && req.user.institutionId === course.tenantId);
     const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
 
-    if (!isPlatformAdmin && !isInstitutionAdmin && !isOwnerInstructor) {
+    if (!isPlatformAdmin && !isOwnerInstructor) {
       res.status(403).json({ message: 'Forbidden: You do not have permission to delete this course.' });
       return;
     }
@@ -745,7 +835,7 @@ router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'INSTITUTION_ADMIN'
 // POST /api/courses/:id/enroll - Enroll active learner
 router.post('/:id/enroll', requireAuth, validateParams(identifierParamsSchema), validateBody(emptyBodySchema), async (req: AuthRequest, res: Response) => {
   try {
-    const allowedEnrollRoles = ['LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'ADMIN', 'PLATFORM_ADMIN'];
+    const allowedEnrollRoles = ['LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'];
     if (!allowedEnrollRoles.includes(req.user?.activeRole || '')) {
       res.status(403).json({ message: 'Forbidden: Current role is not authorized to enroll in courses.' });
       return;
@@ -778,12 +868,10 @@ router.post('/:id/enroll', requireAuth, validateParams(identifierParamsSchema), 
       return;
     }
 
-    // Cross-Tenant Barrier: If course is INSTITUTION_RESTRICTED, only members of the tenant or platform admin may enroll
-    if (course.visibility === 'INSTITUTION_RESTRICTED' && course.tenantId) {
-      const isPlatformAdmin = req.user?.activeRole === 'PLATFORM_ADMIN';
-      const isAuthorizedTenant = req.user?.institutionId === course.tenantId;
-      if (!isPlatformAdmin && !isAuthorizedTenant) {
-        res.status(403).json({ message: 'Forbidden: This course is restricted to members of the offering institution.' });
+    if (course.visibility === 'INSTITUTION_RESTRICTED') {
+      const isPlatformAdmin = isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
+      if (!isPlatformAdmin) {
+        res.status(403).json({ message: 'Forbidden: This legacy course is currently unavailable for public marketplace enrollment.' });
         return;
       }
     }
@@ -866,7 +954,7 @@ router.post('/:id/enroll', requireAuth, validateParams(identifierParamsSchema), 
 // PATCH /api/courses/:id/progress - Mark lesson complete (verifies active enrollment & mandatory chapter quiz locks)
 router.patch('/:id/progress', requireAuth, validateParams(identifierParamsSchema), validateBody(courseProgressSchema), async (req: AuthRequest, res: Response) => {
   try {
-    const allowedProgressRoles = ['LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'INSTITUTION_ADMIN', 'ADMIN', 'PLATFORM_ADMIN'];
+    const allowedProgressRoles = ['LEARNER', 'STUDENT', 'INDEPENDENT_LEARNER', 'INSTRUCTOR', 'ADMIN', 'PLATFORM_ADMIN'];
     if (!allowedProgressRoles.includes(req.user?.activeRole || '')) {
       res.status(403).json({ message: 'Forbidden: Current role cannot modify course progress.' });
       return;

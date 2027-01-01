@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
@@ -23,7 +23,10 @@ import {
   Filter,
   HelpCircle,
   Download,
+  ExternalLink,
+  Copy,
 } from 'lucide-react';
+import { buildLinkedInCertificationUrl, copyCertificateVerifyLink } from '../lib/certificates';
 import { Button, Badge, ToastViewport, useToast, ThemeToggle, ProgressBar } from '../components/ui';
 
 type PaletteFilter = 'all' | 'unanswered' | 'flagged';
@@ -37,6 +40,7 @@ interface ExamDraftStorage {
 
 export const AssessmentExamPlayer: React.FC = () => {
   const { assessmentId: routeAssessmentId } = useParams<{ assessmentId?: string }>();
+  const navigate = useNavigate();
   const { selectedAssessmentId, setCurrentPage, currentUser, setCurrentUser } = useApp();
   const effectiveAssessmentId = routeAssessmentId || selectedAssessmentId;
   const { toast, showToast, dismissToast } = useToast();
@@ -654,6 +658,38 @@ export const AssessmentExamPlayer: React.FC = () => {
                     >
                       Download Certificate PDF
                     </Button>
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      icon={<Award size={15} />}
+                      onClick={() => navigate(`/verify/${encodeURIComponent(result.certificate!.certificateNumber)}`)}
+                    >
+                      View Certificate
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      icon={<Copy size={15} />}
+                      onClick={async () => {
+                        try {
+                          await copyCertificateVerifyLink(result.certificate!.certificateNumber);
+                          showToast({ title: 'Link copied', description: 'Shareable certificate verification link copied.', tone: 'success' });
+                        } catch {
+                          showToast({ title: 'Copy failed', description: 'Unable to copy link from this browser.', tone: 'error' });
+                        }
+                      }}
+                    >
+                      Copy Link
+                    </Button>
+                    <a
+                      href={buildLinkedInCertificationUrl(result.certificate)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-sm font-bold border border-border bg-surface hover:bg-surface-subtle text-foreground transition-colors no-underline"
+                    >
+                      <ExternalLink size={15} />
+                      <span>Add to LinkedIn</span>
+                    </a>
                   </div>
                 </div>
               )}

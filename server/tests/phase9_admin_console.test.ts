@@ -282,14 +282,48 @@ async function runPhase9Tests() {
       assert.strictEqual(cRes.body.courses[0].id, 'p9-course-pending');
     });
 
-    await runTest('4. PATCH /api/admin/courses/:id/moderate publishes pending course and records audit log', async () => {
-      const modRes = await request(app)
+    await runTest('4. PATCH /api/admin/courses/:id/moderate separates APPROVED from PUBLISHED and enforces full lifecycle', async () => {
+      // Direct PENDING_REVIEW -> PUBLISHED must be rejected (409)
+      const skipRes = await request(app)
         .patch('/api/admin/courses/p9-course-pending/moderate')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ status: 'PUBLISHED', remarks: 'Quality verified for marketplace.' });
-      assert.strictEqual(modRes.status, 200);
-      assert.strictEqual(modRes.body.course.isPublished, true);
-      assert.strictEqual(modRes.body.course.approvalStatus, 'PUBLISHED');
+        .send({ status: 'PUBLISHED', remarks: 'Attempt to skip approval step.' });
+      assert.strictEqual(skipRes.status, 409);
+
+      // Step 1: Approve (remains unpublished)
+      const approveRes = await request(app)
+        .patch('/api/admin/courses/p9-course-pending/moderate')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'APPROVED', remarks: 'Content reviewed and approved.' });
+      assert.strictEqual(approveRes.status, 200);
+      assert.strictEqual(approveRes.body.course.approvalStatus, 'APPROVED');
+      assert.strictEqual(approveRes.body.course.isPublished, false);
+
+      // Step 2: Publish (separate operation)
+      const pubRes = await request(app)
+        .patch('/api/admin/courses/p9-course-pending/moderate')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'PUBLISHED', remarks: 'Published to marketplace catalog.' });
+      assert.strictEqual(pubRes.status, 200);
+      assert.strictEqual(pubRes.body.course.approvalStatus, 'PUBLISHED');
+      assert.strictEqual(pubRes.body.course.isPublished, true);
+
+      // Step 3: Unpublish & verify unpublished
+      const unpubRes = await request(app)
+        .patch('/api/admin/courses/p9-course-pending/moderate')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'UNPUBLISHED' });
+      assert.strictEqual(unpubRes.status, 200);
+      assert.strictEqual(unpubRes.body.course.approvalStatus, 'UNPUBLISHED');
+      assert.strictEqual(unpubRes.body.course.isPublished, false);
+
+      // Step 4: Re-publish from UNPUBLISHED
+      const rePubRes = await request(app)
+        .patch('/api/admin/courses/p9-course-pending/moderate')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'PUBLISHED' });
+      assert.strictEqual(rePubRes.status, 200);
+      assert.strictEqual(rePubRes.body.course.isPublished, true);
     });
 
     await runTest('5. GET /api/admin/users filters migratedFromRole and PATCH /status bumps tokenVersion on SUSPEND', async () => {

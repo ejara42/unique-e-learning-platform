@@ -172,25 +172,36 @@ export const AdminDashboard: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  const handlePublishCourse = async (course: ICourse) => {
+  const handleModerateDirect = async (
+    course: ICourse,
+    status: 'APPROVED' | 'PUBLISHED' | 'UNPUBLISHED' | 'ARCHIVED',
+    remarks?: string
+  ) => {
     if (typeof api.moderateAdminCourse !== 'function') return;
     setIsModerating(true);
     try {
-      await api.moderateAdminCourse(
-        course.id,
-        'PUBLISHED',
-        'Approved and published to the unified EduSphere marketplace.'
-      );
+      await api.moderateAdminCourse(course.id, status, remarks);
+      const titles: Record<typeof status, string> = {
+        APPROVED: 'Course approved',
+        PUBLISHED: 'Course published',
+        UNPUBLISHED: 'Course unpublished',
+        ARCHIVED: 'Course archived',
+      };
       showToast({
-        title: 'Course published',
-        description: `"${course.title}" is now live in the marketplace catalog.`,
-        tone: 'success',
+        title: titles[status],
+        description:
+          status === 'APPROVED'
+            ? `"${course.title}" approved and ready to publish.`
+            : status === 'PUBLISHED'
+              ? `"${course.title}" is now live in the marketplace catalog.`
+              : `"${course.title}" marked ${status}.`,
+        tone: status === 'APPROVED' || status === 'PUBLISHED' ? 'success' : 'warning',
       });
       loadData();
     } catch (err: any) {
       showToast({
         title: 'Moderation failed',
-        description: err?.message || 'Unable to publish course.',
+        description: err?.message || 'Unable to update course lifecycle state.',
         tone: 'error',
       });
     } finally {
@@ -415,7 +426,7 @@ export const AdminDashboard: React.FC = () => {
             <ScrollReveal className="bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-xs flex flex-col gap-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap gap-1.5">
-                  {['ALL', 'PENDING_REVIEW', 'PUBLISHED', 'REJECTED', 'SUSPENDED', 'DRAFT'].map((st) => (
+                  {['ALL', 'PENDING_REVIEW', 'APPROVED', 'PUBLISHED', 'UNPUBLISHED', 'REJECTED', 'SUSPENDED', 'ARCHIVED', 'DRAFT'].map((st) => (
                     <button
                       key={st}
                       type="button"
@@ -472,9 +483,12 @@ export const AdminDashboard: React.FC = () => {
                     <TableBody>
                       {pagedCourses.map((c) => {
                         const effStatus = c.approvalStatus || (c.isPublished ? 'PUBLISHED' : 'DRAFT');
-                        const canPublish = ['PENDING_REVIEW', 'UNDER_PRINCIPAL_REVIEW', 'REJECTED', 'SUSPENDED', 'APPROVED'].includes(effStatus);
+                        const canApprove = ['PENDING_REVIEW', 'UNDER_PRINCIPAL_REVIEW', 'SUSPENDED'].includes(effStatus);
+                        const canPublish = ['APPROVED', 'UNPUBLISHED'].includes(effStatus);
+                        const canUnpublish = effStatus === 'PUBLISHED';
                         const canReject = ['PENDING_REVIEW', 'UNDER_PRINCIPAL_REVIEW'].includes(effStatus);
-                        const canSuspend = ['PUBLISHED', 'APPROVED', 'PENDING_REVIEW', 'UNDER_PRINCIPAL_REVIEW'].includes(effStatus);
+                        const canSuspend = ['PUBLISHED', 'APPROVED', 'PENDING_REVIEW', 'UNDER_PRINCIPAL_REVIEW', 'UNPUBLISHED'].includes(effStatus);
+                        const canArchive = effStatus !== 'ARCHIVED';
 
                         return (
                           <TableRow key={c.id}>
@@ -516,15 +530,48 @@ export const AdminDashboard: React.FC = () => {
                             </TableCell>
                             <TableCell className="text-right">
                               <div className="inline-flex gap-1.5 items-center justify-end flex-wrap">
+                                {canApprove && (
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    isLoading={isModerating}
+                                    onClick={() =>
+                                      void handleModerateDirect(
+                                        c,
+                                        'APPROVED',
+                                        'Approved by Platform Administrator. Ready for publication.'
+                                      )
+                                    }
+                                    icon={<Check size={13} />}
+                                  >
+                                    Approve
+                                  </Button>
+                                )}
                                 {canPublish && (
                                   <Button
                                     size="sm"
                                     variant="primary"
                                     isLoading={isModerating}
-                                    onClick={() => void handlePublishCourse(c)}
+                                    onClick={() =>
+                                      void handleModerateDirect(
+                                        c,
+                                        'PUBLISHED',
+                                        'Published by Platform Administrator.'
+                                      )
+                                    }
                                     icon={<Check size={13} />}
                                   >
-                                    Approve &amp; Publish
+                                    Publish
+                                  </Button>
+                                )}
+                                {canUnpublish && (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    isLoading={isModerating}
+                                    onClick={() => void handleModerateDirect(c, 'UNPUBLISHED')}
+                                  >
+                                    Unpublish
                                   </Button>
                                 )}
                                 {canReject && (
@@ -551,6 +598,16 @@ export const AdminDashboard: React.FC = () => {
                                     icon={<PauseCircle size={13} />}
                                   >
                                     Suspend
+                                  </Button>
+                                )}
+                                {canArchive && (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    isLoading={isModerating}
+                                    onClick={() => void handleModerateDirect(c, 'ARCHIVED')}
+                                  >
+                                    Archive
                                   </Button>
                                 )}
                               </div>

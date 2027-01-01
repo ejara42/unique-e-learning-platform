@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useApp } from '../context/AppContext';
 import { api } from '../api';
@@ -8,6 +9,7 @@ import { AccountSettingsModal } from '../components/common/AccountSettingsModal'
 import { InstructorApplicationCard } from '../components/instructor/InstructorApplicationCard';
 import { IEnrollment, ICourse, ILiveSession, ICertificate, IAssessment } from '../types';
 import { formatCoursePrice, getNextIncompleteLessonId } from '../lib/utils';
+import { buildLinkedInCertificationUrl, copyCertificateVerifyLink } from '../lib/certificates';
 import { toast } from 'sonner';
 import {
   BookOpen,
@@ -26,10 +28,13 @@ import {
   Settings,
   Activity,
   UserCheck,
+  ExternalLink,
+  Copy,
 } from 'lucide-react';
 import { Button, StatCard, Badge, Breadcrumbs, ProgressBar, TextReveal, StaggerReveal, StaggerItem } from '../components/ui';
 
 export const LearnerDashboard: React.FC = () => {
+  const navigate = useNavigate();
   const { currentUser, openCourse, openLesson, setCurrentPage, openLiveClass, startExam } = useApp();
   const [enrollments, setEnrollments] = useState<IEnrollment[]>([]);
   const [liveSessions, setLiveSessions] = useState<ILiveSession[]>([]);
@@ -768,6 +773,40 @@ export const LearnerDashboard: React.FC = () => {
                         >
                           Download PDF
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => navigate(`/verify/${encodeURIComponent(cert.certificateNumber)}`)}
+                          icon={<Award size={13} />}
+                        >
+                          View &amp; Share
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={async () => {
+                            try {
+                              await copyCertificateVerifyLink(cert.certificateNumber);
+                              toast.success('Verification link copied.');
+                            } catch {
+                              toast.error('Unable to copy link from this browser.');
+                            }
+                          }}
+                          icon={<Copy size={13} />}
+                        >
+                          Copy Link
+                        </Button>
+                        {cert.status !== 'REVOKED' && (
+                          <a
+                            href={buildLinkedInCertificationUrl(cert)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-lg text-xs font-bold border border-border bg-card hover:bg-muted text-foreground transition-colors no-underline"
+                          >
+                            <ExternalLink size={12} />
+                            <span>LinkedIn</span>
+                          </a>
+                        )}
                       </div>
                     </div>
                   ))}

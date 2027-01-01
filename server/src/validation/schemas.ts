@@ -598,11 +598,13 @@ export const adminCoursesQuerySchema = z.object({
   approvalStatus: z.enum([
     'DRAFT',
     'PENDING_REVIEW',
-    'PUBLISHED',
-    'REJECTED',
-    'SUSPENDED',
-    'UNDER_PRINCIPAL_REVIEW',
     'APPROVED',
+    'REJECTED',
+    'PUBLISHED',
+    'UNPUBLISHED',
+    'SUSPENDED',
+    'ARCHIVED',
+    'UNDER_PRINCIPAL_REVIEW',
   ]).optional(),
   visibility: z.enum(['PUBLIC', 'UNLISTED', 'INSTITUTION_RESTRICTED']).optional(),
   category: z.string().trim().max(80).optional(),
@@ -613,7 +615,7 @@ export const adminCoursesQuerySchema = z.object({
 }).strict();
 
 export const courseModerationSchema = z.object({
-  status: z.enum(['PUBLISHED', 'REJECTED', 'SUSPENDED']),
+  status: z.enum(['APPROVED', 'REJECTED', 'PUBLISHED', 'UNPUBLISHED', 'SUSPENDED', 'ARCHIVED']),
   remarks: z.string().trim().max(1500).transform(sanitizeHtmlString).optional(),
 }).strict().superRefine((data, ctx) => {
   if ((data.status === 'REJECTED' || data.status === 'SUSPENDED') && (!data.remarks || data.remarks.trim().length < 5)) {

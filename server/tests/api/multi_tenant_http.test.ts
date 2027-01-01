@@ -1070,8 +1070,8 @@ async function runMultiTenantHttpSuite() {
 
     repo.getCourseById = async () => ({
       id: 'restricted-course',
-      tenantId: 'tenant-alpha-college',
-      visibility: 'INSTITUTION_RESTRICTED',
+      tenantId: null,
+      visibility: 'PUBLIC',
       instructorId: 'instructor-alpha',
       isPublished: true,
       title: 'Protected Systems Engineering',
@@ -1697,6 +1697,9 @@ async function runMultiTenantHttpSuite() {
         .send({ title: 'Operating Systems Live v2' });
       assert.strictEqual(editPublished.status, 200);
       assert.strictEqual(editPublished.body.course.title, 'Operating Systems Live v2');
+      assert.strictEqual(editPublished.body.reReviewTriggered, true);
+      assert.strictEqual(editPublished.body.course.approvalStatus, 'PENDING_REVIEW');
+      assert.strictEqual(editPublished.body.course.isPublished, false);
 
       // Instructor Alpha can delete both under-review and published courses
       const delReview = await request(app)

@@ -837,7 +837,7 @@ router.get(
   }
 );
 
-// PATCH /api/admin/courses/:id/moderate - Publish, Reject, or Suspend course (strict audit log & rollback)
+// PATCH /api/admin/courses/:id/moderate - Separate Approval, Publication, Unpublication, Suspension & Archival lifecycle
 router.patch(
   '/courses/:id/moderate',
   requireAuth,
@@ -858,19 +858,32 @@ router.patch(
       }
 
       const { status, remarks } = req.body as {
-        status: 'PUBLISHED' | 'REJECTED' | 'SUSPENDED';
+        status: 'APPROVED' | 'REJECTED' | 'PUBLISHED' | 'UNPUBLISHED' | 'SUSPENDED' | 'ARCHIVED';
         remarks?: string;
       };
 
       const currentStatus = existing.approvalStatus || (existing.isPublished ? 'PUBLISHED' : 'DRAFT');
-      if (status === 'PUBLISHED') {
+
+      // Enforce strict separation: approval (APPROVED) and publication (PUBLISHED) are distinct operations.
+      if (status === 'APPROVED') {
+        if (currentStatus === 'APPROVED') {
+          res.status(409).json({ message: 'Course is already approved.', course: existing });
+          return;
+        }
+        if (!['PENDING_REVIEW', 'UNDER_PRINCIPAL_REVIEW', 'SUSPENDED'].includes(currentStatus)) {
+          res.status(409).json({
+            message: `Only courses pending review or suspended can be approved (current state: '${currentStatus}').`,
+          });
+          return;
+        }
+      } else if (status === 'PUBLISHED') {
         if (currentStatus === 'PUBLISHED') {
           res.status(409).json({ message: 'Course is already published.', course: existing });
           return;
         }
-        if (!['PENDING_REVIEW', 'UNDER_PRINCIPAL_REVIEW', 'REJECTED', 'SUSPENDED', 'APPROVED'].includes(currentStatus)) {
+        if (!['APPROVED', 'UNPUBLISHED'].includes(currentStatus)) {
           res.status(409).json({
-            message: `Course in '${currentStatus}' state must be submitted for review before publishing.`,
+            message: `Approval and publication are separate steps. Course in '${currentStatus}' must be APPROVED before publishing.`,
           });
           return;
         }
@@ -881,11 +894,23 @@ router.patch(
           });
           return;
         }
+      } else if (status === 'UNPUBLISHED') {
+        if (currentStatus !== 'PUBLISHED') {
+          res.status(409).json({
+            message: `Only published courses can be unpublished (current state: '${currentStatus}').`,
+          });
+          return;
+        }
       } else if (status === 'SUSPENDED') {
-        if (!['PUBLISHED', 'APPROVED', 'PENDING_REVIEW', 'UNDER_PRINCIPAL_REVIEW'].includes(currentStatus)) {
+        if (!['PUBLISHED', 'APPROVED', 'PENDING_REVIEW', 'UNDER_PRINCIPAL_REVIEW', 'UNPUBLISHED'].includes(currentStatus)) {
           res.status(409).json({
             message: `Cannot suspend course from current status '${currentStatus}'.`,
           });
+          return;
+        }
+      } else if (status === 'ARCHIVED') {
+        if (currentStatus === 'ARCHIVED') {
+          res.status(409).json({ message: 'Course is already archived.', course: existing });
           return;
         }
       }
@@ -906,30 +931,43 @@ router.patch(
       };
 
       const nextUpdates: Partial<ICourse> =
-        status === 'PUBLISHED'
+        status === 'APPROVED'
           ? {
-              approvalStatus: 'PUBLISHED',
-              isPublished: true,
+              approvalStatus: 'APPROVED',
+              isPublished: false,
               quarantined: false,
               quarantineReason: null,
               approvedBy: moderatorId,
-              approvalRemarks: remarks || 'Approved and published by Marketplace Administrator.',
+              approvalRemarks: remarks || 'Approved by Platform Administrator. Ready for publication.',
               reviewedAt,
             }
-          : {
-              approvalStatus: status,
-              isPublished: false,
-              approvedBy: moderatorId,
-              approvalRemarks: remarks,
-              reviewedAt,
-            };
+          : status === 'PUBLISHED'
+            ? {
+                approvalStatus: 'PUBLISHED',
+                isPublished: true,
+                quarantined: false,
+                quarantineReason: null,
+                approvedBy: existing.approvedBy || moderatorId,
+                approvalRemarks: remarks || existing.approvalRemarks || 'Published by Platform Administrator.',
+                reviewedAt,
+              }
+            : {
+                approvalStatus: status,
+                isPublished: false,
+                ...(status === 'REJECTED' || status === 'SUSPENDED' ? { approvedBy: moderatorId } : {}),
+                approvalRemarks: remarks || existing.approvalRemarks,
+                reviewedAt,
+              };
 
-      const auditAction =
-        status === 'PUBLISHED'
-          ? 'COURSE_MODERATED_PUBLISH'
-          : status === 'REJECTED'
-            ? 'COURSE_MODERATED_REJECT'
-            : 'COURSE_MODERATED_SUSPEND';
+      const auditActionMap: Record<typeof status, string> = {
+        APPROVED: 'COURSE_MODERATED_APPROVE',
+        REJECTED: 'COURSE_MODERATED_REJECT',
+        PUBLISHED: 'COURSE_MODERATED_PUBLISH',
+        UNPUBLISHED: 'COURSE_MODERATED_UNPUBLISH',
+        SUSPENDED: 'COURSE_MODERATED_SUSPEND',
+        ARCHIVED: 'COURSE_MODERATED_ARCHIVE',
+      };
+      const auditAction = auditActionMap[status];
 
       const updatedCourse = await repo.runWithOptionalTransaction(async (session) => {
         let updatedInStep = false;
@@ -943,7 +981,7 @@ router.patch(
           await repo.createAuditLog(
             {
               id: `log-${uuidv4().slice(0, 8)}`,
-              tenantId: existing.tenantId || null,
+              tenantId: null,
               actorId: moderatorId,
               actorName: moderatorName,
               actorRole: moderatorRole,
@@ -981,20 +1019,29 @@ router.patch(
 
       if (existing.instructorId) {
         try {
+          const isPositive = status === 'APPROVED' || status === 'PUBLISHED';
           await dispatchPersistentNotification({
             userId: existing.instructorId,
             tenantId: null,
-            type: status === 'PUBLISHED' ? 'COURSE_APPROVED' : 'COURSE_REJECTED',
+            type: isPositive ? 'COURSE_APPROVED' : 'COURSE_REJECTED',
             title:
-              status === 'PUBLISHED'
-                ? 'Course Published on Marketplace'
-                : status === 'REJECTED'
-                  ? 'Course Moderation Revision Required'
-                  : 'Course Suspended by Administration',
+              status === 'APPROVED'
+                ? 'Course Approved — Ready to Publish'
+                : status === 'PUBLISHED'
+                  ? 'Course Published on Marketplace'
+                  : status === 'REJECTED'
+                    ? 'Course Moderation Revision Required'
+                    : status === 'UNPUBLISHED'
+                      ? 'Course Unpublished'
+                      : status === 'ARCHIVED'
+                        ? 'Course Archived'
+                        : 'Course Suspended by Administration',
             message:
-              status === 'PUBLISHED'
-                ? `Your course "${existing.title}" passed moderation review and is now live.`
-                : `Your course "${existing.title}" was marked ${status}: ${remarks}`,
+              status === 'APPROVED'
+                ? `Your course "${existing.title}" was approved! You may now publish it from Instructor Studio.`
+                : status === 'PUBLISHED'
+                  ? `Your course "${existing.title}" is now live in the marketplace catalog.`
+                  : `Your course "${existing.title}" was marked ${status}${remarks ? `: ${remarks}` : '.'}`,
             actionUrl: '/teacher-studio',
           });
         } catch {
@@ -1002,13 +1049,17 @@ router.patch(
         }
       }
 
+      const messageMap: Record<typeof status, string> = {
+        APPROVED: `Course "${existing.title}" approved and ready for publication.`,
+        PUBLISHED: `Course "${existing.title}" published successfully.`,
+        REJECTED: `Course "${existing.title}" rejected with moderation feedback.`,
+        UNPUBLISHED: `Course "${existing.title}" unpublished from the public catalog.`,
+        SUSPENDED: `Course "${existing.title}" suspended and removed from public catalog.`,
+        ARCHIVED: `Course "${existing.title}" archived.`,
+      };
+
       res.json({
-        message:
-          status === 'PUBLISHED'
-            ? `Course "${existing.title}" published successfully.`
-            : status === 'REJECTED'
-              ? `Course "${existing.title}" rejected with moderation feedback.`
-              : `Course "${existing.title}" suspended and removed from public catalog.`,
+        message: messageMap[status],
         course: updatedCourse,
       });
     } catch (err: any) {

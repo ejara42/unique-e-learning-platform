@@ -16,15 +16,16 @@ const mediaParamsSchema = z.object({
 
 async function hasMediaAccess(req: AuthRequest, courseId: string, lessonId: string): Promise<boolean> {
   const course = await repo.getCourseById(courseId);
-  if (!course || !course.isPublished) return false;
+  if (!course) return false;
   const lessonExists = course.modules.some(module => module.lessons.some(lesson => lesson.id === lessonId));
   if (!lessonExists) return false;
 
   const user = req.user;
   if (!user) return false;
   if (isAdminRole(user.activeRole) && user.globalRole === 'PLATFORM_SUPERADMIN') return true;
-  if (user.activeRole === 'INSTRUCTOR') return course.instructorId === user.id;
-  if (user.activeRole === 'INSTITUTION_ADMIN' && user.institutionId) return course.tenantId === user.institutionId;
+  if (user.activeRole === 'INSTRUCTOR' && course.instructorId === user.id) return true;
+
+  if (!course.isPublished || course.quarantined) return false;
 
   const enrollments = await repo.getEnrollmentsByLearner(user.id);
   return enrollments.some(enrollment =>
@@ -155,8 +156,14 @@ async function authenticateDrmKeyRequest(req: AuthRequest, res: Response, next: 
       return;
     }
 
-    // 6. Reject if user is inactive or suspended
-    if ((userDoc as any).isSuspended || (userDoc as any).status === 'SUSPENDED') {
+    // 6. Reject if user is inactive, suspended, or disabled
+    if (
+      userDoc.accountStatus === 'SUSPENDED' ||
+      userDoc.accountStatus === 'DISABLED' ||
+      (userDoc as any).isSuspended ||
+      (userDoc as any).status === 'SUSPENDED' ||
+      (userDoc as any).status === 'DISABLED'
+    ) {
       res.status(403).json({ message: 'Forbidden: User account is inactive or suspended' });
       return;
     }

@@ -625,6 +625,30 @@ export const TeacherCourseStudio: React.FC = () => {
     }
   };
 
+  const handlePublishApprovedCourse = async (course: ICourse) => {
+    if (typeof api.publishCourse !== 'function') return;
+    setSubmittingReviewCourseId(course.id);
+    try {
+      const res = await api.publishCourse(course.id);
+      setExistingCourses((prev) =>
+        prev.map((c) => (c.id === course.id ? (res.course || { ...c, approvalStatus: 'PUBLISHED', isPublished: true }) : c))
+      );
+      showToast({
+        title: 'Course Published',
+        description: res.message || `"${course.title}" is now live in the marketplace catalog.`,
+        tone: 'success',
+      });
+    } catch (err: any) {
+      showToast({
+        title: 'Publish failed',
+        description: err?.message || 'Only approved courses can be published.',
+        tone: 'error',
+      });
+    } finally {
+      setSubmittingReviewCourseId(null);
+    }
+  };
+
   const handleConfirmDeleteCourse = async () => {
     if (!courseToDelete || typeof api.deleteCourse !== 'function') return;
     setIsDeletingCourse(true);
@@ -1092,7 +1116,7 @@ export const TeacherCourseStudio: React.FC = () => {
                       >
                         Studio Preview
                       </Button>
-                      {(course.approvalStatus === 'DRAFT' || course.approvalStatus === 'REJECTED' || !course.approvalStatus) && !course.isPublished && (
+                      {(course.approvalStatus === 'DRAFT' || course.approvalStatus === 'REJECTED' || course.approvalStatus === 'UNPUBLISHED' || !course.approvalStatus) && !course.isPublished && (
                         <Button
                           variant="primary"
                           size="sm"
@@ -1102,6 +1126,18 @@ export const TeacherCourseStudio: React.FC = () => {
                           className="text-xs"
                         >
                           Submit for Review
+                        </Button>
+                      )}
+                      {(course.approvalStatus === 'APPROVED' || course.approvalStatus === 'UNPUBLISHED') && !course.isPublished && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          isLoading={submittingReviewCourseId === course.id}
+                          onClick={() => void handlePublishApprovedCourse(course)}
+                          icon={<CheckCircle2 size={14} />}
+                          className="text-xs"
+                        >
+                          Publish Course
                         </Button>
                       )}
                       <Button

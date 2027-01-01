@@ -175,7 +175,7 @@ async function runStage3Suite() {
         .send({});
       assert.strictEqual(learnerSubmit.status, 403);
 
-      // Direct publish of unsubmitted DRAFT via ADMIN blocked with 409
+      // Direct publish of unsubmitted DRAFT or PENDING_REVIEW via ADMIN blocked with 409
       const directDraftPublish = await request(app)
         .patch(`/api/admin/courses/${courseId}/moderate`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -191,6 +191,15 @@ async function runStage3Suite() {
       assert.strictEqual(courses.get(courseId).approvalStatus, 'PENDING_REVIEW');
       assert.strictEqual(courses.get(courseId).isPublished, false);
       assert.strictEqual(auditLogs[auditLogs.length - 1].action, 'COURSE_SUBMITTED_FOR_REVIEW');
+
+      // Direct PENDING_REVIEW -> PUBLISHED is blocked (Approval ≠ Publication)
+      const directPendingPublish = await request(app)
+        .patch(`/api/admin/courses/${courseId}/moderate`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'PUBLISHED' });
+      assert.strictEqual(directPendingPublish.status, 409);
+      assert.strictEqual(courses.get(courseId).approvalStatus, 'PENDING_REVIEW');
+      assert.strictEqual(courses.get(courseId).isPublished, false);
 
       // Duplicate submission rejected (409)
       const dupSubmit = await request(app)
@@ -248,11 +257,25 @@ async function runStage3Suite() {
       assert.strictEqual(resubmitRes.status, 200);
       assert.strictEqual(courses.get(courseId).approvalStatus, 'PENDING_REVIEW');
 
-      // Publish PENDING_REVIEW -> PUBLISHED
+      // Approve PENDING_REVIEW -> APPROVED (still unpublished: Approval ≠ Publication)
+      const approveRes = await request(app)
+        .patch(`/api/admin/courses/${courseId}/moderate`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'APPROVED', remarks: 'Curriculum verified.' });
+      assert.strictEqual(approveRes.status, 200, JSON.stringify(approveRes.body));
+      assert.strictEqual(courses.get(courseId).approvalStatus, 'APPROVED');
+      assert.strictEqual(courses.get(courseId).isPublished, false);
+      assert.strictEqual(auditLogs[auditLogs.length - 1].action, 'COURSE_MODERATED_APPROVE');
+
+      // Approved but unpublished course is still hidden from public
+      const approvedHiddenGet = await request(app).get(`/api/courses/${courseId}`);
+      assert.strictEqual(approvedHiddenGet.status, 404);
+
+      // Publish APPROVED -> PUBLISHED
       const publishRes = await request(app)
         .patch(`/api/admin/courses/${courseId}/moderate`)
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ status: 'PUBLISHED', remarks: 'Curriculum verified.' });
+        .send({ status: 'PUBLISHED', remarks: 'Released to marketplace.' });
       assert.strictEqual(publishRes.status, 200, JSON.stringify(publishRes.body));
       assert.strictEqual(courses.get(courseId).approvalStatus, 'PUBLISHED');
       assert.strictEqual(courses.get(courseId).isPublished, true);
@@ -261,6 +284,28 @@ async function runStage3Suite() {
       // Now publicly accessible
       const publicGet = await request(app).get(`/api/courses/${courseId}`);
       assert.strictEqual(publicGet.status, 200);
+
+      // Significant instructor edit on PUBLISHED course reverts to PENDING_REVIEW and unpublishes (F-02)
+      const editRes = await request(app)
+        .put(`/api/courses/${courseId}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ title: 'Cloud Security Architecture v2' });
+      assert.strictEqual(editRes.status, 200, JSON.stringify(editRes.body));
+      assert.strictEqual(editRes.body.reReviewTriggered, true);
+      assert.strictEqual(courses.get(courseId).approvalStatus, 'PENDING_REVIEW');
+      assert.strictEqual(courses.get(courseId).isPublished, false);
+
+      // Re-approve & re-publish before testing suspension
+      const reApprove = await request(app)
+        .patch(`/api/admin/courses/${courseId}/moderate`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'APPROVED', remarks: 'v2 verified.' });
+      assert.strictEqual(reApprove.status, 200);
+      const rePublish = await request(app)
+        .patch(`/api/admin/courses/${courseId}/moderate`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'PUBLISHED', remarks: 'v2 released.' });
+      assert.strictEqual(rePublish.status, 200);
 
       // Suspend PUBLISHED -> SUSPENDED with remarks removes public access
       const badSuspend = await request(app)
@@ -315,7 +360,7 @@ async function runStage3Suite() {
       const failMod = await request(app)
         .patch(`/api/admin/courses/${c2Id}/moderate`)
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ status: 'PUBLISHED' });
+        .send({ status: 'APPROVED' });
       assert.strictEqual(failMod.status, 500);
       assert.strictEqual(courses.get(c2Id).approvalStatus, 'PENDING_REVIEW', 'moderate must roll back on audit failure');
       assert.strictEqual(courses.get(c2Id).isPublished, false);

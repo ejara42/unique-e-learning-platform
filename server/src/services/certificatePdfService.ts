@@ -89,7 +89,7 @@ export async function generateCertificatePdfBuffer(options: CertificatePdfOption
     snap?.institutionName ||
     certificate.institutionName ||
     tenant?.name ||
-    'Accredited Institution';
+    'EduSphere Marketplace';
   const portalTagline =
     branding?.portalTagline || snap?.portalTagline || tenant?.branding?.portalTagline;
   const signatoryName =
@@ -98,7 +98,7 @@ export async function generateCertificatePdfBuffer(options: CertificatePdfOption
     branding?.signatoryTitle ||
     snap?.signatoryTitle ||
     tenant?.branding?.signatoryTitle ||
-    `Academic Registrar, ${instTitle}`;
+    'Lead Course Instructor';
 
   const qrPngBuffer = await QRCode.toBuffer(verifyUrl, {
     type: 'png',

@@ -25,6 +25,7 @@ const AdminDashboard = React.lazy(() => import('./pages/AdminDashboard').then(mo
 const LiveClassroomPage = React.lazy(() => import('./pages/LiveClassroomPage').then(module => ({ default: module.LiveClassroomPage })));
 const LessonPlayerPage = React.lazy(() => import('./pages/LessonPlayerPage').then(module => ({ default: module.LessonPlayerPage })));
 const AssessmentExamPlayer = React.lazy(() => import('./pages/AssessmentExamPlayer').then(module => ({ default: module.AssessmentExamPlayer })));
+const CertificateVerifyPage = React.lazy(() => import('./pages/CertificateVerifyPage').then(module => ({ default: module.CertificateVerifyPage })));
 
 const NotFoundPage: React.FC = () => {
   const { setCurrentPage } = useApp();
@@ -101,6 +102,7 @@ export const App: React.FC = () => {
               <Route path="/forgot-password" element={<AuthPage key="auth-forgot" initialMode="forgot" />} />
               <Route path="/reset-password" element={<AuthPage key="auth-reset" initialMode="reset" />} />
               <Route path="/verify-email" element={<AuthPage key="auth-verify" initialMode="verify" />} />
+              <Route path="/verify/:code" element={<CertificateVerifyPage />} />
 
               <Route
                 path="/dashboard"

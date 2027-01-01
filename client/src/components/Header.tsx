@@ -38,6 +38,13 @@ export const Header: React.FC = () => {
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [announcementVisible, setAnnouncementVisible] = useState(() => {
+    try {
+      return sessionStorage.getItem('edusphere_announcement_dismissed') !== '1';
+    } catch {
+      return true;
+    }
+  });
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const mobileMenuRef = useRef<HTMLDivElement | null>(null);
@@ -177,6 +184,45 @@ export const Header: React.FC = () => {
       >
         Skip to content
       </a>
+
+      {/* Slim Dismissible Marketplace Announcement Bar */}
+      {announcementVisible && !isDashboardPage && (
+        <div className="w-full bg-[#172554] text-white border-b border-white/10">
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-8 py-2 flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-[#14B8A6]/20 border border-[#14B8A6]/40 text-[#5EEAD4] text-[10px] font-bold uppercase tracking-wider shrink-0">
+                New
+              </span>
+              <span className="text-slate-100 truncate">
+                Earn verifiable certificates with QR verification &amp; one-click LinkedIn sharing.
+              </span>
+              <button
+                type="button"
+                onClick={() => setCurrentPage('catalog')}
+                className="hidden md:inline-flex items-center gap-1 text-[#5EEAD4] hover:text-white font-semibold underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer shrink-0"
+              >
+                Explore courses
+                <ArrowRight size={12} />
+              </button>
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss announcement"
+              onClick={() => {
+                setAnnouncementVisible(false);
+                try {
+                  sessionStorage.setItem('edusphere_announcement_dismissed', '1');
+                } catch {
+                  // Ignore storage errors
+                }
+              }}
+              className="p-1 rounded-md text-slate-300 hover:text-white hover:bg-white/10 bg-transparent border-0 cursor-pointer shrink-0"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main 3-Zone Responsive Marketplace Navigation */}
       <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-8 h-16 flex items-center justify-between gap-2 md:gap-4 min-w-0">

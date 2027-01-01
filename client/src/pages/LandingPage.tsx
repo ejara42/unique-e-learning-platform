@@ -54,6 +54,46 @@ export const LandingPage: React.FC = () => {
     staleTime: 60_000,
   });
 
+  const { data: popularCategories = [] } = useQuery({
+    queryKey: ['categories-public'],
+    queryFn: async () => {
+      if (typeof api.getCategories !== 'function') return [];
+      const res = await api.getCategories();
+      return (res?.categories || []).filter((c: any) => c?.name && c.isActive !== false);
+    },
+    staleTime: 300_000,
+    retry: false,
+  });
+
+  const featuredInstructors = useMemo(() => {
+    const map = new Map<
+      string,
+      { name: string; courseCount: number; enrolledTotal: number; ratingSum: number; ratingCount: number; topCategory: string }
+    >();
+    for (const c of catalogCourses) {
+      const name = c.instructorName?.trim();
+      if (!name) continue;
+      const existing = map.get(name) || {
+        name,
+        courseCount: 0,
+        enrolledTotal: 0,
+        ratingSum: 0,
+        ratingCount: 0,
+        topCategory: c.category || 'General',
+      };
+      existing.courseCount += 1;
+      existing.enrolledTotal += Number(c.enrolledCount) || 0;
+      if (Number(c.ratingCount) > 0 && Number(c.rating) > 0) {
+        existing.ratingSum += Number(c.rating) * Number(c.ratingCount);
+        existing.ratingCount += Number(c.ratingCount);
+      }
+      map.set(name, existing);
+    }
+    return Array.from(map.values())
+      .sort((a, b) => b.courseCount - a.courseCount || b.enrolledTotal - a.enrolledTotal)
+      .slice(0, 4);
+  }, [catalogCourses]);
+
   const liveMetrics = useMemo(() => {
     const courseCount = catalogCourses.length;
     const totalEnrolled = catalogCourses.reduce((sum, c) => sum + (Number(c.enrolledCount) || 0), 0);
@@ -111,7 +151,7 @@ export const LandingPage: React.FC = () => {
     {
       id: 'universities',
       label: 'Universities & Colleges',
-      subtext: 'Undergraduate and graduate portals with dedicated faculty controls',
+      subtext: 'Structured undergraduate and graduate courses led by verified subject experts',
       accent: 'from-indigo-600 to-violet-600',
       iconBg: 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200/70 dark:border-indigo-500/30',
       icon: <GraduationCap size={20} />,
@@ -173,7 +213,7 @@ export const LandingPage: React.FC = () => {
       title: 'Verifiable PDF Certificates',
       description:
         'Learners who complete coursework and pass assessments download signed PDF certificates directly from their dashboard.',
-      highlights: ['Instant PDF Diploma Export', 'SHA-256 Tamper Protection', 'Direct Student Download'],
+      highlights: ['Instant PDF Diploma Export', 'SHA-256 Tamper Protection', 'Public QR Verification & LinkedIn Sharing'],
       ctaLabel: 'Browse Courses',
       onAction: scrollToCatalog,
       icon: <Award size={20} />,
@@ -481,6 +521,62 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
+      {/* Popular Learning Categories (Real API Data Only) */}
+      {popularCategories.length > 0 && (
+        <section className="bg-white dark:bg-background border-b border-[#DCE8F8] dark:border-border py-12 sm:py-14 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-[1240px] mx-auto">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-7">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#14B8A6] dark:text-teal-300">
+                  Discover by Discipline
+                </span>
+                <TextReveal
+                  as="h2"
+                  delay={0.06}
+                  duration={0.9}
+                  className="text-2xl sm:text-3xl font-extrabold text-[#172554] dark:text-white tracking-[-0.02em] mt-1"
+                >
+                  Popular Learning Categories
+                </TextReveal>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setCurrentPage('catalog')}
+                rightIcon={<ArrowRight size={14} />}
+              >
+                Explore All Categories
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
+              {popularCategories.slice(0, 8).map((cat: any) => (
+                <button
+                  key={cat.id || cat.slug || cat.name}
+                  type="button"
+                  onClick={() => handleQuickTopic(cat.name)}
+                  className="group text-left rounded-2xl bg-[#F8FAFC] dark:bg-card border border-[#DCE8F8] dark:border-border hover:border-[#2563EB]/60 hover:bg-white dark:hover:bg-slate-800/80 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md cursor-pointer flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-[#172554] dark:text-white group-hover:text-[#2563EB] dark:group-hover:text-sky-300 truncate transition-colors">
+                      {cat.name}
+                    </div>
+                    {typeof cat.courseCount === 'number' && cat.courseCount > 0 && (
+                      <div className="text-[11px] text-[#475569] dark:text-slate-400 mt-0.5 tabular-nums">
+                        {cat.courseCount} {cat.courseCount === 1 ? 'course' : 'courses'}
+                      </div>
+                    )}
+                  </div>
+                  <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-[#DCE8F8] dark:border-slate-700 text-[#2563EB] dark:text-sky-400 flex items-center justify-center shrink-0 group-hover:bg-[#2563EB] group-hover:text-white group-hover:border-[#2563EB] transition-colors">
+                    <BookOpen size={16} />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* SECTION 2: Educational Sectors & Featured Courses (#F0F7FF very light blue canvas) */}
       <section className="relative bg-[#F0F7FF] dark:bg-slate-900/45 border-b border-[#DCE8F8] dark:border-border pt-14 sm:pt-16 pb-6 sm:pb-10 overflow-hidden">
         <div
@@ -783,6 +879,139 @@ export const LandingPage: React.FC = () => {
         onNavigate={setCurrentPage}
         courseCount={liveMetrics.courseCount}
       />
+
+      {/* Featured Instructors (Real Published Course Authors Only) */}
+      {featuredInstructors.length > 0 && (
+        <section className="bg-[#F8FAFC] dark:bg-slate-900/40 py-14 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
+          <div className="max-w-[1240px] mx-auto">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#14B8A6] dark:text-teal-300">
+                  Learn from Practitioners
+                </span>
+                <TextReveal
+                  as="h2"
+                  delay={0.06}
+                  duration={0.9}
+                  className="text-2xl sm:text-3xl font-extrabold text-[#172554] dark:text-white tracking-[-0.025em] mt-1"
+                >
+                  Featured Instructors
+                </TextReveal>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {featuredInstructors.map((inst) => {
+                const avgRating =
+                  inst.ratingCount > 0 ? (inst.ratingSum / inst.ratingCount).toFixed(1) : null;
+                return (
+                  <div
+                    key={inst.name}
+                    className="rounded-2xl bg-white dark:bg-card border border-[#DCE8F8] dark:border-border p-5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-4"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#172554] to-[#2563EB] text-white font-extrabold text-lg flex items-center justify-center shrink-0">
+                        {inst.name.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-[#172554] dark:text-white truncate">
+                          {inst.name}
+                        </div>
+                        <div className="text-xs text-[#475569] dark:text-slate-400 truncate">
+                          {inst.topCategory}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="pt-3 border-t border-[#DCE8F8]/70 dark:border-border flex items-center justify-between text-xs text-[#475569] dark:text-slate-300 tabular-nums">
+                      <span>
+                        <strong className="text-[#172554] dark:text-white">{inst.courseCount}</strong>{' '}
+                        {inst.courseCount === 1 ? 'course' : 'courses'}
+                      </span>
+                      {avgRating ? (
+                        <span className="font-bold text-amber-600 dark:text-amber-300">
+                          ★ {avgRating}
+                        </span>
+                      ) : inst.enrolledTotal > 0 ? (
+                        <span>{inst.enrolledTotal.toLocaleString()} learners</span>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Certificate & Achievement Showcase (No Manual Lookup Input on Homepage) */}
+      <section className="bg-white dark:bg-background py-14 sm:py-18 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">
+        <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          <div className="lg:col-span-6 space-y-4">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.12em] text-[#14B8A6] dark:text-teal-300">
+              <Award size={14} />
+              <span>Shareable Credentials</span>
+            </span>
+            <TextReveal
+              as="h2"
+              delay={0.06}
+              duration={0.95}
+              className="text-2xl sm:text-3xl font-extrabold text-[#172554] dark:text-white tracking-[-0.025em] m-0"
+            >
+              Earn Trusted, Tamper-Evident Digital Certificates
+            </TextReveal>
+            <p className="text-sm sm:text-base text-[#475569] dark:text-slate-300 leading-relaxed m-0">
+              Every eligible completion automatically generates a signed A4 PDF credential with an embedded QR code, HMAC-SHA256 verification digest, permanent shareable URL, and one-click LinkedIn sharing.
+            </p>
+            <ul className="space-y-2 list-none p-0 m-0 text-xs sm:text-sm text-[#172554] dark:text-slate-200 font-medium">
+              <li className="flex items-center gap-2">
+                <CheckCircle2 size={16} className="text-[#14B8A6] shrink-0" />
+                <span>Automatic issuance once backend verifies all course requirements</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 size={16} className="text-[#14B8A6] shrink-0" />
+                <span>Read-only public QR verification page for employers</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 size={16} className="text-[#14B8A6] shrink-0" />
+                <span>One-click PDF download and Add to LinkedIn from your dashboard</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="lg:col-span-6">
+            <div className="relative rounded-3xl bg-white text-slate-900 border-2 border-[#2563EB] p-6 sm:p-8 shadow-[0_20px_50px_-24px_rgba(23,37,84,0.22)]">
+              <div className="pointer-events-none absolute inset-2.5 rounded-2xl border border-[#172554]/25" />
+              <div className="relative z-10 text-center space-y-3">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F8FAFC] border border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Sample Credential Preview
+                </span>
+                <div className="w-12 h-12 rounded-2xl bg-[#2563EB] text-white flex items-center justify-center mx-auto shadow-sm">
+                  <Award size={24} />
+                </div>
+                <div className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-slate-500">
+                  EduSphere Marketplace
+                </div>
+                <div className="text-lg sm:text-xl font-serif font-bold text-[#172554]">
+                  Certificate of Course Completion
+                </div>
+                <p className="text-xs text-slate-500 m-0">
+                  Includes recipient name, course title, instructor signature, issue date, QR code, and SHA-256 integrity hash.
+                </p>
+                <div className="pt-3 border-t border-slate-200 flex items-center justify-center gap-4 text-[11px] text-slate-600 font-semibold">
+                  <span className="inline-flex items-center gap-1">
+                    <QrCode size={13} className="text-[#2563EB]" />
+                    QR Verified
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <ShieldCheck size={13} className="text-[#14B8A6]" />
+                    HMAC-SHA256 Signed
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* SECTION 6: Teach on EduSphere Marketplace Banner */}
       <section className="bg-[#F0F7FF] dark:bg-slate-900/45 py-14 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#DCE8F8] dark:border-border">

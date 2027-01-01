@@ -6,6 +6,7 @@ import { api } from '../api';
 import { ICourse, IAssessment } from '../types';
 import { cn, formatCoursePrice, getNextIncompleteLessonId } from '../lib/utils';
 import { isDisallowedPrimaryCourse } from '../lib/courseScope';
+import { useWishlist } from '../lib/wishlist';
 import {
   Star,
   Clock,
@@ -19,7 +20,9 @@ import {
   ArrowLeft,
   Laptop,
   Lock,
-  Loader2
+  Loader2,
+  Heart,
+  GraduationCap,
 } from 'lucide-react';
 import { Button, Badge, ToastViewport, useToast, ErrorState, AuroraBackground, TextReveal } from '../components/ui';
 
@@ -53,6 +56,8 @@ export const CourseDetailPage: React.FC = () => {
   const [newRating, setNewRating] = useState(5);
   const [newComment, setNewComment] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [thumbFailed, setThumbFailed] = useState(false);
+  const { isWishlisted, toggleWishlist } = useWishlist();
 
   useEffect(() => {
     if (effectiveCourseId && typeof setSelectedCourseId === 'function' && effectiveCourseId !== contextCourseId) {
@@ -140,6 +145,7 @@ export const CourseDetailPage: React.FC = () => {
   }, [effectiveCourseId, currentUser]);
 
   useEffect(() => {
+    setThumbFailed(false);
     if (!course?.modules?.length) {
       setExpandedModule(null);
       return;
@@ -392,20 +398,26 @@ export const CourseDetailPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="inline-flex items-center gap-1.5">
-                  <Users size={15} className="text-blue-400" />
-                  <span>{course.enrolledCount.toLocaleString()} Enrolled</span>
-                </div>
+                {Number(course.enrolledCount) > 0 && (
+                  <div className="inline-flex items-center gap-1.5">
+                    <Users size={15} className="text-[#14B8A6]" />
+                    <span>{course.enrolledCount.toLocaleString()} Enrolled</span>
+                  </div>
+                )}
 
-                <div className="inline-flex items-center gap-1.5">
-                  <Clock size={15} className="text-blue-400" />
-                  <span>{course.durationHours} Hours Self-Paced</span>
-                </div>
+                {Number(course.durationHours) > 0 && (
+                  <div className="inline-flex items-center gap-1.5">
+                    <Clock size={15} className="text-blue-400" />
+                    <span>{course.durationHours} Hours Self-Paced</span>
+                  </div>
+                )}
 
-                <div className="inline-flex items-center gap-1.5">
-                  <Award size={15} className="text-emerald-400" />
-                  <span>SHA-256 Verifiable Certificate</span>
-                </div>
+                {course.completionCriteria?.issueCertificate !== false && (
+                  <div className="inline-flex items-center gap-1.5">
+                    <Award size={15} className="text-[#14B8A6]" />
+                    <span>Verifiable Digital Certificate</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -961,12 +973,44 @@ export const CourseDetailPage: React.FC = () => {
 
             {/* Right Column: Sticky Hero-Overlap Enrollment Card */}
             <div className="lg:sticky lg:top-24 lg:-mt-44 relative z-20 bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-elevated">
-              <div className="rounded-2xl overflow-hidden mb-4 border border-border bg-slate-900">
-                <img
-                  src={course.thumbnailUrl}
-                  alt={course.title}
-                  className="w-full h-44 object-cover block"
-                />
+              <div className="relative rounded-2xl overflow-hidden mb-4 border border-border bg-gradient-to-br from-[#172554] via-[#1E3A8A] to-[#14B8A6]">
+                {course.thumbnailUrl && !thumbFailed ? (
+                  <img
+                    src={course.thumbnailUrl}
+                    alt={course.title}
+                    onError={() => setThumbFailed(true)}
+                    className="w-full h-44 object-cover block"
+                  />
+                ) : (
+                  <div className="w-full h-44 flex flex-col items-center justify-center text-white gap-2">
+                    <GraduationCap size={40} className="text-teal-200" />
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-sky-100">
+                      {course.category}
+                    </span>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  aria-pressed={isWishlisted(course.id)}
+                  aria-label={isWishlisted(course.id) ? `Remove ${course.title} from wishlist` : `Save ${course.title} to wishlist`}
+                  onClick={() => {
+                    const added = toggleWishlist(course.id);
+                    showToast({
+                      title: added ? 'Saved to wishlist' : 'Removed from wishlist',
+                      description: added ? `"${course.title}" is bookmarked in your catalog.` : `"${course.title}" removed from saved courses.`,
+                      tone: 'info',
+                    });
+                  }}
+                  className={cn(
+                    'absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md border transition-all cursor-pointer',
+                    isWishlisted(course.id)
+                      ? 'bg-rose-500 text-white border-rose-400 shadow-sm'
+                      : 'bg-slate-950/65 hover:bg-slate-950/85 text-white border-white/25'
+                  )}
+                >
+                  <Heart size={16} className={isWishlisted(course.id) ? 'fill-white' : ''} />
+                </button>
               </div>
 
               <div className="mb-3.5">
@@ -986,19 +1030,30 @@ export const CourseDetailPage: React.FC = () => {
               </div>
 
               <div className="grid gap-2 pb-3.5">
-                {[
-                  'Structured curriculum with verifiable milestones',
-                  'Cryptographic SHA-256 completion certificate',
-                  'Self-paced access across mobile, tablet, and desktop',
-                ].map((item) => (
-                  <div
-                    key={item}
-                    className="flex items-center gap-2 text-xs text-muted-foreground leading-snug"
-                  >
-                    <CheckCircle size={14} className="text-emerald-500 shrink-0" />
-                    <span>{item}</span>
-                  </div>
-                ))}
+                {(() => {
+                  const criteria = course.completionCriteria;
+                  const certEnabled = criteria?.issueCertificate !== false;
+                  const highlights: string[] = [
+                    totalLessons > 0
+                      ? `${totalLessons} structured ${totalLessons === 1 ? 'lesson' : 'lessons'} across ${course.modules.length} ${course.modules.length === 1 ? 'module' : 'modules'}`
+                      : 'Structured curriculum with verifiable milestones',
+                    certEnabled
+                      ? criteria?.requireFinalExam === false
+                        ? 'Certificate on completing required coursework & quizzes'
+                        : 'Certificate on passing required final examination'
+                      : 'Self-paced access (no certificate issued)',
+                    'Responsive learning on mobile, tablet, and desktop',
+                  ];
+                  return highlights.map((item) => (
+                    <div
+                      key={item}
+                      className="flex items-center gap-2 text-xs text-muted-foreground leading-snug"
+                    >
+                      <CheckCircle size={14} className="text-[#14B8A6] shrink-0" />
+                      <span>{item}</span>
+                    </div>
+                  ));
+                })()}
               </div>
 
               {enrollMsg && (

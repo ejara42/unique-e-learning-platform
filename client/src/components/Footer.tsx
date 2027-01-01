@@ -20,7 +20,6 @@ export const Footer: React.FC = () => {
   const { t, setCurrentPage } = useApp();
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
   const [isTermsOpen, setIsTermsOpen] = useState(false);
-  const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
 
   // Support Ticket Form State (WEB-02, ADM-04)
@@ -214,7 +213,7 @@ export const Footer: React.FC = () => {
                   <button
                     type="button"
                     className="inline-flex items-center gap-2 text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
-                    onClick={() => setIsAboutOpen(true)}
+                    onClick={() => setCurrentPage('about')}
                   >
                     <Info size={14} />
                     <span>About EduSphere</span>
@@ -243,7 +242,7 @@ export const Footer: React.FC = () => {
                 <li>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 text-sky-100/80 hover:text-orange-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
+                    className="inline-flex items-center gap-2 text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
                     onClick={() => setIsTermsOpen(true)}
                   >
                     <FileText size={14} />
@@ -354,51 +353,6 @@ export const Footer: React.FC = () => {
           <div className="flex justify-end mt-2">
             <Button variant="primary" size="md" onClick={() => setIsTermsOpen(false)}>
               Understood
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* About EduSphere Information Modal */}
-      <Modal
-        isOpen={isAboutOpen}
-        onClose={() => setIsAboutOpen(false)}
-        title="About EduSphere Online Learning Marketplace"
-        maxWidth={640}
-      >
-        <div className="flex flex-col gap-4 text-sm text-muted-foreground leading-relaxed">
-          <p className="m-0 text-foreground">
-            <strong>EduSphere</strong> is a unified online learning marketplace engineered for independent learners, career upskillers, and expert instructors with interactive courses, live sessions, assessments, and downloadable PDF certificates.
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="bg-surface-subtle p-3.5 rounded-xl border border-border">
-              <h5 className="font-extrabold text-foreground mb-1 text-sm">Unified Marketplace</h5>
-              <p className="text-xs text-muted-foreground m-0">
-                One seamless platform connecting learners directly with quality-reviewed courses, ratings, and instructor studios.
-              </p>
-            </div>
-            <div className="bg-surface-subtle p-3.5 rounded-xl border border-border">
-              <h5 className="font-extrabold text-foreground mb-1 text-sm">Tamper-Evident PDF Certificates</h5>
-              <p className="text-xs text-muted-foreground m-0">
-                Completed courses issue signed PDF certificates stamped with SHA-256 verification hashes downloadable right from your dashboard.
-              </p>
-            </div>
-            <div className="bg-surface-subtle p-3.5 rounded-xl border border-border">
-              <h5 className="font-extrabold text-foreground mb-1 text-sm">WebRTC Live Classrooms</h5>
-              <p className="text-xs text-muted-foreground m-0">
-                High-definition, low-latency live interactive lecture stages powered by modern WebRTC cloud infrastructure.
-              </p>
-            </div>
-            <div className="bg-surface-subtle p-3.5 rounded-xl border border-border">
-              <h5 className="font-extrabold text-foreground mb-1 text-sm">Tri-Lingual Accessibility</h5>
-              <p className="text-xs text-muted-foreground m-0">
-                Fully localized in English, Amharic, and Afaan Oromoo with responsive typography and WCAG AA compliance.
-              </p>
-            </div>
-          </div>
-          <div className="flex justify-end mt-2">
-            <Button variant="primary" size="md" onClick={() => setIsAboutOpen(false)}>
-              Close
             </Button>
           </div>
         </div>

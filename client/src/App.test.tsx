@@ -39,7 +39,7 @@ describe('App shell', () => {
       </QueryClientProvider>
     );
 
-    expect(await screen.findByRole('button', { name: /Explore Courses/i }, { timeout: 10000 })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Get Started/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Get Started/i }, { timeout: 10000 })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Explore Courses/i }).length).toBeGreaterThanOrEqual(1);
   }, 20000);
 });

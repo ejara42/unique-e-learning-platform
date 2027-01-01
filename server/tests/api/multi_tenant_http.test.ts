@@ -1395,8 +1395,13 @@ async function runMultiTenantHttpSuite() {
         keys.issuanceKey === 1 && options.unique && options.partialFilterExpression?.status === 'VALID'
       ));
 
-      (CertificateModel as any).findOne = () => ({
+      let revokedCheckCalls = 0;
+      (CertificateModel as any).findOne = (query: any) => ({
         lean: async () => {
+          if (query?.status === 'REVOKED') {
+            revokedCheckCalls += 1;
+            return null;
+          }
           certificateLookupCalls += 1;
           return certificateLookupCalls === 1 ? null : concurrentCertificate;
         },
@@ -1421,6 +1426,7 @@ async function runMultiTenantHttpSuite() {
       });
       assert.strictEqual(certificateResult.created, false);
       assert.strictEqual(certificateResult.certificate.certificateNumber, 'EDU-IDEMPOTENCY');
+      assert.strictEqual(revokedCheckCalls, 1);
       assert.strictEqual(certificateLookupCalls, 2);
 
       (CertificateModel as any).findOne = originalCertificateFindOne;

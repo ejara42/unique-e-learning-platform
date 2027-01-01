@@ -260,6 +260,11 @@ export interface ICourseDocument extends Document {
   completionCriteria: {
     minimumPassingGradePct: number;
     requiredQuizId?: string;
+    issueCertificate?: boolean;
+    requireAllLessons?: boolean;
+    requireMandatoryQuizzes?: boolean;
+    requireAssignments?: boolean;
+    requireFinalExam?: boolean;
   };
   createdAt: string;
   updatedAt?: Date;
@@ -358,7 +363,12 @@ export const CourseSchema = new Schema<ICourseDocument>({
   }],
   completionCriteria: {
     minimumPassingGradePct: { type: Number, default: 70 },
-    requiredQuizId: String
+    requiredQuizId: String,
+    issueCertificate: { type: Boolean, default: true },
+    requireAllLessons: { type: Boolean, default: true },
+    requireMandatoryQuizzes: { type: Boolean, default: true },
+    requireAssignments: { type: Boolean, default: false },
+    requireFinalExam: { type: Boolean, default: true },
   },
   createdAt: { type: String, default: () => new Date().toISOString() }
 }, { timestamps: true });
@@ -654,6 +664,8 @@ export interface ICertificateDocument extends Document {
   learnerName: string;
   courseId: string;
   courseTitle: string;
+  instructorId?: string;
+  instructorName?: string;
   assessmentId?: string;
   assessmentTitle?: string;
   institutionName?: string;
@@ -662,10 +674,22 @@ export interface ICertificateDocument extends Document {
   legacyUnresolvedLogoUrl?: string;
   legacyUnresolvedSealUrl?: string;
   issueDate: string;
+  completedAt?: string;
   gradePercentage: number;
   qrCodeData: string;
+  verificationUrl?: string;
   status: 'VALID' | 'REVOKED';
   revocationReason?: string;
+  revokedBy?: string;
+  revokedByName?: string;
+  revokedAt?: string;
+  revocationHistory?: Array<{
+    status: 'REVOKED';
+    reason: string;
+    revokedBy: string;
+    revokedByName: string;
+    revokedAt: string;
+  }>;
   type?: 'COMPLETION' | 'ACHIEVEMENT';
   achievementTitle?: string | null;
 }
@@ -680,6 +704,8 @@ export const CertificateSchema = new Schema<ICertificateDocument>({
   learnerName: { type: String, required: true },
   courseId: { type: String, required: true, index: true },
   courseTitle: { type: String, required: true },
+  instructorId: { type: String, default: undefined },
+  instructorName: { type: String, default: undefined },
   assessmentId: { type: String, default: undefined },
   assessmentTitle: { type: String, default: undefined },
   institutionName: String,
@@ -701,10 +727,29 @@ export const CertificateSchema = new Schema<ICertificateDocument>({
   legacyUnresolvedLogoUrl: { type: String, default: undefined },
   legacyUnresolvedSealUrl: { type: String, default: undefined },
   issueDate: { type: String, default: () => new Date().toISOString() },
+  completedAt: { type: String, default: undefined },
   gradePercentage: { type: Number, required: true },
   qrCodeData: { type: String, required: true },
+  verificationUrl: { type: String, default: undefined },
   status: { type: String, enum: ['VALID', 'REVOKED'], default: 'VALID', index: true },
   revocationReason: String,
+  revokedBy: { type: String, select: false, default: undefined },
+  revokedByName: { type: String, select: false, default: undefined },
+  revokedAt: { type: String, default: undefined },
+  revocationHistory: {
+    type: [
+      {
+        status: { type: String, enum: ['REVOKED'], required: true },
+        reason: { type: String, required: true },
+        revokedBy: { type: String, required: true },
+        revokedByName: { type: String, required: true },
+        revokedAt: { type: String, required: true },
+      },
+    ],
+    _id: false,
+    select: false,
+    default: undefined,
+  },
   type: { type: String, enum: ['COMPLETION', 'ACHIEVEMENT'], default: 'COMPLETION', index: true },
   achievementTitle: { type: String, default: null }
 }, { timestamps: true });

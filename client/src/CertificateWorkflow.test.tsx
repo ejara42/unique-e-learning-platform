@@ -79,11 +79,16 @@ describe('Udemy & Coursera Certificate Workflow (/verify/:code)', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
-  it('shows REVOKED banner and hides Add to LinkedIn for revoked credentials', async () => {
+  it('shows REVOKED banner, watermark, revocation date/reason, and hides Add to LinkedIn for revoked credentials', async () => {
     vi.mocked(api.verifyCertificate).mockResolvedValueOnce({
       valid: false,
       status: 'REVOKED',
-      certificate: { ...sampleCertificate, status: 'REVOKED', revocationReason: 'Academic integrity review' },
+      certificate: {
+        ...sampleCertificate,
+        status: 'REVOKED',
+        revocationReason: 'Academic integrity review',
+        revokedAt: '2027-01-02T12:00:00.000Z',
+      },
       branding: sampleCertificate.brandingSnapshot,
       message: 'This certificate was REVOKED on safety/academic grounds. Reason: Academic integrity review',
     });
@@ -91,7 +96,9 @@ describe('Udemy & Coursera Certificate Workflow (/verify/:code)', () => {
     renderVerify();
 
     expect(await screen.findByText('Revoked Credential')).toBeInTheDocument();
-    expect(screen.getByText('REVOKED')).toBeInTheDocument();
+    expect(screen.getAllByText('REVOKED').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Reason: Academic integrity review/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Revoked on January 2, 2027/i)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Add to LinkedIn/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Download Official PDF/i })).toBeInTheDocument();
   });

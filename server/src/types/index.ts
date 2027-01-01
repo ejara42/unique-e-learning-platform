@@ -390,6 +390,11 @@ export interface ICourse {
   completionCriteria: {
     minimumPassingGradePct: number;
     requiredQuizId?: string;
+    issueCertificate?: boolean;
+    requireAllLessons?: boolean;
+    requireMandatoryQuizzes?: boolean;
+    requireAssignments?: boolean;
+    requireFinalExam?: boolean;
   };
   createdAt: string;
   updatedAt?: string | Date;
@@ -529,6 +534,14 @@ export interface ICertificateBrandingSnapshot {
   signatoryTitle?: string;
 }
 
+export interface ICertificateRevocationEntry {
+  status: 'REVOKED';
+  reason: string;
+  revokedBy: string;
+  revokedByName: string;
+  revokedAt: string;
+}
+
 export interface ICertificate {
   id: string;
   certificateNumber: string;
@@ -538,6 +551,8 @@ export interface ICertificate {
   learnerName: string;
   courseId: string;
   courseTitle: string;
+  instructorId?: string;
+  instructorName?: string;
   assessmentId?: string;
   assessmentTitle?: string;
   institutionName?: string;
@@ -546,10 +561,16 @@ export interface ICertificate {
   legacyUnresolvedLogoUrl?: string;
   legacyUnresolvedSealUrl?: string;
   issueDate: string;
+  completedAt?: string;
   gradePercentage: number;
   qrCodeData: string;
+  verificationUrl?: string;
   status: 'VALID' | 'REVOKED';
   revocationReason?: string;
+  revokedBy?: string;
+  revokedByName?: string;
+  revokedAt?: string;
+  revocationHistory?: ICertificateRevocationEntry[];
   type?: 'COMPLETION' | 'ACHIEVEMENT';
   achievementTitle?: string | null;
 }

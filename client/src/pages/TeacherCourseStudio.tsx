@@ -121,6 +121,14 @@ export const TeacherCourseStudio: React.FC = () => {
   const [antiCheatingEnabled, setAntiCheatingEnabled] = useState(true);
   const [hlsTranscoding, setHlsTranscoding] = useState(true);
 
+  // Course-Level Certificate Completion Eligibility Criteria
+  const [courseIssueCertificate, setCourseIssueCertificate] = useState(true);
+  const [requireAllLessons, setRequireAllLessons] = useState(true);
+  const [requireMandatoryQuizzes, setRequireMandatoryQuizzes] = useState(true);
+  const [requireAssignments, setRequireAssignments] = useState(false);
+  const [requireFinalExam, setRequireFinalExam] = useState(true);
+  const [minimumPassingGradePct, setMinimumPassingGradePct] = useState(75);
+
   // Examination Questions
   const [questions, setQuestions] = useState<EditableQuestion[]>([]);
 
@@ -509,6 +517,12 @@ export const TeacherCourseStudio: React.FC = () => {
       },
     ]);
     setPassingGrade(75);
+    setCourseIssueCertificate(true);
+    setRequireAllLessons(true);
+    setRequireMandatoryQuizzes(true);
+    setRequireAssignments(false);
+    setRequireFinalExam(true);
+    setMinimumPassingGradePct(75);
     setQuestions([]);
     setCurrentStep(1);
     setSuccessMsg('');
@@ -538,7 +552,18 @@ export const TeacherCourseStudio: React.FC = () => {
         : ['']
     );
     setThumbnailUrl(course.thumbnailUrl || '');
-    setPassingGrade(course.completionCriteria?.minimumPassingGradePct ?? 75);
+    const criteria = course.completionCriteria;
+    const loadedMinGrade =
+      typeof criteria?.minimumPassingGradePct === 'number'
+        ? Math.max(0, Math.min(100, criteria.minimumPassingGradePct))
+        : 75;
+    setPassingGrade(loadedMinGrade);
+    setMinimumPassingGradePct(loadedMinGrade);
+    setCourseIssueCertificate(criteria?.issueCertificate !== false);
+    setRequireAllLessons(criteria?.requireAllLessons !== false);
+    setRequireMandatoryQuizzes(criteria?.requireMandatoryQuizzes !== false);
+    setRequireAssignments(Boolean(criteria?.requireAssignments));
+    setRequireFinalExam(criteria?.requireFinalExam !== false);
     const loadedModules = (course.modules || []).map((m) => ({
       id: m.id,
       title: m.title || '',
@@ -715,6 +740,16 @@ export const TeacherCourseStudio: React.FC = () => {
       return;
     }
 
+    if (!Number.isFinite(minimumPassingGradePct) || minimumPassingGradePct < 0 || minimumPassingGradePct > 100) {
+      showToast({
+        title: 'Invalid passing grade',
+        description: 'Minimum passing grade must be a number between 0 and 100%.',
+        tone: 'error',
+      });
+      setCurrentStep(3);
+      return;
+    }
+
     if (isSubmitting) return;
 
     setIsSubmitting(true);
@@ -744,7 +779,14 @@ export const TeacherCourseStudio: React.FC = () => {
       ...(cleanedAudience.length > 0 ? { targetAudience: cleanedAudience } : {}),
       ...(thumbnailUrl ? { thumbnailUrl } : {}),
       modules: validModules as any,
-      completionCriteria: { minimumPassingGradePct: passingGrade },
+      completionCriteria: {
+        minimumPassingGradePct: Math.round(minimumPassingGradePct),
+        issueCertificate: courseIssueCertificate,
+        requireAllLessons,
+        requireMandatoryQuizzes,
+        requireAssignments,
+        requireFinalExam,
+      },
     };
 
     try {
@@ -2511,8 +2553,133 @@ export const TeacherCourseStudio: React.FC = () => {
                   </Badge>
                 </div>
                 <p className="text-muted-foreground text-sm mb-6 mt-0">
-                  Author or import an exam/quiz, configure automated or manual essay grading, preview the learner experience, and enable exam certificate issuance.
+                  Author or import an exam/quiz, configure automated or manual essay grading, preview the learner experience, and configure course-level certificate eligibility rules.
                 </p>
+
+                {/* Course Certificate Completion Eligibility Card */}
+                <section
+                  aria-labelledby="certificate-eligibility-heading"
+                  className="mb-6 rounded-2xl border border-blue-200/80 dark:border-sky-500/30 bg-blue-50/40 dark:bg-sky-500/10 p-5 sm:p-6 space-y-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3
+                        id="certificate-eligibility-heading"
+                        className="text-base font-extrabold text-foreground m-0 flex items-center gap-2"
+                      >
+                        <Award size={18} className="text-blue-700 dark:text-sky-400" />
+                        <span>Certificate Completion Requirements</span>
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-1 mb-0 max-w-2xl leading-relaxed">
+                        Configure what learners must complete before EduSphere automatically issues a verifiable certificate. Changes to certificate rules on an approved or published course trigger platform-admin re-review.
+                      </p>
+                    </div>
+                    <Badge variant={courseIssueCertificate ? 'verified' : 'neutral'} size="sm">
+                      {courseIssueCertificate
+                        ? requireFinalExam
+                          ? 'Coursera Mode (Final Exam)'
+                          : 'Udemy Mode (No Final Exam)'
+                        : 'Certificates Disabled'}
+                    </Badge>
+                  </div>
+
+                  <label className="flex items-start gap-3 p-3.5 rounded-xl bg-card border border-border cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={courseIssueCertificate}
+                      onChange={(e) => setCourseIssueCertificate(e.target.checked)}
+                      className="mt-0.5 rounded border-input accent-blue-600"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-foreground">
+                        Issue verifiable completion certificates
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-0.5">
+                        Automatically generate a tamper-evident PDF certificate and public <code>/verify/:code</code> link once the backend verifies all selected requirements.
+                      </div>
+                    </div>
+                  </label>
+
+                  <div className={cn('grid grid-cols-1 sm:grid-cols-2 gap-3', !courseIssueCertificate && 'opacity-55 pointer-events-none')}>
+                    <label className="flex items-start gap-2.5 p-3 rounded-xl bg-card border border-border cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={requireAllLessons}
+                        disabled={!courseIssueCertificate}
+                        onChange={(e) => setRequireAllLessons(e.target.checked)}
+                        className="mt-0.5 rounded border-input accent-blue-600"
+                      />
+                      <div>
+                        <div className="text-xs font-bold text-foreground">Require all lessons completed</div>
+                        <div className="text-[11px] text-muted-foreground">Every non-optional lesson must be marked complete on the server.</div>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-2.5 p-3 rounded-xl bg-card border border-border cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={requireMandatoryQuizzes}
+                        disabled={!courseIssueCertificate}
+                        onChange={(e) => setRequireMandatoryQuizzes(e.target.checked)}
+                        className="mt-0.5 rounded border-input accent-blue-600"
+                      />
+                      <div>
+                        <div className="text-xs font-bold text-foreground">Require mandatory quizzes passed</div>
+                        <div className="text-[11px] text-muted-foreground">All published mandatory chapter quizzes must have a graded passing score.</div>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-2.5 p-3 rounded-xl bg-card border border-border cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={requireAssignments}
+                        disabled={!courseIssueCertificate}
+                        onChange={(e) => setRequireAssignments(e.target.checked)}
+                        className="mt-0.5 rounded border-input accent-blue-600"
+                      />
+                      <div>
+                        <div className="text-xs font-bold text-foreground">Require assignments submitted &amp; passed</div>
+                        <div className="text-[11px] text-muted-foreground">Every graded course assignment must be passed before issuance.</div>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-2.5 p-3 rounded-xl bg-card border border-border cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={requireFinalExam}
+                        disabled={!courseIssueCertificate}
+                        onChange={(e) => setRequireFinalExam(e.target.checked)}
+                        className="mt-0.5 rounded border-input accent-blue-600"
+                      />
+                      <div>
+                        <div className="text-xs font-bold text-foreground">Require final exam passed</div>
+                        <div className="text-[11px] text-muted-foreground">Uncheck for Udemy-style lesson/quiz completion certificates.</div>
+                      </div>
+                    </label>
+                  </div>
+
+                  <div className={cn('flex flex-wrap items-center gap-3 pt-1', !courseIssueCertificate && 'opacity-55 pointer-events-none')}>
+                    <label htmlFor="course-min-passing-grade" className="text-xs font-bold text-foreground">
+                      Minimum overall passing grade (%):
+                    </label>
+                    <input
+                      id="course-min-passing-grade"
+                      type="number"
+                      min={0}
+                      max={100}
+                      disabled={!courseIssueCertificate}
+                      value={minimumPassingGradePct}
+                      onChange={(e) => {
+                        const raw = Number(e.target.value);
+                        setMinimumPassingGradePct(Number.isFinite(raw) ? raw : 0);
+                      }}
+                      className="w-24 h-9 px-3 rounded-xl border border-input bg-surface text-sm font-bold text-foreground text-center outline-none focus:border-blue-600"
+                    />
+                    <span className="text-[11px] text-muted-foreground">
+                      Must be between 0% and 100%. Server enforces this threshold independently of client inputs.
+                    </span>
+                  </div>
+                </section>
 
                 <ExamQuestionBuilder
                   courseTitle={title}

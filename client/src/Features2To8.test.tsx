@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ExamQuestionBuilder, EditableQuestion } from './components/exam/ExamQuestionBuilder';
@@ -289,7 +290,11 @@ describe('Features 2-8 UI & Integration Tests', () => {
       resultsReleased: false,
     });
 
-    render(<AssessmentExamPlayer />);
+    render(
+      <MemoryRouter>
+        <AssessmentExamPlayer />
+      </MemoryRouter>
+    );
 
     expect(await screen.findByText(/Question 1 of 2/i)).toBeTruthy();
     fireEvent.click(screen.getByText('Opt A'));

@@ -10,6 +10,7 @@ import { CourseReviewModel, CourseAnnouncementModel, CourseModel, EnrollmentMode
 import { eventBus } from '../events/eventBus';
 import { searchService } from '../search/searchService';
 import { DISALLOWED_PRIMARY_COURSE_REGEX, isDisallowedPrimaryCourse } from '../services/primaryScopeCleanup';
+import { issueCertificateIfEligible, resolveCourseCompletionCriteria } from '../services/certificateIssuanceService';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
 import {
   createCourseSchema,
@@ -1034,7 +1035,30 @@ router.patch('/:id/progress', requireAuth, validateParams(identifierParamsSchema
       return;
     }
 
-    res.json({ message: 'Progress updated', enrollment });
+    // For Udemy-style courses where requireFinalExam is false, auto-evaluate & issue certificate on lesson completion.
+    const completionCriteria = resolveCourseCompletionCriteria(course);
+    let issuedCertificate;
+    if (!completionCriteria.requireFinalExam && completionCriteria.issueCertificate && req.user?.fullName) {
+      try {
+        issuedCertificate = await issueCertificateIfEligible({
+          course,
+          learnerId,
+          learnerName: req.user.fullName,
+        });
+      } catch {
+        // Non-fatal: learner can still retry or complete remaining requirements
+      }
+    }
+
+    res.json({
+      message: issuedCertificate
+        ? 'Progress updated and course certificate issued!'
+        : 'Progress updated',
+      enrollment: issuedCertificate
+        ? { ...enrollment, certificateId: issuedCertificate.certificateNumber, status: 'COMPLETED', progressPercentage: 100 }
+        : enrollment,
+      ...(issuedCertificate ? { certificate: issuedCertificate } : {}),
+    });
   } catch (err: any) {
     res.status(500).json({ message: 'Failed to update progress', error: err.message });
   }

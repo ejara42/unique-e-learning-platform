@@ -202,6 +202,22 @@ export const CertificateVerifyPage: React.FC = () => {
         day: 'numeric',
       })
     : '';
+  const formattedCompletedDate = certificate.completedAt
+    ? new Date(certificate.completedAt).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+    : '';
+  const formattedRevokedDate = certificate.revokedAt
+    ? new Date(certificate.revokedAt).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+    : '';
+  const instructorDisplay =
+    certificate.instructorName || branding?.signatoryName || signatoryName;
   const linkedInUrl = buildLinkedInCertificationUrl(certificate, branding);
 
   return (
@@ -261,6 +277,16 @@ export const CertificateVerifyPage: React.FC = () => {
             className="pointer-events-none absolute inset-3 rounded-2xl border opacity-50"
             style={{ borderColor: valid ? secondaryColor : '#DC2626' }}
           />
+          {!valid && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden z-20"
+            >
+              <span className="-rotate-[22deg] text-6xl sm:text-8xl font-black tracking-[0.2em] text-red-600/15 select-none">
+                REVOKED
+              </span>
+            </div>
+          )}
 
           <div className="relative z-10 flex flex-col items-center text-center space-y-6">
             {/* Issuer Header */}
@@ -305,9 +331,9 @@ export const CertificateVerifyPage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-3xl pt-4 border-t border-slate-200 text-left sm:text-center">
               <div>
                 <div className="text-[11px] uppercase tracking-wider font-bold text-slate-500">
-                  Signatory
+                  Instructor / Signatory
                 </div>
-                <div className="text-sm font-bold text-slate-900 mt-0.5">{signatoryName}</div>
+                <div className="text-sm font-bold text-slate-900 mt-0.5">{instructorDisplay}</div>
                 <div className="text-xs text-slate-600">{signatoryTitle}</div>
               </div>
 
@@ -318,7 +344,8 @@ export const CertificateVerifyPage: React.FC = () => {
                 </div>
                 <div className="text-sm font-bold text-slate-900 mt-0.5">{formattedIssueDate}</div>
                 <div className="text-xs text-slate-600">
-                  Final Grade: <strong className="text-slate-900">{certificate.gradePercentage}%</strong>
+                  {formattedCompletedDate ? `Completed ${formattedCompletedDate} • ` : ''}
+                  Grade: <strong className="text-slate-900">{certificate.gradePercentage}%</strong>
                 </div>
               </div>
 
@@ -339,6 +366,13 @@ export const CertificateVerifyPage: React.FC = () => {
                 )}
               </div>
             </div>
+
+            {!valid && (certificate.revocationReason || formattedRevokedDate) && (
+              <div className="w-full max-w-3xl rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-900 font-semibold">
+                {formattedRevokedDate ? `Revoked on ${formattedRevokedDate}. ` : ''}
+                {certificate.revocationReason ? `Reason: ${certificate.revocationReason}` : ''}
+              </div>
+            )}
           </div>
         </article>
 

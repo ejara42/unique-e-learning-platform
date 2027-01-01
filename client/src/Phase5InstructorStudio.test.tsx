@@ -202,6 +202,13 @@ describe('Phase 5: Instructor Studio 5-Step Authoring, Analytics, Live & Preview
     });
     fireEvent.click(screen.getByRole('button', { name: /Next: Grading & Integrity/i }));
 
+    // Step 3: configure Udemy-style certificate completion requirements
+    fireEvent.click(screen.getByLabelText(/Require assignments submitted/i));
+    fireEvent.click(screen.getByLabelText(/Require final exam passed/i));
+    fireEvent.change(screen.getByLabelText(/Minimum overall passing grade/i), {
+      target: { value: '82' },
+    });
+
     // Step 3 -> Step 4
     fireEvent.click(screen.getByRole('button', { name: /Next: Live & Announcements/i }));
     expect(await screen.findByText(/4\. Live Classrooms & Learner Announcements/i)).toBeInTheDocument();
@@ -218,6 +225,14 @@ describe('Phase 5: Instructor Studio 5-Step Authoring, Analytics, Live & Preview
       const sentPayload = vi.mocked(api.createCourse).mock.calls[0][0] as any;
       expect(sentPayload.title).toBe('GraphQL Federation Mastery');
       expect(sentPayload.subtitle).toBe('Scalable federated API graphs');
+      expect(sentPayload.completionCriteria).toEqual({
+        minimumPassingGradePct: 82,
+        issueCertificate: true,
+        requireAllLessons: true,
+        requireMandatoryQuizzes: true,
+        requireAssignments: true,
+        requireFinalExam: false,
+      });
       expect(sentPayload.isPublished).toBeUndefined();
       expect(sentPayload.approvalStatus).toBeUndefined();
       expect(api.submitCourseForReview).toHaveBeenCalledWith('course-created-55');

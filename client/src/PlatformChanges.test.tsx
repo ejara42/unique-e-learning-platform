@@ -21,6 +21,7 @@ vi.mock('./api', () => ({
     getAssessmentReviewQueue: vi.fn(),
     getAdminUsers: vi.fn(),
     getAdminEnrollments: vi.fn(),
+    verifyCertificate: vi.fn(),
   },
 }));
 
@@ -84,12 +85,20 @@ describe('Platform Functional & Scope Verification Suite', () => {
     expect(document.documentElement.style.fontSize).toBe('');
   });
 
-  it('Removed multi-tenant and certificate verification routes render Not Found page', async () => {
-    for (const removedRoute of ['/guardian', '/principal', '/institution-admin', '/institution/register', '/verify/EDU-2026-TEST', '/verify-certificate', '/get-certificate']) {
+  it('Removed multi-tenant and legacy lookup routes render Not Found page while /verify/:code renders read-only credential page', async () => {
+    for (const removedRoute of ['/guardian', '/principal', '/institution-admin', '/institution/register', '/verify-certificate', '/get-certificate']) {
       const view = wrap(<App />, removedRoute);
       expect(await screen.findByText('Page not found')).toBeInTheDocument();
       view.unmount();
     }
+
+    vi.mocked(api.verifyCertificate).mockRejectedValueOnce(
+      Object.assign(new Error('Certificate not found.'), { status: 404 })
+    );
+    const verifyView = wrap(<App />, '/verify/EDU-2026-TEST');
+    expect(await screen.findByText('Certificate Not Found')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    verifyView.unmount();
   }, 15000);
 
   it('LiveClassroomPage renders dynamic host without demo personas and sends live chat messages', async () => {

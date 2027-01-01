@@ -30,6 +30,10 @@ import {
   emptyBodySchema,
 } from '../validation/schemas';
 import {
+  evaluateFinalExamPrerequisites,
+  issueCertificateIfEligible,
+} from '../services/certificateIssuanceService';
+import {
   ExamImportValidationError,
   MAX_EXAM_UPLOAD_BYTES,
   generateSampleExamXlsxBuffer,
@@ -73,203 +77,19 @@ async function markAttemptSubmitted(attemptId: string, submittedAt: string): Pro
   }
 }
 
-function buildMarketplaceBrandingSnapshot(
-  course: ICourse | null
-): { institutionName: string; brandingSnapshot: ICertificateBrandingSnapshot } {
-  const institutionName =
-    course?.institutionName?.trim() || course?.instructorName?.trim() || 'EduSphere Academy';
-  const brandingSnapshot: ICertificateBrandingSnapshot = {
-    institutionName,
-    primaryColor: '#2563EB',
-    secondaryColor: '#0F172A',
-    portalTagline: 'Verified Online Course Completion Credential',
-    signatoryName: course?.instructorName?.trim() || 'Lead Course Instructor',
-    signatoryTitle: 'Marketplace Course Instructor',
-  };
-  return { institutionName, brandingSnapshot };
-}
-
-function isLessonOptional(lesson: any): boolean {
-  return Boolean(lesson?.isOptional === true || lesson?.optional === true || lesson?.required === false);
-}
-
-async function hasLearnerPassedAssessment(assessmentId: string, learnerId: string): Promise<boolean> {
-  try {
-    const found = await SubmissionModel.exists({
-      assessmentId,
-      learnerId,
-      passed: true,
-      status: { $ne: 'NEEDS_MANUAL_REVIEW' },
-    });
-    if (found) return true;
-  } catch {
-    // Fallback for unit-test stubs where Mongoose SubmissionModel.exists is not connected
-  }
-
-  if (typeof repo.getSubmissionsByStudent === 'function') {
-    const subs = await repo.getSubmissionsByStudent(learnerId).catch(() => []);
-    return subs.some(
-      (s) => s.assessmentId === assessmentId && s.passed === true && s.status !== 'NEEDS_MANUAL_REVIEW'
-    );
-  }
-  return false;
-}
-
-async function evaluateFinalExamPrerequisites(
-  course: ICourse,
-  enrollment: { completedLessonIds?: string[] },
-  learnerId: string,
-  targetAssessmentId: string
-): Promise<{ eligible: boolean; reason?: string }> {
-  // Verify all mandatory chapter quizzes and required course quiz have been passed
-  const courseAssessments = await repo.getAssessmentsByCourseId(course.id, false).catch(() => [] as IAssessment[]);
-  const passedModuleIds = new Set<string>();
-  const mandatoryPrereqs = courseAssessments.filter(
-    (a) =>
-      a.id !== targetAssessmentId &&
-      a.status !== 'ARCHIVED' &&
-      a.status !== 'REJECTED' &&
-      (a.quizMode === 'MANDATORY' || course.completionCriteria?.requiredQuizId === a.id)
-  );
-
-  for (const prereq of mandatoryPrereqs) {
-    const passed = await hasLearnerPassedAssessment(prereq.id, learnerId);
-    if (!passed) {
-      return {
-        eligible: false,
-        reason: `Complete and pass prerequisite assessment "${prereq.title}" before taking the final examination.`,
-      };
-    }
-    if (prereq.moduleId) {
-      passedModuleIds.add(prereq.moduleId);
-    }
-  }
-
-  // Verify all required lessons/activities in course modules are completed
-  const completedLessonIds = new Set(enrollment.completedLessonIds || []);
-  const modules = Array.isArray(course.modules) ? course.modules : [];
-  for (const mod of modules) {
-    const lessons = Array.isArray(mod.lessons) ? mod.lessons : [];
-    for (const lesson of lessons) {
-      if (!lesson?.id || isLessonOptional(lesson)) continue;
-      const isQuizSatisfied = lesson.contentType === 'QUIZ' && mod.id && passedModuleIds.has(mod.id);
-      if (!completedLessonIds.has(lesson.id) && !isQuizSatisfied) {
-        return {
-          eligible: false,
-          reason: 'All required course lessons and activities must be completed before taking the final examination.',
-        };
-      }
-    }
-  }
-
-  return { eligible: true };
-}
-
-async function evaluateCertificateEligibility(
-  submission: ISubmission,
-  assessment: IAssessment,
-  course: ICourse | null
-): Promise<{ eligible: boolean; reason?: string }> {
-  if (assessment.type !== 'FINAL_EXAM') {
-    return { eligible: false, reason: 'Only FINAL_EXAM assessments can issue course completion certificates.' };
-  }
-  if (assessment.quizMode === 'PRACTICE' || assessment.issueCertificate === false) {
-    return { eligible: false, reason: 'Assessment is not eligible for certificate issuance.' };
-  }
-  if (assessment.status && assessment.status !== 'PUBLISHED') {
-    return { eligible: false, reason: 'Assessment must be published before certificates can be issued.' };
-  }
-  if (submission.status === 'NEEDS_MANUAL_REVIEW' || !submission.passed) {
-    return { eligible: false, reason: 'Final examination must be completely graded and passed.' };
-  }
-  if (!course) {
-    return { eligible: false, reason: 'Associated course could not be resolved.' };
-  }
-  if (course.instructorId && course.instructorId === submission.learnerId) {
-    return { eligible: false, reason: 'Course instructors cannot earn certificates on courses they authored.' };
-  }
-
-  const requiredPassingPct = Math.max(
-    Number(assessment.passingScorePct || 0),
-    Number(course.completionCriteria?.minimumPassingGradePct || 0)
-  );
-  if (Number(submission.percentageScore || 0) < requiredPassingPct) {
-    return { eligible: false, reason: `Final score below required threshold (${requiredPassingPct}%).` };
-  }
-
-  // Verify valid enrollment belonging to the target marketplace course
-  const directEnrollment = await repo.getEnrollment(course.id, submission.learnerId).catch(() => null);
-  const enrollment =
-    directEnrollment ||
-    (await repo.getEnrollmentsByLearner(submission.learnerId).catch(() => [])).find(
-      (e) => e.courseId === course.id
-    ) ||
-    null;
-
-  if (!enrollment || !['ENROLLED', 'ACTIVE', 'COMPLETED'].includes(enrollment.status)) {
-    return { eligible: false, reason: 'Learner does not hold an active enrollment in this course.' };
-  }
-
-  return evaluateFinalExamPrerequisites(course, enrollment, submission.learnerId, assessment.id);
-}
-
 async function ensureCertificateForSubmission(
   submission: ISubmission,
   assessment: IAssessment,
   course: ICourse | null,
   learnerName: string
 ): Promise<ICertificate | undefined> {
-  const eligibility = await evaluateCertificateEligibility(submission, assessment, course);
-  if (!eligibility.eligible || !course) return undefined;
-
-  const { institutionName, brandingSnapshot } = buildMarketplaceBrandingSnapshot(course);
-
-  const isDistinction = submission.percentageScore >= 90;
-  const customCertTitle = assessment.certificateTitle?.trim();
-  const certNumber = `EDU-${new Date().getFullYear()}-${uuidv4().slice(0, 4).toUpperCase()}-${uuidv4().slice(0, 4).toUpperCase()}`;
-  const verificationHash = crypto
-    .createHmac('sha256', config.certificateSigningSecret)
-    .update(`${submission.learnerId}-${submission.courseId}-${certNumber}`)
-    .digest('hex');
-  const candidate: ICertificate = {
-    id: `cert-${uuidv4().slice(0, 8)}`,
-    certificateNumber: certNumber,
-    verificationHash,
-    tenantId: null,
+  return issueCertificateIfEligible({
+    course,
     learnerId: submission.learnerId,
     learnerName,
-    courseId: submission.courseId,
-    courseTitle: course.title || 'Certified Course',
-    assessmentId: assessment.id,
-    assessmentTitle: assessment.title,
-    institutionName,
-    brandingSnapshot,
-    issueDate: new Date().toISOString(),
-    gradePercentage: submission.percentageScore,
-    qrCodeData: `${config.frontendUrl}/verify/${certNumber}`,
-    status: 'VALID',
-    type: isDistinction || customCertTitle ? 'ACHIEVEMENT' : 'COMPLETION',
-    achievementTitle:
-      customCertTitle || (isDistinction ? 'Certificate of Academic Excellence with Distinction' : undefined),
-  };
-  const { certificate, created } = await repo.createCertificateIfAbsent(candidate);
-  if (created) eventBus.publish('CERTIFICATE_ISSUED', certificate.certificateNumber, certificate);
-  const enrollmentUpdate = await EnrollmentModel.updateOne(
-    { courseId: submission.courseId, learnerId: submission.learnerId },
-    {
-      $set: {
-        certificateId: certificate.certificateNumber,
-        status: 'COMPLETED',
-        progressPercentage: 100,
-        finalGrade: submission.percentageScore,
-        completedAt: new Date().toISOString(),
-      },
-    }
-  );
-  if (enrollmentUpdate.matchedCount === 0) {
-    throw new Error('Certificate was issued but the learner enrollment could not be updated.');
-  }
-  return certificate;
+    submission,
+    assessment,
+  });
 }
 
 function buildSubmissionResponse(

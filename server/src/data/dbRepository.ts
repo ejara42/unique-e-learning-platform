@@ -1293,6 +1293,19 @@ export class DatabaseRepository {
   ): Promise<{ certificate: ICertificate; created: boolean }> {
     this.assertActiveStorage();
 
+    // Prevent silent reissuance if a prior credential for this learner/course was revoked.
+    const revokedExisting = await CertificateModel.findOne({
+      courseId: certData.courseId,
+      learnerId: certData.learnerId,
+      status: 'REVOKED',
+    }).lean<ICertificate | null>();
+    if (revokedExisting) {
+      throw Object.assign(
+        new Error('A revoked certificate already exists for this learner and course; automatic reissuance is blocked.'),
+        { statusCode: 409, code: 'CERTIFICATE_REVOKED_EXISTS' }
+      );
+    }
+
     const filter = { courseId: certData.courseId, learnerId: certData.learnerId, status: 'VALID' };
     const existing = await CertificateModel.findOne(filter).lean<ICertificate | null>();
     if (existing) return { certificate: existing, created: false };
@@ -1317,15 +1330,54 @@ export class DatabaseRepository {
     }
   }
 
-  async revokeCertificate(idOrNumber: string, reason: string): Promise<ICertificate | null> {
+  async revokeCertificate(
+    idOrNumber: string,
+    reason: string,
+    meta?: { revokedBy?: string; revokedByName?: string; revokedAt?: string }
+  ): Promise<ICertificate | null> {
     this.assertActiveStorage();
 
+    const trimmed = idOrNumber.trim();
+    const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const lookup = {
+      $or: [
+        { id: trimmed },
+        { certificateNumber: { $regex: new RegExp(`^${escaped}$`, 'i') } },
+      ],
+    };
+
+    const existing = await CertificateModel.findOne(lookup).lean<ICertificate | null>();
+    if (!existing) return null;
+    if (existing.status === 'REVOKED') {
+      return existing;
+    }
+
+    const revokedAt = meta?.revokedAt || new Date().toISOString();
+    const revokedBy = meta?.revokedBy || 'admin';
+    const revokedByName = meta?.revokedByName || 'Platform Administrator';
+    const historyEntry = {
+      status: 'REVOKED' as const,
+      reason,
+      revokedBy,
+      revokedByName,
+      revokedAt,
+    };
+
     const doc = await CertificateModel.findOneAndUpdate(
-      { $or: [{ id: idOrNumber }, { certificateNumber: idOrNumber }] },
-      { $set: { status: 'REVOKED', revocationReason: reason } },
+      { id: existing.id, status: 'VALID' },
+      {
+        $set: {
+          status: 'REVOKED',
+          revocationReason: reason,
+          revokedBy,
+          revokedByName,
+          revokedAt,
+        },
+        $push: { revocationHistory: historyEntry },
+      },
       { new: true }
     ).lean();
-    return (doc as any) || null;
+    return (doc as any) || existing;
   }
 
   // ==========================================================================

@@ -107,7 +107,13 @@ export const certificateCodeParamsSchema = z.object({
   code: z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/),
 }).strict();
 export const certificateRevokeSchema = z.object({
-  reason: z.string().trim().max(1000).transform(sanitizeHtmlString).optional(),
+  reason: z.string().trim().min(5, 'A revocation reason (at least 5 characters) is required.').max(1000).transform(sanitizeHtmlString),
+}).strict();
+
+export const adminCertificatesQuerySchema = z.object({
+  status: z.enum(['VALID', 'REVOKED']).optional(),
+  search: z.string().trim().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
 }).strict();
 export const ltiLoginSchema = z.object({
   iss: z.string().url().max(2048),
@@ -350,6 +356,11 @@ const courseBaseFields = {
   completionCriteria: z.object({
     minimumPassingGradePct: z.number().finite().min(0).max(100).optional(),
     requiredQuizId: z.string().trim().min(1).max(128).optional(),
+    issueCertificate: z.boolean().optional(),
+    requireAllLessons: z.boolean().optional(),
+    requireMandatoryQuizzes: z.boolean().optional(),
+    requireAssignments: z.boolean().optional(),
+    requireFinalExam: z.boolean().optional(),
   }).strict().optional(),
 };
 

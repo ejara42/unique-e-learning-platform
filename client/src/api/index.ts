@@ -1060,9 +1060,30 @@ export const api = {
     });
   },
 
-  // Certificates (listing, public read-only verification page & PDF download)
+  // Certificates (listing, public read-only verification page, admin revocation & PDF download)
   async getCertificates(): Promise<{ certificates: ICertificate[] }> {
     return request('/certificates');
+  },
+  async getAdminCertificates(params?: { status?: string; search?: string; limit?: number }): Promise<{
+    certificates: ICertificate[];
+    total: number;
+  }> {
+    const qs = new URLSearchParams();
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.search) qs.set('search', params.search);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/admin/certificates${suffix}`);
+  },
+  async revokeCertificate(idOrCode: string, reason: string): Promise<{
+    message: string;
+    alreadyRevoked?: boolean;
+    certificate: ICertificate;
+  }> {
+    return request(`/certificates/${encodeURIComponent(idOrCode)}/revoke`, {
+      method: 'PATCH',
+      body: JSON.stringify({ reason }),
+    });
   },
   async verifyCertificate(code: string): Promise<{
     valid: boolean;

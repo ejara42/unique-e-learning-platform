@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import bcrypt from 'bcryptjs';
 import { repo } from '../data/dbRepository';
 import {
+  CertificateModel,
   CourseModel,
   EnrollmentModel,
   InstructorBalanceModel,
@@ -42,6 +43,7 @@ import { requireAuth, requireAdmin, AuthRequest, isAdminRole, isLearnerRole } fr
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
 import { dispatchPersistentNotification } from './notificationRoutes';
 import {
+  adminCertificatesQuerySchema,
   adminCoursesQuerySchema,
   adminCreateUserSchema,
   adminEnrollmentStatusSchema,
@@ -438,6 +440,40 @@ router.patch('/support-tickets/:id', requireAuth, requireAdmin, validateParams(i
     res.status(500).json({ message: 'Failed to update support ticket', error: err.message });
   }
 });
+
+// GET /api/admin/certificates - Marketplace certificate registry for oversight and revocation
+router.get(
+  '/certificates',
+  requireAuth,
+  requireAdmin,
+  validateQuery(adminCertificatesQuerySchema),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+      const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+      const limit = Math.min(200, Math.max(1, Number(req.query.limit || 100)));
+
+      let certs = await CertificateModel.find(status ? { status } : {})
+        .sort({ issueDate: -1 })
+        .limit(limit)
+        .lean<any[]>();
+
+      if (search) {
+        certs = certs.filter((c) => {
+          const hay = `${c.certificateNumber || ''} ${c.learnerName || ''} ${c.courseTitle || ''} ${c.instructorName || ''}`.toLowerCase();
+          return hay.includes(search);
+        });
+      }
+
+      res.json({
+        certificates: certs.map(({ learnerId: _l, issuanceKey: _k, ...safe }) => safe),
+        total: certs.length,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: 'Failed to load certificates', error: err.message });
+    }
+  }
+);
 
 // GET /api/admin/audit-logs - Unified marketplace compliance & audit log feed
 router.get('/audit-logs', requireAuth, requireAdmin, validateQuery(emptyQuerySchema), async (_req: AuthRequest, res: Response) => {

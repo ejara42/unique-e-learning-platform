@@ -214,6 +214,11 @@ export interface ICourse {
   completionCriteria?: {
     minimumPassingGradePct: number;
     requiredQuizId?: string;
+    issueCertificate?: boolean;
+    requireAllLessons?: boolean;
+    requireMandatoryQuizzes?: boolean;
+    requireAssignments?: boolean;
+    requireFinalExam?: boolean;
   };
   createdAt: string;
 }
@@ -358,15 +363,20 @@ export interface ICertificate {
   learnerName: string;
   courseId: string;
   courseTitle: string;
+  instructorId?: string;
+  instructorName?: string;
   assessmentId?: string;
   assessmentTitle?: string;
   institutionName?: string;
   brandingSnapshot?: ICertificateBrandingSnapshot;
   issueDate: string;
+  completedAt?: string;
   gradePercentage: number;
   qrCodeData: string;
+  verificationUrl?: string;
   status: 'VALID' | 'REVOKED';
   revocationReason?: string;
+  revokedAt?: string;
   type?: 'COMPLETION' | 'ACHIEVEMENT';
   achievementTitle?: string | null;
 }

@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import crypto from 'crypto';
 import mongoose from 'mongoose';
 import net from 'net';
 import { repo } from '../data/dbRepository';
@@ -194,7 +195,7 @@ function resolveEffectiveBranding(
 function sanitizeCertificateForPublic(
   certificate: ICertificate,
   effectiveBranding: ICertificateBrandingSnapshot | null
-): Omit<ICertificate, 'learnerId'> {
+): Omit<ICertificate, 'learnerId' | 'revokedBy' | 'revokedByName' | 'revocationHistory'> {
   return {
     id: certificate.id,
     certificateNumber: certificate.certificateNumber,
@@ -203,15 +204,19 @@ function sanitizeCertificateForPublic(
     learnerName: certificate.learnerName,
     courseId: certificate.courseId,
     courseTitle: certificate.courseTitle,
+    instructorName: certificate.instructorName || effectiveBranding?.signatoryName,
     assessmentId: certificate.assessmentId,
     assessmentTitle: certificate.assessmentTitle,
     institutionName: effectiveBranding?.institutionName || certificate.institutionName,
     brandingSnapshot: effectiveBranding || certificate.brandingSnapshot,
     issueDate: certificate.issueDate,
+    completedAt: certificate.completedAt,
     gradePercentage: certificate.gradePercentage,
     qrCodeData: certificate.qrCodeData,
+    verificationUrl: certificate.verificationUrl || certificate.qrCodeData,
     status: certificate.status,
-    revocationReason: certificate.revocationReason,
+    revocationReason: certificate.status === 'REVOKED' ? certificate.revocationReason : undefined,
+    revokedAt: certificate.status === 'REVOKED' ? certificate.revokedAt : undefined,
     type: certificate.type,
     achievementTitle: certificate.achievementTitle,
   };
@@ -265,17 +270,59 @@ router.get('/:code/pdf', validateParams(certificateCodeParamsSchema), validateQu
     res.setHeader('Content-Disposition', `attachment; filename="${certificate.certificateNumber}.pdf"`);
     res.setHeader('Content-Length', String(pdfBuffer.length));
     res.setHeader('X-Certificate-Status', certificate.status);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     res.send(pdfBuffer);
   } catch (err: any) {
     res.status(500).json({ message: 'Failed to generate PDF certificate', error: err.message });
   }
 });
 
+function timingSafeHexEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length || !/^[0-9a-f]+$/i.test(a) || !/^[0-9a-f]+$/i.test(b)) {
+    return false;
+  }
+  const bufA = Buffer.from(a.toLowerCase(), 'hex');
+  const bufB = Buffer.from(b.toLowerCase(), 'hex');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Recomputes the server-side HMAC-SHA256 verification digest and compares in constant time.
+ * Supports canonical format (`learnerId|courseId|certificateNumber|issueDate`) and legacy format (`learnerId-courseId-certificateNumber`).
+ */
+export function verifyCertificateHmac(certificate: ICertificate): boolean {
+  if (!certificate?.verificationHash || !certificate.learnerId || !certificate.courseId || !certificate.certificateNumber) {
+    return false;
+  }
+  const canonical = crypto
+    .createHmac('sha256', config.certificateSigningSecret)
+    .update(`${certificate.learnerId}|${certificate.courseId}|${certificate.certificateNumber}|${certificate.issueDate || ''}`)
+    .digest('hex');
+  if (timingSafeHexEqual(canonical, certificate.verificationHash)) {
+    return true;
+  }
+  const legacy = crypto
+    .createHmac('sha256', config.certificateSigningSecret)
+    .update(`${certificate.learnerId}-${certificate.courseId}-${certificate.certificateNumber}`)
+    .digest('hex');
+  return timingSafeHexEqual(legacy, certificate.verificationHash);
+}
+
 // GET /api/certificates/verify/:code - Public Verification Portal
 router.get('/verify/:code', validateParams(certificateCodeParamsSchema), validateQuery(emptyQuerySchema), async (req: Request, res: Response) => {
   try {
-    const code = String(req.params.code);
-    const cacheKey = `cert:verify:${code}`;
+    const code = String(req.params.code).trim();
+    const normalizedCodeKey = code.toUpperCase();
+    const cacheKey = `cert:verify:${normalizedCodeKey}`;
+
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+
     const cached = await cacheService.get<any>(cacheKey);
 
     if (cached) {
@@ -300,16 +347,18 @@ router.get('/verify/:code', validateParams(certificateCodeParamsSchema), validat
         : null;
     const branding = resolveEffectiveBranding(certificate, tenant);
     const publicCertificate = sanitizeCertificateForPublic(certificate, branding);
+    const integrityVerified = verifyCertificateHmac(certificate);
 
     if (certificate.status === 'REVOKED') {
       const responsePayload = {
         valid: false,
         status: 'REVOKED' as const,
+        integrityVerified,
         certificate: publicCertificate,
         branding,
         message: `This certificate was REVOKED on safety/academic grounds. Reason: ${certificate.revocationReason || 'Administrative revocation'}`,
       };
-      await cacheService.set(cacheKey, { statusHttp: 200, body: responsePayload }, { ttlSeconds: 1800, tags: [`cert:${code}`] });
+      await cacheService.set(cacheKey, { statusHttp: 200, body: responsePayload }, { ttlSeconds: 1800, tags: [`cert:${certificate.certificateNumber.toUpperCase()}`] });
       res.setHeader('X-Cache-Status', 'MISS');
       res.status(200).json(responsePayload);
       return;
@@ -319,13 +368,14 @@ router.get('/verify/:code', validateParams(certificateCodeParamsSchema), validat
     const responsePayload = {
       valid: true,
       status: 'VALID' as const,
+      integrityVerified,
       certificate: publicCertificate,
       branding,
       message: issuingName
         ? `Official Authenticated Credential issued by ${issuingName}.`
         : 'Official Authenticated Credential verified on the credential registry.',
     };
-    await cacheService.set(cacheKey, { statusHttp: 200, body: responsePayload }, { ttlSeconds: 3600, tags: [`cert:${code}`] });
+    await cacheService.set(cacheKey, { statusHttp: 200, body: responsePayload }, { ttlSeconds: 3600, tags: [`cert:${certificate.certificateNumber.toUpperCase()}`] });
 
     res.setHeader('X-Cache-Status', 'MISS');
     res.json(responsePayload);
@@ -334,10 +384,10 @@ router.get('/verify/:code', validateParams(certificateCodeParamsSchema), validat
   }
 });
 
-// PATCH /api/certificates/:id/revoke - Revoke invalid credential (Authoritative Platform ADMIN only)
+// PATCH /api/certificates/:id/revoke - Revoke invalid credential (Authoritative Platform ADMIN only, idempotent, mandatory reason)
 router.patch('/:id/revoke', requireAuth, requireAdmin, validateParams(identifierParamsSchema), validateBody(certificateRevokeSchema), async (req: AuthRequest, res: Response) => {
   try {
-    const { reason } = req.body;
+    const { reason } = req.body as { reason: string };
     const targetId = req.params.id as string;
 
     let cert = await repo.getCertificateByCode(targetId);
@@ -354,15 +404,34 @@ router.patch('/:id/revoke', requireAuth, requireAdmin, validateParams(identifier
       return;
     }
 
-    const updatedCert = await repo.revokeCertificate(targetId, reason || 'Revoked by marketplace platform administrator');
+    // Safe idempotent handling: repeated revocations preserve original revocation timestamp, reason, and audit history.
+    if (cert.status === 'REVOKED') {
+      const certKey = cert.certificateNumber.toUpperCase();
+      await cacheService.invalidateKey(`cert:verify:${certKey}`);
+      await cacheService.invalidateByTag(`cert:${certKey}`);
+      res.json({
+        message: `Certificate ${cert.certificateNumber} is already revoked.`,
+        alreadyRevoked: true,
+        certificate: cert,
+      });
+      return;
+    }
+
+    const revokedAt = new Date().toISOString();
+    const updatedCert = await repo.revokeCertificate(targetId, reason, {
+      revokedBy: req.user?.id || 'admin',
+      revokedByName: req.user?.fullName || 'Platform Administrator',
+      revokedAt,
+    });
 
     if (!updatedCert) {
       res.status(404).json({ message: 'Certificate not found during revocation update' });
       return;
     }
 
-    await cacheService.invalidateKey(`cert:verify:${updatedCert.certificateNumber}`);
-    await cacheService.invalidateByTag(`cert:${updatedCert.certificateNumber}`);
+    const updatedKey = updatedCert.certificateNumber.toUpperCase();
+    await cacheService.invalidateKey(`cert:verify:${updatedKey}`);
+    await cacheService.invalidateByTag(`cert:${updatedKey}`);
 
     await repo.createAuditLog({
       id: `log-${Date.now()}`,
@@ -373,13 +442,14 @@ router.patch('/:id/revoke', requireAuth, requireAdmin, validateParams(identifier
       action: 'CERTIFICATE_REVOKED',
       resourceType: 'CERTIFICATE',
       resourceId: updatedCert.certificateNumber,
-      details: `Revocation reason: ${reason || 'Administrative revocation'}`,
+      details: `Revocation reason: ${reason}`,
       ipAddress: req.ip || '127.0.0.1',
-      timestamp: new Date().toISOString(),
+      timestamp: revokedAt,
     });
 
     res.json({
       message: `Certificate ${updatedCert.certificateNumber} has been revoked successfully.`,
+      alreadyRevoked: false,
       certificate: updatedCert,
     });
   } catch (err: any) {

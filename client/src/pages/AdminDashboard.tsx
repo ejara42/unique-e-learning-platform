@@ -9,6 +9,7 @@ import { FinancialTreasuryPanel } from '../components/admin/FinancialTreasuryPan
 import {
   IAdminMarketplaceMetrics,
   IAuditLog,
+  ICertificate,
   ICourse,
   IInstructorApplication,
   ISupportTicket,
@@ -29,6 +30,9 @@ import {
   DollarSign,
   LifeBuoy,
   Clock,
+  Award,
+  Download,
+  ExternalLink,
 } from 'lucide-react';
 import {
   Button,
@@ -59,6 +63,7 @@ type AdminTabId =
   | 'instructor-apps'
   | 'users'
   | 'treasury'
+  | 'certificates'
   | 'support'
   | 'audit';
 
@@ -83,11 +88,18 @@ export const AdminDashboard: React.FC = () => {
   const [courses, setCourses] = useState<ICourse[]>([]);
   const [instructorApps, setInstructorApps] = useState<IInstructorApplication[]>([]);
   const [supportTickets, setSupportTickets] = useState<ISupportTicket[]>([]);
+  const [certificates, setCertificates] = useState<ICertificate[]>([]);
   const [activities, setActivities] = useState<IAuditLog[]>([]);
 
   const [courseStatusFilter, setCourseStatusFilter] = useState<string>('ALL');
   const [courseSearch, setCourseSearch] = useState('');
   const [coursesPage, setCoursesPage] = useState(1);
+
+  const [certStatusFilter, setCertStatusFilter] = useState<string>('ALL');
+  const [certSearch, setCertSearch] = useState('');
+  const [revokeModalCert, setRevokeModalCert] = useState<ICertificate | null>(null);
+  const [revokeReason, setRevokeReason] = useState('');
+  const [isRevokingCert, setIsRevokingCert] = useState(false);
 
   const [ticketStatusFilter, setTicketStatusFilter] = useState<string>('ALL');
   const [auditSearch, setAuditSearch] = useState('');
@@ -163,10 +175,22 @@ export const AdminDashboard: React.FC = () => {
       );
     }
 
+    if (typeof api.getAdminCertificates === 'function') {
+      promises.push(
+        api
+          .getAdminCertificates({
+            status: certStatusFilter !== 'ALL' ? certStatusFilter : undefined,
+            limit: 100,
+          })
+          .then((res) => setCertificates(res.certificates || []))
+          .catch(() => {})
+      );
+    }
+
     Promise.allSettled(promises).finally(() => {
       setIsLoadingData(false);
     });
-  }, [courseStatusFilter, ticketStatusFilter]);
+  }, [courseStatusFilter, ticketStatusFilter, certStatusFilter]);
 
   useEffect(() => {
     loadData();
@@ -257,6 +281,40 @@ export const AdminDashboard: React.FC = () => {
       });
     } finally {
       setBusyTicketId(null);
+    }
+  };
+
+  const handleRevokeCertificate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!revokeModalCert || typeof api.revokeCertificate !== 'function') return;
+    const trimmedReason = revokeReason.trim();
+    if (trimmedReason.length < 5) {
+      showToast({
+        title: 'Reason required',
+        description: 'Please enter a revocation reason (at least 5 characters).',
+        tone: 'error',
+      });
+      return;
+    }
+    setIsRevokingCert(true);
+    try {
+      await api.revokeCertificate(revokeModalCert.certificateNumber, trimmedReason);
+      showToast({
+        title: 'Certificate revoked',
+        description: `${revokeModalCert.certificateNumber} is now marked REVOKED across verification & PDF endpoints.`,
+        tone: 'warning',
+      });
+      setRevokeModalCert(null);
+      setRevokeReason('');
+      loadData();
+    } catch (err: any) {
+      showToast({
+        title: 'Revocation failed',
+        description: err?.message || 'Unable to revoke certificate.',
+        tone: 'error',
+      });
+    } finally {
+      setIsRevokingCert(false);
     }
   };
 
@@ -416,6 +474,7 @@ export const AdminDashboard: React.FC = () => {
               { id: 'instructor-apps', label: 'Instructor Applications', icon: <UserCheck size={15} />, badge: pendingAppsCount },
               { id: 'users', label: 'Users & Roles Review', icon: <Users size={15} />, badge: metrics.totalUsers },
               { id: 'treasury', label: 'Financial Treasury & Payouts', icon: <DollarSign size={15} />, badge: metrics.openRefunds + metrics.pendingPayouts },
+              { id: 'certificates', label: 'Certificates', icon: <Award size={15} />, badge: certificates.length },
               { id: 'support', label: 'Support Tickets', icon: <LifeBuoy size={15} />, badge: openTicketsCount },
               { id: 'audit', label: 'Audit Logs', icon: <FileText size={15} /> },
             ]}
@@ -764,6 +823,126 @@ export const AdminDashboard: React.FC = () => {
             </ScrollReveal>
           )}
 
+          {/* TAB: Certificate Registry & Revocation */}
+          {activeTab === 'certificates' && (
+            <ScrollReveal className="bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-xs flex flex-col gap-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {['ALL', 'VALID', 'REVOKED'].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setCertStatusFilter(st)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                        certStatusFilter === st
+                          ? 'bg-blue-700 text-white shadow-xs'
+                          : 'bg-surface-subtle text-muted-foreground hover:text-foreground border border-border'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-full sm:w-72">
+                  <Search size={14} className="text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={certSearch}
+                    onChange={(e) => setCertSearch(e.target.value)}
+                    placeholder="Filter by code, learner, course..."
+                    className={inputCls.replace('px-3.5', 'pl-9 pr-3.5')}
+                  />
+                </div>
+              </div>
+
+              {certificates.filter((cert) => {
+                const term = certSearch.trim().toLowerCase();
+                if (!term) return true;
+                return `${cert.certificateNumber} ${cert.learnerName} ${cert.courseTitle}`.toLowerCase().includes(term);
+              }).length === 0 ? (
+                <EmptyState
+                  icon={<Award size={28} />}
+                  title="No Certificates Found"
+                  description="Issued course completion credentials will appear here for oversight and revocation."
+                />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <tr>
+                      <TableHead>Certificate ID</TableHead>
+                      <TableHead>Learner &amp; Course</TableHead>
+                      <TableHead>Issued</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </tr>
+                  </TableHeader>
+                  <TableBody>
+                    {certificates
+                      .filter((cert) => {
+                        const term = certSearch.trim().toLowerCase();
+                        if (!term) return true;
+                        return `${cert.certificateNumber} ${cert.learnerName} ${cert.courseTitle}`.toLowerCase().includes(term);
+                      })
+                      .map((cert) => (
+                        <TableRow key={cert.id}>
+                          <TableCell className="font-mono text-xs font-bold text-foreground">
+                            {cert.certificateNumber}
+                          </TableCell>
+                          <TableCell>
+                            <div className="font-bold text-sm text-foreground">{cert.learnerName}</div>
+                            <div className="text-xs text-muted-foreground">{cert.courseTitle}</div>
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                            {new Date(cert.issueDate).toLocaleDateString()} • {cert.gradePercentage}%
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={cert.status === 'VALID' ? 'verified' : 'danger'} size="sm">
+                              {cert.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="inline-flex items-center gap-1.5 justify-end flex-wrap">
+                              <a
+                                href={`/verify/${encodeURIComponent(cert.certificateNumber)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-xs font-bold text-foreground no-underline"
+                              >
+                                <ExternalLink size={12} />
+                                <span>Verify</span>
+                              </a>
+                              <a
+                                href={api.getCertificatePdfUrl(cert.certificateNumber)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-xs font-bold text-foreground no-underline"
+                              >
+                                <Download size={12} />
+                                <span>PDF</span>
+                              </a>
+                              {cert.status === 'VALID' && (
+                                <Button
+                                  size="sm"
+                                  variant="danger"
+                                  onClick={() => {
+                                    setRevokeModalCert(cert);
+                                    setRevokeReason('');
+                                  }}
+                                >
+                                  Revoke
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                  </TableBody>
+                </Table>
+              )}
+            </ScrollReveal>
+          )}
+
           {/* TAB 6: Audit Logs */}
           {activeTab === 'audit' && (
             <ScrollReveal className="bg-card border border-border rounded-3xl p-5 sm:p-6 shadow-xs flex flex-col gap-4">
@@ -826,6 +1005,52 @@ export const AdminDashboard: React.FC = () => {
             </ScrollReveal>
           )}
         </div>
+
+        {/* Certificate Revocation Modal */}
+        <Modal
+          isOpen={Boolean(revokeModalCert)}
+          onClose={() => {
+            if (!isRevokingCert) {
+              setRevokeModalCert(null);
+              setRevokeReason('');
+            }
+          }}
+          title="Revoke Course Certificate"
+          subtitle={revokeModalCert ? `${revokeModalCert.certificateNumber} — ${revokeModalCert.learnerName}` : undefined}
+        >
+          <form onSubmit={handleRevokeCertificate} className="flex flex-col gap-4">
+            <div>
+              <label className="block text-xs font-bold text-foreground mb-1.5">
+                Mandatory Revocation Reason (minimum 5 characters)
+              </label>
+              <textarea
+                rows={4}
+                value={revokeReason}
+                onChange={(e) => setRevokeReason(e.target.value)}
+                placeholder="Document the verified academic integrity or administrative reason for revoking this credential..."
+                className={inputCls}
+                required
+                minLength={5}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setRevokeModalCert(null);
+                  setRevokeReason('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="danger" size="sm" isLoading={isRevokingCert}>
+                Confirm Revocation
+              </Button>
+            </div>
+          </form>
+        </Modal>
 
         {/* Moderation Remarks Modal */}
         <Modal

@@ -106,7 +106,7 @@ describe('Phase 2: Instructor Onboarding & Admin Review UI', () => {
       );
     });
 
-    expect(await screen.findByText(/Application Under Review/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Application Under Admin Review/i)).toBeInTheDocument();
   });
 
   it('opens Instructor Studio directly for approved dual-role users without forcing a role mode switch', async () => {

@@ -13,7 +13,6 @@ import {
   Loader2,
   Lock,
   Sparkles,
-  BookOpen,
   UserCheck,
   Video,
   Globe,
@@ -284,7 +283,12 @@ export const InstructorApplicationCard: React.FC<InstructorApplicationCardProps>
       setApplication(res.application);
       setModalOpen(false);
       setShowRevisionForm(false);
-      toast.success('Application submitted. Our review team will evaluate your credentials shortly.');
+      if (variant === 'inline' && typeof document !== 'undefined') {
+        document
+          .getElementById('instructor-application-section')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      toast.success('Application submitted. Stay on this page to track your review status.');
     } catch (err: any) {
       const message = err?.message || 'Failed to submit instructor application.';
       setFormError(message);
@@ -611,7 +615,7 @@ export const InstructorApplicationCard: React.FC<InstructorApplicationCardProps>
         <span>Approved EduSphere Instructor</span>
       </div>
       <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed m-0">
-        Your single EduSphere account gives you direct access to both <strong>Instructor Studio</strong> and your personal <strong>My Learning</strong> dashboard—no mode switching required.
+        Your instructor profile is verified. Open <strong>Instructor Studio</strong> to build courses, configure quizzes and certificates, and submit courses for publication review.
       </p>
       <div className="flex flex-wrap gap-2.5">
         <Button
@@ -623,26 +627,16 @@ export const InstructorApplicationCard: React.FC<InstructorApplicationCardProps>
         >
           Open Instructor Studio
         </Button>
-        {variant === 'inline' && (
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={() => setCurrentPage('learner-dashboard')}
-            leftIcon={<BookOpen size={14} />}
-          >
-            Go to My Learning
-          </Button>
-        )}
       </div>
     </div>
   );
 
   const pendingView = application && (
-    <div className="space-y-3.5">
+    <div className="space-y-5">
       <div className="rounded-xl bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-4 space-y-1.5">
         <div className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
           <Clock size={14} />
-          <span>Application Under Review</span>
+          <span>Application Under Admin Review</span>
         </div>
         <div className="text-sm font-bold text-[#172554] dark:text-white">{application.headline}</div>
         <div className="text-xs text-slate-600 dark:text-slate-300">
@@ -650,9 +644,107 @@ export const InstructorApplicationCard: React.FC<InstructorApplicationCardProps>
           {application.expertiseCategories.join(', ')}
         </div>
       </div>
+
+      {variant === 'inline' && (
+        <div className="rounded-xl bg-[#FAFBFD] dark:bg-slate-900/50 border border-slate-200 dark:border-border p-4 sm:p-5 space-y-3 text-xs sm:text-sm">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Submitted Application Summary
+          </div>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 m-0">
+            <div>
+              <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Full Name</dt>
+              <dd className="font-semibold text-[#172554] dark:text-white m-0 mt-0.5">{application.applicantName}</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Verified Email</dt>
+              <dd className="font-semibold text-[#172554] dark:text-white m-0 mt-0.5 truncate">{application.applicantEmail}</dd>
+            </div>
+            {application.degreeLevel && (
+              <div>
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Qualification</dt>
+                <dd className="font-semibold text-[#172554] dark:text-white m-0 mt-0.5">
+                  {DEGREE_OPTIONS.find((d) => d.value === application.degreeLevel)?.label || application.degreeLevel}
+                </dd>
+              </div>
+            )}
+            {application.yearsOfExperience !== undefined && (
+              <div>
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Experience</dt>
+                <dd className="font-semibold text-[#172554] dark:text-white m-0 mt-0.5">
+                  {application.yearsOfExperience} {application.yearsOfExperience === 1 ? 'year' : 'years'}
+                </dd>
+              </div>
+            )}
+            {application.fieldOfStudy && (
+              <div>
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Field of Study</dt>
+                <dd className="font-semibold text-[#172554] dark:text-white m-0 mt-0.5">{application.fieldOfStudy}</dd>
+              </div>
+            )}
+            {application.institutionOrCompany && (
+              <div>
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Organization</dt>
+                <dd className="font-semibold text-[#172554] dark:text-white m-0 mt-0.5">{application.institutionOrCompany}</dd>
+              </div>
+            )}
+            {application.teachingLanguages && application.teachingLanguages.length > 0 && (
+              <div className="sm:col-span-2">
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Teaching Languages</dt>
+                <dd className="font-semibold text-[#172554] dark:text-white m-0 mt-0.5">
+                  {application.teachingLanguages.join(', ')}
+                </dd>
+              </div>
+            )}
+          </dl>
+
+          {(application.portfolioUrl || application.linkedinOrAcademicUrl || application.sampleLessonUrl) && (
+            <div className="pt-2 border-t border-slate-200 dark:border-border flex flex-wrap gap-3 text-xs">
+              {application.portfolioUrl && (
+                <a href={application.portfolioUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#2563EB] dark:text-sky-400 hover:underline">
+                  <span>Portfolio</span>
+                  <ExternalLink size={12} />
+                </a>
+              )}
+              {application.linkedinOrAcademicUrl && (
+                <a href={application.linkedinOrAcademicUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#2563EB] dark:text-sky-400 hover:underline">
+                  <span>LinkedIn / Scholar</span>
+                  <ExternalLink size={12} />
+                </a>
+              )}
+              {application.sampleLessonUrl && (
+                <a href={application.sampleLessonUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#2563EB] dark:text-sky-400 hover:underline">
+                  <span>Sample Lesson</span>
+                  <ExternalLink size={12} />
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed m-0">
-        Our academic review team is verifying your qualifications and teaching profile. You will receive a notification as soon as a decision is recorded—and you can continue learning in the meantime.
+        Your information has been saved for review. You do not need to go to the Learner Dashboard—return to this page anytime (or sign back in) to check your approval status. Once approved, <strong>Instructor Studio</strong> unlocks automatically.
       </p>
+
+      {variant === 'inline' && (
+        <div className="flex flex-wrap gap-2.5 pt-1">
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => setCurrentPage('landing')}
+          >
+            Back to Home
+          </Button>
+          <Button
+            variant="ghost"
+            size="md"
+            onClick={() => setCurrentPage('catalog')}
+            rightIcon={<ArrowRight size={14} />}
+          >
+            Browse Courses
+          </Button>
+        </div>
+      )}
     </div>
   );
 

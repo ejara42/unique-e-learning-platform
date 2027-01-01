@@ -117,13 +117,6 @@ export const TeachPage: React.FC = () => {
                 >
                   Open Instructor Studio
                 </Button>
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  onClick={() => setCurrentPage('learner-dashboard')}
-                >
-                  My Learning Dashboard
-                </Button>
               </div>
             ) : !currentUser ? (
               <div className="pt-2 flex flex-wrap gap-3">

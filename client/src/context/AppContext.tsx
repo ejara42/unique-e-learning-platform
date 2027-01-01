@@ -299,6 +299,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       navigate(nextPath);
       return;
     }
+
+    const activeRole = res.user.activeRole;
+    const isAdmin = activeRole === 'ADMIN' || activeRole === 'PLATFORM_ADMIN';
+    const isInstructor =
+      activeRole === 'INSTRUCTOR' ||
+      Boolean(res.user.authorizedRoles?.includes('INSTRUCTOR'));
+
+    if (!isAdmin && !isInstructor && typeof api.getMyInstructorApplication === 'function') {
+      try {
+        const appRes = await api.getMyInstructorApplication();
+        if (
+          appRes?.application?.status === 'PENDING' ||
+          appRes?.application?.status === 'REJECTED'
+        ) {
+          setCurrentPage('teach');
+          return;
+        }
+      } catch {
+        // Fallback to standard role routing if status lookup fails
+      }
+    }
+
     routeByUserRole(res.user.activeRole);
   };
 

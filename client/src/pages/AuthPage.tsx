@@ -37,8 +37,13 @@ const isStrongPassword = (value: string) =>
 
 export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) => {
   const location = useLocation();
-  const { loginUser, registerUser, setCurrentPage, t, language, setLanguage } = useApp();
+  const { loginUser, registerUser, setCurrentPage, t, language, setLanguage, navigate } = useApp();
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot' | 'reset' | 'verify'>(initialMode);
+
+  const rawNext = new URLSearchParams(location.search).get('next')?.trim() || '';
+  const safeNextPath =
+    rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.includes('://') ? rawNext : '';
+  const isTeachIntent = safeNextPath === '/teach';
 
   // Dynamic Sign In State
   const [signInEmail, setSignInEmail] = useState(() => {
@@ -187,7 +192,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
       } catch {
         // ignore storage errors
       }
-      await loginUser(signInEmail, signInPassword);
+      await loginUser(signInEmail, signInPassword, safeNextPath || undefined);
     } catch (err: any) {
       if (err.details && Array.isArray(err.details)) {
         const map: Record<string, string> = {};
@@ -235,7 +240,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
     setFieldErrors({});
     setIsLoading(true);
     try {
-      await registerUser(fullName.trim(), signUpEmail.trim().toLowerCase(), signUpPassword);
+      await registerUser(
+        fullName.trim(),
+        signUpEmail.trim().toLowerCase(),
+        signUpPassword,
+        safeNextPath || undefined
+      );
     } catch (err: any) {
       if (err.details && Array.isArray(err.details)) {
         const map: Record<string, string> = {};
@@ -512,7 +522,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
           {mode === 'verify' ? (
             <form onSubmit={handleVerifyEmail} className="flex flex-col gap-4">
               <Input
-                label="Email Verification Token *"
+                label="Email Verification Token"
                 type="text"
                 value={verifyToken}
                 onChange={(e) => setVerifyToken(e.target.value)}
@@ -536,7 +546,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
           ) : mode === 'forgot' ? (
             <form onSubmit={handleForgotPassword} className="flex flex-col gap-4">
               <Input
-                label={`${t.emailLabel} *`}
+                label={t.emailLabel}
                 type="email"
                 value={forgotEmail}
                 onChange={(e) => setForgotEmail(e.target.value)}
@@ -585,7 +595,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
             /* RESET PASSWORD FORM */
             <form onSubmit={handleResetPassword} className="flex flex-col gap-4">
               <Input
-                label="Recovery Token / Code *"
+                label="Recovery Token / Code"
                 type="text"
                 value={resetToken}
                 onChange={(e) => setResetToken(e.target.value)}
@@ -597,7 +607,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
               />
 
               <Input
-                label="New Password * (minimum 12 characters; include upper/lowercase, number & symbol)"
+                label="New Password (minimum 8 characters; upper/lowercase, number & symbol)"
                 type={showNewPassword ? 'text' : 'password'}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -657,7 +667,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
               })()}
 
               <Input
-                label="Confirm New Password *"
+                label="Confirm New Password"
                 type={showConfirmPassword ? 'text' : 'password'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -707,6 +717,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
           ) : mode === 'signin' ? (
             /* SIGN IN FORM */
             <form onSubmit={handleSignIn} className="flex flex-col gap-4">
+              {isTeachIntent && (
+                <div className="rounded-xl bg-teal-50/90 dark:bg-teal-500/10 border border-teal-200 dark:border-teal-500/30 p-3.5 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                  <div className="font-bold text-teal-900 dark:text-teal-300 mb-0.5">
+                    Continue to Instructor Application
+                  </div>
+                  Sign in to go straight to the full instructor form (name, degree, experience, portfolio, links &amp; course idea).
+                </div>
+              )}
               <Input
                 label={t.emailLabel}
                 type="email"
@@ -810,8 +828,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
           ) : (
             /* SIGN UP FORM */
             <form onSubmit={handleSignUp} className="flex flex-col gap-4">
+              {isTeachIntent && (
+                <div className="rounded-xl bg-teal-50/90 dark:bg-teal-500/10 border border-teal-200 dark:border-teal-500/30 p-3.5 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                  <div className="font-bold text-teal-900 dark:text-teal-300 mb-0.5">
+                    Step 1 of 2 — Create Your Account
+                  </div>
+                  Right after this step, you&apos;ll be taken straight to the full <strong>Instructor Application</strong> form (degree, experience, portfolio, links &amp; teaching bio).
+                </div>
+              )}
+
               <Input
-                label={`${t.fullNameLabel} *`}
+                label={t.fullNameLabel}
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -825,7 +852,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
               />
 
               <Input
-                label={`${t.emailLabel} *`}
+                label={t.emailLabel}
                 type="email"
                 value={signUpEmail}
                 onChange={(e) => setSignUpEmail(e.target.value)}
@@ -838,7 +865,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
               />
 
               <Input
-                label={`${t.passwordLabel} *`}
+                label={t.passwordLabel}
                 type={showSignUpPassword ? 'text' : 'password'}
                 value={signUpPassword}
                 onChange={(e) => setSignUpPassword(e.target.value)}
@@ -920,13 +947,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'signin' }) =>
                 inputSize="md"
               />
 
-              <div className="rounded-xl bg-blue-50/80 dark:bg-sky-500/10 border border-blue-200/80 dark:border-sky-500/30 p-3.5 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
-                <div className="font-bold text-blue-800 dark:text-sky-300 mb-0.5 flex items-center gap-1.5">
-                  <ShieldCheck size={14} className="shrink-0" />
-                  <span>Learner Account Registration</span>
+              {!isTeachIntent && (
+                <div className="rounded-xl bg-blue-50/80 dark:bg-sky-500/10 border border-blue-200/80 dark:border-sky-500/30 p-3.5 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                  <div className="font-bold text-blue-800 dark:text-sky-300 mb-0.5 flex items-center gap-1.5">
+                    <ShieldCheck size={14} className="shrink-0" />
+                    <span>Want to Teach on EduSphere?</span>
+                  </div>
+                  Every account starts with learning access. To apply as an instructor with your degree, experience, and portfolio,{' '}
+                  <button
+                    type="button"
+                    onClick={() => navigate('/teach')}
+                    className="font-bold text-[#2563EB] dark:text-sky-300 underline underline-offset-2 hover:text-blue-800 bg-transparent border-0 p-0 cursor-pointer"
+                  >
+                    open the Instructor Application form
+                  </button>
+                  .
                 </div>
-                New accounts start as <strong>Learner</strong>. Want to teach on EduSphere? You can submit an Instructor Application from your Learner Dashboard anytime after signing in.
-              </div>
+              )}
 
               <p className="text-[11px] text-muted-foreground leading-relaxed m-0">
                 By creating an account, you agree to EduSphere&apos;s{' '}

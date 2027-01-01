@@ -17,7 +17,7 @@ import { InstructorApplicationCard } from '../components/instructor/InstructorAp
 import { Button } from '../components/ui';
 
 export const TeachPage: React.FC = () => {
-  const { currentUser, setCurrentPage } = useApp();
+  const { currentUser, setCurrentPage, navigate } = useApp();
 
   const hasInstructorAccess = Boolean(
     currentUser?.activeRole === 'INSTRUCTOR' ||
@@ -130,7 +130,7 @@ export const TeachPage: React.FC = () => {
                 <Button
                   variant="primary"
                   size="lg"
-                  onClick={() => setCurrentPage('register')}
+                  onClick={() => navigate('/register?next=/teach')}
                   rightIcon={<ArrowRight size={16} />}
                 >
                   Create Account to Apply
@@ -138,7 +138,7 @@ export const TeachPage: React.FC = () => {
                 <Button
                   variant="secondary"
                   size="lg"
-                  onClick={() => setCurrentPage('login')}
+                  onClick={() => navigate('/login?next=/teach')}
                 >
                   Sign In
                 </Button>
@@ -246,7 +246,7 @@ export const TeachPage: React.FC = () => {
                   <Button
                     variant="primary"
                     size="lg"
-                    onClick={() => setCurrentPage('register')}
+                    onClick={() => navigate('/register?next=/teach')}
                     rightIcon={<ArrowRight size={16} />}
                   >
                     Create Free Account
@@ -254,7 +254,7 @@ export const TeachPage: React.FC = () => {
                   <Button
                     variant="secondary"
                     size="lg"
-                    onClick={() => setCurrentPage('login')}
+                    onClick={() => navigate('/login?next=/teach')}
                   >
                     I Already Have an Account
                   </Button>

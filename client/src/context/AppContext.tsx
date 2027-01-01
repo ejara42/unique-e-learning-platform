@@ -38,8 +38,8 @@ interface AppContextType {
   setActiveLiveSessionId: (id: string | null) => void;
 
   // Unified Marketplace Authentication
-  loginUser: (email: string, pass: string) => Promise<void>;
-  registerUser: (fullName: string, email: string, pass: string) => Promise<void>;
+  loginUser: (email: string, pass: string, nextPath?: string) => Promise<void>;
+  registerUser: (fullName: string, email: string, pass: string, nextPath?: string) => Promise<void>;
   switchUserRole: (role: UserRole) => Promise<void>;
   logoutUser: () => void;
 
@@ -283,17 +283,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const loginUser = async (email: string, pass: string) => {
+  const isSafeInternalPath = (value?: string): value is string => {
+    if (!value) return false;
+    const trimmed = value.trim();
+    return trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.includes('://');
+  };
+
+  const loginUser = async (email: string, pass: string, nextPath?: string) => {
     const res = await api.login(email, pass);
     sessionEpochRef.current += 1;
     setCurrentUser(res.user);
+    if (isSafeInternalPath(nextPath)) {
+      const targetPage = pathToPage(nextPath.split('?')[0]);
+      setCurrentPageState(targetPage);
+      navigate(nextPath);
+      return;
+    }
     routeByUserRole(res.user.activeRole);
   };
 
-  const registerUser = async (fullName: string, email: string, pass: string) => {
+  const registerUser = async (fullName: string, email: string, pass: string, nextPath?: string) => {
     const res = await api.register(fullName, email, pass);
     sessionEpochRef.current += 1;
     setCurrentUser(res.user);
+    if (isSafeInternalPath(nextPath)) {
+      const targetPage = pathToPage(nextPath.split('?')[0]);
+      setCurrentPageState(targetPage);
+      navigate(nextPath);
+      return;
+    }
     setCurrentPage('learner-dashboard');
   };
 

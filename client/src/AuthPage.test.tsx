@@ -202,7 +202,8 @@ describe('AuthPage', () => {
 
     expect(screen.queryByRole('option', { name: /Guardian|Parent/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Teacher \/ Faculty Instructor/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/Learner Account Registration/i)).toBeInTheDocument();
+    expect(screen.getByText(/Want to Teach on EduSphere\?/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /open the Instructor Application form/i })).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText(/Enter your first and last name/i), { target: { value: 'Hanna Tesfaye' } });
     fireEvent.change(screen.getByPlaceholderText(/e\.g\. yourname@domain\.com/i), { target: { value: 'hanna@university.edu' } });

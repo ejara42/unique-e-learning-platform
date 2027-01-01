@@ -27,7 +27,7 @@ const EXPERTISE_OPTIONS = [
 ];
 
 export const InstructorApplicationCard: React.FC = () => {
-  const { currentUser, switchUserRole } = useApp();
+  const { currentUser, setCurrentPage } = useApp();
   const [application, setApplication] = useState<IInstructorApplication | null>(null);
   const [isInstructor, setIsInstructor] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -189,16 +189,16 @@ export const InstructorApplicationCard: React.FC = () => {
         {isInstructor ? (
           <div className="space-y-3">
             <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed m-0">
-              Your account holds dual <strong>Learner + Instructor</strong> permissions. Switch into Instructor Studio anytime to build courses without losing your enrollments.
+              You are an approved <strong>EduSphere Instructor</strong>. Open Instructor Studio anytime while keeping full access to your own courses and certificates—no mode switching needed.
             </p>
             <Button
               variant="primary"
               size="sm"
-              onClick={() => void switchUserRole('INSTRUCTOR')}
+              onClick={() => setCurrentPage('teacher-studio')}
               rightIcon={<ArrowRight size={14} />}
               className="w-full"
             >
-              Switch to Instructor Studio
+              Open Instructor Studio
             </Button>
           </div>
         ) : application?.status === 'PENDING' ? (
@@ -231,11 +231,11 @@ export const InstructorApplicationCard: React.FC = () => {
             <Button
               variant="primary"
               size="sm"
-              onClick={() => void switchUserRole('INSTRUCTOR')}
+              onClick={() => setCurrentPage('teacher-studio')}
               rightIcon={<ArrowRight size={14} />}
               className="w-full"
             >
-              Enter Instructor Studio
+              Open Instructor Studio
             </Button>
           </div>
         ) : application?.status === 'REJECTED' ? (

@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { repo } from '../data/dbRepository';
 import { config } from '../config';
 import { cacheService } from '../cache/cacheService';
-import { requireAuth, requireRole, optionalAuth, isAdminRole, AuthRequest } from '../middleware/auth';
+import { requireAuth, requireRole, optionalAuth, isAdminRole, hasAuthorizedRole, AuthRequest } from '../middleware/auth';
 import { CatalogSortOption, ICourse, IEnrollment, resolveCoursePricing } from '../types';
 import { CourseReviewModel, CourseAnnouncementModel, CourseModel, EnrollmentModel, CertificateModel, SubmissionModel, AssessmentModel, AssessmentAttemptModel, LiveSessionModel } from '../models';
 import { eventBus } from '../events/eventBus';
@@ -191,7 +191,7 @@ router.get('/:id', optionalAuth, validateParams(identifierParamsSchema), validat
       req.user?.globalRole === 'PLATFORM_SUPERADMIN';
     const isCourseManager =
       isPlatformAdmin ||
-      (req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id));
+      (hasAuthorizedRole(req.user, 'INSTRUCTOR') && Boolean(req.user?.id && course.instructorId === req.user.id));
 
     if ((!course.isPublished || course.quarantined) && !isCourseManager) {
       res.status(404).json({ message: 'Course not found' });
@@ -275,7 +275,7 @@ router.get('/:id/learn', requireAuth, validateParams(identifierParamsSchema), va
     }
 
     const isPlatformAdmin = isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
-    const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
+    const isOwnerInstructor = hasAuthorizedRole(req.user, 'INSTRUCTOR') && Boolean(req.user?.id && course.instructorId === req.user.id);
     const isCourseManager = isPlatformAdmin || isOwnerInstructor;
 
     if ((!course.isPublished || course.quarantined) && !isCourseManager) {
@@ -439,7 +439,7 @@ router.put('/:id', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_ADM
     }
 
     const isPlatformAdmin = isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
-    const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
+    const isOwnerInstructor = hasAuthorizedRole(req.user, 'INSTRUCTOR') && Boolean(req.user?.id && course.instructorId === req.user.id);
 
     if (!isPlatformAdmin && !isOwnerInstructor) {
       res.status(403).json({ message: 'Forbidden: You do not have permission to modify this course.' });
@@ -602,8 +602,8 @@ router.post(
       const isPlatformAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN' &&
         (req.user.activeRole === 'ADMIN' || req.user.activeRole === 'PLATFORM_ADMIN');
       const isOwnerInstructor =
-        req.user?.activeRole === 'INSTRUCTOR' &&
-        Boolean(req.user.id && course.instructorId === req.user.id);
+        hasAuthorizedRole(req.user, 'INSTRUCTOR') &&
+        Boolean(req.user?.id && course.instructorId === req.user.id);
 
       if (!isPlatformAdmin && !isOwnerInstructor) {
         res.status(403).json({ message: 'Forbidden: Only the course author or platform administrator can submit this course for review.' });
@@ -720,8 +720,8 @@ router.post(
       const isPlatformAdmin = req.user?.globalRole === 'PLATFORM_SUPERADMIN' &&
         (req.user.activeRole === 'ADMIN' || req.user.activeRole === 'PLATFORM_ADMIN');
       const isOwnerInstructor =
-        req.user?.activeRole === 'INSTRUCTOR' &&
-        Boolean(req.user.id && course.instructorId === req.user.id);
+        hasAuthorizedRole(req.user, 'INSTRUCTOR') &&
+        Boolean(req.user?.id && course.instructorId === req.user.id);
 
       if (!isPlatformAdmin && !isOwnerInstructor) {
         res.status(403).json({ message: 'Forbidden: Only the course author or platform administrator can publish this course.' });
@@ -797,7 +797,7 @@ router.delete('/:id', requireAuth, requireRole('INSTRUCTOR', 'ADMIN', 'PLATFORM_
     }
 
     const isPlatformAdmin = isAdminRole(req.user?.activeRole) && req.user?.globalRole === 'PLATFORM_SUPERADMIN';
-    const isOwnerInstructor = req.user?.activeRole === 'INSTRUCTOR' && Boolean(req.user.id && course.instructorId === req.user.id);
+    const isOwnerInstructor = hasAuthorizedRole(req.user, 'INSTRUCTOR') && Boolean(req.user?.id && course.instructorId === req.user.id);
 
     if (!isPlatformAdmin && !isOwnerInstructor) {
       res.status(403).json({ message: 'Forbidden: You do not have permission to delete this course.' });

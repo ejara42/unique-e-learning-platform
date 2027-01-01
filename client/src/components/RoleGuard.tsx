@@ -35,8 +35,20 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
     return false;
   };
 
-  // If user is authenticated and has an allowed activeRole, grant access
-  if (currentUser && isRoleAuthorized(allowedRoles, currentUser.activeRole)) {
+  // If user holds activeRole or a non-admin authorizedRole matching allowedRoles, grant access seamlessly (no mode switching!)
+  const checkRoleAccess = (allowed: UserRole[], user?: typeof currentUser) => {
+    if (!user) return false;
+    if (isRoleAuthorized(allowed, user.activeRole)) return true;
+    const allowedNonAdmin = allowed.filter((r) => r !== 'ADMIN' && r !== 'PLATFORM_ADMIN');
+    if (allowedNonAdmin.length > 0 && Array.isArray(user.authorizedRoles)) {
+      return user.authorizedRoles.some(
+        (r) => r !== 'ADMIN' && r !== 'PLATFORM_ADMIN' && isRoleAuthorized(allowedNonAdmin, r)
+      );
+    }
+    return false;
+  };
+
+  if (currentUser && checkRoleAccess(allowedRoles, currentUser)) {
     return <>{children}</>;
   }
 

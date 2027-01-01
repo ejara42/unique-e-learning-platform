@@ -25,6 +25,15 @@ export function isLearnerRole(role?: string | null): boolean {
   return role === 'LEARNER' || role === 'STUDENT' || role === 'INDEPENDENT_LEARNER';
 }
 
+export function hasAuthorizedRole(user: AuthenticatedUser | undefined | null, role: UserRole): boolean {
+  if (!user) return false;
+  if (rolesMatchOrEquivalent([role], user.activeRole)) return true;
+  if (Array.isArray(user.authorizedRoles) && user.authorizedRoles.some(r => rolesMatchOrEquivalent([role], r))) {
+    return true;
+  }
+  return false;
+}
+
 export function rolesMatchOrEquivalent(allowedRoles: UserRole[], actualRole?: UserRole | null): boolean {
   if (!actualRole) return false;
   if (allowedRoles.includes(actualRole)) return true;
@@ -451,7 +460,16 @@ export function requireRole(...allowedRoles: UserRole[]) {
       }
     }
 
-    if (!rolesMatchOrEquivalent(allowedRoles, req.user.activeRole)) {
+    // Role Barrier 3: Allow unified dual-role access (Learner + Instructor) from server-persisted authorizedRoles
+    // without forcing a mode switch, while keeping ADMIN / PLATFORM_ADMIN strictly separated above.
+    const allowedNonAdminRoles = allowedRoles.filter(r => !isAdminRole(r));
+    const matchesActiveRole = rolesMatchOrEquivalent(allowedRoles, req.user.activeRole);
+    const matchesAuthorizedNonAdminRole =
+      Array.isArray(req.user.authorizedRoles) &&
+      allowedNonAdminRoles.length > 0 &&
+      req.user.authorizedRoles.some(r => !isAdminRole(r) && rolesMatchOrEquivalent(allowedNonAdminRoles, r));
+
+    if (!matchesActiveRole && !matchesAuthorizedNonAdminRole) {
       res.status(403).json({
         message: `Forbidden: Active role '${req.user.activeRole}' is not authorized for this resource`,
       });

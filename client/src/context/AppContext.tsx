@@ -7,6 +7,7 @@ import { LanguageCode, translations, TranslationDict } from '../i18n';
 export type AppPage =
   | 'landing'
   | 'catalog'
+  | 'teach'
   | 'about'
   | 'contact'
   | 'login'
@@ -79,6 +80,8 @@ const pageToPath = (
       return '/';
     case 'catalog':
       return '/courses';
+    case 'teach':
+      return '/teach';
     case 'about':
       return '/about';
     case 'contact':
@@ -110,6 +113,7 @@ const pageToPath = (
 
 const pathToPage = (pathname: string): AppPage => {
   if (pathname === '/about') return 'about';
+  if (pathname === '/teach') return 'teach';
   if (pathname === '/contact') return 'contact';
   if (pathname === '/login') return 'login';
   if (pathname === '/register') return 'register';

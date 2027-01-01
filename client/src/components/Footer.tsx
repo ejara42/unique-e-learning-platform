@@ -3,14 +3,14 @@ import { useApp } from '../context/AppContext';
 import { api } from '../api';
 import { Logo } from './Logo';
 import { toast } from 'sonner';
-import { 
-  ShieldCheck, 
-  ArrowUp, 
-  HelpCircle, 
-  Info, 
-  Send, 
-  CheckCircle2, 
-  Lock, 
+import {
+  ShieldCheck,
+  ArrowUp,
+  HelpCircle,
+  Info,
+  Send,
+  CheckCircle2,
+  Lock,
   Check,
   FileText
 } from 'lucide-react';
@@ -158,7 +158,7 @@ export const Footer: React.FC = () => {
                   <button
                     type="button"
                     className="text-sky-100/80 hover:text-cyan-300 transition-colors duration-200 bg-transparent border-0 p-0 cursor-pointer text-left font-medium"
-                    onClick={() => setCurrentPage('register')}
+                    onClick={() => setCurrentPage('teach')}
                   >
                     Teach on EduSphere
                   </button>

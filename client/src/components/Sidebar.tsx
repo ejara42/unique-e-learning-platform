@@ -19,7 +19,7 @@ import { ThemeToggle } from './ui';
 import { AccountSettingsModal } from './common/AccountSettingsModal';
 
 export const Sidebar: React.FC = () => {
-  const { currentPage, setCurrentPage, currentUser, logoutUser, sidebarOpen, setSidebarOpen, switchUserRole } = useApp();
+  const { currentPage, setCurrentPage, currentUser, logoutUser, sidebarOpen, setSidebarOpen } = useApp();
   const [accountSettingsOpen, setAccountSettingsOpen] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState<boolean>(() => {
     try {
@@ -41,12 +41,10 @@ export const Sidebar: React.FC = () => {
   };
   const role = currentUser?.activeRole || 'LEARNER';
 
-  const isTeacher = role === 'INSTRUCTOR';
   const isSuperAdmin = role === 'ADMIN' || role === 'PLATFORM_ADMIN';
   const authRoles = currentUser?.authorizedRoles || [];
-  const hasInstructorRole = authRoles.includes('INSTRUCTOR');
-  const hasLearnerRole = authRoles.some((r) => r === 'LEARNER' || r === 'STUDENT' || r === 'INDEPENDENT_LEARNER');
-  const canSwitchDualRole = Boolean(currentUser && !isSuperAdmin && hasInstructorRole && hasLearnerRole);
+  const hasInstructorRole = role === 'INSTRUCTOR' || authRoles.includes('INSTRUCTOR');
+  const isTeacher = hasInstructorRole && !isSuperAdmin;
 
   const handleNav = (action: () => void) => {
     action();
@@ -154,61 +152,6 @@ export const Sidebar: React.FC = () => {
                   </div>
                 </button>
               </>
-            ) : isTeacher ? (
-              <>
-                <button
-                  type="button"
-                  title="Instructor Studio"
-                  onClick={() => handleNav(() => setCurrentPage('teacher-studio'))}
-                  className={navItemClass(currentPage === 'teacher-studio')}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <BookOpen size={18} className="shrink-0" />
-                    <span className={cn('truncate', collapsed && 'md:hidden')}>Instructor Studio</span>
-                  </div>
-                  {currentPage === 'teacher-studio' && <ChevronRight size={14} className={cn('text-blue-200 shrink-0', collapsed && 'md:hidden')} />}
-                </button>
-
-                <button
-                  type="button"
-                  title="Create Course"
-                  onClick={() => handleNav(() => setCurrentPage('teacher-studio'))}
-                  className={navItemClass(false)}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <PlusCircle size={18} className="shrink-0" />
-                    <span className={cn('truncate', collapsed && 'md:hidden')}>Create Course</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  title="Course Catalog"
-                  onClick={() => handleNav(() => setCurrentPage('catalog'))}
-                  className={navItemClass(false)}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Compass size={18} className="shrink-0" />
-                    <span className={cn('truncate', collapsed && 'md:hidden')}>Course Catalog</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  title="Live Classroom"
-                  onClick={() => handleNav(() => setCurrentPage('live-classroom'))}
-                  className={navItemClass(currentPage === 'live-classroom')}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Video size={18} className={cn('shrink-0', currentPage === 'live-classroom' ? 'text-white' : 'text-sky-400')} />
-                    <span className={cn('truncate', collapsed && 'md:hidden')}>Live Classroom</span>
-                  </div>
-                  <span className={cn('inline-flex items-center gap-1 bg-red-500/20 text-red-300 border border-red-500/40 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0', collapsed && 'md:hidden')}>
-                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                    LIVE
-                  </span>
-                </button>
-              </>
             ) : (
               <>
                 <button
@@ -219,7 +162,7 @@ export const Sidebar: React.FC = () => {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <LayoutDashboard size={18} className="shrink-0" />
-                    <span className={cn('truncate', collapsed && 'md:hidden')}>Learner Dashboard</span>
+                    <span className={cn('truncate', collapsed && 'md:hidden')}>My Learning</span>
                   </div>
                   {currentPage === 'learner-dashboard' && <ChevronRight size={14} className={cn('text-blue-200 shrink-0', collapsed && 'md:hidden')} />}
                 </button>
@@ -264,6 +207,49 @@ export const Sidebar: React.FC = () => {
                     LIVE
                   </span>
                 </button>
+
+                <div className={cn(sectionLabelClass, collapsed && 'md:hidden')}>Teaching</div>
+
+                {isTeacher ? (
+                  <>
+                    <button
+                      type="button"
+                      title="Instructor Studio"
+                      onClick={() => handleNav(() => setCurrentPage('teacher-studio'))}
+                      className={navItemClass(currentPage === 'teacher-studio')}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <GraduationCap size={18} className="shrink-0" />
+                        <span className={cn('truncate', collapsed && 'md:hidden')}>Instructor Studio</span>
+                      </div>
+                      {currentPage === 'teacher-studio' && <ChevronRight size={14} className={cn('text-blue-200 shrink-0', collapsed && 'md:hidden')} />}
+                    </button>
+
+                    <button
+                      type="button"
+                      title="Create Course"
+                      onClick={() => handleNav(() => setCurrentPage('teacher-studio'))}
+                      className={navItemClass(false)}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <PlusCircle size={18} className="shrink-0" />
+                        <span className={cn('truncate', collapsed && 'md:hidden')}>Create Course</span>
+                      </div>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    title="Teach on EduSphere"
+                    onClick={() => handleNav(() => setCurrentPage('teach'))}
+                    className={navItemClass(currentPage === 'teach')}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <GraduationCap size={18} className="shrink-0 text-sky-400" />
+                      <span className={cn('truncate', collapsed && 'md:hidden')}>Teach on EduSphere</span>
+                    </div>
+                  </button>
+                )}
 
                 <div className={cn(sectionLabelClass, collapsed && 'md:hidden')}>Credentials</div>
 
@@ -339,22 +325,6 @@ export const Sidebar: React.FC = () => {
                 <Settings size={13} className="shrink-0" />
                 <span className={cn(collapsed && 'md:hidden')}>Profile &amp; Security</span>
               </button>
-              {canSwitchDualRole && (
-                <button
-                  type="button"
-                  title={isTeacher ? 'Switch to Learner Workspace' : 'Switch to Instructor Studio'}
-                  onClick={() => handleNav(() => void switchUserRole(isTeacher ? 'LEARNER' : 'INSTRUCTOR'))}
-                  className={cn(
-                    'mt-2 w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-xs font-bold text-sky-200 transition-colors cursor-pointer',
-                    collapsed && 'md:px-1.5'
-                  )}
-                >
-                  <GraduationCap size={13} className="shrink-0" />
-                  <span className={cn(collapsed && 'md:hidden')}>
-                    {isTeacher ? 'Switch to Learner Mode' : 'Switch to Instructor Studio'}
-                  </span>
-                </button>
-              )}
             </div>
           ) : null}
 

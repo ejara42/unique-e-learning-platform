@@ -65,10 +65,6 @@ export const LearnerDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    if (currentUser?.activeRole === 'INSTRUCTOR') {
-      setCurrentPage('teacher-studio');
-      return;
-    }
     if (currentUser?.activeRole === 'ADMIN' || currentUser?.activeRole === 'PLATFORM_ADMIN') {
       setCurrentPage('admin-dashboard');
       return;

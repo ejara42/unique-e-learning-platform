@@ -1033,11 +1033,11 @@ export const LandingPage: React.FC = () => {
             <Button
               variant="primary"
               size="md"
-              onClick={() => setCurrentPage(currentUser ? 'learner-dashboard' : 'register')}
+              onClick={() => setCurrentPage('teach')}
               rightIcon={<ArrowRight size={15} />}
               className="shrink-0"
             >
-              {currentUser ? 'Open Instructor Application' : 'Start Learning or Teaching'}
+              {currentUser ? 'Teach on EduSphere' : 'Become an Instructor'}
             </Button>
           </div>
         </div>

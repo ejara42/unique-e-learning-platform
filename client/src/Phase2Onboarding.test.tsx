@@ -90,7 +90,7 @@ describe('Phase 2: Instructor Onboarding & Admin Review UI', () => {
     expect(await screen.findByText(/Application Under Admin Review/i)).toBeInTheDocument();
   });
 
-  it('displays dual-role switch button when Learner also holds approved INSTRUCTOR role', async () => {
+  it('opens Instructor Studio directly for approved dual-role users without forcing a role mode switch', async () => {
     vi.mocked(api.getMe).mockResolvedValue({
       user: {
         id: 'dual-1',
@@ -104,15 +104,6 @@ describe('Phase 2: Instructor Onboarding & Admin Review UI', () => {
       application: null,
       isInstructor: true,
     });
-    vi.mocked(api.switchRole).mockResolvedValue({
-      user: {
-        id: 'dual-1',
-        fullName: 'Dual Educator',
-        email: 'dual@edusphere.test',
-        activeRole: 'INSTRUCTOR',
-        authorizedRoles: ['LEARNER', 'INSTRUCTOR'],
-      } as any,
-    });
 
     render(
       <MemoryRouter>
@@ -122,12 +113,10 @@ describe('Phase 2: Instructor Onboarding & Admin Review UI', () => {
       </MemoryRouter>
     );
 
-    const switchBtn = await screen.findByRole('button', { name: /Switch to Instructor Studio/i });
-    fireEvent.click(switchBtn);
+    const openBtn = await screen.findByRole('button', { name: /Open Instructor Studio/i });
+    fireEvent.click(openBtn);
 
-    await waitFor(() => {
-      expect(api.switchRole).toHaveBeenCalledWith('INSTRUCTOR');
-    });
+    expect(api.switchRole).not.toHaveBeenCalled();
   });
 
   it('allows ADMIN to inspect and approve an InstructorApplication while non-admin cannot enter /admin', async () => {

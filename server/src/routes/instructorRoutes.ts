@@ -41,7 +41,7 @@ router.post('/apply', requireAuth, validateBody(instructorApplySchema), async (r
     const authorizedRoles = Array.isArray(user.authorizedRoles) ? user.authorizedRoles : [user.activeRole];
     if (authorizedRoles.includes('INSTRUCTOR') || user.activeRole === 'INSTRUCTOR') {
       res.status(409).json({
-        message: 'Your account already holds Instructor privileges. Switch to Instructor mode from your workspace.',
+        message: 'Your account already holds Instructor permissions. Open Instructor Studio directly.',
       });
       return;
     }

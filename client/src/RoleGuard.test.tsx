@@ -84,7 +84,7 @@ describe('RoleGuard Component', () => {
     expect(screen.queryByText('Access Denied: Insufficient Privileges')).not.toBeInTheDocument();
   });
 
-  it('displays switchable role card when user has authorized secondary role', async () => {
+  it('grants seamless direct access when user holds authorized dual role without forcing a mode switch', async () => {
     const dualRoleUser = {
       id: 'u-3',
       fullName: 'Dean Thomas',
@@ -96,7 +96,7 @@ describe('RoleGuard Component', () => {
 
     renderWithRole(dualRoleUser, ['INSTRUCTOR']);
 
-    expect(await screen.findByText('Authorized Role Detected')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Switch Active Role to Instructor/i })).toBeInTheDocument();
+    expect(await screen.findByTestId('protected-content')).toBeInTheDocument();
+    expect(screen.queryByText(/Switch Active Role/i)).not.toBeInTheDocument();
   });
 });

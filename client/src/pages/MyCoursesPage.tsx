@@ -108,10 +108,6 @@ export const MyCoursesPage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (currentUser?.activeRole === 'INSTRUCTOR') {
-      setCurrentPage('teacher-studio');
-      return;
-    }
     loadEnrollments(enrollments.length === 0);
     void loadOrderHistory();
   }, [currentUser, setCurrentPage]);

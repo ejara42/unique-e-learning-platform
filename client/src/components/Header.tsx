@@ -18,6 +18,7 @@ import {
   ArrowRight,
   Info,
   Mail,
+  GraduationCap,
 } from 'lucide-react';
 import { ThemeToggle } from './ui';
 import { LanguageCode } from '../i18n';
@@ -120,6 +121,16 @@ export const Header: React.FC = () => {
     'admin-dashboard',
   ].includes(currentPage);
 
+  const isInstructorUser = Boolean(
+    currentUser &&
+      (currentUser.activeRole === 'INSTRUCTOR' ||
+        currentUser.authorizedRoles?.includes('INSTRUCTOR'))
+  );
+  const isAdminUser = Boolean(
+    currentUser &&
+      (currentUser.activeRole === 'ADMIN' || currentUser.activeRole === 'PLATFORM_ADMIN')
+  );
+
   const navItems = [
     { key: 'home', label: t.home, icon: Home, isActive: currentPage === 'landing', action: () => setCurrentPage('landing') },
     {
@@ -135,6 +146,25 @@ export const Header: React.FC = () => {
         }
       },
     },
+    ...(isAdminUser
+      ? []
+      : [
+          isInstructorUser
+            ? {
+                key: 'instructor',
+                label: 'Instructor',
+                icon: GraduationCap,
+                isActive: currentPage === 'teacher-studio',
+                action: () => setCurrentPage('teacher-studio'),
+              }
+            : {
+                key: 'teach',
+                label: 'Teach',
+                icon: GraduationCap,
+                isActive: currentPage === 'teach',
+                action: () => setCurrentPage('teach'),
+              },
+        ]),
     { key: 'about', label: 'About', icon: Info, isActive: currentPage === 'about', action: () => setCurrentPage('about') },
     { key: 'contact', label: 'Contact', icon: Mail, isActive: currentPage === 'contact', action: () => setCurrentPage('contact') },
   ];

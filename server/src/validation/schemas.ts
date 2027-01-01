@@ -213,15 +213,38 @@ export const switchRoleSchema = z.object({
   }),
 }).strict();
 
+const optionalHttpUrl = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine((v) => !v || /^https?:\/\//i.test(v), 'URL must start with http:// or https://')
+  .optional()
+  .or(z.literal(''));
+
 export const instructorApplySchema = z.object({
+  fullName: sanitizedString(2, 100).optional(),
+  phoneNumber: z.string().trim().max(40).regex(/^[+()\d\s-]*$/, 'Enter a valid phone number').optional().or(z.literal('')),
+  degreeLevel: z.enum([
+    'HIGH_SCHOOL',
+    'DIPLOMA_TVET',
+    'BACHELORS',
+    'MASTERS',
+    'DOCTORATE',
+    'PROFESSIONAL_CERT',
+    'INDUSTRY_EXPERT',
+  ]).optional(),
+  fieldOfStudy: z.string().trim().max(120).transform(sanitizeHtmlString).optional().or(z.literal('')),
+  institutionOrCompany: z.string().trim().max(160).transform(sanitizeHtmlString).optional().or(z.literal('')),
+  yearsOfExperience: z.coerce.number().int().min(0, 'Years of experience cannot be negative').max(60, 'Years of experience must be 60 or less').optional(),
+  teachingLanguages: z.array(sanitizedString(2, 40)).min(1, 'Select at least one teaching language').max(8).optional(),
   headline: sanitizedString(5, 160),
   bio: sanitizedString(20, 2000),
   expertiseCategories: z.array(sanitizedString(2, 60)).min(1, 'Select at least one expertise area').max(10),
-  portfolioUrl: z.string().trim().max(2048).refine(
-    (v) => !v || /^https?:\/\//i.test(v),
-    'Portfolio URL must start with http:// or https://'
-  ).optional().or(z.literal('')),
+  portfolioUrl: optionalHttpUrl,
+  linkedinOrAcademicUrl: optionalHttpUrl,
+  sampleLessonUrl: optionalHttpUrl,
   motivation: z.string().trim().max(1500).transform(sanitizeHtmlString).optional(),
+  agreesToGuidelines: z.boolean().optional(),
   verificationAssetIds: z.array(z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/)).max(10).optional(),
 }).strict();
 

@@ -138,6 +138,13 @@ export interface IUserDocument extends Document {
     bio?: string;
     expertiseCategories?: string[];
     portfolioUrl?: string;
+    linkedinOrAcademicUrl?: string;
+    sampleLessonUrl?: string;
+    degreeLevel?: 'HIGH_SCHOOL' | 'DIPLOMA_TVET' | 'BACHELORS' | 'MASTERS' | 'DOCTORATE' | 'PROFESSIONAL_CERT' | 'INDUSTRY_EXPERT';
+    fieldOfStudy?: string;
+    institutionOrCompany?: string;
+    yearsOfExperience?: number;
+    teachingLanguages?: string[];
     kycVerified?: boolean;
     approvedAt?: string;
   };
@@ -191,6 +198,16 @@ export const UserSchema = new Schema<IUserDocument>({
       bio: String,
       expertiseCategories: [{ type: String }],
       portfolioUrl: String,
+      linkedinOrAcademicUrl: String,
+      sampleLessonUrl: String,
+      degreeLevel: {
+        type: String,
+        enum: ['HIGH_SCHOOL', 'DIPLOMA_TVET', 'BACHELORS', 'MASTERS', 'DOCTORATE', 'PROFESSIONAL_CERT', 'INDUSTRY_EXPERT'],
+      },
+      fieldOfStudy: String,
+      institutionOrCompany: String,
+      yearsOfExperience: { type: Number, min: 0, max: 60 },
+      teachingLanguages: [{ type: String }],
       kycVerified: { type: Boolean, default: false },
       approvedAt: String,
     },
@@ -1540,11 +1557,20 @@ export interface IInstructorApplicationDocument extends Document {
   userId: string;
   applicantEmail: string;
   applicantName: string;
+  phoneNumber?: string;
+  degreeLevel?: 'HIGH_SCHOOL' | 'DIPLOMA_TVET' | 'BACHELORS' | 'MASTERS' | 'DOCTORATE' | 'PROFESSIONAL_CERT' | 'INDUSTRY_EXPERT';
+  fieldOfStudy?: string;
+  institutionOrCompany?: string;
+  yearsOfExperience?: number;
+  teachingLanguages?: string[];
   headline: string;
   bio: string;
   expertiseCategories: string[];
   portfolioUrl?: string;
+  linkedinOrAcademicUrl?: string;
+  sampleLessonUrl?: string;
   motivation?: string;
+  agreesToGuidelines?: boolean;
   verificationAssetIds: string[];
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   reviewedBy?: string;
@@ -1559,11 +1585,23 @@ export const InstructorApplicationSchema = new Schema<IInstructorApplicationDocu
   userId: { type: String, required: true },
   applicantEmail: { type: String, required: true, lowercase: true, trim: true },
   applicantName: { type: String, required: true, trim: true },
+  phoneNumber: { type: String, trim: true },
+  degreeLevel: {
+    type: String,
+    enum: ['HIGH_SCHOOL', 'DIPLOMA_TVET', 'BACHELORS', 'MASTERS', 'DOCTORATE', 'PROFESSIONAL_CERT', 'INDUSTRY_EXPERT'],
+  },
+  fieldOfStudy: { type: String, trim: true },
+  institutionOrCompany: { type: String, trim: true },
+  yearsOfExperience: { type: Number, min: 0, max: 60 },
+  teachingLanguages: { type: [String], default: [] },
   headline: { type: String, required: true, trim: true },
   bio: { type: String, required: true, trim: true },
   expertiseCategories: { type: [String], default: [] },
   portfolioUrl: { type: String, trim: true },
+  linkedinOrAcademicUrl: { type: String, trim: true },
+  sampleLessonUrl: { type: String, trim: true },
   motivation: { type: String, trim: true },
+  agreesToGuidelines: { type: Boolean, default: false },
   verificationAssetIds: { type: [String], default: [] },
   status: {
     type: String,

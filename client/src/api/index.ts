@@ -1464,11 +1464,21 @@ export const api = {
   // PHASE 2: INSTRUCTOR APPLICATIONS & ADMIN APPROVAL
   // ============================================================================
   async applyAsInstructor(payload: {
+    fullName?: string;
+    phoneNumber?: string;
+    degreeLevel?: import('../types').InstructorDegreeLevel;
+    fieldOfStudy?: string;
+    institutionOrCompany?: string;
+    yearsOfExperience?: number;
+    teachingLanguages?: string[];
     headline: string;
     bio: string;
     expertiseCategories: string[];
     portfolioUrl?: string;
+    linkedinOrAcademicUrl?: string;
+    sampleLessonUrl?: string;
     motivation?: string;
+    agreesToGuidelines?: boolean;
     verificationAssetIds?: string[];
   }): Promise<{ message: string; application: IInstructorApplication }> {
     return request('/instructors/apply', {

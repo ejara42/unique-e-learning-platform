@@ -232,11 +232,27 @@ export interface ICategory {
   updatedAt?: string | Date;
 }
 
+export type InstructorDegreeLevel =
+  | 'HIGH_SCHOOL'
+  | 'DIPLOMA_TVET'
+  | 'BACHELORS'
+  | 'MASTERS'
+  | 'DOCTORATE'
+  | 'PROFESSIONAL_CERT'
+  | 'INDUSTRY_EXPERT';
+
 export interface IInstructorProfile {
   headline?: string;
   bio?: string;
   expertiseCategories?: string[];
   portfolioUrl?: string;
+  linkedinOrAcademicUrl?: string;
+  sampleLessonUrl?: string;
+  degreeLevel?: InstructorDegreeLevel;
+  fieldOfStudy?: string;
+  institutionOrCompany?: string;
+  yearsOfExperience?: number;
+  teachingLanguages?: string[];
   kycVerified?: boolean;
   approvedAt?: string;
 }
@@ -246,11 +262,20 @@ export interface IInstructorApplication {
   userId: string;
   applicantEmail: string;
   applicantName: string;
+  phoneNumber?: string;
+  degreeLevel?: InstructorDegreeLevel;
+  fieldOfStudy?: string;
+  institutionOrCompany?: string;
+  yearsOfExperience?: number;
+  teachingLanguages?: string[];
   headline: string;
   bio: string;
   expertiseCategories: string[];
   portfolioUrl?: string;
+  linkedinOrAcademicUrl?: string;
+  sampleLessonUrl?: string;
   motivation?: string;
+  agreesToGuidelines?: boolean;
   verificationAssetIds?: string[];
   status: InstructorApplicationStatus;
   reviewedBy?: string;

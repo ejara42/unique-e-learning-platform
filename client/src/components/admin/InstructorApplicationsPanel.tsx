@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { IInstructorApplication } from '../../types';
+import { IInstructorApplication, InstructorDegreeLevel } from '../../types';
 import { api } from '../../api';
 import {
   Check,
@@ -8,7 +8,22 @@ import {
   ExternalLink,
   Search,
   GraduationCap,
+  CheckCircle2,
+  Globe,
+  Briefcase,
+  Phone,
+  Video,
 } from 'lucide-react';
+
+const DEGREE_LABELS: Record<InstructorDegreeLevel, string> = {
+  HIGH_SCHOOL: 'High School / Secondary',
+  DIPLOMA_TVET: 'Diploma / TVET',
+  BACHELORS: "Bachelor's Degree",
+  MASTERS: "Master's Degree",
+  DOCTORATE: 'Doctorate (PhD)',
+  PROFESSIONAL_CERT: 'Professional Certification',
+  INDUSTRY_EXPERT: 'Industry Practitioner',
+};
 import {
   Badge,
   Button,
@@ -141,9 +156,22 @@ export const InstructorApplicationsPanel: React.FC<InstructorApplicationsPanelPr
                   <TableCell>
                     <div className="font-bold text-foreground">{app.applicantName}</div>
                     <div className="text-xs text-muted-foreground">{app.applicantEmail}</div>
+                    {app.phoneNumber && (
+                      <div className="text-[11px] text-muted-foreground mt-0.5">{app.phoneNumber}</div>
+                    )}
                   </TableCell>
-                  <TableCell className="max-w-[240px]">
+                  <TableCell className="max-w-[260px]">
                     <div className="text-sm font-semibold text-foreground truncate">{app.headline}</div>
+                    {(app.degreeLevel || app.yearsOfExperience !== undefined) && (
+                      <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                        {[
+                          app.degreeLevel ? DEGREE_LABELS[app.degreeLevel] : null,
+                          app.yearsOfExperience !== undefined ? `${app.yearsOfExperience} yrs exp.` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' • ')}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
@@ -210,13 +238,69 @@ export const InstructorApplicationsPanel: React.FC<InstructorApplicationsPanelPr
         onClose={() => setInspecting(null)}
         title={inspecting ? `Instructor Application: ${inspecting.applicantName}` : ''}
         subtitle={inspecting ? inspecting.applicantEmail : ''}
-        maxWidth={640}
+        maxWidth={700}
       >
         {inspecting && (
-          <div className="space-y-4">
+          <div className="space-y-5">
+            {/* Academic & Experience Summary Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl bg-surface-subtle border border-border p-4 text-xs">
+              <div>
+                <div className="font-semibold uppercase tracking-wider text-[10px] text-muted-foreground">
+                  Degree / Qualification
+                </div>
+                <div className="font-bold text-foreground mt-0.5">
+                  {inspecting.degreeLevel ? DEGREE_LABELS[inspecting.degreeLevel] : 'Not specified'}
+                </div>
+              </div>
+              <div>
+                <div className="font-semibold uppercase tracking-wider text-[10px] text-muted-foreground">
+                  Field of Study
+                </div>
+                <div className="font-bold text-foreground mt-0.5">
+                  {inspecting.fieldOfStudy || 'Not specified'}
+                </div>
+              </div>
+              <div>
+                <div className="font-semibold uppercase tracking-wider text-[10px] text-muted-foreground flex items-center gap-1">
+                  <Briefcase size={11} /> Organization / Institution
+                </div>
+                <div className="font-bold text-foreground mt-0.5">
+                  {inspecting.institutionOrCompany || 'Independent'}
+                </div>
+              </div>
+              <div>
+                <div className="font-semibold uppercase tracking-wider text-[10px] text-muted-foreground">
+                  Teaching / Industry Experience
+                </div>
+                <div className="font-bold text-foreground mt-0.5 tabular-nums">
+                  {inspecting.yearsOfExperience !== undefined
+                    ? `${inspecting.yearsOfExperience} ${inspecting.yearsOfExperience === 1 ? 'year' : 'years'}`
+                    : 'Not specified'}
+                </div>
+              </div>
+              {inspecting.phoneNumber && (
+                <div>
+                  <div className="font-semibold uppercase tracking-wider text-[10px] text-muted-foreground flex items-center gap-1">
+                    <Phone size={11} /> Phone Number
+                  </div>
+                  <div className="font-bold text-foreground mt-0.5">{inspecting.phoneNumber}</div>
+                </div>
+              )}
+              {inspecting.teachingLanguages && inspecting.teachingLanguages.length > 0 && (
+                <div>
+                  <div className="font-semibold uppercase tracking-wider text-[10px] text-muted-foreground flex items-center gap-1">
+                    <Globe size={11} /> Teaching Languages
+                  </div>
+                  <div className="font-bold text-foreground mt-0.5">
+                    {inspecting.teachingLanguages.join(', ')}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div>
               <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
-                Headline
+                Instructor Headline
               </div>
               <div className="text-sm font-bold text-foreground">{inspecting.headline}</div>
             </div>
@@ -230,32 +314,79 @@ export const InstructorApplicationsPanel: React.FC<InstructorApplicationsPanelPr
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {(inspecting.expertiseCategories || []).map((cat) => (
-                <Badge key={cat} variant="primary" size="sm">
-                  {cat}
-                </Badge>
-              ))}
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                Expertise Areas
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(inspecting.expertiseCategories || []).map((cat) => (
+                  <Badge key={cat} variant="primary" size="sm">
+                    {cat}
+                  </Badge>
+                ))}
+              </div>
             </div>
 
-            {inspecting.portfolioUrl && (
-              <a
-                href={inspecting.portfolioUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-sky-400 hover:underline"
-              >
-                <span>Open Applicant Portfolio</span>
-                <ExternalLink size={13} />
-              </a>
+            {/* External Verification Links */}
+            {(inspecting.portfolioUrl || inspecting.linkedinOrAcademicUrl || inspecting.sampleLessonUrl) && (
+              <div className="space-y-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Portfolio &amp; Verification Links
+                </div>
+                <div className="flex flex-wrap gap-2.5">
+                  {inspecting.portfolioUrl && (
+                    <a
+                      href={inspecting.portfolioUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 text-xs font-semibold text-blue-700 dark:text-sky-300 hover:underline"
+                    >
+                      <span>Personal Portfolio</span>
+                      <ExternalLink size={12} />
+                    </a>
+                  )}
+                  {inspecting.linkedinOrAcademicUrl && (
+                    <a
+                      href={inspecting.linkedinOrAcademicUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-subtle border border-border text-xs font-semibold text-foreground hover:border-blue-500 hover:underline"
+                    >
+                      <span>LinkedIn / Academic Profile</span>
+                      <ExternalLink size={12} />
+                    </a>
+                  )}
+                  {inspecting.sampleLessonUrl && (
+                    <a
+                      href={inspecting.sampleLessonUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-500/10 border border-teal-200 dark:border-teal-500/30 text-xs font-semibold text-teal-800 dark:text-teal-300 hover:underline"
+                    >
+                      <Video size={12} />
+                      <span>Sample Lesson Video</span>
+                      <ExternalLink size={12} />
+                    </a>
+                  )}
+                </div>
+              </div>
             )}
 
             {inspecting.motivation && (
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
-                  Planned Course Pitch
+                  First Course Proposal &amp; Teaching Goals
                 </div>
-                <p className="text-xs text-muted-foreground m-0">{inspecting.motivation}</p>
+                <p className="text-xs text-foreground bg-surface-subtle border border-border rounded-xl p-3 leading-relaxed m-0 whitespace-pre-wrap">
+                  {inspecting.motivation}
+                </p>
+              </div>
+            )}
+
+            {inspecting.agreesToGuidelines && (
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 size={14} />
+                <span>Applicant confirmed EduSphere Instructor Quality &amp; Integrity Standards</span>
               </div>
             )}
 

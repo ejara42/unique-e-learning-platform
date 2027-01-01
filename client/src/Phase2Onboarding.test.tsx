@@ -69,25 +69,44 @@ describe('Phase 2: Instructor Onboarding & Admin Review UI', () => {
     const applyBtn = await screen.findByRole('button', { name: /Apply to Become an Instructor/i });
     fireEvent.click(applyBtn);
 
+    fireEvent.change(screen.getByLabelText(/Highest Degree/i), {
+      target: { value: 'MASTERS' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. 5/i), {
+      target: { value: '10' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Computer Science, Civil Engineering/i), {
+      target: { value: 'Distributed Systems' },
+    });
     fireEvent.change(screen.getByPlaceholderText(/Senior Distributed Systems Engineer/i), {
       target: { value: 'Full-Stack Cloud & Node Architect' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Describe your subject matter expertise/i), {
+    fireEvent.change(screen.getByPlaceholderText(/Tell reviewers and future learners/i), {
       target: { value: 'Ten years teaching distributed systems and engineering curricula.' },
     });
+    fireEvent.change(screen.getByPlaceholderText(/https:\/\/your-portfolio\.com/i), {
+      target: { value: 'https://abebe.dev' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Software Engineering' }));
+    fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: /Submit Application/i }));
 
     await waitFor(() => {
       expect(api.applyAsInstructor).toHaveBeenCalledWith(
         expect.objectContaining({
+          fullName: 'Abebe Learner',
+          degreeLevel: 'MASTERS',
+          fieldOfStudy: 'Distributed Systems',
+          yearsOfExperience: 10,
+          portfolioUrl: 'https://abebe.dev',
           headline: 'Full-Stack Cloud & Node Architect',
           expertiseCategories: ['Software Engineering'],
+          agreesToGuidelines: true,
         })
       );
     });
 
-    expect(await screen.findByText(/Application Under Admin Review/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Application Under Review/i)).toBeInTheDocument();
   });
 
   it('opens Instructor Studio directly for approved dual-role users without forcing a role mode switch', async () => {

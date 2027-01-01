@@ -1,19 +1,20 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import {
   ArrowRight,
   Award,
   BookOpen,
-  CheckCircle2,
-  DollarSign,
+  Check,
+  FileCheck2,
   GraduationCap,
   Layers,
+  Mic,
   ShieldCheck,
   Video,
+  Wallet,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { InstructorApplicationCard } from '../components/instructor/InstructorApplicationCard';
-import { Button, TextReveal } from '../components/ui';
+import { Button } from '../components/ui';
 
 export const TeachPage: React.FC = () => {
   const { currentUser, setCurrentPage } = useApp();
@@ -23,207 +24,274 @@ export const TeachPage: React.FC = () => {
       currentUser?.authorizedRoles?.includes('INSTRUCTOR')
   );
 
+  const requirements = [
+    {
+      title: 'Subject Mastery & Credentials',
+      detail: 'A relevant degree, TVET diploma, professional license, or demonstrable industry portfolio in the subject you plan to teach.',
+      icon: <FileCheck2 size={17} className="text-[#172554] dark:text-sky-300" />,
+    },
+    {
+      title: 'Clear Audio & Structured Lessons',
+      detail: 'Lessons organized into logical chapters with readable visuals and clear narration so learners can follow at their own pace.',
+      icon: <Mic size={17} className="text-[#172554] dark:text-sky-300" />,
+    },
+    {
+      title: 'Original & Properly Licensed Content',
+      detail: 'Course materials, slides, exams, and readings must be your own work or appropriately licensed for educational delivery.',
+      icon: <ShieldCheck size={17} className="text-[#172554] dark:text-sky-300" />,
+    },
+    {
+      title: 'Meaningful Assessments & Support',
+      detail: 'Quizzes, assignments, or exams that verify real understanding, paired with timely responses to learner questions.',
+      icon: <BookOpen size={17} className="text-[#172554] dark:text-sky-300" />,
+    },
+  ];
+
   const steps = [
     {
       num: '01',
-      title: 'Apply in Minutes',
-      desc: 'Create one EduSphere account and share your headline, bio, and teaching expertise. No separate instructor account needed.',
-      icon: <ShieldCheck size={20} className="text-[#2563EB] dark:text-sky-400" />,
+      title: 'Submit your teaching profile',
+      body: 'Share your full name, verified email, degree level, experience, subject areas, and portfolio link using your regular EduSphere account.',
     },
     {
       num: '02',
-      title: 'Build Your Course',
-      desc: 'Upload recorded lessons, readings, quizzes, assignments, and configure certificate requirements in Instructor Studio.',
-      icon: <Layers size={20} className="text-[#14B8A6] dark:text-teal-300" />,
+      title: 'Platform review & approval',
+      body: 'Our academic review team checks qualifications and teaching readiness. If approved, Instructor Studio unlocks automatically—no account switch needed.',
     },
     {
       num: '03',
-      title: 'Publish & Teach Worldwide',
-      desc: 'Once approved by platform administrators, your course goes live on the marketplace—keep learning and teaching from one account.',
-      icon: <DollarSign size={20} className="text-[#2563EB] dark:text-sky-400" />,
+      title: 'Author, review & publish',
+      body: 'Build modules, quizzes, and certificate criteria in Studio. Each new course is reviewed before appearing on the public catalog.',
     },
   ];
 
-  const benefits = [
-    { icon: <Video size={18} />, title: 'HLS Video & Live Classrooms', text: 'Deliver recorded courses and real-time LiveKit lectures seamlessly.' },
-    { icon: <BookOpen size={18} />, title: 'Excel / CSV Exam Import', text: 'Upload full question banks and configure graded quizzes or final exams.' },
-    { icon: <Award size={18} />, title: 'Verifiable Certificates', text: 'Automatically issue QR-verified PDF diplomas with LinkedIn sharing.' },
-    { icon: <DollarSign size={18} />, title: 'Transparent Earnings Ledger', text: 'Track enrollments, clearances, and payouts in one Instructor Studio.' },
+  const studioTools = [
+    {
+      icon: <Layers size={18} />,
+      title: 'Structured Course Builder',
+      text: 'Organize video lectures, readings, downloadable files, and prerequisites in clear chapters.',
+    },
+    {
+      icon: <Video size={18} />,
+      title: 'Recorded & Live Teaching',
+      text: 'Combine self-paced HLS lessons with interactive LiveKit classroom sessions.',
+    },
+    {
+      icon: <Award size={18} />,
+      title: 'Configurable Certificates',
+      text: 'Set exact completion rules for lessons, quizzes, assignments, or a final exam.',
+    },
+    {
+      icon: <Wallet size={18} />,
+      title: 'Transparent Earnings Ledger',
+      text: 'Track enrollments, clearance schedules, and verified payouts with clear records.',
+    },
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      {/* Hero Banner */}
-      <section className="relative overflow-hidden hero-navy-aurora border-b border-white/10 py-14 sm:py-20 px-4 sm:px-6 lg:px-8">
-        <div aria-hidden="true" className="absolute inset-0 bg-grid-pattern opacity-20 pointer-events-none" />
-        <div className="relative z-10 max-w-[1200px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-7 space-y-5">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/20 text-sky-100 text-xs font-bold uppercase tracking-wider">
-              <GraduationCap size={14} className="text-[#14B8A6]" />
+    <div className="min-h-screen bg-[#FAFBFD] dark:bg-background text-foreground">
+      {/* Editorial Header Band — Calm, warm, human-crafted */}
+      <section className="bg-white dark:bg-card border-b border-slate-200/80 dark:border-border">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
+          <div className="max-w-3xl space-y-5">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#14B8A6] dark:text-teal-300">
+              <GraduationCap size={15} />
               <span>Teach on EduSphere</span>
-            </span>
+            </div>
 
-            <TextReveal
-              as="h1"
-              inView={false}
-              delay={0.05}
-              duration={0.6}
-              className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight leading-[1.1] m-0"
-            >
-              Turn Your Expertise Into an Online Course
-            </TextReveal>
+            <h1 className="font-serif text-3xl sm:text-5xl font-bold text-[#172554] dark:text-white tracking-[-0.02em] leading-[1.12] m-0">
+              Bring real-world mastery to learners who value depth.
+            </h1>
 
-            <p className="text-sm sm:text-base text-sky-100/90 max-w-xl leading-relaxed m-0">
-              Join EduSphere with a single unified account—just like Udemy and Coursera. Learn from courses and teach your own from the exact same account, with zero mode switching.
+            <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl m-0">
+              EduSphere keeps teaching and learning under one account. Apply once with your qualifications and portfolio—when approved, Instructor Studio opens right beside your enrolled courses.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              {hasInstructorAccess ? (
+            {hasInstructorAccess ? (
+              <div className="pt-2 flex flex-wrap gap-3">
                 <Button
-                  variant="teal"
+                  variant="primary"
                   size="lg"
                   onClick={() => setCurrentPage('teacher-studio')}
                   rightIcon={<ArrowRight size={16} />}
                 >
                   Open Instructor Studio
                 </Button>
-              ) : !currentUser ? (
-                <>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => setCurrentPage('learner-dashboard')}
+                >
+                  My Learning Dashboard
+                </Button>
+              </div>
+            ) : !currentUser ? (
+              <div className="pt-2 flex flex-wrap gap-3">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={() => setCurrentPage('register')}
+                  rightIcon={<ArrowRight size={16} />}
+                >
+                  Create Account to Apply
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => setCurrentPage('login')}
+                >
+                  Sign In
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      {/* Main Split: Requirements & Review Guide + Inline Application Form */}
+      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+          {/* Left Column: What We Look For & Journey */}
+          <div className="lg:col-span-5 space-y-10 lg:sticky lg:top-24">
+            <div className="space-y-4">
+              <h2 className="font-serif text-2xl font-bold text-[#172554] dark:text-white tracking-tight m-0">
+                What we ask of every instructor
+              </h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed m-0">
+                We review every application manually to keep catalog quality high for learners and employers relying on EduSphere certificates.
+              </p>
+
+              <div className="divide-y divide-slate-200/90 dark:divide-border border-y border-slate-200/90 dark:border-border">
+                {requirements.map((req) => (
+                  <div key={req.title} className="py-4 flex items-start gap-3.5">
+                    <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 mt-0.5">
+                      {req.icon}
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-[#172554] dark:text-white m-0">
+                        {req.title}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1 m-0">
+                        {req.detail}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400 m-0">
+                How approval works
+              </h2>
+              <ol className="space-y-4 list-none p-0 m-0">
+                {steps.map((step) => (
+                  <li key={step.num} className="flex items-start gap-3.5">
+                    <span className="font-serif text-lg font-bold text-[#2563EB] dark:text-sky-400 tabular-nums shrink-0 leading-6">
+                      {step.num}
+                    </span>
+                    <div>
+                      <div className="text-sm font-bold text-[#172554] dark:text-white">
+                        {step.title}
+                      </div>
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5 m-0">
+                        {step.body}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+
+          {/* Right Column: Inline Application Form (Signed-in) or Preparation Checklist (Guest) */}
+          <div className="lg:col-span-7" id="instructor-application-section">
+            {currentUser ? (
+              <InstructorApplicationCard variant="inline" />
+            ) : (
+              <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-7 sm:p-9 shadow-[0_1px_3px_rgba(15,23,42,0.04),0_12px_32px_-16px_rgba(23,37,84,0.1)] space-y-6">
+                <div className="space-y-2">
+                  <h2 className="font-serif text-2xl sm:text-[26px] font-bold text-[#172554] dark:text-white tracking-tight m-0">
+                    Before you apply
+                  </h2>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed m-0">
+                    Sign in or create a free EduSphere account first. Keeping one account ensures your teaching profile, enrollments, and credentials stay unified.
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-[#FAFBFD] dark:bg-slate-900/60 border border-slate-200 dark:border-border p-5 space-y-3">
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Information requested on the form
+                  </div>
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 list-none p-0 m-0 text-sm text-slate-700 dark:text-slate-200">
+                    {[
+                      'Full name & verified email',
+                      'Highest degree or credential',
+                      'Field of study & organization',
+                      'Years of experience',
+                      'Teaching bio & headline',
+                      'Personal portfolio link',
+                      'LinkedIn / Scholar link (optional)',
+                      'Sample video link (optional)',
+                    ].map((item) => (
+                      <li key={item} className="flex items-center gap-2">
+                        <Check size={15} className="text-[#14B8A6] shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="flex flex-wrap gap-3 pt-1">
                   <Button
-                    variant="teal"
+                    variant="primary"
                     size="lg"
                     onClick={() => setCurrentPage('register')}
                     rightIcon={<ArrowRight size={16} />}
                   >
-                    Create Account &amp; Apply
+                    Create Free Account
                   </Button>
                   <Button
                     variant="secondary"
                     size="lg"
                     onClick={() => setCurrentPage('login')}
                   >
-                    Sign In to Apply
+                    I Already Have an Account
                   </Button>
-                </>
-              ) : (
-                <Button
-                  variant="teal"
-                  size="lg"
-                  onClick={() => {
-                    document.getElementById('instructor-application-section')?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  rightIcon={<ArrowRight size={16} />}
-                >
-                  Start Instructor Application
-                </Button>
-              )}
-            </div>
-          </div>
-
-          <motion.div
-            id="instructor-application-section"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35 }}
-            className="lg:col-span-5"
-          >
-            {currentUser ? (
-              <InstructorApplicationCard />
-            ) : (
-              <div className="rounded-3xl bg-white dark:bg-card text-foreground border border-[#DCE8F8] dark:border-border p-6 sm:p-7 shadow-2xl space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-[#172554] text-white flex items-center justify-center">
-                  <GraduationCap size={24} />
                 </div>
-                <h2 className="text-xl font-extrabold text-[#172554] dark:text-white m-0">
-                  Ready to Apply as an Instructor?
-                </h2>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed m-0">
-                  Every account starts as a standard EduSphere account. Sign up or sign in first, then submit your short teaching application right here on this page.
-                </p>
-                <ul className="space-y-2 list-none p-0 m-0 text-xs font-medium text-foreground">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 size={15} className="text-[#14B8A6] shrink-0" />
-                    <span>One account for both learning &amp; teaching</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 size={15} className="text-[#14B8A6] shrink-0" />
-                    <span>Fast administrator review &amp; feedback</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 size={15} className="text-[#14B8A6] shrink-0" />
-                    <span>Keep all your courses &amp; certificates together</span>
-                  </li>
-                </ul>
-                <Button
-                  variant="primary"
-                  size="md"
-                  className="w-full"
-                  onClick={() => setCurrentPage('register')}
-                  rightIcon={<ArrowRight size={15} />}
-                >
-                  Get Started Free
-                </Button>
               </div>
             )}
-          </motion.div>
+          </div>
         </div>
       </section>
 
-      {/* How It Works */}
-      <section className="py-14 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-border bg-white dark:bg-background">
+      {/* Studio Capabilities — Clean Hairline Band */}
+      <section className="bg-white dark:bg-card border-t border-slate-200/80 dark:border-border py-14 sm:py-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-[1200px] mx-auto">
-          <div className="mb-9">
-            <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#14B8A6]">
-              Simple Process
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#172554] dark:text-white mt-1 m-0">
-              How to Start Teaching on EduSphere
+          <div className="max-w-xl mb-10">
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#172554] dark:text-white tracking-tight m-0">
+              Tools built for thoughtful educators
             </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-2 m-0 leading-relaxed">
+              Focus on clear teaching. EduSphere handles video streaming, grading workflows, certificate issuance, and earnings records.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {steps.map((step) => (
-              <div
-                key={step.num}
-                className="rounded-2xl bg-[#F8FAFC] dark:bg-card border border-[#DCE8F8] dark:border-border p-6 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-[#DCE8F8] dark:border-slate-700 flex items-center justify-center">
-                    {step.icon}
-                  </div>
-                  <span className="font-serif italic text-2xl font-bold text-[#CBD5E1] dark:text-slate-600">
-                    {step.num}
-                  </span>
-                </div>
-                <h3 className="text-base font-bold text-[#172554] dark:text-white m-0">
-                  {step.title}
-                </h3>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed m-0">
-                  {step.desc}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Tools Built for Instructors */}
-      <section className="py-14 sm:py-16 px-4 sm:px-6 lg:px-8 bg-[#F8FAFC] dark:bg-slate-900/40">
-        <div className="max-w-[1200px] mx-auto">
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#172554] dark:text-white mb-8 m-0">
-            Everything You Need in One Studio
-          </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {benefits.map((b) => (
+            {studioTools.map((tool) => (
               <div
-                key={b.title}
-                className="rounded-2xl bg-white dark:bg-card border border-[#DCE8F8] dark:border-border p-5 space-y-2.5 shadow-xs"
+                key={tool.title}
+                className="rounded-2xl bg-[#FAFBFD] dark:bg-slate-900/50 border border-slate-200/90 dark:border-border p-5 space-y-2.5"
               >
-                <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-[#2563EB] dark:text-sky-400 flex items-center justify-center">
-                  {b.icon}
+                <div className="w-9 h-9 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[#172554] dark:text-sky-300 flex items-center justify-center">
+                  {tool.icon}
                 </div>
-                <h3 className="text-sm font-bold text-[#172554] dark:text-white m-0">{b.title}</h3>
-                <p className="text-xs text-muted-foreground leading-relaxed m-0">{b.text}</p>
+                <h3 className="text-sm font-bold text-[#172554] dark:text-white m-0">
+                  {tool.title}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed m-0">
+                  {tool.text}
+                </p>
               </div>
             ))}
           </div>
